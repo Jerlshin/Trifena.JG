@@ -1,0 +1,87 @@
+# AGENTS.md — Trifena Engineering & Architecture Constitution
+
+> Canonical project-local instructions for all AI coding agents (Antigravity, Claude Code, Codex) and human contributors working in `/Users/jerlshin/FieldOfInterest/PersonalWork/Trifena`. Extends `~/.arei/rules/AGENTS.md`.
+
+---
+
+## 1. Source of Truth & Phase Discipline
+
+- Always consult `/docs/00` through `/docs/07` before introducing new schemas, routes, plugins, dependencies, or deployment configs.
+- Respect the active delivery phase in [docs/07-roadmap-and-milestones.md](docs/07-roadmap-and-milestones.md). Do not prematurely scaffold future-phase plugins or paid infrastructure.
+- Check `git status` and active branch before making commits. Never force-push or commit real secrets.
+
+---
+
+## 2. Non-Negotiable Architectural Invariants
+
+### 2.1 Strict Plugin Isolation & Zero Bloat
+- Every domain feature lives in `src/plugins/<pluginId>/` and exports a single typed `TrifenaPluginManifest` matching `src/core/plugins/types.ts` ([docs/03](docs/03-plugin-architecture-and-feature-catalog.md)).
+- **Plugins MUST NEVER import from another plugin** (`src/plugins/A` importing `src/plugins/B` is forbidden and enforced via `dependency-cruiser`). Cross-module interactions happen strictly through Core Shell Registry Contracts (`analyticsProvider`, `linkableEntities`, `goalMetricProvider`).
+- Every plugin route view and heavy dashboard widget MUST be code-split via `React.lazy`. Disabled plugins must render **0 UI elements**, attach **0 Firestore listeners**, and download **0 KB** of plugin chunks.
+- Toggling a plugin OFF **never deletes underlying data**.
+
+### 2.2 Repository Boundary (Database Portability)
+- **Only `src/adapters/firestore/` may import `firebase/firestore` or `firebase/auth`.**
+- UI components, hooks, and plugins talk exclusively to typed repository interfaces in `src/core/data/`.
+- Keep `src/adapters/memory/` in sync for fast deterministic Vitest runs.
+
+### 2.3 Financial Math & Timezone Integrity (Zero Floating Point & Zero UTC Date Drift!)
+- **NEVER use JavaScript floating-point numbers (`number` representing dollars/euros like `12.34`) for currency math or storage, and NEVER hardcode `/ 100`.**
+- Store every monetary amount as an integer `minorUnits` paired with ISO-4217 `currency` and an explicit ISO-4217 currency minor-unit exponent map (`0`, `2`, or `3` decimals) formatted via `Intl.NumberFormat` using pure helpers in `shared/money/`.
+- **Timezone-safe local dates:** Key all daily habit logs, check-ins, and transaction dates by a plain user-local calendar string (`YYYY-MM-DD`) plus each user's IANA timezone (`shared/dates/`)—NEVER UTC timestamps—so streaks and connected "Together Days" heatmaps never shift across midnight or timezone changes.
+- Split allocations MUST use deterministic largest-remainder distribution so split shares always sum exactly to the parent transaction's `minorUnits`.
+- Every financial transaction MUST store an immutable frozen `fxSnapshot` at entry time (`fxRateMicros` integer scaled by `1e6`, `fxDate`, `fxSource`). Never recalculate historical transactions retroactively when daily FX rates change.
+- Financial transactions are **immutable** for amount/currency/creator once posted; edits requiring value changes use reversal/adjustment entries + append-only `auditLogs`.
+
+### 2.4 Zero-Data-Loss Rules
+- Every persisted document MUST include `schemaVersion: number`, `createdAt`, `updatedAt`, and `revision: number`.
+- Default deletions MUST be **soft deletes** (`deletedAt`, `deletedBy`, `purgeAfter`) routed to the 30-day Trash bin—never destructive `deleteDoc` on user data.
+- Long-form text saves (Notes, Journal) MUST check `baseRevision` and preserve concurrent offline edits as non-destructive Conflict Copies rather than silently overwriting.
+- Every new plugin MUST implement `exportAdapter`, `importAdapter` (with idempotent dry-run), and `migrationHooks` before it is considered complete.
+
+---
+
+## 3. Security, Privacy & RBAC Guardrails
+
+- **Deny-by-default** in `firebase/firestore.rules`. Never ship permissive `allow read, write: if request.auth != null;` catch-all rules.
+- **No `summary_only` field leakage:** Summary projections MUST live in physically separate `/summaries/*` documents containing ONLY safe aggregate metrics (never private notes, titles, or raw amounts).
+- **No invite enumeration:** Raw invite codes are NEVER stored in Firestore. Store only `/invites/{SHA256(normalizedCode)}`, strictly forbid `allow list` to non-creators, enforce two-step mutual approval before granting circle membership, and pass invite links via URL `#fragment` (never query strings).
+- **Sign-out hygiene:** Signing out MUST clear local Firestore IndexedDB persistence (`clearIndexedDbPersistence`).
+- **Mandatory Rules Verification:** Any edit to `firebase/firestore.rules` MUST pass the full 9-scenario `@firebase/rules-unit-testing` suite in the Firebase Local Emulator (`docs/04`, Section 5.3).
+
+---
+
+## 4. Free-Tier Quota & Zero-Cost Discipline
+
+Target: **$0 extra/month** on Google Cloud Starter Tier (Cloud Run + Firebase Auth + Cloud Firestore Spark limits: 50k reads / 20k writes / 20k deletes/day, 1 GiB storage, 10 GiB/mo egress).
+
+- **No unbounded queries:** Every collection query MUST include `.limit(N)` and cursor pagination (`startAfter`).
+- **Use pre-computed `rollups`:** Dashboard trends, yearly heatmaps, and monthly finance summaries MUST read monthly/weekly rollup documents updated atomically inside `runTransaction`/`writeBatch`—never scan raw historical collections for charts.
+- **Debounce high-frequency edits:** Text editors debounce writes by ≥ 1,500 ms; drag-and-drop writes once on drop.
+- **FX & Scripture zero-cost discipline:**
+  - Never assume a scheduled cron job on Starter Tier: fetch upstream FX rates (`api.frankfurter.dev` + `@fawazahmed0/currency-api`) **lazily** on the first request of each UTC calendar day when `/fxRates/{YYYY-MM-DD}` is absent, cache in Firestore, and fall back cleanly to the latest cached rate or manual override on failure.
+  - Scripture plugin MUST NOT bundle, scrape, or fetch copyrighted Bible texts. Ship only the lightweight static 73-book/66-book canonical structural metadata (Book/Chapter/Verse counts) and let users enter their own verses, translation labels (e.g. `RSV-2CE`, `NABRE`, `ESV`, custom), and personal study reflections cleanly offline.
+
+---
+
+## 5. Google Cloud Starter Tier & Cloud Run Runtime Rules
+
+- **Single Unified Service:** Deploy both static PWA (`dist/client`) and thin Hono server (`dist/server`) inside one Cloud Run service (`--max-instances=1`).
+- **Runtime:** Pure JS/TS targeting **Node.js 22 / 24 LTS** (no native C++ addons / `node-gyp` dependencies that break `--no-build` direct upload).
+- **Networking:** Always bind `0.0.0.0:${process.env.PORT ?? 8080}` and expose `GET /healthz`.
+- **`.gcloudignore`:** Explicitly exclude `.env*`, `.git/`, `docs/`, `tests/`, `.firebase/`, while ensuring pre-built `dist/` IS uploaded.
+- **Auth Domain Sync:** After every first deploy or `.cloud.run` subdomain change, verify the live domain is registered in Firebase Authentication → Authorized Domains.
+
+---
+
+## 6. UI/UX & Quality Gates
+
+- All colors, spacing, radii, and elevation MUST reference semantic CSS custom properties (`docs/05`)—no hardcoded raw hex colors inside plugin components.
+- All numeric metrics, dates, and currency amounts MUST use `font-variant-numeric: tabular-nums`.
+- Never use punitive streak-shaming red UI or manipulative notification badges.
+- Every UI milestone must pass:
+  - TypeScript strict check (`tsc --noEmit`)
+  - Biome lint/format + `dependency-cruiser` boundary check
+  - Vitest unit suite
+  - Firestore Emulator security + quota budget tests
+  - Playwright checks across Desktop (`1440×900`), Tablet (`820×1180`), Mobile PWA (`390×844` + offline toggle), and `@axe-core` WCAG 2.1 AA checks in Light & Dark modes.
