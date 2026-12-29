@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // TRIFENA PHASE 1 BASELINE SECURITY RULES — STRICT DENY-BY-DEFAULT
+    // Enforces complete owner account isolation on /users/{uid}.
+    // Circle RBAC, invites, and shared spaces expand cleanly in Phase 2.
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function validSchemaVersion() {
+      return request.resource.data.schemaVersion is int &&
+             request.resource.data.schemaVersion >= 1;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validSchemaVersion();
+      allow delete: if false;
+
+      match /meta/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSchemaVersion();
+        allow delete: if false;
+      }
+
+      match /moduleConfigs/{pluginId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSchemaVersion();
+        allow delete: if false;
+      }
+
+      match /entries/{entryId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSchemaVersion();
+        // Default deletions use soft-delete tombstones (deletedAt); hard deletes stay restricted.
+        allow delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read, create: if isOwner(uid) && validSchemaVersion();
+        allow update, delete: if false;
+      }
+    }
+  }
+}

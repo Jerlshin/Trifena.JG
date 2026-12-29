@@ -1,0 +1,272 @@
+import type {
+  AuthAdapter,
+  AuthUser,
+  DataRuntime,
+  DataStore,
+  QueryPageOptions,
+} from '@core/data/types';
+import type {
+  ModuleConfig,
+  PluginRecord,
+  UserPreferences,
+  UserProfile,
+} from '@shared/schemas/base';
+import type { PublicFirebaseConfig } from '@shared/schemas/runtimeConfig';
+import {
+  type User as FirebaseUser,
+  signOut as firebaseSignOut,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+} from 'firebase/auth';
+import {
+  clearIndexedDbPersistence,
+  collection,
+  doc,
+  type Firestore,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  setDoc,
+  terminate,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  configureFirebaseWebConfig,
+  getFirebaseServices,
+  resetFirebaseServicesCache,
+} from './firebaseClient';
+
+export interface PersistenceCleanupResult {
+  terminated: boolean;
+  cleared: boolean;
+  reason?: string;
+}
+
+export interface PersistenceCleanupDeps<TDb> {
+  terminateFn: (db: TDb) => Promise<void>;
+  clearPersistenceFn: (db: TDb) => Promise<void>;
+  onResetCache?: () => void;
+  timeoutMs?: number;
+}
+
+function getErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String(error.code);
+  }
+  return error instanceof Error ? error.message : 'unknown';
+}
+
+function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label}-timeout`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+/**
+ * Terminates Firestore BEFORE clearing IndexedDB persistence, catching `failed-precondition`
+ * (e.g. multiple open tabs), `unimplemented`, or bounded timeouts cleanly so sign-out NEVER
+ * throws or hangs.
+ */
+export async function cleanupFirestorePersistence<TDb>(
+  db: TDb,
+  deps: PersistenceCleanupDeps<TDb>,
+): Promise<PersistenceCleanupResult> {
+  const timeoutMs = deps.timeoutMs ?? 3000;
+  let terminated = false;
+
+  try {
+    await withBoundedTimeout(deps.terminateFn(db), timeoutMs, 'terminate');
+    terminated = true;
+  } catch (error) {
+    deps.onResetCache?.();
+    return { terminated: false, cleared: false, reason: getErrorCode(error) };
+  }
+
+  try {
+    await withBoundedTimeout(deps.clearPersistenceFn(db), timeoutMs, 'clear-persistence');
+    deps.onResetCache?.();
+    return { terminated: true, cleared: true };
+  } catch (error) {
+    const code = getErrorCode(error);
+    deps.onResetCache?.();
+    // `failed-precondition` occurs when another tab holds IndexedDB open; never throw/hang sign-out.
+    return { terminated, cleared: false, reason: code };
+  }
+}
+
+function mapFirebaseUser(user: FirebaseUser): AuthUser {
+  return {
+    uid: user.uid,
+    displayName: user.displayName || user.email?.split('@')[0] || 'Trifena User',
+    email: user.email,
+    photoUrl: user.photoURL,
+    provider: 'google',
+  };
+}
+
+class FirebaseGoogleAuthAdapter implements AuthAdapter {
+  readonly mode = 'firebase' as const;
+
+  getCurrentUser(): AuthUser | null {
+    const { auth } = getFirebaseServices();
+    return auth.currentUser ? mapFirebaseUser(auth.currentUser) : null;
+  }
+
+  subscribe(listener: (user: AuthUser | null) => void): () => void {
+    const { auth } = getFirebaseServices();
+    return onAuthStateChanged(auth, (fbUser) => {
+      listener(fbUser ? mapFirebaseUser(fbUser) : null);
+    });
+  }
+
+  async signInWithGoogle(): Promise<AuthUser> {
+    const { auth } = getFirebaseServices();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      const result = await signInWithPopup(auth, provider);
+      return mapFirebaseUser(result.user);
+    } catch (error: unknown) {
+      const code = getErrorCode(error);
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await signInWithRedirect(auth, provider);
+        throw new Error('Redirecting to Google Sign-In…');
+      }
+      throw error;
+    }
+  }
+
+  async signOut(): Promise<void> {
+    const { auth, db } = getFirebaseServices();
+    await firebaseSignOut(auth);
+    // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
+    // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.
+    await cleanupFirestorePersistence<Firestore>(db, {
+      terminateFn: terminate,
+      clearPersistenceFn: clearIndexedDbPersistence,
+      onResetCache: resetFirebaseServicesCache,
+      timeoutMs: 3000,
+    });
+  }
+}
+
+class FirestoreDataStore implements DataStore {
+  readonly backendName = 'firestore' as const;
+
+  async getUserProfile(uid: string): Promise<UserProfile | null> {
+    const { db } = getFirebaseServices();
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    return snap.data() as UserProfile;
+  }
+
+  async saveUserProfile(profile: UserProfile): Promise<void> {
+    const { db } = getFirebaseServices();
+    await setDoc(doc(db, 'users', profile.uid), profile, { merge: true });
+  }
+
+  async getUserPreferences(uid: string): Promise<UserPreferences | null> {
+    const { db } = getFirebaseServices();
+    const snap = await getDoc(doc(db, 'users', uid, 'meta', 'preferences'));
+    if (!snap.exists()) return null;
+    return snap.data() as UserPreferences;
+  }
+
+  async saveUserPreferences(prefs: UserPreferences): Promise<void> {
+    const { db } = getFirebaseServices();
+    await setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), prefs, { merge: true });
+  }
+
+  async listModuleConfigs(uid: string): Promise<ModuleConfig[]> {
+    const { db } = getFirebaseServices();
+    const q = query(
+      collection(db, 'users', uid, 'moduleConfigs'),
+      orderBy('navOrder', 'asc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ModuleConfig);
+  }
+
+  async saveModuleConfig(uid: string, config: ModuleConfig): Promise<void> {
+    const { db } = getFirebaseServices();
+    await setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), config, { merge: true });
+  }
+
+  async saveModuleConfigsBatch(uid: string, configs: ModuleConfig[]): Promise<void> {
+    const { db } = getFirebaseServices();
+    const batch = writeBatch(db);
+    for (const config of configs) {
+      batch.set(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), config, { merge: true });
+    }
+    await batch.commit();
+  }
+
+  async listPluginRecords(
+    uid: string,
+    pluginId: string,
+    options: QueryPageOptions,
+  ): Promise<PluginRecord[]> {
+    const { db } = getFirebaseServices();
+    const baseRef = collection(db, 'users', uid, 'entries');
+    const constraints = options.includeDeleted
+      ? [where('pluginId', '==', pluginId), orderBy('updatedAt', 'desc'), limit(options.limit)]
+      : [
+          where('pluginId', '==', pluginId),
+          where('deletedAt', '==', null),
+          orderBy('updatedAt', 'desc'),
+          limit(options.limit),
+        ];
+    const snap = await getDocs(query(baseRef, ...constraints));
+    return snap.docs.map((d) => d.data() as PluginRecord);
+  }
+
+  async savePluginRecord(uid: string, record: PluginRecord): Promise<void> {
+    const { db } = getFirebaseServices();
+    await setDoc(doc(db, 'users', uid, 'entries', record.id), record, { merge: true });
+  }
+
+  async softDeletePluginRecord(uid: string, _pluginId: string, recordId: string): Promise<void> {
+    const { db } = getFirebaseServices();
+    const now = new Date();
+    const purgeAfter = new Date(now.getTime() + 30 * 86_400_000);
+    await updateDoc(doc(db, 'users', uid, 'entries', recordId), {
+      deletedAt: now.toISOString(),
+      deletedBy: uid,
+      purgeAfter: purgeAfter.toISOString(),
+      updatedAt: now.toISOString(),
+    });
+  }
+}
+
+export function createFirestoreRuntime(config?: PublicFirebaseConfig): DataRuntime {
+  if (config) {
+    configureFirebaseWebConfig(config);
+  }
+  return {
+    auth: new FirebaseGoogleAuthAdapter(),
+    store: new FirestoreDataStore(),
+  };
+}

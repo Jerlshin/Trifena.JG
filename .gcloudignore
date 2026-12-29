@@ -1,0 +1,50 @@
+# ==============================================================================
+# Trifena — .gcloudignore for Cloud Run Direct Upload (--no-build)
+# Explicitly INCLUDES pre-built dist/, production node_modules/, package.json,
+# and package-lock.json while EXCLUDING secrets, git history, docs, source trees,
+# and test artifacts.
+# Tip: Before raw `gcloud run deploy --no-build`, run `npm run build` (and
+# optionally `npm ci --omit=dev` in a staging copy) so node_modules/ stays lean.
+# ==============================================================================
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+firebase-adminsdk*.json
+
+# Local development & documentation
+docs/
+tests/
+src/
+server/
+shared/
+public/
+.firebase/
+emulator-data/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+
+# Dev configs not needed at runtime
+vite.config.ts
+vitest.config.ts
+playwright.config.ts
+biome.json
+.dependency-cruiser.cjs
+tsconfig*.json
+README.md
+AGENTS.md
+
+# Ensure pre-built runtime artifacts & production node_modules ARE uploaded!
+!dist/
+!dist/client/
+!dist/server/
+!node_modules/
+!package.json
+!package-lock.json

@@ -1,0 +1,106 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+async function completePhase1SignInAndOnboarding(page: import('@playwright/test').Page) {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Continue/i })).toBeVisible();
+  await page.getByRole('button', { name: /Continue/i }).click();
+
+  // Step 1 -> Step 2
+  await expect(page.getByRole('heading', { name: /Make Trifena feel like yours/i })).toBeVisible();
+  await page.getByRole('button', { name: 'EUR', exact: true }).click();
+  await page.getByRole('button', { name: /Choose modules/i }).click();
+
+  // Step 2 -> Step 3
+  await expect(page.getByRole('heading', { name: /Assemble your starting space/i })).toBeVisible();
+  await page.getByRole('button', { name: /Review & launch/i }).click();
+
+  // Step 3 -> Dashboard
+  await expect(
+    page.getByRole('heading', { name: /Ready for your private sanctuary/i }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Open my dashboard/i }).click();
+  await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible();
+}
+
+test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG AA', () => {
+  test('Desktop (1440x900): onboarding, soft-state plugin toggle, Cmd+K, Light & Dark WCAG AA', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await completePhase1SignInAndOnboarding(page);
+
+    // Verify Light mode accessibility
+    const lightScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(lightScan.violations).toEqual([]);
+
+    // Verify Bento canvas displays enabled Habits widget initially
+    await expect(page.getByText(/Today’s Habits & Momentum/i)).toBeVisible();
+
+    // Navigate to Plugins and disable Habits (zero-bloat soft-state toggle)
+    await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Assemble your Trifena/i })).toBeVisible();
+    await page.getByRole('switch', { name: /Toggle Habits & Routines/i }).click();
+    await expect(page.getByText(/Habits & Routines hidden/i)).toBeVisible();
+
+    // Return to Dashboard — disabled plugin renders 0 widgets
+    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await expect(page.getByText(/Today’s Habits & Momentum/i)).toHaveCount(0);
+
+    // Open Settings -> Switch to Dark mode -> Run WCAG AA scan in Dark mode
+    await page.getByRole('button', { name: /Settings & Backup/i }).click();
+    await expect(page.getByRole('heading', { name: /Settings & Backups/i })).toBeVisible();
+    await page.getByRole('button', { name: 'dark', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    const darkScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(darkScan.violations).toEqual([]);
+
+    // Verify JSON Backup tab renders export & import controls cleanly
+    await page.getByRole('tab', { name: /JSON Backup & Restore/i }).click();
+    await expect(page.getByRole('button', { name: /Export JSON Backup/i })).toBeVisible();
+  });
+
+  test('Tablet (820x1180): icon rail collapse & clean responsive layout', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await completePhase1SignInAndOnboarding(page);
+
+    const collapseBtn = page.getByRole('button', { name: /Collapse sidebar/i });
+    await expect(collapseBtn).toBeVisible();
+    await collapseBtn.click();
+    await expect(page.getByRole('button', { name: /Expand sidebar/i })).toBeVisible();
+
+    const axeScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axeScan.violations).toEqual([]);
+  });
+
+  test('Mobile PWA (390x844): thumb-zone bottom bar, Quick-Add sheet & offline resilience', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await completePhase1SignInAndOnboarding(page);
+
+    // Mobile bottom navigation & raised + Quick-Add FAB visible
+    const quickAdd = page.getByRole('button', { name: /Quick capture/i });
+    await expect(quickAdd).toBeVisible();
+    await quickAdd.click();
+    await expect(page.getByRole('heading', { name: /Quick Capture/i })).toBeVisible();
+    await page.getByRole('button', { name: /Close quick capture/i }).click();
+
+    // Toggle offline mode and verify calm offline banner + continued navigation
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByText(/Offline mode — changes save locally/i)).toBeVisible();
+
+    // Navigate to Settings while offline
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Settings & Backups/i })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+    const mobileAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(mobileAxe.violations).toEqual([]);
+  });
+});
