@@ -1,0 +1,90 @@
+import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icons/icon-192.svg', 'icons/icon-512.svg'],
+      manifest: {
+        name: 'Trifena — Personal & Relational Life-OS',
+        short_name: 'Trifena',
+        description:
+          'Calm, modular, plug-and-play personal & relational life-OS. Private by default, connected by consent.',
+        theme_color: '#F7F5F0',
+        background_color: '#F7F5F0',
+        display: 'standalone',
+        orientation: 'any',
+        start_url: '/',
+        scope: '/',
+        icons: [
+          {
+            src: '/icons/icon-192.svg',
+            sizes: '192x192',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-512.svg',
+            sizes: '512x512',
+            type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
+      },
+    }),
+  ],
+  resolve: {
+    alias: {
+      '@shared': path.resolve(__dirname, 'shared'),
+      '@core': path.resolve(__dirname, 'src/core'),
+      '@adapters': path.resolve(__dirname, 'src/adapters'),
+      '@plugins': path.resolve(__dirname, 'src/plugins'),
+    },
+  },
+  build: {
+    outDir: 'dist/client',
+    emptyOutDir: true,
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/@firebase/firestore') ||
+            id.includes('node_modules/firebase/firestore')
+          ) {
+            return 'firebase-firestore';
+          }
+          if (id.includes('node_modules/@firebase') || id.includes('node_modules/firebase')) {
+            return 'firebase-core-auth';
+          }
+          if (id.includes('node_modules/@radix-ui') || id.includes('node_modules/cmdk')) {
+            return 'ui-primitives';
+          }
+          if (id.includes('node_modules/@tanstack')) return 'tanstack';
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'react-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': 'http://127.0.0.1:8080',
+      '/healthz': 'http://127.0.0.1:8080',
+    },
+  },
+});

@@ -1,0 +1,147 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { Hono } from 'hono';
+import {
+  extractPublicFirebaseConfig,
+  type RuntimePublicConfigResponse,
+} from '../shared/schemas/runtimeConfig.js';
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/**
+ * CSP tailored for live Firebase Google Sign-In (signInWithPopup + redirect fallback),
+ * Cloud Firestore WebChannel/REST, Google Fonts (Linen & Ink), and zero-key FX APIs.
+ */
+export const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' https://apis.google.com https://accounts.google.com https://www.gstatic.com https://*.firebaseapp.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: https://lh3.googleusercontent.com https://*.googleusercontent.com",
+  "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://api.frankfurter.dev https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:*",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+export interface ServerAppOptions {
+  clientDistDir?: string;
+  env?: Record<string, string | undefined>;
+}
+
+export function createServerApp(options?: ServerAppOptions) {
+  const clientDistDir = path.resolve(
+    options?.clientDistDir ?? path.join(process.cwd(), 'dist', 'client'),
+  );
+  const envSource = options?.env ?? process.env;
+  const app = new Hono();
+
+  // Strict security headers across all responses (COOP allows Firebase Auth Google popup!)
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Referrer-Policy', 'no-referrer');
+    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    c.header('Content-Security-Policy', CSP_HEADER);
+  });
+
+  // Cloud Run health check endpoint
+  app.get('/healthz', (c) =>
+    c.json({
+      status: 'ok',
+      service: 'trifena',
+      phase: 1,
+      runtime: process.version,
+      timestamp: new Date().toISOString(),
+    }),
+  );
+
+  // Runtime public web app config (allows Cloud Run env injection without rebuilding dist/client)
+  app.get('/api/config', (c) => {
+    const firebase = extractPublicFirebaseConfig(envSource);
+    const payload: RuntimePublicConfigResponse = {
+      mode: firebase ? 'firebase' : 'local-sandbox',
+      firebase,
+    };
+    c.header('Cache-Control', 'no-store');
+    return c.json(payload);
+  });
+
+  // Reserved API namespace — 404 JSON instead of SPA HTML fallback
+  app.all('/api/*', (c) =>
+    c.json(
+      {
+        error: 'not_found',
+        message: 'API route not implemented in Phase 1.',
+      },
+      404,
+    ),
+  );
+
+  // Static PWA assets + SPA fallback
+  app.get('*', async (c) => {
+    const reqPath = c.req.path === '/' ? '/index.html' : c.req.path;
+    const normalized = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
+    const candidatePath = path.join(clientDistDir, normalized);
+
+    // Guard against path traversal outside dist/client
+    if (!candidatePath.startsWith(clientDistDir)) {
+      return c.text('Forbidden', 403);
+    }
+
+    const tryServeFile = async (filePath: string) => {
+      const stat = await fs.stat(filePath);
+      if (!stat.isFile()) return null;
+      const body = await fs.readFile(filePath);
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+      const isHashedAsset = filePath.includes(`${path.sep}assets${path.sep}`);
+      const cacheControl = isHashedAsset
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache, must-revalidate';
+
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': cacheControl,
+        },
+      });
+    };
+
+    try {
+      const fileResponse = await tryServeFile(candidatePath);
+      if (fileResponse) return fileResponse;
+    } catch {
+      // Fall through to SPA index.html
+    }
+
+    try {
+      const indexResponse = await tryServeFile(path.join(clientDistDir, 'index.html'));
+      if (indexResponse) return indexResponse;
+    } catch {
+      // dist/client not yet built
+    }
+
+    return c.text('Trifena client bundle not found. Run `npm run build` first.', 503);
+  });
+
+  return app;
+}

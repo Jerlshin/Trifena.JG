@@ -1,6 +1,6 @@
 # Trifena — Modular Personal & Relational Life-OS
 
-> **Status:** **Phase 0 Complete** — Architecture, Competitor Research, Security Blueprint, Design System & Roadmap ready for review. No application code or deployment has been started yet.
+> **Status:** **Phase 1 Complete (Hardened & Verified)** — Core Shell PWA, *Linen & Ink* design system, Google Sign-In + Firestore adapter, Plugin Registry skeleton, 60s onboarding, plain JSON backup/restore, baseline `firestore.rules`, and Cloud Run Node.js 22/24 Hono runtime are live on `main` and ready for `.cloud.run` smoke deploy before Phase 2.
 
 **Trifena** is a calm, plug-and-play, offline-resilient **Personal & Relational Life-OS** (installable PWA across laptop, tablet, and mobile phone). Users assemble their own app from opt-in modular plugins—Habits, Tasks, Notes, Multi-Currency Money & Splits, Bible Quotes/Verses & Study, Unified Analytics, Goals, and Mood/Journal—starting strictly **private by default**, connecting only via cryptographic invite codes plus two-step mutual approval, and architected to run indefinitely at **$0 extra monthly infrastructure cost** on the Google AI Pro + Google Cloud Starter Tier ecosystem.
 
