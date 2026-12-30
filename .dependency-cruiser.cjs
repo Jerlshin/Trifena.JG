@@ -2,6 +2,12 @@
 module.exports = {
   forbidden: [
     {
+      name: 'design-system-is-independent',
+      severity: 'error',
+      from: { path: '^src/design-system/' },
+      to: { path: '^src/(?!design-system/)' },
+    },
+    {
       name: 'no-firebase-outside-firestore-adapter',
       comment:
         'Only src/adapters/firestore/ may import firebase/* SDK modules to guarantee database portability.',

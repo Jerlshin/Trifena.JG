@@ -85,3 +85,16 @@ Target: **$0 extra/month** on Google Cloud Starter Tier (Cloud Run + Firebase Au
   - Vitest unit suite
   - Firestore Emulator security + quota budget tests
   - Playwright checks across Desktop (`1440×900`), Tablet (`820×1180`), Mobile PWA (`390×844` + offline toggle), and `@axe-core` WCAG 2.1 AA checks in Light & Dark modes.
+
+## 7. Design system constitution for Phase A and the remaining migration
+
+Read [the information architecture](docs/transformation/01-ia-audit-and-architecture.md), [visual decisions](docs/transformation/02-visual-identity-and-design-system.md) and [execution ledger](docs/transformation/HANDOFF.md) before changing a screen. These documents refine the visual direction in docs/05. The earlier rules for data, accessibility, security and cost still apply.
+
+- Keep the audience visible. Mine, Shared profile and Us have distinct names, icons and scope colours. Never infer permission from a Scene, URL, client-side toggle or tint. Filter destinations, search, widgets and capture through the current session.
+- Keep daily actions on Dashboard, history in The River, comparisons in elective Insights, consent in Connections and configuration in Manage modules or Settings. Preserve route IDs. Avoid introducing a second launcher.
+- Import view primitives directly from `src/design-system`. The three forwarding files in `src/core/ui` and `src/core/charts` are temporary. Domain logic stays outside the system. Do not import core, adapters, app or plugins from the design system.
+- Author tokens in `src/design-system/tokens.css`. Run `npm run tokens` and commit the regenerated contract together with the palette. Use `token(name)` when a variable is needed in TypeScript. Keep colour, type, spacing, radius, elevation, layers and motion semantic. Reserve inline styles for dynamic measurements, data geometry and token references.
+- Keep stylesheet rules inside the design system. `src/styles/index.css` is imports only. Reuse composition classes, never add raw colour or arbitrary layer, spacing, radius or shadow utilities. Reduce `tests/design-debt.json` as each file migrates. Adding exceptions or shifting old debt to another file is prohibited.
+- Give each view a clear heading, focus order, natural phone layout, meaningful waiting, empty, denied and recovery states. Make all interaction possible with keyboard and touch. Preserve reduced motion, safe areas, numeric alignment, named controls and non-colour equivalents for graphs. Keep private content out of transitions between audiences.
+- Exercise new primitives in the dev-only `/design` workbench. Add seeded Playwright comparisons and WCAG 2.1 AA checks at all three target sizes in both modes. Review intentional image changes before updating and committing baselines. Never relax thresholds to pass a change.
+- Run `npm run verify:release` before handoff. It includes Biome, the design contract, dependency rules, typecheck, unit tests, build, bundle budget, rules emulator and browser suite. Update the migration ledger with completed files, observed results and anything still awaiting human or hardware verification. Production release requires a separate authorized task.

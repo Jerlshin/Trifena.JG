@@ -3,25 +3,31 @@ import { getDataRuntime } from '@core/data/runtime';
 import type { AuthUser, DataRuntime } from '@core/data/types';
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Problem, Skeleton, ViewBoundary } from '../design-system/Primitives';
 
 const AuthenticatedWorkspace = lazy(() => import('./Workspace'));
 function RootShell() {
   const [runtime, setRuntime] = useState<DataRuntime | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [failed, fail] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let active = true;
 
-    void getDataRuntime().then((rt) => {
-      if (!active) return;
-      setRuntime(rt);
-      unsubscribe = rt.auth.subscribe((nextUser) => {
-        setUser(nextUser);
-        setAuthReady(true);
+    void getDataRuntime()
+      .then((rt) => {
+        if (!active) return;
+        setRuntime(rt);
+        unsubscribe = rt.auth.subscribe((nextUser) => {
+          setUser(nextUser);
+          setAuthReady(true);
+        });
+      })
+      .catch(() => {
+        if (active) fail(true);
       });
-    });
 
     return () => {
       active = false;
@@ -29,12 +35,18 @@ function RootShell() {
     };
   }, []);
 
+  if (failed)
+    return (
+      <main className="page">
+        <Problem retry={() => window.location.reload()}>
+          Couldn’t start Trifena. Check your connection and try again.
+        </Problem>
+      </main>
+    );
   if (!runtime || !authReady) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
-        <p className="font-editorial text-lg" style={{ color: 'var(--text-secondary)' }}>
-          Preparing Trifena…
-        </p>
+      <main className="page">
+        <Skeleton label="Preparing Trifena…" />
       </main>
     );
   }
@@ -44,9 +56,17 @@ function RootShell() {
   }
 
   return (
-    <Suspense fallback={<main>Opening Trifena…</main>}>
-      <AuthenticatedWorkspace key={user.uid} runtime={runtime} user={user} />
-    </Suspense>
+    <ViewBoundary label="your workspace">
+      <Suspense
+        fallback={
+          <main className="page">
+            <Skeleton />
+          </main>
+        }
+      >
+        <AuthenticatedWorkspace key={user.uid} runtime={runtime} user={user} />
+      </Suspense>
+    </ViewBoundary>
   );
 }
 

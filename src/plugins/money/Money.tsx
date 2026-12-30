@@ -1,11 +1,8 @@
-import { Bars, Columns, Trend } from '@core/charts/Charts';
 import type { Item } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { cash, cashShort } from '@core/ui/cash';
-import { Meter, Stat } from '@core/ui/Figures';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
-import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import {
   addDaysLocalDate as addDays,
   assertLocalDate,
@@ -18,6 +15,11 @@ import {
 import { applyFx, describeRate, sameCurrency, snapshotRate } from '@shared/money/fx';
 import { createMoney } from '@shared/money/minorUnits';
 import { useMemo, useState } from 'react';
+import { Bars, Columns, Trend } from '../../design-system/Charts';
+import { Meter, Stat } from '../../design-system/Figures';
+import { Ledger } from '../../design-system/Ledger';
+import { Heading, Skeleton } from '../../design-system/Primitives';
+import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 import { Compose, ComposeSheet, CurrencySelect, NewWallet, readAmount } from './Compose';
 import {
   type Audit,
@@ -105,7 +107,19 @@ function Overview({ model }: { model: Model }) {
   const envelopes = byTag(live, home, table);
   return (
     <>
-      <section className="panel">
+      <div className="statement">
+        <label className="field grow">
+          Statement month
+          <select value={at} onChange={(e) => pick(e.target.value)}>
+            {[...months].reverse().map((m) => (
+              <option key={m} value={m}>
+                {monthName(m, { month: 'long', year: 'numeric' })}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <section className="balance stack">
         {model.open.length > 0 && (
           <>
             <span className="quiet">Net worth across active wallets, at today’s rates</span>
@@ -136,7 +150,7 @@ function Overview({ model }: { model: Model }) {
           />
           {showRunway && worth.liquid > 0 && (
             <Stat
-              label="Safe liquid runway (30d)"
+              label="After bills · 30 days"
               value={cash(Math.max(0, worth.liquid - upcoming30d), home)}
               note={
                 upcoming30d > 0
@@ -165,7 +179,14 @@ function Overview({ model }: { model: Model }) {
       <section className="panel">
         <div className="line">
           <h2 className="grow">In and out</h2>
-          <Tabs values={['6 months', '12 months'] as const} value={span} set={period} />
+          <Tabs
+            values={['6 months', '12 months'] as const}
+            value={span}
+            set={(next) => {
+              period(next);
+              if (next === '6 months' && at < shiftMonth(month, -5)) pick(month);
+            }}
+          />
         </div>
         <Columns
           label="Money in and out by month"
@@ -184,18 +205,6 @@ function Overview({ model }: { model: Model }) {
           </p>
         )}
       </section>
-      <div className="line">
-        <label className="field grow">
-          Look closer at
-          <select value={at} onChange={(e) => pick(e.target.value)}>
-            {[...months].reverse().map((m) => (
-              <option key={m} value={m}>
-                {monthName(m, { month: 'long', year: 'numeric' })}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       <div className="split">
         <section className="panel">
           <h2>Pace</h2>
@@ -302,7 +311,11 @@ function Detail({ model, entry, close }: { model: Model; entry: Posted; close: (
         {undone && ' · This entry was undone. Both records stay in the ledger.'}
         {entry.reverses && ' · This record undoes an earlier one.'}
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
       {allowed && (
         <div className="line">
           {fixable && (
@@ -337,7 +350,7 @@ function Activity({ model, open }: { model: Model; open: (e: Posted) => void }) 
       (!text || `${e.title} ${e.category} ${e.kind}`.toLowerCase().includes(text)),
   );
   const shown = rows.slice(0, size);
-  const days = [...new Set(shown.map((e) => e.day))];
+
   return (
     <>
       <div className="split">
@@ -363,38 +376,52 @@ function Activity({ model, open }: { model: Model; open: (e: Posted) => void }) 
           ))}
         </select>
       </div>
-      {days.length ? (
-        <div className="panel">
-          {days.map((day) => (
-            <section key={day} className="stack tight">
-              <h2 className="eyebrow">{format(day)}</h2>
-              {shown
-                .filter((e) => e.day === day)
-                .map((e) => (
+      {shown.length ? (
+        <div className="stack">
+          <Ledger
+            caption="Transaction activity"
+            rows={shown}
+            rowKey={(e) => e.id}
+            columns={[
+              { label: 'Date', cell: (e) => <time dateTime={e.day}>{format(e.day)}</time> },
+              {
+                label: 'Entry',
+                role: 'lead',
+                cell: (e) => (
                   <button
                     type="button"
-                    className="list-button rule"
-                    key={e.id}
+                    className={undone.has(e.id) ? 'struck' : ''}
                     onClick={() => open(e)}
                   >
-                    <span className="grow">
-                      <strong className={undone.has(e.id) ? 'struck' : ''}>{e.title}</strong>
-                      <span className="block quiet">
-                        {[
-                          e.category && e.category !== e.title ? e.category : '',
-                          e.kind === 'expense' ? '' : e.kind,
-                          model.wallets.find((w) => w.id === e.wallet)?.payload.title ??
-                            (e.split ? 'Split' : ''),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    <span className={undone.has(e.id) ? 'struck' : ''}>{amountOf(e)}</span>
+                    {e.title}
                   </button>
-                ))}
-            </section>
-          ))}
+                ),
+              },
+              {
+                label: 'Category',
+                cell: (e) =>
+                  [
+                    e.category && e.category !== e.title ? e.category : '',
+                    e.kind === 'expense' ? '' : e.kind,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '—',
+              },
+              {
+                label: 'Wallet',
+                cell: (e) =>
+                  model.wallets.find((w) => w.id === e.wallet)?.payload.title ??
+                  (e.split ? 'Split' : '—'),
+              },
+              {
+                label: 'Amount',
+                role: 'figure',
+                cell: (e) => (
+                  <strong className={undone.has(e.id) ? 'struck' : ''}>{amountOf(e)}</strong>
+                ),
+              },
+            ]}
+          />
           {rows.length > size && (
             <button type="button" className="action" onClick={() => more(size + 40)}>
               Show older entries
@@ -446,7 +473,7 @@ function WalletCard({ model, item }: { model: Model; item: Item<Wallet> }) {
     }
   }
   return (
-    <section className="panel">
+    <section className="wallet stack">
       <div className="line">
         <h2 className="grow">{title}</h2>
         <span className="quiet">
@@ -478,7 +505,11 @@ function WalletCard({ model, item }: { model: Model; item: Item<Wallet> }) {
           </button>
         </form>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
       {model.canEdit(item) && (
         <div className="line">
           {!archived && (
@@ -987,7 +1018,11 @@ function Splits({ model }: { model: Model }) {
     `${person(p.from)} ${p.from === uid ? 'owe' : 'owes'} ${p.to === uid ? 'you' : person(p.to)} ${cash(p.amount, currency)}`;
   return (
     <div className="stack">
-      {problem && <p role="alert">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       {currencies.length ? (
         <section className="panel">
           <h2>To settle up</h2>
@@ -1060,20 +1095,18 @@ export default function Money() {
   const [adding, add] = useState(false);
   const empty = model.ready && !model.wallets.length && !model.entries.length;
   return (
-    <div className="page">
-      <p className="eyebrow">
-        {model.space.title} · {format(model.today)}
-      </p>
-      <div className="line">
-        <h1 className="grow">Money</h1>
+    <div className="page money">
+      <Heading title="Money" kicker={`${model.space.title} · ${model.home}`}>
         <ModuleMenu pluginId="money" />
         {model.canAdd && (circle || model.open.length > 0) && (
           <button type="button" className="action primary" onClick={() => add(true)}>
             New entry
           </button>
         )}
-      </div>
-      {empty && !circle ? (
+      </Heading>
+      {!model.ready || !model.loaded ? (
+        <Skeleton shape="ledger" label="Opening the ledger…" />
+      ) : empty && !circle ? (
         <section className="panel">
           <h2>Start with one wallet</h2>
           <p className="quiet">
@@ -1085,12 +1118,14 @@ export default function Money() {
       ) : (
         <>
           <Tabs values={tabs} value={tab} set={view} />
-          {tab === 'Overview' && <Overview model={model} />}
-          {tab === 'Splits' && <Splits model={model} />}
-          {tab === 'Activity' && <Activity model={model} open={open} />}
-          {tab === 'Wallets' && <Wallets model={model} />}
-          {tab === 'Budgets' && <Budgets model={model} />}
-          {tab === 'Bills' && <Bills model={model} />}
+          <div className="statement-body stack" key={tab} data-view={tab}>
+            {tab === 'Overview' && <Overview model={model} />}
+            {tab === 'Splits' && <Splits model={model} />}
+            {tab === 'Activity' && <Activity model={model} open={open} />}
+            {tab === 'Wallets' && <Wallets model={model} />}
+            {tab === 'Budgets' && <Budgets model={model} />}
+            {tab === 'Bills' && <Bills model={model} />}
+          </div>
         </>
       )}
       {adding && (

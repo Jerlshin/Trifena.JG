@@ -1,5 +1,4 @@
 import { cash } from '@core/ui/cash';
-import { Sheet, Tabs } from '@core/ui/Surface';
 import { TagInput } from '@core/ui/TagInput';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import {
@@ -19,6 +18,8 @@ import {
   parseAmountInput,
 } from '@shared/money/minorUnits';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Skeleton } from '../../design-system/Primitives';
+import { Sheet, Tabs } from '../../design-system/Surface';
 import {
   type Entry,
   expenseCategories,
@@ -108,7 +109,7 @@ export function NewWallet({ model, done }: { model: Money; done?: () => void }) 
     }
   }
   return (
-    <form className="stack" onSubmit={(e) => void submit(e)}>
+    <form className="stack accounts" onSubmit={(e) => void submit(e)}>
       <label className="field">
         Wallet name
         <input
@@ -142,7 +143,11 @@ export function NewWallet({ model, done }: { model: Money; done?: () => void }) 
       {opening && opening.minorUnits !== 0 && (
         <p className="quiet">Starts at {cash(opening.minorUnits, currency)}</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" className="action primary" disabled={!title.trim() || !opening}>
         Add wallet
       </button>
@@ -336,7 +341,7 @@ export function Compose({
     }
   }
   return (
-    <form className="stack" onSubmit={(e) => void submit(e)}>
+    <form className="stack accounts" onSubmit={(e) => void submit(e)}>
       {!post && (
         <Tabs
           values={wallets.length > 1 ? kinds : kinds.slice(0, wallets.length ? 2 : 1)}
@@ -587,7 +592,11 @@ export function Compose({
           )}
         </fieldset>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" className="action primary" disabled={!ready || busy}>
         {prior
           ? 'Post correction'
@@ -601,7 +610,7 @@ export function Compose({
 export function Capture({ onComplete }: { onComplete: () => void }) {
   const model = useMoney(1);
   if (!model.space.circle && !model.open.length) {
-    if (!model.ready) return <p className="quiet">Opening your wallets…</p>;
+    if (!model.ready) return <Skeleton shape="widget" label="Opening your wallets…" />;
     return (
       <>
         <p>Add the first place your money lives. You can log spending right after.</p>

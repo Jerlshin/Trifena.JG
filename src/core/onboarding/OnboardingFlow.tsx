@@ -4,8 +4,12 @@ import { applyThemeTokens } from '@core/theme/useTheme';
 import { PluginIcon } from '@core/ui/Icon';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Lock } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Brand } from '../../design-system/Brand';
+import { token } from '../../design-system/contract';
+import { Action, Problem } from '../../design-system/Primitives';
+import { accents } from '../../design-system/tokens';
 
 interface OnboardingFlowProps {
   profile: UserProfile;
@@ -19,13 +23,6 @@ interface OnboardingFlowProps {
     enabledPluginIds: string[];
   }) => Promise<unknown>;
 }
-
-const ACCENT_OPTIONS: Array<{ id: UserPreferences['accent']; label: string; swatch: string }> = [
-  { id: 'sage', label: 'Forest Sage', swatch: '#2f6f4e' },
-  { id: 'clay', label: 'Warm Clay', swatch: '#a64d33' },
-  { id: 'slate', label: 'Dusk Slate', swatch: '#3d5786' },
-  { id: 'plum', label: 'Muted Plum', swatch: '#6e4567' },
-];
 
 export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -74,386 +71,186 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
         presetId,
         enabledPluginIds: selectedPlugins,
       });
+    } catch {
+      setError(true);
     } finally {
       setSubmitting(false);
     }
   };
-
+  const [error, setError] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [step]);
+  const titles = [
+    'Make Trifena feel like yours.',
+    'Assemble your starting space.',
+    'Ready for your private sanctuary?',
+  ];
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-4 py-10 sm:px-6">
-      <div className="surface-card p-6 sm:p-8">
-        <div className="flex items-center justify-between gap-4">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
-            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Step {step} of 3 · Under 60 seconds
-          </span>
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {[1, 2, 3].map((idx) => (
-              <span
-                key={idx}
-                className="h-1.5 w-7 rounded-full"
-                style={{
-                  backgroundColor: idx <= step ? 'var(--accent)' : 'var(--border-subtle)',
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
+    <main className="setup">
+      <div className="setup-art">
+        <Brand />
+      </div>
+      <div className="setup-content stack" key={step}>
+        <p className="eyebrow">Step 0{step}　/　03</p>
+        <h1 tabIndex={-1} ref={heading}>
+          {titles[step - 1]}
+        </h1>
         {step === 1 && (
-          <section className="mt-6 space-y-6" aria-labelledby="onboard-step1-title">
-            <div>
-              <h1 id="onboard-step1-title" className="text-2xl font-medium sm:text-3xl">
-                Make Trifena feel like yours.
-              </h1>
-              <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Set your name, primary display currency, and calm palette. Everything stays editable
-                anytime.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="onboard-name"
-                  className="block text-xs font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--text-muted)' }}
+          <>
+            <label className="field">
+              Display name
+              <input
+                value={displayName}
+                autoComplete="name"
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </label>
+            <fieldset className="stack">
+              <legend className="field">Display currency</legend>
+              <div className="line">
+                {PRIMARY_DEFAULT_CURRENCIES.map((code) => (
+                  <Action
+                    key={code}
+                    onClick={() => setDisplayCurrency(code)}
+                    aria-pressed={code === displayCurrency}
+                  >
+                    {code}
+                  </Action>
+                ))}
+                <select
+                  aria-label="All ISO-4217 currencies"
+                  className="input"
+                  value={displayCurrency}
+                  onChange={(e) => setDisplayCurrency(e.target.value)}
                 >
-                  Display name
-                </label>
-                <input
-                  id="onboard-name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="mt-1.5 min-h-11 w-full rounded-[var(--radius-md)] border px-3.5 text-sm"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-strong)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="onboard-currency"
-                  className="block text-xs font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Primary display currency
-                </label>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {PRIMARY_DEFAULT_CURRENCIES.map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setDisplayCurrency(code)}
-                      className="min-h-10 cursor-pointer rounded-full border px-3.5 text-xs font-semibold tabular-nums"
-                      style={{
-                        backgroundColor:
-                          displayCurrency === code ? 'var(--accent)' : 'var(--bg-surface-subtle)',
-                        borderColor:
-                          displayCurrency === code ? 'var(--accent)' : 'var(--border-subtle)',
-                        color:
-                          displayCurrency === code
-                            ? 'var(--text-on-accent)'
-                            : 'var(--text-primary)',
-                      }}
-                    >
-                      {code}
-                    </button>
+                  {Object.values(ISO_4217_CURRENCIES).map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} — {c.name}
+                    </option>
                   ))}
-                  <select
-                    id="onboard-currency"
-                    aria-label="All ISO-4217 currencies"
-                    value={displayCurrency}
-                    onChange={(e) => setDisplayCurrency(e.target.value)}
-                    className="min-h-10 rounded-full border px-3 text-xs"
-                    style={{
-                      backgroundColor: 'var(--bg-canvas)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {Object.values(ISO_4217_CURRENCIES).map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} — {c.name} ({c.exponent}dp)
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                </select>
               </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <span
-                    className="block text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: 'var(--text-muted)' }}
+            </fieldset>
+            <fieldset>
+              <legend className="field">Appearance</legend>
+              <div className="line">
+                {(['light', 'dark', 'system'] as const).map((mode) => (
+                  <Action
+                    key={mode}
+                    aria-pressed={themeMode === mode}
+                    onClick={() => handleThemeChange(mode, accent)}
                   >
-                    Surface mode
-                  </span>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {(['light', 'dark', 'system'] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => handleThemeChange(mode, accent)}
-                        className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-medium capitalize"
-                        style={{
-                          backgroundColor:
-                            themeMode === mode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                          borderColor:
-                            themeMode === mode ? 'var(--accent)' : 'var(--border-subtle)',
-                          color: themeMode === mode ? 'var(--accent)' : 'var(--text-primary)',
-                        }}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span
-                    className="block text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    Subtle accent
-                  </span>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {ACCENT_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => handleThemeChange(themeMode, opt.id)}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border px-2.5 text-xs font-medium"
-                        style={{
-                          backgroundColor:
-                            accent === opt.id ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                          borderColor: accent === opt.id ? 'var(--accent)' : 'var(--border-subtle)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        <span
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: opt.swatch }}
-                          aria-hidden="true"
-                        />
-                        {opt.label.split(' ')[1]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                    {mode}
+                  </Action>
+                ))}
               </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-5 text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-              >
-                Choose modules
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="mt-6 space-y-5" aria-labelledby="onboard-step2-title">
-            <div>
-              <h1 id="onboard-step2-title" className="text-2xl font-medium sm:text-3xl">
-                Assemble your starting space.
-              </h1>
-              <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Pick a starter preset or toggle individual modules. Disabled modules stay hidden
-                without ever deleting history.
-              </p>
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {STARTER_PRESETS.map((preset) => {
-                const active = presetId === preset.id;
-                return (
+            </fieldset>
+            <fieldset>
+              <legend className="field">Accent</legend>
+              <div className="line">
+                {accents.map((id) => (
                   <button
-                    key={preset.id}
                     type="button"
-                    onClick={() => handlePresetPick(preset.id)}
-                    className="cursor-pointer rounded-[var(--radius-md)] border p-3.5 text-left"
-                    style={{
-                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                    }}
+                    className="swatch"
+                    key={id}
+                    aria-label={id}
+                    title={id}
+                    aria-pressed={accent === id}
+                    onClick={() => handleThemeChange(themeMode, id)}
+                    style={{ backgroundColor: token(`swatch-${id}`) }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="text-sm font-semibold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {preset.name}
-                      </span>
-                      {active && (
-                        <Check
-                          className="h-4 w-4"
-                          style={{ color: 'var(--accent)' }}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <p
-                      className="mt-1 text-xs leading-relaxed"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {preset.tagline}
-                    </p>
+                    {accent === id && <Check size={18} />}
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-2">
-              <p
-                className="text-xs font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Fine-tune enabled plugins ({selectedPlugins.length} selected)
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {allManifests.map((manifest) => {
-                  const checked = selectedPlugins.includes(manifest.id);
-                  return (
-                    <button
-                      key={manifest.id}
-                      type="button"
-                      onClick={() => togglePluginSelection(manifest.id)}
-                      aria-pressed={checked}
-                      className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium"
-                      style={{
-                        backgroundColor: checked ? 'var(--accent)' : 'var(--bg-surface-subtle)',
-                        borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',
-                        color: checked ? 'var(--text-on-accent)' : 'var(--text-primary)',
-                      }}
-                    >
-                      <PluginIcon name={manifest.icon} className="h-3.5 w-3.5" />
-                      {manifest.displayName}
-                    </button>
-                  );
-                })}
+                ))}
               </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border px-4 text-sm font-medium"
-                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-5 text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-              >
-                Review &amp; launch
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </section>
+            </fieldset>
+            <Action tone="primary" disabled={!displayName.trim()} onClick={() => setStep(2)}>
+              Choose modules <ArrowRight size={17} />
+            </Action>
+          </>
         )}
-
+        {step === 2 && (
+          <>
+            <p>Pick a starting point, then adjust it. You can change everything later.</p>
+            <div className="presets">
+              {STARTER_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={presetId === p.id}
+                  onClick={() => handlePresetPick(p.id)}
+                >
+                  <strong>{p.name}</strong>
+                  <span>{p.tagline}</span>
+                </button>
+              ))}
+            </div>
+            <details>
+              <summary>Choose individually · {selectedPlugins.length} selected</summary>
+              <div className="chips">
+                {allManifests.map((m) => (
+                  <Action
+                    key={m.id}
+                    aria-pressed={selectedPlugins.includes(m.id)}
+                    onClick={() => togglePluginSelection(m.id)}
+                  >
+                    <PluginIcon name={m.icon} className="size-4" />
+                    {m.displayName}
+                  </Action>
+                ))}
+              </div>
+            </details>
+          </>
+        )}
         {step === 3 && (
-          <section className="mt-6 space-y-5" aria-labelledby="onboard-step3-title">
-            <div>
-              <h1 id="onboard-step3-title" className="text-2xl font-medium sm:text-3xl">
-                Ready for your private sanctuary.
-              </h1>
-              <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Your space starts strictly private. You can rearrange widgets, toggle plugins, or
-                export a portable JSON backup anytime.
+          <>
+            <p className="line">
+              <Lock size={18} /> Only you can see this space.
+            </p>
+            <div className="stack rule">
+              <strong>{displayName}</strong>
+              <p>
+                {profile.timezone} · {displayCurrency} · {themeMode}
               </p>
             </div>
-
-            <dl
-              className="grid gap-3 rounded-[var(--radius-md)] border p-4 text-sm sm:grid-cols-2"
-              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
-            >
-              <div>
-                <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Name &amp; Timezone
-                </dt>
-                <dd className="mt-0.5 font-medium">
-                  {displayName || profile.displayName} · {profile.timezone}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Display Currency &amp; Theme
-                </dt>
-                <dd className="mt-0.5 font-medium capitalize tabular-nums">
-                  {displayCurrency} · {themeMode} ({accent})
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Enabled Modules ({selectedPlugins.length})
-                </dt>
-                <dd className="mt-1.5 flex flex-wrap gap-1.5">
-                  {selectedPlugins.length === 0 ? (
-                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      Quiet blank canvas — enable modules whenever you’re ready.
-                    </span>
-                  ) : (
-                    selectedPlugins.map((id) => {
-                      const m = defaultPluginRegistry.getById(id);
-                      return (
-                        <span
-                          key={id}
-                          className="rounded-full px-2.5 py-1 text-xs font-medium"
-                          style={{
-                            backgroundColor: 'var(--bg-surface-subtle)',
-                            color: 'var(--text-primary)',
-                          }}
-                        >
-                          {m?.displayName ?? id}
-                        </span>
-                      );
-                    })
-                  )}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border px-4 text-sm font-medium"
-                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleFinish}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-6 text-sm font-semibold disabled:opacity-60"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-              >
-                {submitting ? 'Setting up…' : 'Open my dashboard'}
-              </button>
+            <div className="stack">
+              {selectedPlugins.length === 0
+                ? 'Start with an empty dashboard.'
+                : allManifests
+                    .filter((m) => selectedPlugins.includes(m.id))
+                    .map((m) => (
+                      <p className="line" key={m.id}>
+                        <PluginIcon name={m.icon} className="size-5" />
+                        {m.displayName}
+                      </p>
+                    ))}
             </div>
-          </section>
+            {error && (
+              <Problem>
+                We couldn’t save your setup. Your choices are still here. Try again.
+              </Problem>
+            )}
+          </>
+        )}
+        {step !== 1 && (
+          <div className="line">
+            <Action disabled={submitting} onClick={() => setStep(step === 2 ? 1 : 2)}>
+              <ArrowLeft size={16} />
+              Back
+            </Action>
+            <Action
+              tone="primary"
+              className="grow"
+              disabled={submitting}
+              onClick={() => (step === 2 ? setStep(3) : void handleFinish())}
+            >
+              {step === 2 ? 'Review & launch' : submitting ? 'Opening…' : 'Open my dashboard'}
+              <ArrowRight size={16} />
+            </Action>
+          </div>
         )}
       </div>
     </main>

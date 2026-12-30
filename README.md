@@ -6,6 +6,12 @@
 
 ---
 
+## Phase A design preview
+
+The transformation branch contains the new public cover, onboarding, workspace, Habits, Money and Notes. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
+
+Read the [navigation audit](docs/transformation/01-ia-audit-and-architecture.md), [visual system](docs/transformation/02-visual-identity-and-design-system.md) and [migration ledger](docs/transformation/HANDOFF.md). The ledger includes the verification commands and remaining work before production.
+
 ## Opt-In Module Universe (16 Built-In + Trifena Forge)
 
 Turn on only what you need. A disabled module renders **0 UI elements**, attaches **0 Firestore listeners**, downloads **0 KB**, and keeps all historical data safe.

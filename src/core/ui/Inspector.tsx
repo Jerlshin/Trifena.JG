@@ -6,6 +6,7 @@ import { Prose } from '@core/ui/Prose';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowUpRight, X } from 'lucide-react';
 import { m } from 'motion/react';
+import { motion } from '../../design-system/tokens';
 
 /**
  * Unified Desktop Right Inspector Drawer / Mobile Bottom Sheet.
@@ -39,9 +40,9 @@ export function InspectorDrawer() {
           <m.aside
             aria-label="Item inspector"
             className="inspector-drawer stack"
-            initial={{ x: 32, opacity: 0.94 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ type: 'spring', damping: 32, stiffness: 420 }}
+            initial={matchMedia('(max-width:767px)').matches ? { y: 32 } : { x: 32 }}
+            animate={{ x: 0, y: 0 }}
+            transition={motion.inspector}
           >
             <div className="line">
               <span className="pill accent">
@@ -54,7 +55,7 @@ export function InspectorDrawer() {
               </Dialog.Close>
             </div>
 
-            <Dialog.Title className="font-editorial text-2xl">{item.title}</Dialog.Title>
+            <Dialog.Title className="inspector-title">{item.title}</Dialog.Title>
 
             {item.tags.length > 0 && (
               <div className="chips">

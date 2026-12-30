@@ -74,7 +74,7 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
     }
   }
   return (
-    <details>
+    <details className="letter">
       <summary>Seal as a time capsule</summary>
       <div className="stack">
         <p className="quiet">
@@ -103,7 +103,11 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
             onChange={(e) => set(e.target.value)}
           />
         </label>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="problem" role="alert">
+            {error}
+          </p>
+        )}
         <button type="button" className="action" disabled={!ready} onClick={() => void seal()}>
           Seal this note
         </button>
@@ -147,7 +151,7 @@ export function Sealed({
     }
   }
   return (
-    <section className="panel">
+    <section className="manuscript stack">
       {content ? (
         <>
           <span className="eyebrow">
@@ -193,7 +197,11 @@ export function Sealed({
           )}
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
       {model.canEdit(item) && (
         <button type="button" className="action" onClick={() => model.trash(item)}>
           Move to Trash

@@ -1,136 +1,259 @@
 import type { AuthAdapter } from '@core/data/types';
-import { Lock, ShieldCheck, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useThemeSync } from '@core/theme/useTheme';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CircleDashed,
+  Lock,
+  Moon,
+  NotebookPen,
+  Sun,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { startTransition, useState, ViewTransition } from 'react';
+import { Brand } from '../../design-system/Brand';
+import { Action, Problem } from '../../design-system/Primitives';
+import { Ring } from '../../design-system/Ring';
 
-export function SignInScreen({ auth }: { auth: AuthAdapter }) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const modules = ['Habits', 'Notes', 'Money'] as const;
+type Sample = (typeof modules)[number];
 
-  const handleSignIn = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      await auth.signInWithGoogle();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in right now.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+function Preview({ night }: { night: boolean }) {
+  const [active, toggle] = useState<Sample[]>(['Habits', 'Notes']);
+  const [steps, mark] = useState<string[]>(['Drink water']);
+  const [note, write] = useState('');
+  const [shared, share] = useState(false);
+  const habits = night
+    ? ['Read a chapter', 'Stretch', 'Set out tomorrow’s clothes']
+    : ['Drink water', 'Walk by the river', 'Read a chapter'];
+  const count = habits.filter((h) => steps.includes(h)).length;
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-5 py-12">
-      <div className="surface-card w-full max-w-md p-8 sm:p-10">
-        <div className="flex items-center gap-3">
-          <div
-            className="grid h-10 w-10 grid-cols-2 gap-1 rounded-[var(--radius-md)] border p-1.5"
-            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-            aria-hidden="true"
-          >
-            <span className="rounded-[3px]" style={{ backgroundColor: 'var(--accent)' }} />
-            <span className="rounded-[3px]" style={{ backgroundColor: 'var(--border-strong)' }} />
-            <span
-              className="col-span-2 rounded-[3px]"
-              style={{ backgroundColor: 'var(--text-primary)' }}
-            />
+    <>
+      <section className="story" id="modules">
+        <div className="story-copy">
+          <p className="eyebrow">01　/　Modules</p>
+          <h2>
+            Only what <em>fits.</em>
+          </h2>
+          <p>
+            Start with one of 16 modules or build your own in Forge. Switch one off and it stops
+            loading. Your history stays yours.
+          </p>
+          <div className="line">
+            {modules.map((name, i) => {
+              const Icon = [CircleDashed, NotebookPen, Wallet][i] ?? Wallet;
+              return (
+                <Action
+                  key={name}
+                  aria-pressed={active.includes(name)}
+                  onClick={() =>
+                    toggle(
+                      active.includes(name) ? active.filter((x) => x !== name) : [...active, name],
+                    )
+                  }
+                >
+                  <Icon size={17} />
+                  {name}
+                </Action>
+              );
+            })}
+          </div>
+          <p className="quiet">Try switching a module on or off. This preview resets on refresh.</p>
+        </div>
+        <section className="specimen stack" aria-label="Interactive preview">
+          <div className="line eyebrow">
+            <Lock size={14} /> Mine <span className="grow" />
+            {night ? 'Evening' : 'Morning'} scene
+          </div>
+          {active.length === 0 && <p>Room to start fresh. Choose a module to try it here.</p>}
+          {active.includes('Habits') && (
+            <div key={night ? 'night' : 'day'} className="sample-row">
+              <div className="line">
+                <h3 className="grow">Daily habits</h3>
+                <span aria-live="polite">{count} of 3</span>
+                <Ring value={count / 3} />
+              </div>
+              {habits.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  aria-pressed={steps.includes(h)}
+                  className="list-button"
+                  onClick={() =>
+                    mark(steps.includes(h) ? steps.filter((x) => x !== h) : [...steps, h])
+                  }
+                >
+                  <span>{steps.includes(h) && <Check size={15} />}</span>
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+          {active.includes('Notes') && (
+            <label className="sample-row stack">
+              Scratchpad
+              <textarea
+                className="input"
+                placeholder="A thought to keep…"
+                value={note}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+          )}
+          {active.includes('Money') && (
+            <div className="sample-row">
+              <div className="line">
+                <h3 className="grow">Travel budget</h3>€320 of €800
+              </div>
+              <div className="track">
+                <i className="sample-budget" />
+              </div>
+            </div>
+          )}
+        </section>
+      </section>
+      <section className="story" id="together">
+        <div className="story-copy">
+          <p className="eyebrow">02　/　Together</p>
+          <h2>
+            A little space <em>for us.</em>
+          </h2>
+          <p>
+            Your space starts private. After you both approve a connection, choose what to share.
+            Give a partner access to totals, or work together in a circle.
+          </p>
+          <Action tone="tonal" aria-pressed={shared} onClick={() => share(!shared)}>
+            <Users size={18} />
+            {shared ? 'Stop sharing totals' : 'Preview sharing totals'}
+          </Action>
+        </div>
+        <div className="sample-spaces" aria-live="polite">
+          <div>
+            <Lock />
+            <h3>Mine</h3>
+            <p>Walk by the river</p>
+            <p>Read a chapter</p>
           </div>
           <div>
-            <span
-              className="text-xs font-semibold uppercase tracking-[0.14em]"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Trifena
-            </span>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Modular Personal &amp; Relational Life-OS
-            </p>
+            <Users />
+            <h3>Partner sees</h3>
+            <p>{shared ? '2 habits completed' : 'Nothing shared'}</p>
           </div>
         </div>
+      </section>
+    </>
+  );
+}
 
-        <h1
-          className="mt-7 text-3xl font-medium tracking-tight"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          Quiet structure for the life you choose to hold.
-        </h1>
-
-        <p className="mt-3 text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          Assemble only the modules you want. Your space starts completely private—connections
-          happen strictly through explicit invites and mutual consent.
-        </p>
-
-        <div className="mt-6 space-y-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-          <div className="flex items-center gap-2.5">
-            <Lock
-              className="h-4 w-4 shrink-0"
-              style={{ color: 'var(--accent)' }}
-              aria-hidden="true"
-            />
-            <span>Private by default · Zero public feeds or directory lookup</span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Sparkles
-              className="h-4 w-4 shrink-0"
-              style={{ color: 'var(--accent)' }}
-              aria-hidden="true"
-            />
-            <span>Opt-in plugins · Disabling hides UI without losing history</span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck
-              className="h-4 w-4 shrink-0"
-              style={{ color: 'var(--accent)' }}
-              aria-hidden="true"
-            />
-            <span>Full portable JSON export &amp; offline-ready PWA shell</span>
-          </div>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mt-5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--status-danger-bg)',
-              borderColor: 'var(--status-danger)',
-              color: 'var(--status-danger)',
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={handleSignIn}
-          disabled={loading}
-          className="mt-7 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[var(--radius-md)] px-4 py-3 text-sm font-semibold transition-opacity hover:opacity-92 disabled:opacity-60"
-          style={{
-            backgroundColor: 'var(--accent)',
-            color: 'var(--text-on-accent)',
-          }}
-        >
-          {loading
-            ? 'Signing in…'
-            : auth.mode === 'firebase'
-              ? 'Continue with Google'
-              : 'Continue in Local Sandbox (Google Sign-In)'}
-        </button>
-
-        {auth.mode === 'local-sandbox' && (
-          <p
-            className="mt-4 rounded-[var(--radius-md)] px-3 py-2 text-[11px] leading-relaxed"
-            style={{
-              backgroundColor: 'var(--bg-surface-subtle)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <strong>Local Sandbox active:</strong> Add your Firebase Web credentials in{' '}
-            <code>.env.local</code> to switch seamlessly to live Google Sign-In &amp; Cloud
-            Firestore.
+export function SignInScreen({ auth }: { auth: AuthAdapter }) {
+  const [busy, wait] = useState(false);
+  const [failed, fail] = useState(false);
+  const [night, change] = useState(() => matchMedia('(prefers-color-scheme:dark)').matches);
+  useThemeSync(night ? 'dark' : 'light', 'sage');
+  function preview(evening: boolean) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) change(evening);
+    else startTransition(() => change(evening));
+  }
+  async function signIn() {
+    if (busy) return;
+    wait(true);
+    fail(false);
+    try {
+      await auth.signInWithGoogle();
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <main className="welcome">
+      <section className="cover" aria-label="Trifena">
+        <ViewTransition key={night ? 'night' : 'day'} name="landscape">
+          <div className="landscape" aria-hidden="true" />
+        </ViewTransition>
+        <header className="mast">
+          <Brand />
+          <nav aria-label="Explore Trifena">
+            <a href="#modules">Modules</a>
+            <a href="#together">Together</a>
+            <a href="#ownership">Your data</a>
+          </nav>
+          <Action disabled={busy} onClick={signIn}>
+            Sign in <ArrowUpRight size={18} />
+          </Action>
+        </header>
+        <div className="opening">
+          <h1>
+            Your life,
+            <br />
+            <em>in rhythm.</em>
+          </h1>
+          <p>
+            One private space for your habits, notes, money, and more. Make it yours, or share it
+            with your people.
           </p>
-        )}
-      </div>
+          <div className="line">
+            <Action disabled={busy} onClick={signIn} tone="primary">
+              {auth.mode === 'firebase' ? (
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="19" fill="currentColor">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32 6.54 6.54 0 0 1-3.72 1.05A6.64 6.64 0 1 1 12 5.37a5.96 5.96 0 0 1 4.2 1.64l3.13-3.14A10.5 10.5 0 0 0 12 1a11 11 0 1 0 0 22c6.32 0 10.56-4.44 10.56-10.75z" />
+                </svg>
+              ) : (
+                <ArrowRight size={18} />
+              )}
+              {busy
+                ? 'Signing in…'
+                : auth.mode === 'firebase'
+                  ? 'Continue with Google'
+                  : 'Continue locally'}
+            </Action>
+            <a href="#modules">
+              Try it out <ArrowDown size={17} />
+            </a>
+          </div>
+          {failed && (
+            <Problem>
+              Sign-in didn’t finish. Check your connection and allow the Google window, then try
+              again.
+            </Problem>
+          )}
+        </div>
+        <fieldset className="scene-dial" aria-label="Preview a scene">
+          <button type="button" aria-pressed={!night} onClick={() => preview(false)}>
+            <Sun size={17} /> Morning
+          </button>
+          <button type="button" aria-pressed={night} onClick={() => preview(true)}>
+            <Moon size={17} /> Evening
+          </button>
+        </fieldset>
+      </section>
+      <Preview night={night} />
+      <section className="story" id="ownership">
+        <div className="story-copy">
+          <p className="eyebrow">03　/　Your data</p>
+          <h2>
+            Yours to <em>keep.</em>
+          </h2>
+          <p>
+            Install Trifena on your phone, tablet, or laptop. Work offline and sync when you
+            reconnect. Take your history with you in a full backup, a spreadsheet, or a Markdown
+            vault.
+          </p>
+          <Action tone="primary" onClick={signIn} disabled={busy}>
+            Start your space <ArrowRight size={18} />
+          </Action>
+          {failed && <Problem>Sign-in didn’t finish. Check your connection and try again.</Problem>}
+        </div>
+        <div className="endpaper" aria-hidden="true" />
+      </section>
+      <footer className="mast">
+        <Brand />
+        <a href="#modules">Explore modules ↑</a>
+      </footer>
     </main>
   );
 }

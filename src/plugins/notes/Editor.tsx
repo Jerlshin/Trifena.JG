@@ -8,9 +8,9 @@ import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { Prose } from '@core/ui/Prose';
 import { Sharing } from '@core/ui/Sharing';
-import { Tabs } from '@core/ui/Surface';
 import { TagInput } from '@core/ui/TagInput';
 import { useRef, useState } from 'react';
+import { Tabs } from '../../design-system/Surface';
 import { SealForm } from './Capsule';
 import { blocks, continued, type Note } from './engine';
 
@@ -102,7 +102,7 @@ export default function Editor({
 
   if (!editable)
     return (
-      <section className="panel">
+      <section className="manuscript stack">
         <h2>{n.title}</h2>
         <Prose body={n.body} onWikiLink={openWikiLink} />
         <Related id={row.id} pluginId="notes" />
@@ -115,7 +115,7 @@ export default function Editor({
 
   return (
     <section
-      className="panel"
+      className="manuscript stack"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}
@@ -124,6 +124,9 @@ export default function Editor({
         <span className="eyebrow grow">
           {space.title} · {wordsCount} {wordsCount === 1 ? 'word' : 'words'}
         </span>
+        <p className="quiet" role="status">
+          {status}
+        </p>
         <button
           type="button"
           className="action tonal"
@@ -156,7 +159,7 @@ export default function Editor({
         </div>
       )}
       <input
-        className="input font-editorial"
+        className="note-title"
         aria-label="Note title"
         maxLength={140}
         value={n.title}
@@ -165,7 +168,7 @@ export default function Editor({
       <Tabs values={viewTabs} value={view} set={show} />
       {view !== 'Read' && (
         <>
-          <div className="line">
+          <div className="writing-tools line">
             {Object.entries(blocks).map(([label, v]) => (
               <button
                 className="action ghost"
@@ -221,7 +224,7 @@ export default function Editor({
                 )}
             </div>
           )}
-          <div className={view === 'Split' ? 'split' : 'stack'}>
+          <div className={view === 'Split' ? 'proof' : 'stack'}>
             <textarea
               ref={input}
               className="paper"
@@ -255,9 +258,7 @@ export default function Editor({
       {view === 'Read' && (
         <Prose body={n.body} toggle={toggleChecklistLine} onWikiLink={openWikiLink} />
       )}
-      <p className="quiet" role="status">
-        {status}
-      </p>
+
       {status.includes('retry') && (
         <button type="button" className="action" onClick={() => void flush()}>
           Retry save

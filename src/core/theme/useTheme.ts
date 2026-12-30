@@ -1,5 +1,5 @@
 import type { UserPreferences } from '@shared/schemas/base';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 function resolveTheme(mode: UserPreferences['themeMode']): 'light' | 'dark' {
   if (mode === 'light' || mode === 'dark') return mode;
@@ -31,13 +31,7 @@ export function applyThemeTokens(
   if (themeMeta) {
     themeMeta.setAttribute(
       'content',
-      resolved === 'dark'
-        ? surfaceStyle === 'studio'
-          ? '#0C0E14'
-          : '#141311'
-        : surfaceStyle === 'studio'
-          ? '#F4F6FA'
-          : '#F7F5F0',
+      getComputedStyle(root).getPropertyValue('--bg-canvas').trim(),
     );
   }
 }
@@ -50,7 +44,7 @@ export function useThemeSync(
   fontScale = 100,
   serifHeadings = true,
 ): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyThemeTokens(themeMode, accent, surfaceStyle, density, fontScale, serifHeadings);
     if (themeMode !== 'system' || typeof window === 'undefined') return;
 

@@ -8,6 +8,16 @@ const root = config.hosting.public;
 assert.equal(root, 'dist/client');
 const html = readFileSync(`${root}/index.html`, 'utf8');
 const worker = readFileSync(`${root}/sw.js`, 'utf8');
+assert(!html.includes('fonts.googleapis.com'), 'Type must be self-hosted');
+for (const file of [
+  'art/day.webp',
+  'art/night.webp',
+  'fonts/dm-sans.woff2',
+  'fonts/fraunces.woff2',
+  'fonts/fraunces-i.woff2',
+]) {
+  assert(worker.includes(file), `Missing offline asset ${file}`);
+}
 const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
 assert(initial.has('registerSW.js'));
 const files = [
@@ -20,6 +30,10 @@ const groups = {};
 let eager = 0;
 for (const file of files) {
   const source = readFileSync(`${root}/${file}`);
+  assert(
+    !/Workbench/i.test(file) && !source.includes('Trifena · Workbench'),
+    'Dev workbench shipped',
+  );
   const size = gzipSync(source).length;
   const plugin = file.match(/assets\/plugin-(\w+)-/);
   if (plugin) {

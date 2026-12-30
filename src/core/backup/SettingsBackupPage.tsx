@@ -28,12 +28,12 @@ interface SettingsBackupPageProps {
 }
 
 const ACCENTS: Array<{ id: UserPreferences['accent']; label: string; swatch: string }> = [
-  { id: 'sage', label: 'Forest Sage', swatch: '#2f6f4e' },
-  { id: 'clay', label: 'Warm Clay', swatch: '#a64d33' },
-  { id: 'slate', label: 'Dusk Slate', swatch: '#3d5786' },
-  { id: 'plum', label: 'Muted Plum', swatch: '#6e4567' },
-  { id: 'ochre', label: 'Warm Ochre', swatch: '#945d14' },
-  { id: 'pine', label: 'Deep Pine', swatch: '#1f6466' },
+  { id: 'sage', label: 'Forest Sage', swatch: 'var(--swatch-sage)' },
+  { id: 'clay', label: 'Warm Clay', swatch: 'var(--swatch-clay)' },
+  { id: 'slate', label: 'Dusk Slate', swatch: 'var(--swatch-slate)' },
+  { id: 'plum', label: 'Muted Plum', swatch: 'var(--swatch-plum)' },
+  { id: 'ochre', label: 'Warm Ochre', swatch: 'var(--swatch-ochre)' },
+  { id: 'pine', label: 'Deep Pine', swatch: 'var(--swatch-pine)' },
 ];
 
 export function SettingsBackupPage({

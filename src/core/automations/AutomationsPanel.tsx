@@ -89,7 +89,7 @@ export function AutomationsPanel({
                 backgroundColor: rule.enabled ? 'var(--accent)' : 'var(--border-strong)',
               }}
             >
-              <Switch.Thumb className="block h-5 w-5 translate-x-1 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-6" />
+              <Switch.Thumb className="switch-knob" />
             </Switch.Root>
           </div>
         ))}

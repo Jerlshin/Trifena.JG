@@ -5,7 +5,6 @@ import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SearchableItem } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
-import { Sheet, Tabs } from '@core/ui/Surface';
 import * as Dialog from '@radix-ui/react-dialog';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { ModuleConfig, UserPreferences } from '@shared/schemas/base';
@@ -26,6 +25,8 @@ import {
   Users,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Skeleton } from '../../design-system/Primitives';
+import { Sheet, Tabs } from '../../design-system/Surface';
 
 interface CommandPaletteProps {
   moduleConfigs: ModuleConfig[];
@@ -80,6 +81,7 @@ export function CommandPalette({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (!open && document.querySelector('[role=dialog]')) return;
         event.preventDefault();
         setOpen(!open);
       }
@@ -89,6 +91,7 @@ export function CommandPalette({
   }, [open, setOpen]);
 
   const session = useSpace();
+  const scene = preferences.scenes?.find((s) => s.id === preferences.activeSceneId);
   const [target, pick] = useState('');
   const [query, type] = useState('');
   const [omniText, setOmniText] = useState('');
@@ -106,7 +109,10 @@ export function CommandPalette({
       !session.context(m.id).readOnly &&
       (m.id !== 'habits' || session.mine || session.space.circle),
   );
-  const current = actions.find((m) => m.id === target) ?? actions[0];
+  const current =
+    actions.find((m) => m.id === target) ??
+    actions.find((m) => m.id === scene?.quickCaptureDefault) ??
+    actions[0];
   const Capture = current ? getCaptureComp(current.id) : null;
   const close = () => {
     setOmniText('');
@@ -195,41 +201,28 @@ export function CommandPalette({
     <>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
-          <Dialog.Content
-            aria-label="Command palette"
-            className="surface-float fixed top-[14vh] left-1/2 z-50 w-[min(92vw,580px)] -translate-x-1/2 overflow-hidden"
-          >
+          <Dialog.Overlay className="veil" />
+          <Dialog.Content aria-label="Command palette" className="surface-float command-window">
             <Dialog.Title className="sr-only">Trifena Command Palette</Dialog.Title>
             <Dialog.Description className="sr-only">
-              Jump to enabled modules, search records, switch scenes, or run quick shell actions.
+              Find a record, change scenes or start a new entry.
             </Dialog.Description>
             <Command label="Command Menu">
-              <div
-                className="flex items-center gap-2.5 border-b px-4 py-3"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              >
-                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+              <div className="prompt-bar">
+                <Search className="h-4 w-4 shrink-0" />
                 <Command.Input
                   value={query}
                   onValueChange={type}
                   placeholder="Jump to a module or action…"
-                  className="w-full bg-transparent text-sm outline-none"
-                  style={{ color: 'var(--text-primary)' }}
+                  className="prompt-input"
                 />
-                <kbd
-                  className="rounded border px-1.5 py-0.5 text-[11px]"
-                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                >
-                  Esc
-                </kbd>
+                <Dialog.Close className="action ghost" aria-label="Esc · Close search">
+                  <kbd>Esc</kbd>
+                </Dialog.Close>
               </div>
 
-              <Command.List className="p-2">
-                <Command.Empty
-                  className="py-8 text-center text-xs"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+              <Command.List>
+                <Command.Empty className="quiet">
                   No matching commands or enabled modules.
                 </Command.Empty>
 
@@ -244,7 +237,24 @@ export function CommandPalette({
                   </Suspense>
                 )}
 
-                <Command.Group heading="Capture">
+                {actions.length > 0 && (
+                  <Command.Group heading="Capture" forceMount>
+                    <Command.Item
+                      value="Quick capture"
+                      forceMount
+                      onSelect={() =>
+                        runAndClose(() => {
+                          setOmniText(query);
+                          setOmniChoice(0);
+                          setQuickCaptureOpen(true);
+                        })
+                      }
+                    >
+                      <Sparkles size={17} /> {query ? `Capture “${query}”` : 'Type a quick entry'}
+                    </Command.Item>
+                  </Command.Group>
+                )}
+                <Command.Group heading="Quick actions">
                   {actions.map((m) => (
                     <Command.Item
                       key={m.id}
@@ -270,8 +280,8 @@ export function CommandPalette({
                         })
                       }
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <Sparkles className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                      <span className="line">
+                        <Sparkles className="h-4 w-4" />
                         Scene: All widgets
                       </span>
                     </Command.Item>
@@ -285,8 +295,8 @@ export function CommandPalette({
                           })
                         }
                       >
-                        <span className="inline-flex items-center gap-2">
-                          <Sparkles className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                        <span className="line">
+                          <Sparkles className="h-4 w-4" />
                           Scene: {sc.name}
                         </span>
                       </Command.Item>
@@ -321,27 +331,37 @@ export function CommandPalette({
                 </Command.Group>
 
                 <Command.Group heading="Navigation">
+                  <Command.Item onSelect={() => runAndClose(() => onNavigate('/forge'))}>
+                    <Puzzle size={16} />
+                    Trifena Forge
+                  </Command.Item>
+                  {session.space.circle && (
+                    <Command.Item onSelect={() => runAndClose(() => onNavigate('/rituals'))}>
+                      <Users size={16} />
+                      Us · Rituals
+                    </Command.Item>
+                  )}
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/'))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <Home className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                    <span className="line">
+                      <Home className="h-4 w-4" />
                       Dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/river'))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <Compass className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-                      The River (Unified Timeline)
+                    <span className="line">
+                      <Compass className="h-4 w-4" />
+                      The River
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/plugins'))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <Puzzle className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                    <span className="line">
+                      <Puzzle className="h-4 w-4" />
                       Manage modules
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <Settings className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                    <span className="line">
+                      <Settings className="h-4 w-4" />
                       Settings, backup and trash
                     </span>
                   </Command.Item>
@@ -355,7 +375,7 @@ export function CommandPalette({
                         value={`${manifest.displayName} ${manifest.id}`}
                         onSelect={() => runAndClose(() => onNavigate(`/p/${manifest.id}`))}
                       >
-                        <span className="inline-flex items-center gap-2.5">
+                        <span className="line">
                           <PluginIcon name={manifest.icon} className="h-4 w-4" />
                           {manifest.displayName}
                         </span>
@@ -364,20 +384,20 @@ export function CommandPalette({
                   </Command.Group>
                 )}
 
-                <Command.Group heading="Quick Actions">
+                <Command.Group heading="Workspace settings">
                   <Command.Item onSelect={() => runAndClose(onToggleTheme)}>
-                    <span className="inline-flex items-center gap-2.5">
+                    <span className="line">
                       {preferences.themeMode === 'dark' ? (
-                        <Sun className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                        <Sun className="h-4 w-4" />
                       ) : (
-                        <Moon className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                        <Moon className="h-4 w-4" />
                       )}
                       Switch to {preferences.themeMode === 'dark' ? 'Light' : 'Dark'} mode
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => setLowBattery(!lowBattery))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <BatteryLow className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                    <span className="line">
+                      <BatteryLow className="h-4 w-4" />
                       {lowBattery ? 'Turn off Low-Battery Mode' : 'Turn on Low-Battery Mode'}
                     </span>
                   </Command.Item>
@@ -389,17 +409,14 @@ export function CommandPalette({
                       })
                     }
                   >
-                    <span className="inline-flex items-center gap-2.5">
-                      <SlidersHorizontal
-                        className="h-4 w-4"
-                        style={{ color: 'var(--text-muted)' }}
-                      />
+                    <span className="line">
+                      <SlidersHorizontal className="h-4 w-4" />
                       Customize dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
-                    <span className="inline-flex items-center gap-2.5">
-                      <Download className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
+                    <span className="line">
+                      <Download className="h-4 w-4" />
                       Back up everything
                     </span>
                   </Command.Item>
@@ -480,7 +497,7 @@ export function CommandPalette({
                   pick(actions.find((m) => m.quickCaptureAction?.label === label)?.id ?? '')
                 }
               />
-              <Suspense fallback={<div className="h-24">Opening…</div>}>
+              <Suspense fallback={<Skeleton shape="widget" label="Opening…" />}>
                 <Capture
                   context={session.context(current.id)}
                   onComplete={close}

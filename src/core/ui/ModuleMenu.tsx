@@ -3,7 +3,7 @@ import { featureEnabled } from '@core/plugins/live';
 import * as Switch from '@radix-ui/react-switch';
 import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { Sheet } from './Surface';
+import { Sheet } from '../../design-system/Surface';
 
 /**
  * Reusable `Customize module` button & Sub-Feature Toggle sheet for any module header.
@@ -61,12 +61,9 @@ export function ModuleMenu({ pluginId }: { pluginId: string }) {
                         features: { ...features, [flag.key]: next },
                       })
                     }
-                    className="relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors"
-                    style={{
-                      backgroundColor: checked ? 'var(--accent)' : 'var(--border-strong)',
-                    }}
+                    className="switch-track"
                   >
-                    <Switch.Thumb className="block h-5 w-5 translate-x-1 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-6" />
+                    <Switch.Thumb className="switch-knob" />
                   </Switch.Root>
                 </div>
               );

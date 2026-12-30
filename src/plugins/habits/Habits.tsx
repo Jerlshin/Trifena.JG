@@ -6,7 +6,6 @@ import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Sharing } from '@core/ui/Sharing';
 import { Movable, Sort } from '@core/ui/Sort';
-import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
   assertLocalDate,
@@ -14,7 +13,10 @@ import {
   formatLocalDate as format,
 } from '@shared/dates/localDate';
 import { lazy, Suspense, useState } from 'react';
-import { anchors, days, type Entry, type Habit, modes, schedules } from './engine';
+import { Heading, Problem, Skeleton } from '../../design-system/Primitives';
+import { Ring } from '../../design-system/Ring';
+import { Empty, Sheet, Tabs } from '../../design-system/Surface';
+import { anchors, consistency, days, type Entry, type Habit, modes, schedules } from './engine';
 import { List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
 
 const Group = lazy(async () => ({ default: (await import('./Graphs')).Group }));
@@ -292,7 +294,7 @@ function Editor({
       {entry && model.space.circle && model.space.role === 'owner' && (
         <Sharing item={{ ...entry, cap }} edit={(next) => limit(next.cap)} />
       )}
-      {error}
+      {error && <Problem>{error}</Problem>}
       <div className="line">
         {entry && (
           <>
@@ -321,27 +323,25 @@ export default function Habits() {
   const [chosen, choose] = useState<Day>();
   const date = chosen ?? today;
   const model = useHabits(date);
+  const dailyRate = consistency(model.active, [date], model.marks);
   const [editor, edit] = useState<Entry | 'new'>();
   const [tab, set] = useState<'Check in' | 'Graphs'>('Check in');
+  if (!model.ready) return <Skeleton label="Opening habits…" />;
   return (
-    <div className="page">
-      <span className="eyebrow">
-        {model.space.title} · {format(today)}
-      </span>
-      <div className="line">
-        <h1 className="grow">Habits &amp; Routines</h1>
+    <div className="page habits">
+      <Heading title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="habits" />
         {model.canLog && (
           <button className="action primary" type="button" onClick={() => edit('new')}>
             New habit
           </button>
         )}
-      </div>
+      </Heading>
       {!model.canLog ? (
         <>
           <Pulse root={model.space.root} date={today} title="Shared progress" />
           {model.space.circle && (
-            <Suspense fallback={<p>Opening group history…</p>}>
+            <Suspense fallback={<Skeleton label="Opening group history…" />}>
               <Group model={model} today={today} />
             </Suspense>
           )}
@@ -353,12 +353,13 @@ export default function Habits() {
         <>
           <Tabs values={['Check in', 'Graphs'] as const} value={tab} set={set} />
           {tab === 'Graphs' ? (
-            <Suspense fallback={<div className="panel h-72">Opening your year…</div>}>
+            <Suspense fallback={<Skeleton label="Opening your year…" />}>
               <Graphs model={model} today={today} />
             </Suspense>
           ) : (
             <>
-              <div className="line">
+              <div className="line date-line">
+                <span className="grow">{date === today ? 'Today' : format(date)}</span>
                 <input
                   type="date"
                   aria-label="Log date"
@@ -370,17 +371,22 @@ export default function Habits() {
                       choose(assertLocalDate(e.target.value));
                   }}
                 />
-                <button type="button" className="action" onClick={() => choose(undefined)}>
+                <button
+                  type="button"
+                  className="action"
+                  disabled={date === today}
+                  onClick={() => choose(undefined)}
+                >
                   Today
                 </button>
               </div>
-              <div className="strip">
+              <div className="strip day-strip">
                 {days(today, 14)
                   .reverse()
                   .map((d) => (
                     <button
                       type="button"
-                      className="action flex-col"
+                      className="day-key"
                       key={d}
                       aria-pressed={d === date}
                       onClick={() => choose(d)}
@@ -392,10 +398,18 @@ export default function Habits() {
               </div>
               {model.active.length ? (
                 <>
-                  <section className="panel">
-                    <h2>{date === today ? 'Today' : format(date)}</h2>
+                  <div className="daily-checks">
+                    <div className="completion">
+                      <Ring value={dailyRate ?? 0} size={114} />
+                      <div>
+                        <p className="eyebrow">Daily rhythm</p>
+                        <h2>
+                          {dailyRate === null ? 'Rest day' : `${Math.round(dailyRate * 100)}%`}
+                        </h2>
+                      </div>
+                    </div>
                     <List model={model} date={date} edit={edit} />
-                  </section>
+                  </div>
                   {featureEnabled(model.context('habits').settings, 'matrix', true) && (
                     <Matrix model={model} date={date} />
                   )}

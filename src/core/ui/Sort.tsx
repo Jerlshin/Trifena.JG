@@ -56,12 +56,12 @@ export function Movable({
   return (
     <article
       ref={setNodeRef}
+      data-dragging={isDragging}
       className={className}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
         position: 'relative',
-        zIndex: isDragging ? 2 : undefined,
       }}
     >
       {enabled && (

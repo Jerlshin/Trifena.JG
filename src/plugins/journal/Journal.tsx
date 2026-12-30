@@ -334,7 +334,7 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
                       onClick={() => open(dayStr)}
                       style={{
                         aspectRatio: '1',
-                        borderRadius: '3px',
+                        borderRadius: 'var(--tick)',
                         padding: 0,
                         minHeight: 0,
                         minWidth: 0,

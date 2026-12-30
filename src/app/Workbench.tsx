@@ -1,0 +1,169 @@
+import { useThemeSync } from '@core/theme/useTheme';
+import { assertLocalDate } from '@shared/dates/localDate';
+import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { useState } from 'react';
+import { Brand } from '../design-system/Brand';
+import { Bars, Columns, Spark, Trend } from '../design-system/Charts';
+import { token, tokenNames } from '../design-system/contract';
+import { Meter, Stat } from '../design-system/Figures';
+import { Heat } from '../design-system/Heat';
+import { Ledger } from '../design-system/Ledger';
+import { Action, Heading, Problem, Skeleton } from '../design-system/Primitives';
+import { Ring } from '../design-system/Ring';
+import { Empty, Sheet, Tabs } from '../design-system/Surface';
+import { accents } from '../design-system/tokens';
+
+const amounts = [12, 6, null, 23, 9, 18, 19];
+const plot = {
+  labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  series: [{ id: 'minutes', label: 'Minutes', values: amounts, slot: 1 as const }],
+  format: (v: number) => `${v} min`,
+};
+const week = amounts.map((_, i) => assertLocalDate(`2026-06-0${i + 1}`));
+export default function Workbench() {
+  const [theme, set] = useState<'light' | 'dark'>('light');
+  const [accent, pick] = useState<(typeof accents)[number]>('sage');
+  const [density, size] = useState<'compact' | 'balanced' | 'spacious'>('balanced');
+  const [sheet, open] = useState(false);
+  const [done, check] = useState(false);
+  const [failed, retry] = useState(true);
+  useThemeSync(theme, accent, 'linen', density);
+  return (
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domAnimation}>
+        <main className="page bench">
+          <Brand />
+          <Heading title="Field guide" kicker="Trifena · Workbench">
+            <Action onClick={() => set(theme === 'dark' ? 'light' : 'dark')}>
+              Switch to {theme === 'dark' ? 'light' : 'dark'}
+            </Action>
+          </Heading>
+          <div className="chips">
+            {accents.map((a) => (
+              <Action key={a} aria-pressed={accent === a} onClick={() => pick(a)}>
+                {a}
+              </Action>
+            ))}
+          </div>
+          <Tabs values={['compact', 'balanced', 'spacious'] as const} value={density} set={size} />
+          <div className="panorama">
+            <span className="eyebrow">Type and setting</span>
+            <h2>A home for the everyday.</h2>
+          </div>
+          <section className="stack">
+            <h2>Controls and spaces</h2>
+            <div className="line">
+              <Action tone="primary" onClick={() => open(true)}>
+                Open sheet
+              </Action>
+              <Action tone="tonal" onClick={() => check(!done)}>
+                {done ? 'Undo' : 'Check in'}
+              </Action>
+              <Ring value={done ? 1 : 0.4} />
+              <Action disabled>Unavailable</Action>
+            </div>
+            <div className="line">
+              {['private', 'partner', 'circle'].map((scope) => (
+                <span key={scope} data-space={scope} className="switch-space">
+                  {scope}
+                </span>
+              ))}
+            </div>
+            <label className="field">
+              Notebook
+              <input placeholder="Try the keyboard focus ring" />
+            </label>
+          </section>
+          <section className="stack">
+            <h2>Reading and writing</h2>
+            <div className="manuscript">
+              <p className="prose">
+                We walked to the edge of the river just before sunrise. Across the water the first
+                kitchen light came on.
+              </p>
+            </div>
+          </section>
+          <section className="stack">
+            <h2>Figures and comparisons</h2>
+            <div className="split">
+              <Stat label="This week" value="87 min">
+                <Spark values={amounts} label="Minutes per day" />
+              </Stat>
+              <Meter label="Reading" ratio={0.7} expected={0.5} detail="7 of 10" />
+              <Bars
+                rows={[
+                  { id: 'a', label: 'Walking', value: 45 },
+                  { id: 'b', label: 'Cycling', value: 18 },
+                ]}
+                format={plot.format}
+              />
+            </div>
+            <div className="split">
+              <Trend {...plot} label="Time outdoors" />
+              <Columns {...plot} label="Time by day" />
+            </div>
+            <Heat range={week} values={amounts.map((v) => (v === null ? null : v / 23))} />
+            <Ledger
+              caption="Week"
+              rows={week}
+              rowKey={(d) => d}
+              columns={[
+                { label: 'Local day', role: 'lead', cell: (d) => d },
+                { label: 'Minutes', role: 'figure', cell: (d) => amounts[week.indexOf(d)] ?? '—' },
+              ]}
+            />
+          </section>
+          <section className="stack">
+            <h2>Feedback</h2>
+            {failed ? (
+              <Problem retry={() => retry(false)}>
+                A sample sync error. Your draft is on this device.
+              </Problem>
+            ) : (
+              <Action onClick={() => retry(true)}>Show error</Action>
+            )}
+            <div className="split">
+              <Empty>
+                There’s room for a new ritual.
+                <Action tone="primary" onClick={() => open(true)}>
+                  Start here
+                </Action>
+              </Empty>
+              <Skeleton shape="widget" />
+            </div>
+          </section>
+          <details>
+            <summary>Semantic tokens</summary>
+            <dl>
+              {tokenNames.map((key) => (
+                <div className="line rule" key={key}>
+                  <dt className="grow">{key}</dt>
+                  <dd>
+                    <code>{token(key)}</code>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          {sheet && (
+            <Sheet title="A small ritual" close={() => open(false)}>
+              <label className="field">
+                Name
+                <input defaultValue="Morning walk" />
+              </label>
+              <Action
+                tone="primary"
+                onClick={() => {
+                  check(true);
+                  open(false);
+                }}
+              >
+                Check in
+              </Action>
+            </Sheet>
+          )}
+        </main>
+      </LazyMotion>
+    </MotionConfig>
+  );
+}
