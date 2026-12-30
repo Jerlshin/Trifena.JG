@@ -9,6 +9,9 @@ export type PermissionScope =
   'private' | 'summary_only' | 'view_only' | 'comment' | 'contribute' | 'full_edit';
 
 export interface SpaceContext {
+  repo?: import('@core/data/documents').Documents;
+  index?: SearchableItem[];
+  metrics?: Record<string, NormalizedTimeSeriesPoint[]>;
   spaceType: 'personal' | 'circle';
   spaceId: string;
   viewerUid: string;

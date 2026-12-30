@@ -7,6 +7,7 @@ import {
   type Firestore,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -68,7 +69,16 @@ export class FirestoreDocuments implements Documents {
       });
     } else {
       const batch = writeBatch(db);
-      for (const { path, data } of changes) batch.set(doc(db, path), data);
+      for (const { path, data, mergeKey } of changes) {
+        if (mergeKey) {
+          const marks = Reflect.get(data, 'marks');
+          batch.set(
+            doc(db, path),
+            { ...data, marks: { [mergeKey]: marks[mergeKey] }, revision: increment(1) },
+            { merge: true },
+          );
+        } else batch.set(doc(db, path), data);
+      }
       await batch.commit();
     }
     this.operations.writes += changes.length;

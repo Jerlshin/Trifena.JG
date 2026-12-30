@@ -1,3 +1,4 @@
+import { habits } from '@plugins/habits/manifest';
 import { type BackupPluginPayload, CURRENT_SCHEMA_VERSION } from '@shared/schemas/base';
 import { z } from 'zod';
 import { PluginRegistry } from './registry';
@@ -283,7 +284,8 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
 export function createDefaultPluginRegistry(): PluginRegistry {
   const registry = new PluginRegistry();
   for (const spec of PHASE_1_CATALOG_SPECS) {
-    registry.register(createSkeletonManifest(spec));
+    const manifest = createSkeletonManifest(spec);
+    registry.register(spec.id === 'habits' ? habits(manifest) : manifest);
   }
   return registry;
 }

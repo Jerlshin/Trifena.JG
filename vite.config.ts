@@ -68,7 +68,7 @@ export default defineConfig({
       output: {
         chunkFileNames(chunk) {
           const plugin = chunk.moduleIds
-            .find((id) => id.includes('/src/plugins/'))
+            .find((id) => id.includes('/src/plugins/') && !id.endsWith('/manifest.ts'))
             ?.split('/src/plugins/')[1]
             ?.split('/')[0];
           return plugin ? `assets/plugin-${plugin}-[name]-[hash].js` : 'assets/[name]-[hash].js';

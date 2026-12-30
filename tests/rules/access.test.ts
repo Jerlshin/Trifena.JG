@@ -153,3 +153,39 @@ it('blocks future ledgers and protects append-only history', async () => {
   await assertFails(a.write([change('users/A/auditLogs', revise(log, {}))]));
   await assertFails(a.write([change(`${root}/transactions`, log)]));
 });
+it('measures 2 writes per private check-in and at most 12 reads per year', async () => {
+  const { logBatch, clear, year } = await import('@plugins/habits/engine');
+  const { makeItem } = await import('@core/data/items');
+  const h = makeItem('A', {
+    title: 'Walk',
+    mode: 'Binary' as const,
+    days: [0, 1, 2, 3, 4, 5, 6],
+    interval: 1,
+    start: '2026-01-01' as const,
+    schedule: 'Daily' as const,
+    goal: 1,
+    unit: '',
+    steps: [],
+    anchor: 'Anytime',
+    area: '',
+    cue: '',
+    state: 'Active' as const,
+    summary: false,
+  });
+  const { batch } = logBatch(
+    'A',
+    'Asia/Kolkata',
+    'users/A',
+    h,
+    '2026-12-30',
+    { ...clear, value: 1, recorded: true },
+    undefined,
+    [h],
+  );
+  const db = client('A');
+  await db.write(batch);
+  expect(db.operations).toEqual({ reads: 0, writes: 2 });
+  const marks = await year(db, 'A', '2026');
+  expect(Object.keys(marks)).toHaveLength(1);
+  expect(db.operations.reads).toBe(12);
+});

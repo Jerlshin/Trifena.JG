@@ -1,7 +1,7 @@
 import type { BaseDocument } from '@shared/schemas/base';
 
 export type Filter = Record<string, string | boolean>;
-export type Change = { path: string; data: BaseDocument; baseRevision?: number };
+export type Change = { path: string; data: BaseDocument; baseRevision?: number; mergeKey?: string };
 export interface Documents {
   read<T extends BaseDocument>(path: string): Promise<T | null>;
   page<T extends BaseDocument>(
