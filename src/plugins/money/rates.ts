@@ -75,7 +75,8 @@ export async function loadRates(repo: Documents, uid: string): Promise<FxTable |
   if (fresh) {
     if (!shared) {
       const doc = { ...base(day), ...fresh, by: uid } as BaseDocument;
-      await repo.write([change('fxRates', doc)]).catch(() => {});
+      // Sharing it is a kindness to the next reader. This one already has the rates.
+      void repo.write([change('fxRates', doc)]).catch(() => {});
     }
     return keep(fresh);
   }

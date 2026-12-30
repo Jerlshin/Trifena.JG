@@ -3,6 +3,7 @@ import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
 import { InspectorDrawer } from '@core/ui/Inspector';
+import { loadable } from '@core/ui/loadable';
 import type { ModuleConfig, UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
   BatteryLow,
@@ -23,15 +24,14 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Brand } from '../../design-system/Brand';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 
-const LazyCommandPalette = lazy(async () => {
-  const mod = await import('@core/command/CommandPalette');
-  return { default: mod.CommandPalette };
-});
+const CommandPalette = loadable(async () => ({
+  default: (await import('@core/command/CommandPalette')).CommandPalette,
+}));
 
 interface AppShellProps {
   currentPath: string;
@@ -40,7 +40,57 @@ interface AppShellProps {
   moduleConfigs: ModuleConfig[];
   onNavigate: (path: string) => void;
   onToggleTheme: () => void;
+  /** Someone is about to open this page, so its code can start loading. */
+  onIntent: (path: string) => void;
   children: ReactNode;
+}
+
+/** Kept apart from the shell, so saving something does not draw every destination again. */
+function SyncLine() {
+  const syncStatus = useShellStore((s) => s.syncStatus);
+  const isOnline = useShellStore((s) => s.isOnline);
+  const status =
+    !isOnline || syncStatus === 'offline'
+      ? 'Offline'
+      : syncStatus === 'error'
+        ? 'Check sync'
+        : syncStatus === 'syncing'
+          ? 'Syncing…'
+          : 'Synced';
+  const Icon = status === 'Offline' ? CloudOff : status === 'Synced' ? CheckCircle2 : RefreshCw;
+  return (
+    <div className="sync" role="status" title={status}>
+      <Icon size={16} />
+      <span>{status}</span>
+    </div>
+  );
+}
+function Notifications() {
+  const toasts = useShellStore((s) => s.toasts);
+  const dismissToast = useShellStore((s) => s.dismissToast);
+  return (
+    <div aria-live="polite" className="notifications">
+      {toasts.map((t) => (
+        <div key={t.id} className="line surface-float" role="status">
+          <span className="grow">{t.message}</span>
+          {t.undoLabel && t.onUndo && (
+            <Action
+              tone="tonal"
+              onClick={() => {
+                t.onUndo?.();
+                dismissToast(t.id);
+              }}
+            >
+              {t.undoLabel}
+            </Action>
+          )}
+          <Action tone="ghost" onClick={() => dismissToast(t.id)} aria-label="Dismiss notification">
+            <X size={16} />
+          </Action>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Sections of Settings are one page. Moving between them keeps the keyboard and the scroll. */
@@ -52,6 +102,7 @@ export function AppShell({
   moduleConfigs,
   onNavigate,
   onToggleTheme,
+  onIntent,
   children,
 }: AppShellProps) {
   const session = useSpace();
@@ -64,7 +115,6 @@ export function AppShell({
   }, [page]);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useShellStore((s) => s.toggleSidebar);
-  const syncStatus = useShellStore((s) => s.syncStatus);
   const isOnline = useShellStore((s) => s.isOnline);
   const setIsOnline = useShellStore((s) => s.setIsOnline);
   const setCommandPaletteOpen = useShellStore((s) => s.setCommandPaletteOpen);
@@ -75,8 +125,6 @@ export function AppShell({
   const setMoreDrawerOpen = useShellStore((s) => s.setMoreDrawerOpen);
   const automationBanner = useShellStore((s) => s.automationBanner);
   const setAutomationBanner = useShellStore((s) => s.setAutomationBanner);
-  const toasts = useShellStore((s) => s.toasts);
-  const dismissToast = useShellStore((s) => s.dismissToast);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -170,16 +218,16 @@ export function AppShell({
   const active = enabledManifests.find((m) => m.id === activeId);
   const shortcuts = enabledManifests.slice(0, 5);
   if (active && !shortcuts.includes(active)) shortcuts.splice(4, 1, active);
-  const status =
-    !isOnline || syncStatus === 'offline'
-      ? 'Offline'
-      : syncStatus === 'error'
-        ? 'Check sync'
-        : syncStatus === 'syncing'
-          ? 'Syncing…'
-          : 'Synced';
-  const StatusIcon =
-    status === 'Offline' ? CloudOff : status === 'Synced' ? CheckCircle2 : RefreshCw;
+  const resting = useRef(0);
+  /** Code on the first sign of interest. Records cost reads, so they wait until it lasts a moment. */
+  function approach(path: string, now = false) {
+    window.clearTimeout(resting.current);
+    onIntent(path);
+    if (!path.startsWith('/p/')) return;
+    const warm = () => session.warm(path.slice(3));
+    if (now) warm();
+    else resting.current = window.setTimeout(warm, 120);
+  }
   function link(path: string, title: string, icon: ReactNode, selected = currentPath === path) {
     return (
       <button
@@ -189,6 +237,10 @@ export function AppShell({
         title={title}
         aria-label={title}
         aria-current={selected ? 'page' : undefined}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && approach(path)}
+        onPointerLeave={() => window.clearTimeout(resting.current)}
+        onPointerDown={() => approach(path, true)}
+        onFocus={() => onIntent(path)}
         onClick={() => {
           setMoreDrawerOpen(false);
           onNavigate(path);
@@ -294,10 +346,7 @@ export function AppShell({
               <span>Search or capture</span>
               <kbd>⌘ K</kbd>
             </button>
-            <div className="sync" role="status" title={status}>
-              <StatusIcon size={16} />
-              <span>{status}</span>
-            </div>
+            <SyncLine />
             <Action
               tone="ghost"
               className="wide-only"
@@ -395,40 +444,14 @@ export function AppShell({
           )}
         </Sheet>
       )}
-      <div aria-live="polite" className="notifications">
-        {toasts.map((t) => (
-          <div key={t.id} className="line surface-float" role="status">
-            <span className="grow">{t.message}</span>
-            {t.undoLabel && t.onUndo && (
-              <Action
-                tone="tonal"
-                onClick={() => {
-                  t.onUndo?.();
-                  dismissToast(t.id);
-                }}
-              >
-                {t.undoLabel}
-              </Action>
-            )}
-            <Action
-              tone="ghost"
-              onClick={() => dismissToast(t.id)}
-              aria-label="Dismiss notification"
-            >
-              <X size={16} />
-            </Action>
-          </div>
-        ))}
-      </div>
+      <Notifications />
       <InspectorDrawer />
-      <Suspense fallback={null}>
-        <LazyCommandPalette
-          moduleConfigs={moduleConfigs}
-          preferences={preferences}
-          onNavigate={onNavigate}
-          onToggleTheme={onToggleTheme}
-        />
-      </Suspense>
+      <CommandPalette
+        moduleConfigs={moduleConfigs}
+        preferences={preferences}
+        onNavigate={onNavigate}
+        onToggleTheme={onToggleTheme}
+      />
     </div>
   );
 }

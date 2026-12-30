@@ -1,7 +1,8 @@
 import type { Item } from '@core/data/items';
+import { useListening } from '@core/data/useRows';
 import { cash } from '@core/ui/cash';
 import { addDaysLocalDate as addDays } from '@shared/dates/localDate';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Skeleton } from '../../design-system/Primitives';
 import { type Bill, type Budget, flow, isKind } from './engine';
 import { BudgetRow, dueLabel, PaySheet } from './Money';
@@ -46,26 +47,14 @@ export function Cashflow() {
 export function Plans() {
   const model = useMoney(1);
   const { repo, path } = model;
-  const [plans, set] = useState<Item<Budget | Bill>[]>([]);
   const [paying, pay] = useState<Item<Bill>>();
-  useEffect(() => {
-    const kinds = ['budget', 'bill'];
-    const found: Record<string, Item<Budget | Bill>[]> = {};
-    const stops = kinds.map((kind) =>
-      repo.watch<Item<Budget | Bill>>(
-        path,
-        { 'payload.kind': kind, deletedAt: null },
-        (rows) => {
-          found[kind] = rows;
-          set(Object.values(found).flat());
-        },
-        8,
-      ),
-    );
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [repo, path]);
+  const queries = ['budget', 'bill'].map((kind) => ({
+    path,
+    filter: { 'payload.kind': kind, deletedAt: null },
+    size: 8,
+  }));
+  useListening(repo, queries);
+  const plans = queries.flatMap((q) => repo.rows<Item<Budget | Bill>>(q).rows ?? []);
   const budgets = plans.filter(isKind<Budget>('budget'));
   const due = plans
     .filter(isKind<Bill>('bill'))

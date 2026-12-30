@@ -1,3 +1,4 @@
+import { put } from '@core/data/documents';
 import { adapters, live, rootOf } from '@core/plugins/live';
 import type { SpaceContext, TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
@@ -172,7 +173,7 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
               ? { tags: parsed.tags as string[] }
               : {}),
           };
-          await ctx.repo.write(engine.posting(root, crypto.randomUUID(), entry));
+          await put(ctx.repo, engine.posting(root, crypto.randomUUID(), entry));
         },
       },
       // The ledger is append-only, so it travels as entries that are posted again, never overwritten.

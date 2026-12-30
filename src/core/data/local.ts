@@ -1,0 +1,606 @@
+import type { BaseDocument } from '@shared/schemas/base';
+import { type Change, type Documents, type Filter, RevisionConflict, rebase } from './documents';
+import { abandoned, leftovers, stash, unstash, type Waiting } from './outbox';
+import { Shelf } from './shelf';
+
+export interface Query {
+  path: string;
+  filter?: Filter;
+  size?: number;
+  after?: string;
+}
+interface Posted {
+  changes: Change[];
+  /** What each record looked like here before, so a refused change can be redone on a newer copy. */
+  before: (BaseDocument | null)[];
+}
+type Sent = Promise<unknown>;
+interface Ahead {
+  change: Change;
+  post: Posted;
+  /** The store took it, but the answer this view is waiting for may be older than that. */
+  landed?: boolean;
+}
+interface View {
+  key: string;
+  path: string;
+  filter: Filter;
+  size: number;
+  after?: string;
+  /** The last answer from the store, before anything posted here since. */
+  rows?: BaseDocument[];
+  /** What screens see: `rows` with this device's own changes on top. */
+  shown?: BaseDocument[];
+  settled: boolean;
+  /** When the store last answered. Zero while the rows come from an earlier visit. */
+  at: number;
+  version: number;
+  ahead: Ahead[];
+  watchers: Set<() => void>;
+  stop?: () => void;
+  rest?: ReturnType<typeof setTimeout>;
+  loading?: Promise<void>;
+}
+export interface Report {
+  status(status: 'syncing' | 'synced' | 'offline' | 'error'): void;
+  refused(error: unknown, changes: Change[]): void;
+}
+
+/** A screen someone just left keeps listening this long, so coming back costs nothing. */
+const linger = 300_000;
+const mostResting = 60;
+/** How long a page waits for a newer answer when it already has an older one. */
+const patience = 2_500;
+/** Device storage that has not answered by now is treated as empty. */
+const shelfPatience = 1_500;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const cut = (path: string) => {
+  const slash = path.lastIndexOf('/');
+  return [path.slice(0, slash), path.slice(slash + 1)] as const;
+};
+const field = (doc: BaseDocument, name: string) =>
+  name
+    .split('.')
+    .reduce<unknown>(
+      (value, part) => (value && typeof value === 'object' ? Reflect.get(value, part) : undefined),
+      doc,
+    );
+const fits = (filter: Filter, doc: BaseDocument) =>
+  Object.entries(filter).every(([name, value]) => field(doc, name) === value);
+const marksOf = (doc?: BaseDocument) =>
+  ((doc && Reflect.get(doc, 'marks')) ?? {}) as Record<string, unknown>;
+
+/** Whether an answer from the store already contains this change. */
+export function included(row: BaseDocument | undefined, { data, mergeKey, add }: Change) {
+  if (!row || row.updatedAt < data.updatedAt) return false;
+  if (add) return true;
+  if (mergeKey)
+    return JSON.stringify(marksOf(row)[mergeKey]) === JSON.stringify(marksOf(data)[mergeKey]);
+  return row.revision >= data.revision;
+}
+/** The document a store would hold afterwards. Follows the same merge rules as the adapters. */
+function merged(old: BaseDocument | undefined, { data, mergeKey, add }: Change): BaseDocument {
+  if (!mergeKey && !add) return data;
+  const marks = { ...marksOf(old) };
+  if (mergeKey) marks[mergeKey] = marksOf(data)[mergeKey];
+  for (const [key, value] of Object.entries(add ?? {}))
+    marks[key] = Number(marks[key] ?? 0) + value;
+  return { ...old, ...data, revision: (old?.revision ?? 0) + 1, marks } as BaseDocument;
+}
+function apply(view: View, rows: BaseDocument[], change: Change) {
+  const { id } = change.data;
+  const at = rows.findIndex((r) => r.id === id);
+  if (included(rows[at], change)) return rows;
+  const next = merged(rows[at], change);
+  const belongs = fits(view.filter, next);
+  if (at >= 0) return rows.flatMap((row, i) => (i !== at ? [row] : belongs ? [next] : []));
+  // Pages are sorted by id. A later id belongs to the page after this one.
+  const last = rows.at(-1);
+  if (!belongs || (view.after !== undefined && id <= view.after)) return rows;
+  if (rows.length >= view.size && last && id > last.id) return rows;
+  const place = rows.findIndex((r) => r.id > id);
+  return place < 0 ? [...rows, next] : [...rows.slice(0, place), next, ...rows.slice(place)];
+}
+/** Keeps the objects that did not change, so a screen only draws what did. */
+function adopt(before: BaseDocument[] | undefined, after: BaseDocument[]) {
+  if (!before || before === after) return after;
+  const known = new Map(before.map((row) => [row.id, row]));
+  const next = after.map((row) => {
+    const old = known.get(row.id);
+    return old && (old === row || JSON.stringify(old) === JSON.stringify(row)) ? old : row;
+  });
+  return next.length === before.length && next.every((row, i) => row === before[i]) ? before : next;
+}
+
+/**
+ * The copy of someone's records on this device. Every screen reads and writes here and answers in
+ * the same frame. The real store loads, confirms and corrects in the background.
+ */
+export class LocalDocuments implements Documents {
+  private views = new Map<string, View>();
+  private shelf: Shelf;
+  private source: Promise<Documents>;
+  private open?: Documents;
+  private waiting = new Map<Posted, Sent>();
+  private unsent: { one: Waiting<Posted>; post: Posted }[] = [];
+  private flying = 0;
+  private closed = false;
+  /** Resolves when the rows from the last visit are in memory. Never rejects and never hangs. */
+  readonly remembered: Promise<void>;
+
+  constructor(
+    readonly uid: string,
+    source: Promise<Documents>,
+    private report: Report,
+  ) {
+    const earlier = leftovers<Posted>('records', uid);
+    this.shelf = new Shelf(uid);
+    const shelved = Promise.race([this.shelf.load(), pause(shelfPatience).then(() => [])]);
+    const unsent = Promise.race([
+      abandoned('records', uid, earlier),
+      pause(shelfPatience).then(() => earlier),
+    ]);
+    this.remembered = Promise.all([shelved, unsent])
+      .then(([kept, found]) => {
+        for (const { key, rows } of kept) this.recall(key, rows);
+        this.unsent = found.map((one) => ({ one, post: this.hold(one.value) }));
+      })
+      .catch(() => {});
+    this.source = source.then(async (store) => {
+      await this.remembered;
+      // Older changes go first. The rules expect revisions in order.
+      for (const { one, post } of this.unsent) void this.resend(store, one.key, post);
+      this.open = store;
+      return store;
+    });
+    this.source.catch(() => {});
+  }
+
+  // ---- What screens see, without waiting ----
+
+  private keyOf({ path, filter = {}, size = 50, after = '' }: Query) {
+    return JSON.stringify([path, filter, size, after]);
+  }
+  private view(query: Query, key = this.keyOf(query)): View {
+    const known = this.views.get(key);
+    if (known) return known;
+    const view: View = {
+      key,
+      path: query.path,
+      filter: query.filter ?? {},
+      size: query.size ?? 50,
+      after: query.after || undefined,
+      settled: false,
+      at: 0,
+      version: 0,
+      ahead: [],
+      watchers: new Set(),
+    };
+    this.views.set(key, view);
+    // A screen opened a moment after a change shows it too, even if its answer was already on the way.
+    for (const post of this.waiting.keys())
+      for (const change of post.changes)
+        if (this.touches(view, change)) view.ahead.push({ change, post });
+    if (this.views.size > 500) this.tidyUp();
+    return view;
+  }
+  private tidyUp() {
+    for (const [key, view] of this.views) {
+      if (this.views.size <= 400) return;
+      if (!view.stop && !view.ahead.length && !view.loading) this.views.delete(key);
+    }
+  }
+  /** Undefined until something is known, which is different from knowing there is nothing. */
+  rows<T extends BaseDocument>(query: Query) {
+    const view = this.views.get(this.keyOf(query));
+    return {
+      rows: view?.shown as T[] | undefined,
+      settled: !!view?.settled,
+      version: view?.version ?? 0,
+    };
+  }
+  /** The newest copy of one document known here, including changes still on their way. */
+  find<T extends BaseDocument>(path: string) {
+    const [dir, id] = cut(path);
+    let best: BaseDocument | undefined;
+    for (const view of this.views.values()) {
+      if (view.path !== dir) continue;
+      const row = view.shown?.find((r) => r.id === id);
+      if (row && (!best || row.revision > best.revision)) best = row;
+    }
+    // A record can leave every list on screen, such as one just moved to Trash.
+    for (const post of this.waiting.keys())
+      for (const { path: at, data, mergeKey, add } of post.changes)
+        if (at === path && !mergeKey && !add && (!best || data.revision > best.revision))
+          best = data;
+    return best as T | undefined;
+  }
+  /** Listens without repeating what `rows` already says. */
+  follow(query: Query, changed: () => void) {
+    const view = this.view(query);
+    view.watchers.add(changed);
+    clearTimeout(view.rest);
+    view.rest = undefined;
+    if (!view.stop && !this.closed) this.connect(view);
+    return () => {
+      view.watchers.delete(changed);
+      this.settleDown(view);
+    };
+  }
+  private settleDown(view: View) {
+    if (view.watchers.size || view.rest || !view.stop) return;
+    view.rest = setTimeout(() => this.disconnect(view), linger);
+    const resting = [...this.views.values()].filter((v) => v.rest);
+    if (resting.length > mostResting && resting[0]) this.disconnect(resting[0]);
+  }
+  /** A module that was switched off stops listening at once. */
+  quiet(path: string) {
+    for (const view of this.views.values())
+      if (view.path.startsWith(path) && !view.watchers.size) this.disconnect(view);
+  }
+
+  // ---- Listening ----
+
+  private connect(view: View) {
+    let live = true;
+    let stop: (() => void) | undefined;
+    view.stop = () => {
+      live = false;
+      stop?.();
+    };
+    void this.source.then(
+      (store) => {
+        if (!live) return;
+        stop = store.watch(
+          view.path,
+          view.filter,
+          (rows, settled = true) => {
+            if (live) this.receive(view, rows, settled);
+          },
+          view.size,
+          view.after,
+        );
+      },
+      () => {},
+    );
+  }
+  private disconnect(view: View) {
+    clearTimeout(view.rest);
+    view.rest = undefined;
+    view.stop?.();
+    view.stop = undefined;
+    // Still good to show while asking again, but no longer up to date by itself.
+    view.settled = false;
+  }
+  private receive(view: View, rows: BaseDocument[], settled: boolean) {
+    // Firestore's own cache may hold only part of a list. It never replaces more with less.
+    if (!settled && view.rows && view.rows.length >= rows.length) return;
+    view.rows = rows;
+    if (settled) view.at = Date.now();
+    const news = settled && !view.settled;
+    view.settled ||= settled;
+    this.catchUp(view);
+    this.render(view, news);
+  }
+  /** Changes reach the store in order, so whatever came before an included one is in there too. */
+  private catchUp(view: View) {
+    if (!view.rows || !view.ahead.length) return;
+    const done = new Map<string, number>();
+    view.ahead.forEach(({ change, landed }, i) => {
+      const row = view.rows?.find((r) => r.id === change.data.id);
+      const plain = !change.mergeKey && !change.add;
+      const gone = !row && plain && view.settled && !fits(view.filter, change.data);
+      if (landed || gone || included(row, change)) done.set(change.path, i);
+    });
+    if (!done.size) return;
+    const past = (a: Ahead, i: number) => i <= (done.get(a.change.path) ?? -1);
+    for (const [i, a] of view.ahead.entries())
+      if (past(a, i) && a.landed) view.rows = apply(view, view.rows, a.change);
+    view.ahead = view.ahead.filter((a, i) => !past(a, i));
+  }
+  private render(view: View, force = false) {
+    if (!view.rows) return;
+    const next = adopt(
+      view.shown,
+      view.ahead.reduce((rows, { change }) => apply(view, rows, change), view.rows),
+    );
+    if (next === view.shown && !force) return;
+    view.shown = next;
+    view.version++;
+    if (this.keeps(view)) this.shelf.keep(view.key, () => JSON.stringify(view.shown));
+    for (const tell of [...view.watchers]) tell();
+  }
+  /** Only someone's own records and the list of their circles stay behind, never a shared space. */
+  private keeps(view: View) {
+    return (
+      !!view.stop &&
+      !view.key.startsWith('doc:') &&
+      (view.path.startsWith(`users/${this.uid}/`) ||
+        view.filter.uid === this.uid ||
+        view.filter.viewer === this.uid)
+    );
+  }
+  private recall(key: string, rows: string) {
+    try {
+      const [path, filter, size, after] = JSON.parse(key) as [string, Filter, number, string];
+      const view = this.view({ path, filter, size, after }, key);
+      if (view.rows) return;
+      view.rows = JSON.parse(rows) as BaseDocument[];
+      this.catchUp(view);
+      this.render(view);
+    } catch {
+      // An unreadable copy is the same as none.
+    }
+  }
+
+  // ---- The store contract ----
+
+  watch<T extends BaseDocument>(
+    path: string,
+    filter: Filter,
+    receive: (docs: T[], settled: boolean) => void,
+    size = 50,
+    after?: string,
+  ) {
+    const query = { path, filter, size, after };
+    const tell = () => {
+      const { rows, settled } = this.rows<T>(query);
+      if (rows) receive(rows, settled);
+    };
+    const stop = this.follow(query, tell);
+    tell();
+    return stop;
+  }
+  /** A listener that is already asking brings the answer. A second question would cost reads. */
+  private async arrival(view: View) {
+    if (view.settled) return;
+    let look = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      look = () => {
+        if (view.settled) resolve();
+      };
+    });
+    view.watchers.add(look);
+    await Promise.race([arrived, pause(patience)]);
+    view.watchers.delete(look);
+    this.settleDown(view);
+  }
+  private async load(view: View, ask: (store: Documents) => Promise<BaseDocument[]>, age: number) {
+    if (view.stop && age > 0) {
+      await this.arrival(view);
+      if (view.shown) return view.shown;
+    }
+    if (view.shown && age > 0 && Date.now() - view.at < age) return view.shown;
+    view.loading ??= this.source
+      .then(ask)
+      .then((rows) => {
+        view.rows = rows;
+        view.at = Date.now();
+        this.catchUp(view);
+        this.render(view);
+      })
+      .finally(() => {
+        view.loading = undefined;
+      });
+    if (!view.shown || age === 0) await view.loading;
+    // A slow connection must not hold up a page that already has something to show.
+    else await Promise.race([view.loading.catch(() => {}), pause(patience)]);
+    return view.shown ?? [];
+  }
+  async page<T extends BaseDocument>(
+    path: string,
+    filter: Filter = {},
+    after?: string,
+    size = 50,
+    maxAge = 10_000,
+  ) {
+    const view = this.view({ path, filter, size, after });
+    const ask = (store: Documents) => store.page(path, filter, after, size);
+    return (await this.load(view, ask, maxAge)) as T[];
+  }
+  async read<T extends BaseDocument>(path: string, maxAge = 10_000) {
+    const [dir, id] = cut(path);
+    if (maxAge > 0)
+      for (const view of this.views.values()) {
+        if (view.path !== dir || !view.stop || !view.settled) continue;
+        const row = view.shown?.find((r) => r.id === id);
+        if (row) return row as T;
+        const { id: only, ...rest } = view.filter;
+        if (only === id && !Object.keys(rest).length) return null;
+      }
+    const view = this.view({ path: dir, filter: { id }, size: 1 }, `doc:${path}`);
+    const ask = async (store: Documents) => {
+      const doc = await store.read(path);
+      return doc ? [doc] : [];
+    };
+    const answer = this.load(view, ask, maxAge);
+    if (maxAge > 0 && this.find(path)) {
+      // A copy from an earlier visit is there already. The server gets a moment to improve on it.
+      await Promise.race([answer.catch(() => {}), pause(patience)]);
+      return this.find<T>(path) ?? null;
+    }
+    return ((await answer)[0] as T | undefined) ?? null;
+  }
+  async trash<T extends BaseDocument>(path: string, size = 50) {
+    return (await this.source).trash<T>(path, size);
+  }
+
+  // ---- Writing ----
+
+  private touches(view: View, change: Change) {
+    const [dir, id] = cut(change.path);
+    return view.path === dir && (!view.key.startsWith('doc:') || view.filter.id === id);
+  }
+  /** Puts a change on top of everything shown here. */
+  private hold(post: Posted) {
+    this.waiting.set(post, Promise.resolve());
+    const touched = new Set<View>();
+    for (const change of post.changes)
+      for (const view of this.views.values())
+        if (this.touches(view, change)) {
+          view.ahead.push({ change, post });
+          touched.add(view);
+        }
+    for (const view of touched) this.render(view);
+    return post;
+  }
+  post(changes: Change[]) {
+    const post = this.hold({ changes, before: changes.map((c) => this.find(c.path) ?? null) });
+    // Already on screen, so from here on it must survive anything, even the page closing right now.
+    const kept = stash('records', this.uid, post);
+    const sent = this.send(post, kept, (store) => this.deliver(store, post)).then(
+      () => this.land(post),
+      (error) => {
+        this.withdraw(post);
+        this.report.refused(error, changes);
+      },
+    );
+    this.waiting.set(post, sent);
+  }
+  /**
+   * Waits for the store and shows nothing early. For changes other people depend on: joining,
+   * approving, sealing, and answers that open only once the server has them.
+   */
+  async write(changes: Change[]) {
+    const post: Posted = { changes, before: [] };
+    // A guarded save compares revisions with the server, so quick changes to the record go first.
+    const paths = new Set(changes.map((c) => c.path));
+    await Promise.all(
+      [...this.waiting].flatMap(([p, sent]) =>
+        p.changes.some((c) => paths.has(c.path)) ? [sent] : [],
+      ),
+    );
+    const kept = this.open ? '' : stash('records', this.uid, post);
+    await this.send(post, kept, (store) => store.write(changes));
+    for (const view of this.views.values()) {
+      const mine = changes.filter((change) => this.touches(view, change));
+      if (!mine.length) continue;
+      for (const change of mine) view.ahead.push({ change, post });
+      this.land(post, view);
+      // Screens that wait for the confirmation look again, even when the rows read the same.
+      if (view.shown) view.shown = [...view.shown];
+      this.render(view, true);
+    }
+  }
+  async remove(paths: string[]) {
+    const store = await this.source;
+    await store.remove?.(paths);
+    for (const path of paths)
+      for (const view of this.views.values()) {
+        if (!this.touches(view, { path } as Change)) continue;
+        view.rows = view.rows?.filter((r) => r.id !== cut(path)[1]);
+        this.render(view);
+      }
+  }
+  private async send(post: Posted, kept: string, deliver: (store: Documents) => Promise<void>) {
+    this.flying++;
+    this.report.status('syncing');
+    let failed = true;
+    try {
+      const store = this.open ?? (await this.source);
+      const delivery = deliver(store);
+      const first = post.changes[0];
+      if (kept && first)
+        void store.saved?.(first.path).then(
+          (safe) => safe && unstash(kept),
+          () => {},
+        );
+      await delivery;
+      failed = false;
+    } finally {
+      unstash(kept);
+      this.flying--;
+      if (failed) this.report.status('error');
+      else if (!this.flying) this.report.status(navigator.onLine ? 'synced' : 'offline');
+    }
+  }
+  /**
+   * The rules take a record only one revision ahead. This device may start from an older copy, so a
+   * refusal is checked against the newest one and the same edit is made again on top of it.
+   */
+  private async deliver(store: Documents, post: Posted) {
+    for (let attempt = 0; ; attempt++)
+      try {
+        return await store.write(post.changes);
+      } catch (error) {
+        if (attempt === 2 || error instanceof RevisionConflict) throw error;
+        if (!(await this.redo(store, post).catch(() => false))) throw error;
+      }
+  }
+  private async redo(store: Documents, post: Posted) {
+    let moved = false;
+    for (const [i, change] of post.changes.entries()) {
+      const before = post.before[i];
+      if (!before || change.mergeKey || change.add || change.baseRevision !== undefined) continue;
+      const newest = await store.read(change.path);
+      if (!newest || newest.revision + 1 === change.data.revision) continue;
+      // Clocks differ between devices, so only an identical stamp proves this edit is in there.
+      const { revision, updatedAt } = change.data;
+      if (newest.revision === revision && newest.updatedAt === updatedAt) continue;
+      change.data = rebase(before, change.data, newest).next;
+      post.before[i] = newest;
+      moved = true;
+    }
+    if (moved)
+      for (const view of this.views.values())
+        if (view.ahead.some((a) => a.post === post)) this.render(view);
+    return moved;
+  }
+  private land(post: Posted, only?: View) {
+    this.waiting.delete(post);
+    for (const view of only ? [only] : this.views.values()) {
+      const mine = view.ahead.filter((a) => a.post === post);
+      if (!mine.length) continue;
+      for (const a of mine) a.landed = true;
+      // An answer still on the way may have been given before this change. It is kept until then.
+      if (!view.rows || view.loading) continue;
+      this.catchUp(view);
+      this.render(view);
+    }
+  }
+  private withdraw(post: Posted) {
+    this.waiting.delete(post);
+    for (const view of this.views.values()) {
+      if (!view.ahead.some((a) => a.post === post)) continue;
+      view.ahead = view.ahead.filter((a) => a.post !== post);
+      this.render(view);
+    }
+  }
+  /** Sending something twice is harmless: the rules refuse a repeat. Only a real loss is reported. */
+  private async resend(store: Documents, key: string, post: Posted) {
+    try {
+      await this.deliver(store, post);
+      this.land(post);
+    } catch (error) {
+      const first = post.changes[0];
+      const row = first && (await store.read(first.path).catch(() => null));
+      this.withdraw(post);
+      if (first && !included(row ?? undefined, first)) this.report.refused(error, post.changes);
+    } finally {
+      unstash(key);
+    }
+  }
+
+  // ---- Starting over ----
+
+  /** A queued change was refused after all. Answers built on it are asked for again. */
+  doubt() {
+    for (const view of this.views.values()) if (!view.stop) view.at = 0;
+  }
+  /** After a restore everything may have changed behind this copy. */
+  refresh() {
+    for (const [key, view] of this.views) {
+      this.disconnect(view);
+      view.at = 0;
+      if (view.watchers.size) this.connect(view);
+      else if (!view.ahead.length && !view.loading) this.views.delete(key);
+    }
+  }
+  /** Signing out leaves nothing readable on this device. */
+  async close(erase: boolean) {
+    this.closed = true;
+    for (const view of this.views.values()) this.disconnect(view);
+    this.views.clear();
+    if (erase) await this.shelf.destroy();
+  }
+}

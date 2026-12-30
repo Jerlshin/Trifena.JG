@@ -5,7 +5,7 @@ import type { Item } from '@core/data/items';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { useState } from 'react';
-import { Action, Problem } from '../../design-system/Primitives';
+import { Action } from '../../design-system/Primitives';
 
 export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) => void }) {
   const { mine, space } = useSpace();
@@ -67,7 +67,6 @@ export function Comments({ plugin, item }: { plugin: string; item: Item<unknown>
   const path = `${space.root}/modules/${plugin}/items/${item.id}/comments`;
 
   const list = useList<Comment>(repo, path);
-  const [error, fail] = useState(false);
   const [body, set] = useState('');
   const ordered = [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
@@ -84,18 +83,14 @@ export function Comments({ plugin, item }: { plugin: string; item: Item<unknown>
           {c.body}
         </p>
       ))}
-      {error && <Problem>Comment could not be posted. Your words are still here.</Problem>}
       {permits(effective(space.role, scope, item.cap), 'comment') && (
         <form
           className="line one-row"
           onSubmit={(e) => {
             e.preventDefault();
             const c: Comment = { ...base(), author: profile.uid, body };
-            fail(false);
-            void repo.write([change(path, c)]).then(
-              () => set(''),
-              () => fail(true),
-            );
+            repo.post([change(path, c)]);
+            set('');
           }}
         >
           <input

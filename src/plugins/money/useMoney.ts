@@ -2,7 +2,8 @@ import { useList } from '@core/connections/Spaces';
 import { audited } from '@core/data/audit';
 import { type Change, collect, type Documents, revise } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
-import { forget } from '@core/plugins/live';
+import type { LocalDocuments } from '@core/data/local';
+import { useRows } from '@core/data/useRows';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate, shiftMonth } from '@shared/dates/localDate';
 import type { FxTable } from '@shared/money/fx';
@@ -27,24 +28,16 @@ import {
 } from './engine';
 import { loadRates } from './rates';
 
-function useMonths(repo: Documents, root: string, last: string, count: number) {
-  const [docs, set] = useState<Record<string, MonthDoc[]>>({});
-  useEffect(() => {
-    set({});
-    const stops = Array.from({ length: count }, (_, i) => {
-      const id = shiftMonth(last, -i);
-      return repo.watch<MonthDoc>(
-        `${root}/ledgerMonths`,
-        { id },
-        (rows) => set((old) => ({ ...old, [id]: rows })),
-        1,
-      );
-    });
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [repo, root, last, count]);
-  return { months: Object.values(docs).flat(), loaded: Object.keys(docs).length >= count };
+/** One list for the whole stretch. A listener per month would cost a read for every empty one. */
+function useMonths(repo: LocalDocuments, root: string, last: string, count: number) {
+  const { rows } = useRows<MonthDoc>(
+    repo,
+    `${root}/ledgerMonths`,
+    count === 1 ? { id: last } : {},
+    count,
+    count === 1 ? undefined : shiftMonth(last, -count),
+  );
+  return { months: (rows ?? []).filter((m) => m.id <= last), loaded: !!rows };
 }
 export function useRates(repo: Documents, uid: string) {
   const [table, set] = useState<FxTable | null>(null);
@@ -81,17 +74,9 @@ export function useMoney(count = 1) {
     : profile.displayCurrency;
   const entries = entriesOf(months);
 
+  /** An entry never changes once posted, so nothing can compete with it. It counts right away. */
   async function commit(id: string, entry: Entry, ...extra: Change[]) {
-    const status = useShellStore.getState();
-    status.setSyncStatus('syncing');
-    try {
-      await repo.write([...posting(root, id, entry), ...extra]);
-      forget();
-      status.setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-    } catch (error) {
-      status.setSyncStatus('error');
-      throw error;
-    }
+    repo.post([...posting(root, id, entry), ...extra]);
   }
   const stamp = () => ({ by: uid, at: new Date().toISOString(), tz: profile.timezone });
   async function undo(entry: Posted) {

@@ -381,7 +381,10 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
     void Promise.all(
       Array.from({ length: 12 }, (_, i) =>
         repo
-          .read<Moods>(`users/${uid}/journalRollups/${year}-${String(i + 1).padStart(2, '0')}`)
+          .read<Moods>(
+            `users/${uid}/journalRollups/${year}-${String(i + 1).padStart(2, '0')}`,
+            300_000,
+          )
           .catch(() => null),
       ),
     ).then((docs) => {

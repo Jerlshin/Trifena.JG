@@ -2,13 +2,13 @@ import { emitCoreEvent } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
 import type { Item } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
+import { useRows } from '@core/data/useRows';
 import { references } from '@core/links/graph';
 import { Related } from '@core/links/Related';
 import { featureEnabled } from '@core/plugins/live';
 import { getTodayLocalDate, type LocalDateString } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { Cloud, CloudLightning, CloudRain, CloudSun, Sun } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { blankDay, type DayPage, emotionQuadrants, energies, feelings, moods } from './engine';
@@ -18,13 +18,8 @@ const weather = [CloudLightning, CloudRain, Cloud, CloudSun, Sun];
 /** Waits for the first answer, because "not written yet" and "not loaded yet" need different pages. */
 export function useOne<T extends BaseDocument>(path: string, id: string) {
   const { repo } = useSpace();
-  const [found, set] = useState<{ key: string; doc?: T }>();
-  const key = `${path}/${id}`;
-  useEffect(
-    () => repo.watch<T>(path, { id }, (rows) => set({ key: `${path}/${id}`, doc: rows[0] }), 1),
-    [repo, path, id],
-  );
-  return found?.key === key ? { ready: true, doc: found.doc } : { ready: false, doc: undefined };
+  const { rows } = useRows<T>(repo, path, { id }, 1);
+  return { ready: !!rows, doc: rows?.[0] };
 }
 export function useDay(day: LocalDateString) {
   const { space, profile } = useSpace();

@@ -7,6 +7,12 @@ export default defineConfig({
   // Every test starts its own browser context with its own storage, so they can all run at once.
   fullyParallel: true,
   workers: 6,
+  projects: [
+    { name: 'app', testIgnore: /speed\.spec/ },
+    // Timings mean nothing next to five other browsers. `npm run test:e2e` runs these by themselves.
+    { name: 'speed', testMatch: /speed\.spec/, fullyParallel: false },
+  ],
+  snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}-{platform}{ext}',
   use: {
     actionTimeout: 10_000,
     baseURL: 'http://127.0.0.1:4173',

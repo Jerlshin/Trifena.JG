@@ -22,6 +22,7 @@ export function Question({ day }: { day: LocalDateString }) {
   const custom = useList<Prompt>(repo, `${root}/prompts`, { id: day }, 1)[0];
   const [text, set] = useState('');
   const [error, fail] = useState('');
+  const [sending, send] = useState(false);
   const [answers, reveal] = useState<Record<string, Answer>>({});
   const answered = receipts.some((r) => r.author === uid);
   const writers = receipts
@@ -72,9 +73,14 @@ export function Question({ day }: { day: LocalDateString }) {
           onSubmit={(e) => {
             e.preventDefault();
             fail('');
-            void repo.write(answering(root, uid, day, question, text.trim())).catch(() => {
-              fail('Your answer could not be saved. Check your connection and try again.');
-            });
+            send(true);
+            // The others’ answers open only once the server has this one, so this waits for it.
+            void repo
+              .write(answering(root, uid, day, question, text.trim()))
+              .catch(() => {
+                fail('Your answer could not be saved. Check your connection and try again.');
+              })
+              .finally(() => send(false));
           }}
         >
           <p className="quiet">
@@ -90,8 +96,8 @@ export function Question({ day }: { day: LocalDateString }) {
             onChange={(e) => set(e.target.value)}
           />
           {error && <Problem>{error}</Problem>}
-          <Action type="submit" tone="primary" disabled={!text.trim()}>
-            Answer
+          <Action type="submit" tone="primary" disabled={!text.trim() || sending}>
+            {sending ? 'Sending…' : 'Answer'}
           </Action>
         </form>
       ) : (

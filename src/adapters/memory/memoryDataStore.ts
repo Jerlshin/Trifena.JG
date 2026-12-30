@@ -1,4 +1,11 @@
-import type { AuthAdapter, AuthUser, DataStore, QueryPageOptions } from '@core/data/types';
+import type {
+  AuthAdapter,
+  AuthUser,
+  DataStore,
+  QueryPageOptions,
+  StoredWorkspace,
+  WorkspacePatch,
+} from '@core/data/types';
 import type {
   ModuleConfig,
   PluginRecord,
@@ -66,6 +73,33 @@ export class InMemoryDataStore implements DataStore {
     } catch {
       // Ignore storage quota errors in restricted private browsing tabs
     }
+  }
+
+  async loadWorkspace(uid: string): Promise<StoredWorkspace> {
+    const [profile, preferences, moduleConfigs] = await Promise.all([
+      this.getUserProfile(uid),
+      this.getUserPreferences(uid),
+      this.listModuleConfigs(uid),
+    ]);
+    return { profile, preferences, moduleConfigs, confirmed: true };
+  }
+
+  async patchWorkspace(uid: string, patch: WorkspacePatch): Promise<void> {
+    const onto = <T extends { revision: number }>(old: T | undefined, fields: Partial<T>) =>
+      deepClone({
+        ...(old as T),
+        ...fields,
+        updatedAt: patch.at,
+        revision: (old?.revision ?? 0) + 1,
+      });
+    if (patch.profile) this.bucket.profiles[uid] = onto(this.bucket.profiles[uid], patch.profile);
+    if (patch.preferences)
+      this.bucket.preferences[uid] = onto(this.bucket.preferences[uid], patch.preferences);
+    const configs = this.bucket.moduleConfigs[uid] ?? {};
+    for (const [id, fields] of Object.entries(patch.configs ?? {}))
+      configs[id] = onto(configs[id], fields);
+    this.bucket.moduleConfigs[uid] = configs;
+    this.flush();
   }
 
   async getUserProfile(uid: string): Promise<UserProfile | null> {

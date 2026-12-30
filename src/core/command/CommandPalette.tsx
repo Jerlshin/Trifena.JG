@@ -3,6 +3,7 @@ import { useSpace } from '@core/connections/Spaces';
 import { localIndex } from '@core/index/localIndex';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SearchableItem } from '@core/plugins/types';
+import { captureView, commandsView } from '@core/plugins/views';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -24,7 +25,7 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '../../design-system/Primitives';
 import { Sheet, Tabs } from '../../design-system/Surface';
 
@@ -33,31 +34,6 @@ interface CommandPaletteProps {
   preferences: UserPreferences;
   onNavigate: (path: string) => void;
   onToggleTheme: () => void;
-}
-
-const commandCache = new Map<string, ReturnType<typeof lazy>>();
-const captureCache = new Map<string, ReturnType<typeof lazy>>();
-
-function getCommandComp(id: string) {
-  let cached = commandCache.get(id);
-  if (!cached) {
-    const loader = defaultPluginRegistry.getById(id)?.commands;
-    if (!loader) return null;
-    cached = lazy(loader);
-    commandCache.set(id, cached);
-  }
-  return cached;
-}
-
-function getCaptureComp(id: string) {
-  let cached = captureCache.get(id);
-  if (!cached) {
-    const loader = defaultPluginRegistry.getById(id)?.quickCaptureAction?.lazySheetComponent;
-    if (!loader) return null;
-    cached = lazy(loader);
-    captureCache.set(id, cached);
-  }
-  return cached;
 }
 
 export function CommandPalette({
@@ -96,7 +72,6 @@ export function CommandPalette({
   const [query, type] = useState('');
   const [omniText, setOmniText] = useState('');
   const [omniChoice, setOmniChoice] = useState(0);
-  const [omniBusy, setOmniBusy] = useState(false);
   const [results, show] = useState<SearchableItem[]>([]);
 
   useEffect(() => {
@@ -113,7 +88,7 @@ export function CommandPalette({
     actions.find((m) => m.id === target) ??
     actions.find((m) => m.id === scene?.quickCaptureDefault) ??
     actions[0];
-  const Capture = current ? getCaptureComp(current.id) : null;
+  const Capture = current ? captureView(current.id) : null;
   const close = () => {
     setOmniText('');
     setOmniChoice(0);
@@ -133,23 +108,31 @@ export function CommandPalette({
   const winning = candidates[omniChoice] ?? candidates[0];
 
   async function commitOmnibox() {
-    if (!winning || omniBusy) return;
+    if (!winning) return;
     const manifest = defaultPluginRegistry.getById(winning.pluginId);
     const matcher = manifest?.captureMatcher;
     if (!matcher) return;
-    setOmniBusy(true);
+    const text = omniText;
+    const context = session.context(winning.pluginId);
+    // The sheet makes way at once. Should this fail, the words come back with one tap.
+    close();
     try {
       const commitFn = await matcher.lazyCommit();
-      await commitFn(session.context(winning.pluginId), winning.parsedPayload);
+      await commitFn(context, winning.parsedPayload);
       pushToast({
         message: `Saved to ${winning.pluginName}: ${winning.previewTitle}`,
         tone: 'positive',
       });
-      close();
     } catch {
-      pushToast({ message: 'Could not save quick capture. Try the tab below.', tone: 'warning' });
-    } finally {
-      setOmniBusy(false);
+      pushToast({
+        message: `“${text}” was not saved.`,
+        tone: 'warning',
+        undoLabel: 'Open it again',
+        onUndo: () => {
+          setOmniText(text);
+          setQuickCaptureOpen(true);
+        },
+      });
     }
   }
 
@@ -226,16 +209,13 @@ export function CommandPalette({
                   No matching commands or enabled modules.
                 </Command.Empty>
 
-                {open && (
-                  <Suspense fallback={null}>
-                    {actions.map((m) => {
-                      const Inline = getCommandComp(m.id);
-                      return Inline ? (
-                        <Inline key={m.id} query={query} close={() => setOpen(false)} />
-                      ) : null;
-                    })}
-                  </Suspense>
-                )}
+                {open &&
+                  actions.map((m) => {
+                    const Inline = commandsView(m.id);
+                    return Inline ? (
+                      <Inline key={m.id} query={query} close={() => setOpen(false)} />
+                    ) : null;
+                  })}
 
                 {actions.length > 0 && (
                   <Command.Group heading="Capture" forceMount>
@@ -459,7 +439,7 @@ export function CommandPalette({
                       }}
                     />
                     {winning && (
-                      <button type="submit" className="action primary" disabled={omniBusy}>
+                      <button type="submit" className="action primary">
                         Save
                       </button>
                     )}
@@ -493,13 +473,12 @@ export function CommandPalette({
                   pick(actions.find((m) => m.quickCaptureAction?.label === label)?.id ?? '')
                 }
               />
-              <Suspense fallback={<Skeleton shape="widget" label="Opening…" />}>
-                <Capture
-                  context={session.context(current.id)}
-                  onComplete={close}
-                  onCancel={close}
-                />
-              </Suspense>
+              <Capture
+                waiting={<Skeleton shape="widget" label="Opening…" />}
+                context={session.context(current.id)}
+                onComplete={close}
+                onCancel={close}
+              />
             </>
           ) : (
             <p>No capture actions in this space.</p>

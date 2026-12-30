@@ -41,7 +41,7 @@ function sources(model: Model) {
 /** Reads a linked number as it stands now. Opening a goal never writes, so keeping it is a choice. */
 function useReading(item: Row, model: Model) {
   const { metric, start, state, progress } = item.payload;
-  const { registry, context, today, ready } = model;
+  const { registry, context, today, allReady: ready, settled } = model;
   const source = metric && model.configs.find((c) => c.pluginId === metric.plugin)?.enabled;
   const [liveReading, setLiveReading] = useState<{ value: number; asOf: string }>();
   const [silent, giveUp] = useState(false);
@@ -64,7 +64,7 @@ function useReading(item: Row, model: Model) {
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [key, settled]);
   const value = liveReading?.value ?? progress.value;
   return {
     value,
@@ -127,10 +127,10 @@ interface Choice extends GoalMetricOption {
 }
 function useChoices(model: Model) {
   const [choices, set] = useState<Choice[]>();
-  const key = `${model.space.root}${model.ready}${model.configs.map((c) => c.pluginId + c.enabled)}`;
+  const key = `${model.space.root}${model.allReady}${model.configs.map((c) => c.pluginId + c.enabled)}`;
   // Asks once per space, not on every render.
   useEffect(() => {
-    if (!model.ready) return;
+    if (!model.allReady) return;
     let live = true;
     void Promise.all(
       sources(model).map(async (p) => {

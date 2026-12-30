@@ -27,7 +27,7 @@ const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 
 /** Moves the text out of the note in one write, so there is never a moment with two copies. */
 export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null> }) {
-  const { repo, space, profile, publish } = useSpace();
+  const { repo, space, profile } = useSpace();
   const today = getTodayLocalDate(profile.timezone);
   const [date, set] = useState<string>(addMonths(today, 12));
   const [error, fail] = useState('');
@@ -67,7 +67,6 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
         change(`${space.root}/capsules`, capsule),
         change(`${space.root}/modules/notes/items`, next, note.revision),
       ]);
-      publish('notes', next);
       useShellStore.getState().pushToast({ message: `Sealed until ${format(date)}` });
     } catch {
       fail('This note could not be sealed. Reconnect and try again.');

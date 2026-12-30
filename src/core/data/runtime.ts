@@ -1,10 +1,18 @@
+import { distant } from '@adapters/memory/latency';
 import { InMemoryDataStore, LocalSandboxAuthAdapter } from '@adapters/memory/memoryDataStore';
+import { localIndex } from '@core/index/localIndex';
+import { fetchCode } from '@core/recovery';
 import {
   extractPublicFirebaseConfig,
   type PublicFirebaseConfig,
   RuntimePublicConfigResponseSchema,
 } from '@shared/schemas/runtimeConfig';
-import type { DataRuntime } from './types';
+import { forgetBoot, readBoot } from './boot';
+import { type Documents, lateWrites } from './documents';
+import { LocalDocuments, type Report } from './local';
+import { undelivered } from './outbox';
+import { eraseShelf } from './shelf';
+import type { AuthAdapter, AuthUser, DataRuntime, DataStore } from './types';
 
 function readViteBuildFirebaseConfig(): PublicFirebaseConfig | null {
   return extractPublicFirebaseConfig({
@@ -109,6 +117,7 @@ export async function resolvePublicFirebaseConfig(
 }
 
 let cachedRuntimePromise: Promise<DataRuntime> | null = null;
+let opened: DataRuntime | null = null;
 
 /**
  * Lazily initializes the active persistence/auth runtime:
@@ -123,14 +132,195 @@ export function getDataRuntime(): Promise<DataRuntime> {
   cachedRuntimePromise = (async () => {
     const firebaseConfig = await resolvePublicFirebaseConfig();
     if (firebaseConfig) {
-      const mod = await import('@adapters/firestore/firestoreDataStore');
-      return mod.createFirestoreRuntime(firebaseConfig);
+      const mod = await fetchCode(() => import('@adapters/firestore/firestoreDataStore'));
+      return mod.createFirestoreRuntime(firebaseConfig, { returning: !!readBoot() });
     }
-    return {
+    return distant({
       auth: new LocalSandboxAuthAdapter({ persistSession: true }),
       store: new InMemoryDataStore({ persistToBrowserStorage: true }),
-    };
+    });
   })();
+  cachedRuntimePromise.then(
+    (runtime) => {
+      opened = runtime;
+    },
+    () => {
+      cachedRuntimePromise = null;
+    },
+  );
 
   return cachedRuntimePromise;
 }
+
+/** Another try when the connection returns, or after a while that grows up to half a minute. */
+function nextChance(attempt: number) {
+  return new Promise<void>((resolve) => {
+    const go = () => {
+      clearTimeout(timer);
+      removeEventListener('online', go);
+      resolve();
+    };
+    const timer = setTimeout(go, Math.min(30_000, 1_000 * 2 ** attempt));
+    addEventListener('online', go);
+  });
+}
+/** The runtime, however long it takes. Whoever waits for it has something on screen already. */
+async function eventualRuntime() {
+  for (let attempt = 0; ; attempt++)
+    try {
+      return await getDataRuntime();
+    } catch {
+      await nextChance(attempt);
+    }
+}
+/** The signed-in session of one person, once the account and the store have both answered. */
+const sessions = new Map<string, Promise<DataRuntime>>();
+function connected(uid: string) {
+  let session = sessions.get(uid);
+  if (!session) {
+    session = eventualRuntime().then(async (runtime) => {
+      await new Promise<void>((resolve) => {
+        let stop: (() => void) | undefined;
+        let done = false;
+        stop = runtime.auth.subscribe((user) => {
+          if (user?.uid !== uid) return;
+          done = true;
+          stop?.();
+          resolve();
+        });
+        if (done) stop();
+      });
+      await runtime.ready?.().catch(() => {});
+      return runtime;
+    });
+    sessions.set(uid, session);
+  }
+  return session;
+}
+
+/** A store that can be handed to screens before it exists. Every call waits its turn. */
+const stores = new Map<string, DataStore>();
+export function storeFor(uid: string): DataStore {
+  const known = stores.get(uid);
+  if (known) return known;
+  const store = new Proxy({} as DataStore, {
+    get(_, name) {
+      if (name === 'then') return undefined;
+      // Backups and restores read and write the server directly, past the copy on this device.
+      if (name === 'documents') return documentsOf(uid);
+      if (name === 'backendName') return opened?.store.backendName ?? 'firestore';
+      return async (...args: unknown[]) => {
+        const { store } = await connected(uid);
+        const method = Reflect.get(store, name) as (...args: unknown[]) => unknown;
+        return method.apply(store, args);
+      };
+    },
+  });
+  stores.set(uid, store);
+  return store;
+}
+function documentsOf(uid: string): Documents {
+  const ready = async () => (await connected(uid)).store.documents;
+  return {
+    read: async (path) => (await ready()).read(path),
+    page: async (path, filter, after, size) => (await ready()).page(path, filter, after, size),
+    trash: async (path, size) => (await ready()).trash(path, size),
+    write: async (changes) => (await ready()).write(changes),
+    remove: async (paths) => (await ready()).remove?.(paths),
+    watch(path, filter, receive, size, after) {
+      let live = true;
+      let stop: (() => void) | undefined;
+      void ready().then((documents) => {
+        if (live) stop = documents.watch(path, filter, receive, size, after);
+      });
+      return () => {
+        live = false;
+        stop?.();
+      };
+    },
+  };
+}
+
+/** Filled in by the workspace, which owns the status line and the notices. */
+export const announce: Report = { status() {}, refused() {} };
+const locals = new Map<string, LocalDocuments>();
+export function recordsOf(uid: string) {
+  let local = locals.get(uid);
+  if (!local) {
+    local = new LocalDocuments(
+      uid,
+      connected(uid).then((runtime) => runtime.store.documents),
+      {
+        status: (status) => announce.status(status),
+        refused: (error, changes) => announce.refused(error, changes),
+      },
+    );
+    locals.set(uid, local);
+    const here = local;
+    lateWrites.failed = (error) => {
+      here.doubt();
+      announce.refused(error, []);
+    };
+  }
+  return local;
+}
+/** Ends a session on this device. Drafts and unsent changes stay until they are delivered. */
+async function leave(uid: string) {
+  forgetBoot();
+  sessions.delete(uid);
+  stores.delete(uid);
+  const local = locals.get(uid);
+  locals.delete(uid);
+  await Promise.all([local?.close(true) ?? eraseShelf(uid), localIndex.clear(uid)]);
+}
+
+/**
+ * Says who is here: null for nobody. Someone who was here before is assumed to still be, and this
+ * confirms or corrects it once Firebase has loaded.
+ */
+export function followAccount(
+  listener: (user: AuthUser | null) => void,
+  failed: (error: unknown) => void,
+) {
+  let live = true;
+  let stop: (() => void) | undefined;
+  let last = readBoot()?.user.uid;
+  getDataRuntime().catch((error) => {
+    if (live) failed(error);
+  });
+  void eventualRuntime().then((runtime) => {
+    if (!live) return;
+    stop = runtime.auth.subscribe((user) => {
+      const gone = last && last !== user?.uid ? last : undefined;
+      last = user?.uid;
+      if (gone) void leave(gone);
+      listener(user);
+    });
+  });
+  return () => {
+    live = false;
+    stop?.();
+  };
+}
+/** The account itself, usable before Firebase has loaded. */
+export const account: AuthAdapter = {
+  get mode() {
+    return opened?.auth.mode ?? 'firebase';
+  },
+  getCurrentUser: () => opened?.auth.getCurrentUser() ?? null,
+  subscribe: (listener) => followAccount(listener, () => {}),
+  signInWithGoogle: async () => (await getDataRuntime()).auth.signInWithGoogle(),
+  async signOut() {
+    const { auth } = await getDataRuntime();
+    const uid = auth.getCurrentUser()?.uid ?? '';
+    // Signing out erases this device, so whatever is still on its way goes first.
+    for (let waited = 0; undelivered(uid); waited += 200) {
+      if (waited >= 8_000)
+        throw new Error(
+          'Some changes have not been saved yet. Reconnect for a moment, then sign out.',
+        );
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    await auth.signOut();
+  },
+};

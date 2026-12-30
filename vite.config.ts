@@ -3,6 +3,23 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { RouteHandlerCallback } from 'workbox-core';
+
+/**
+ * The newest page wins when it arrives within a moment. Otherwise the kept one opens, together with
+ * the code it was released with, and the newer release takes over on the next visit.
+ * This runs inside the service worker as text, so it can use nothing from outside itself.
+ */
+const openPage: RouteHandlerCallback = async ({ event, request }) => {
+  const visit = event as typeof event & { preloadResponse?: Promise<Response | undefined> };
+  const fresh = (async () => (await visit.preloadResponse) || fetch(request))();
+  visit.waitUntil(fresh.catch(() => {}));
+  const kept = await caches.match('/index.html', { ignoreSearch: true });
+  if (!kept) return fresh;
+  const moment = new Promise<undefined>((resolve) => setTimeout(resolve, 250));
+  const answer = await Promise.race([fresh.catch(() => undefined), moment]);
+  return answer?.ok ? answer : kept;
+};
 
 export default defineConfig({
   plugins: [
@@ -38,17 +55,44 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        navigationPreload: true,
+        globPatterns: ['**/*.{js,css,html,svg,woff2,webp}'],
+        // A module someone has switched off never reaches their device, not even ahead of time.
         globIgnores: ['assets/plugin-*.js'],
+        // Both would answer a visit from the kept page without asking for a newer one first.
+        navigateFallback: null,
+        directoryIndex: null,
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/plugin-.*\.js$/,
+            urlPattern: ({ request, sameOrigin, url }) =>
+              sameOrigin &&
+              request.mode === 'navigate' &&
+              !/^\/(api\/|healthz$)/.test(url.pathname),
+            handler: openPage,
+          },
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /^\/assets\/.+\.(js|css)$/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'enabled-code', expiration: { maxEntries: 120 } },
+            options: {
+              cacheName: 'code-v2',
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 86_400 },
+              plugins: [
+                {
+                  // Hashed names never change, so a wrong answer kept here would stay wrong.
+                  cacheWillUpdate: async ({ response }) =>
+                    response.status === 200 &&
+                    /javascript|css/.test(response.headers.get('content-type') ?? '')
+                      ? response
+                      : null,
+                },
+              ],
+            },
           },
         ],
-        globPatterns: ['**/*.{js,css,html,svg,woff2,webp}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
       },
     }),
   ],

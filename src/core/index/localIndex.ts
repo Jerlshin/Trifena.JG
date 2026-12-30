@@ -1,4 +1,5 @@
 import type { Reference } from '@core/links/types';
+import { whenIdle } from '@core/ui/idle';
 
 export interface IndexedEntity {
   uri: string;
@@ -28,6 +29,9 @@ class LocalSecondaryIndex {
   private uid = '';
   private rows = new Map<string, IndexedEntity>();
   private hydrated = false;
+  /** Rows to store and addresses to forget, written together when nothing else is happening. */
+  private pending = new Map<string, IndexedEntity | null>();
+  private planned?: () => void;
 
   private openDb(uid: string): Promise<IDBDatabase | null> {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -50,8 +54,7 @@ class LocalSecondaryIndex {
 
   async bind(uid: string): Promise<void> {
     if (this.uid === uid && this.hydrated) return;
-    this.uid = uid;
-    this.rows.clear();
+    if (this.uid !== uid) this.switchTo(uid);
     this.hydrated = true;
     const db = await this.openDb(uid);
     if (!db) return;
@@ -61,7 +64,9 @@ class LocalSecondaryIndex {
         const req = tx.objectStore(STORE).getAll();
         req.onsuccess = () => {
           for (const item of (req.result as IndexedEntity[]) ?? []) {
-            this.rows.set(item.uri, item);
+            // Whatever a screen has delivered meanwhile is newer than the stored copy.
+            if (!this.rows.has(item.uri) && this.pending.get(item.uri) !== null)
+              this.rows.set(item.uri, item);
           }
           db.close();
           resolve();
@@ -77,16 +82,22 @@ class LocalSecondaryIndex {
     });
   }
 
+  private switchTo(uid: string) {
+    this.uid = uid;
+    this.rows.clear();
+    this.pending.clear();
+    this.hydrated = false;
+  }
+
   upsertMany(uid: string, items: IndexedEntity[]): void {
     if (!items.length) return;
-    if (this.uid !== uid) {
-      this.uid = uid;
-      this.rows.clear();
-    }
+    if (this.uid !== uid) this.switchTo(uid);
     for (const item of items) {
+      const known = this.rows.get(item.uri);
       this.rows.set(item.uri, item);
+      if (known?.updatedAt !== item.updatedAt) this.pending.set(item.uri, item);
     }
-    void this.persistBatch(uid, items);
+    this.plan();
   }
 
   removeSpacePluginMissing(
@@ -96,58 +107,44 @@ class LocalSecondaryIndex {
     keepUris: Set<string>,
   ): void {
     if (this.uid !== uid) return;
-    const removed: string[] = [];
     for (const [uri, row] of this.rows) {
       if (row.spaceRoot === spaceRoot && row.pluginId === pluginId && !keepUris.has(uri)) {
         this.rows.delete(uri);
-        removed.push(uri);
+        this.pending.set(uri, null);
       }
     }
-    if (removed.length) void this.deleteKeys(uid, removed);
+    this.plan();
   }
 
-  private async persistBatch(uid: string, items: IndexedEntity[]): Promise<void> {
-    const db = await this.openDb(uid);
-    if (!db) return;
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE, 'readwrite');
-        const store = tx.objectStore(STORE);
-        for (const item of items) store.put(item);
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => {
-          db.close();
-          resolve();
-        };
-      } catch {
-        db.close();
-        resolve();
-      }
+  private plan(): void {
+    if (!this.pending.size || this.planned) return;
+    this.planned = whenIdle(() => {
+      this.planned = undefined;
+      const batch = [...this.pending];
+      this.pending.clear();
+      void this.persist(this.uid, batch);
     });
   }
 
-  private async deleteKeys(uid: string, uris: string[]): Promise<void> {
+  private async persist(uid: string, batch: [string, IndexedEntity | null][]): Promise<void> {
     const db = await this.openDb(uid);
     if (!db) return;
     await new Promise<void>((resolve) => {
+      const done = () => {
+        db.close();
+        resolve();
+      };
       try {
         const tx = db.transaction(STORE, 'readwrite');
         const store = tx.objectStore(STORE);
-        for (const uri of uris) store.delete(uri);
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => {
-          db.close();
-          resolve();
-        };
+        for (const [uri, item] of batch)
+          if (item) store.put(item);
+          else store.delete(uri);
+        tx.oncomplete = done;
+        tx.onerror = done;
+        tx.onabort = done;
       } catch {
-        db.close();
-        resolve();
+        done();
       }
     });
   }
@@ -234,6 +231,9 @@ class LocalSecondaryIndex {
   async clear(uid?: string): Promise<void> {
     const target = uid ?? this.uid;
     this.rows.clear();
+    this.pending.clear();
+    this.planned?.();
+    this.planned = undefined;
     this.hydrated = false;
     if (!target || typeof indexedDB === 'undefined') return;
     await new Promise<void>((resolve) => {

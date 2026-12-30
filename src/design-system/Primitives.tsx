@@ -52,19 +52,49 @@ export function Problem({ children, retry }: { children: ReactNode; retry?: () =
   );
 }
 
-/** A failed import must leave sibling widgets and the rest of the workspace usable. */
-export class ViewBoundary extends Component<{ children: ReactNode; label: string }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+/** What someone sees when a part failed: plain words, a way forward, and the facts folded away. */
+export function Recover({
+  title,
+  children,
+  actions,
+  details,
+  page = false,
+}: {
+  title: string;
+  children: ReactNode;
+  actions: ReactNode;
+  details?: string;
+  page?: boolean;
+}) {
+  const Title = page ? 'h1' : 'h2';
+  const notice = (
+    <section role="alert" className="recover stack">
+      <Title>{title}</Title>
+      <p>{children}</p>
+      <div className="line">{actions}</div>
+      {details && (
+        <details>
+          <summary>Technical details</summary>
+          <pre>{details}</pre>
+        </details>
+      )}
+    </section>
+  );
+  return page ? <main className="page">{notice}</main> : notice;
+}
+
+/** A failed view must leave its siblings and the rest of the workspace usable. */
+export class ViewBoundary extends Component<{
+  children: ReactNode;
+  fallback: (error: unknown, retry: () => void) => ReactNode;
+}> {
+  state: { failure?: { error: unknown } } = {};
+  static getDerivedStateFromError(error: unknown) {
+    return { failure: { error } };
   }
+  retry = () => this.setState({ failure: undefined });
   render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <Problem>
-        Couldn’t open {this.props.label}. Check your connection before reloading.
-        <Action onClick={() => window.location.reload()}>Reload page</Action>
-      </Problem>
-    );
+    const { failure } = this.state;
+    return failure ? this.props.fallback(failure.error, this.retry) : this.props.children;
   }
 }

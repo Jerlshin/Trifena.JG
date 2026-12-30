@@ -1,71 +1,54 @@
 import { SignInScreen } from '@core/auth/SignInScreen';
-import { getDataRuntime } from '@core/data/runtime';
-import type { AuthUser, DataRuntime } from '@core/data/types';
+import { readBoot } from '@core/data/boot';
+import { account, followAccount, getDataRuntime, recordsOf } from '@core/data/runtime';
+import type { AuthUser } from '@core/data/types';
+import { RecoveryNotice, RecoveryPage, Waiting } from '@core/recovery/Recovery';
+import { whenIdle } from '@core/ui/idle';
+import { loadable } from '@core/ui/loadable';
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Problem, Skeleton, ViewBoundary } from '../design-system/Primitives';
+import { useEffect, useState } from 'react';
+import { ViewBoundary } from '../design-system/Primitives';
 
-const AuthenticatedWorkspace = lazy(() => import('./Workspace'));
+const AuthenticatedWorkspace = loadable(async () => {
+  const uid = readBoot()?.user.uid;
+  // Records come from this device and code from its cache. Neither waits for the other.
+  const remembered = uid && recordsOf(uid).remembered;
+  const module = await import('./Workspace');
+  // Everything the first screen draws, if it is here within a moment. Never longer than that.
+  await Promise.race([
+    Promise.all([remembered, uid && module.prepare(uid)]),
+    new Promise((resolve) => setTimeout(resolve, 250)),
+  ]);
+  return module;
+});
+// Both start before React does. A returning person needs the workspace first and Firebase second.
+if (readBoot()) void AuthenticatedWorkspace.preload();
+void getDataRuntime().catch(() => {});
+
 function RootShell() {
-  const [runtime, setRuntime] = useState<DataRuntime | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [failed, fail] = useState(false);
-  const [authReady, setAuthReady] = useState(false);
+  /** Undefined until this device or Firebase says who is here. Null means nobody. */
+  const [user, setUser] = useState<AuthUser | null | undefined>(() => readBoot()?.user);
+  const [failure, fail] = useState<unknown>();
 
+  useEffect(() => followAccount(setUser, fail), []);
   useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
-    let active = true;
+    if (user === null) return whenIdle(() => void AuthenticatedWorkspace.preload());
+  }, [user]);
 
-    void getDataRuntime()
-      .then((rt) => {
-        if (!active) return;
-        setRuntime(rt);
-        unsubscribe = rt.auth.subscribe((nextUser) => {
-          setUser(nextUser);
-          setAuthReady(true);
-        });
-      })
-      .catch(() => {
-        if (active) fail(true);
-      });
-
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, []);
-
-  if (failed)
-    return (
-      <main className="page">
-        <Problem retry={() => window.location.reload()}>
-          Couldn’t start Trifena. Check your connection and try again.
-        </Problem>
-      </main>
+  if (user === null) return <SignInScreen auth={account} />;
+  if (!user)
+    return failure ? (
+      <RecoveryNotice page error={failure} label="Trifena" />
+    ) : (
+      <Waiting label="Preparing Trifena…" />
     );
-  if (!runtime || !authReady) {
-    return (
-      <main className="page">
-        <Skeleton label="Preparing Trifena…" />
-      </main>
-    );
-  }
-
-  if (!user) {
-    return <SignInScreen auth={runtime.auth} />;
-  }
-
   return (
-    <ViewBoundary label="your workspace">
-      <Suspense
-        fallback={
-          <main className="page">
-            <Skeleton />
-          </main>
-        }
-      >
-        <AuthenticatedWorkspace key={user.uid} runtime={runtime} user={user} />
-      </Suspense>
+    <ViewBoundary
+      fallback={(error, retry) => (
+        <RecoveryNotice page error={error} label="your workspace" retry={retry} />
+      )}
+    >
+      <AuthenticatedWorkspace waiting={<Waiting />} key={user.uid} user={user} />
     </ViewBoundary>
   );
 }
@@ -75,27 +58,27 @@ const rootRoute = createRootRoute({
 });
 
 const empty = () => null;
-const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: '/', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/river', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/forge', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/rituals', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/scene/$sceneId', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/connections', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/plugins', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings/$tab', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/p/$pluginId', component: empty }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/p/$pluginId/$subView', component: empty }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: '/p/$pluginId/item/$itemId',
-    component: empty,
-  }),
-]);
+const routeTree = rootRoute.addChildren(
+  [
+    '/',
+    '/river',
+    '/forge',
+    '/rituals',
+    '/scene/$sceneId',
+    '/connections',
+    '/plugins',
+    '/settings',
+    '/settings/$tab',
+    '/p/$pluginId',
+    '/p/$pluginId/$subView',
+    '/p/$pluginId/item/$itemId',
+  ].map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: empty })),
+);
 
 export const appRouter = createRouter({
   routeTree,
+  defaultPreload: 'intent',
+  defaultErrorComponent: RecoveryPage,
   defaultNotFoundComponent: empty,
 });
 

@@ -172,35 +172,18 @@ export function adapters(id: string): {
     ],
   };
 }
-const cache = new Map<string, { at: number; rows: Promise<BaseDocument[]> }>();
+/** Totals over weeks or years may rest on an answer this old. What someone just did is always in it. */
+const recent = 300_000;
 /** Every live record of a module. Uses what is already loaded, otherwise pages once per five minutes. */
 export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: string): Promise<T[]> {
   const loaded = c.records?.[id];
   if (loaded && c.complete?.[id]) return loaded.filter((d) => !d.deletedAt) as T[];
-  const path = `${rootOf(c)}/modules/${id}/items`;
-  const key = `${c.viewerUid} ${path}`;
-  const known = cache.get(key);
-  if (known && Date.now() - known.at < 300_000) return (await known.rows) as T[];
-  const rows = collect(repository(c), path).then((docs) => docs.filter((d) => !d.deletedAt));
-  cache.set(key, { at: Date.now(), rows });
-  rows.catch(() => cache.delete(key));
-  return (await rows) as T[];
+  const rows = await collect<T>(repository(c), `${rootOf(c)}/modules/${id}/items`, {}, recent);
+  return rows.filter((d) => !d.deletedAt);
 }
-const recent = new Map<string, { at: number; doc: Promise<BaseDocument | null> }>();
 /** One read serves every number on a page that needs the same monthly document. */
 export function readOnce<T extends BaseDocument>(c: SpaceContext, path: string) {
-  const key = `${c.viewerUid} ${path}`;
-  const known = recent.get(key);
-  if (known && Date.now() - known.at < 10_000) return known.doc as Promise<T | null>;
-  const doc = repository(c).read<T>(path);
-  recent.set(key, { at: Date.now(), doc });
-  doc.catch(() => recent.delete(key));
-  return doc;
-}
-/** Called after a save, so totals never lag behind what someone just did. */
-export function forget() {
-  cache.clear();
-  recent.clear();
+  return repository(c).read<T>(path, recent);
 }
 /** Calendar months touched by a range. Five years is the most any single question may read. */
 export function monthsIn(r: DateRange) {

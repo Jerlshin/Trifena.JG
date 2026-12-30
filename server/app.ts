@@ -117,6 +117,7 @@ export function createServerApp(options?: ServerAppOptions) {
     if (!candidatePath.startsWith(clientDistDir)) {
       return c.text('Forbidden', 403);
     }
+    const isAsset = normalized.startsWith(`${path.sep}assets${path.sep}`);
 
     const tryServeFile = async (filePath: string) => {
       const stat = await fs.stat(filePath);
@@ -148,6 +149,8 @@ export function createServerApp(options?: ServerAppOptions) {
     } catch {
       // Fall through to SPA index.html
     }
+    // A page in place of a missing script would be kept as that script for a year.
+    if (isAsset) return c.text('Not found', 404, { 'Cache-Control': 'no-store' });
 
     try {
       const indexResponse = await tryServeFile(path.join(clientDistDir, 'index.html'));

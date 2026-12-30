@@ -13,17 +13,20 @@ export interface Change {
 /** Told about writes the server refused after the interface had already moved on. */
 export const lateWrites = { failed: (_error: unknown) => {} };
 export interface Documents {
-  read<T extends BaseDocument>(path: string): Promise<T | null>;
+  /** `maxAge` is how old an answer already on this device may be, in milliseconds. Zero asks again. */
+  read<T extends BaseDocument>(path: string, maxAge?: number): Promise<T | null>;
   page<T extends BaseDocument>(
     path: string,
     filter?: Filter,
     after?: string,
     size?: number,
+    maxAge?: number,
   ): Promise<T[]>;
+  /** `settled` is false while the rows are only what this device remembers from before. */
   watch<T extends BaseDocument>(
     path: string,
     filter: Filter,
-    receive: (docs: T[]) => void,
+    receive: (docs: T[], settled: boolean) => void,
     size?: number,
     after?: string,
   ): () => void;
@@ -31,18 +34,34 @@ export interface Documents {
   trash<T extends BaseDocument>(path: string, size?: number): Promise<T[]>;
   /** Resolves once the server accepts, or once the change is queued on this device when offline. */
   write(changes: Change[]): Promise<void>;
+  /**
+   * Shows the change at once and sends it in the background. A refusal takes it back and says so.
+   * Only the copy on this device can do that, so use `put` where a plain store may be handed in.
+   */
+  post?(changes: Change[]): void;
+  /**
+   * Resolves true once a change just handed over would survive closing the page, which is long before
+   * the server answers. A store without this has only the end of `write` to go by.
+   */
+  saved?(path: string): Promise<boolean>;
   /** Permanently purges soft-deleted documents (rules reject unless `deletedAt != null`). */
   remove?(paths: string[]): Promise<void>;
 }
 export class RevisionConflict extends Error {}
+/** Saves without making anyone wait for the server, wherever the store allows it. */
+export async function put(repo: Documents, changes: Change[]) {
+  if (repo.post) repo.post(changes);
+  else await repo.write(changes);
+}
 export async function collect<T extends BaseDocument>(
   repo: Documents,
   path: string,
   filter: Filter = {},
+  maxAge?: number,
 ) {
   const result: T[] = [];
   for (;;) {
-    const page = await repo.page<T>(path, filter, result.at(-1)?.id);
+    const page = await repo.page<T>(path, filter, result.at(-1)?.id, 50, maxAge);
     result.push(...page);
     if (page.length < 50) return result;
   }

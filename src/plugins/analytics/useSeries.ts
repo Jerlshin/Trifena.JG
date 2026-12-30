@@ -45,27 +45,32 @@ export async function gather(session: Session, range: DateRange, compare: boolea
   sort(report.numbers);
   return report;
 }
+/** The last report for each question, so coming back to a page starts from it. */
+const answered = new Map<string, Report>();
 export function useReport(range: DateRange) {
   const session = useSpace();
   const [found, set] = useState<{ key: string; report: Report }>();
   const enabled = providers(session).map((p) => p.id);
   const key = [
+    session.profile.uid,
     session.space.root,
     range.startDate,
     range.endDate,
     ...enabled,
-    session.ready,
   ].join();
   // The key names everything a report is made from. The session itself changes on every render.
   useEffect(() => {
     if (!session.ready) return;
     let live = true;
     void gather(session, range, true).then((report) => {
-      if (live) set({ key, report });
+      if (!live) return;
+      if (answered.size > 12) answered.clear();
+      answered.set(key, report);
+      set({ key, report });
     });
     return () => {
       live = false;
     };
-  }, [key]);
-  return found?.key === key ? found.report : null;
+  }, [key, session.ready, session.settled]);
+  return found?.key === key ? found.report : (answered.get(key) ?? null);
 }

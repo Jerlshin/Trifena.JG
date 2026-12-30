@@ -1,11 +1,14 @@
 import type { Documents, Filter } from '@core/data/documents';
-import { localIndex } from '@core/index/localIndex';
+import type { LocalDocuments, Query } from '@core/data/local';
+import { useListening, useRows } from '@core/data/useRows';
+import { type IndexedEntity, localIndex } from '@core/index/localIndex';
 import { entityUri, type Reference } from '@core/links/graph';
 import type { PluginRegistry } from '@core/plugins/registry';
 import type { NormalizedTimeSeriesPoint, SearchableItem, SpaceContext } from '@core/plugins/types';
 import { resolveActiveLayouts } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
+import { whenIdle } from '@core/ui/idle';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type {
   BaseDocument,
@@ -14,7 +17,16 @@ import type {
   UserProfile,
 } from '@shared/schemas/base';
 import { ChevronDown, Lock, UserRound, Users } from 'lucide-react';
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { ZodTypeAny } from 'zod';
 import { Sheet } from '../../design-system/Surface';
 import {
   effective,
@@ -28,25 +40,14 @@ import {
 } from './model';
 
 const none: never[] = [];
+/** Live rows of one list. Empty until something is known, and there at once when it already is. */
 export function useList<T extends BaseDocument>(
   repo: Documents,
   path: string,
   filter: Filter = {},
   size = 50,
 ) {
-  const serialized = JSON.stringify(filter);
-  const key = path + serialized + size;
-  const [result, set] = useState<{ key: string; docs: T[] }>();
-  useEffect(() => {
-    if (!path) return;
-    return repo.watch<T>(
-      path,
-      JSON.parse(serialized),
-      (docs) => set({ key: path + serialized + size, docs }),
-      size,
-    );
-  }, [repo, path, serialized, size]);
-  return path && result?.key === key ? result.docs : none;
+  return useRows<T>(repo, path, filter, size).rows ?? none;
 }
 
 interface Space {
@@ -71,16 +72,21 @@ interface Indexed extends BaseDocument {
 
 export interface Session {
   registry: PluginRegistry;
-  /** Every module needed by the current view has delivered its first records. */
+  /** Every module needed by the current view has something to show, even if from an earlier visit. */
   ready: boolean;
-  publish: (plugin: string, row: BaseDocument) => void;
+  /** The server has confirmed all of it. */
+  settled: boolean;
+  /** The same as `ready`, for each module by itself. */
+  loaded: Record<string, boolean>;
+  /** Loads a module's records a moment before someone opens it. */
+  warm: (plugin: string) => void;
   records: Record<string, BaseDocument[]>;
   index: SearchableItem[];
   focus?: SearchableItem;
   /** Counts jumps, so asking for the same record twice opens it twice. */
   visit: number;
   jump: (item: SearchableItem) => void;
-  repo: Documents;
+  repo: LocalDocuments;
   profile: UserProfile;
   preferences: UserPreferences;
   weekStart: 'monday' | 'sunday';
@@ -99,6 +105,126 @@ export interface Session {
   context: (plugin: string) => SpaceContext;
 }
 
+/** What a module's rows amount to. Worked out once for each new set of rows. */
+interface Digest {
+  plugin: string;
+  schema?: ZodTypeAny;
+  docs: Indexed[];
+  index: SearchableItem[];
+  points: NormalizedTimeSeriesPoint[];
+}
+const checked = new WeakMap<BaseDocument, { schema: ZodTypeAny; ok: boolean }>();
+function valid(row: Indexed, schema?: ZodTypeAny) {
+  if (!schema) return true;
+  const known = checked.get(row);
+  if (known?.schema === schema) return known.ok;
+  const { success: ok } = schema.safeParse(row.payload);
+  checked.set(row, { schema, ok });
+  return ok;
+}
+const digests = new WeakMap<Indexed[], Digest>();
+function digest(plugin: string, rows: Indexed[], schema?: ZodTypeAny): Digest {
+  const known = digests.get(rows);
+  if (known?.plugin === plugin && known.schema === schema) return known;
+  const docs = rows.filter((row) => valid(row, schema));
+  const index: SearchableItem[] = [];
+  const totals = new Map<string, number>();
+  for (const d of docs) {
+    if (d.deletedAt || typeof d.payload?.title !== 'string') continue;
+    index.push({
+      id: d.id,
+      pluginId: plugin,
+      title: d.payload.title,
+      subtitle: d.payload.body,
+      links: d.payload.links,
+      tags: d.payload.tags ?? [],
+      areaId: d.payload.areaId,
+      routePath: `/p/${plugin}`,
+      entityType: 'items',
+      updatedAt: d.updatedAt,
+    });
+    for (const [date, value] of Object.entries(d.payload.activity ?? {}))
+      totals.set(date, (totals.get(date) ?? 0) + value);
+  }
+  const points = Array.from(totals, ([date, value]) => ({ date, value })).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  const made = { plugin, schema, docs, index, points };
+  digests.set(rows, made);
+  return made;
+}
+
+interface Feed {
+  plugin: string;
+  queries: Query[];
+  /** Undefined while nothing at all is known. */
+  rows?: Indexed[];
+  settled: boolean;
+  /** Nothing follows the last page that was loaded. */
+  all: boolean;
+  /** Every live record belongs to this list, not only those a dashboard asked for. */
+  unfiltered: boolean;
+  more: boolean;
+}
+const joined = new WeakMap<BaseDocument[], { parts: BaseDocument[][]; rows: Indexed[] }>();
+/** Several pages as one list that stays the same object while its pages do. */
+function join(parts: Indexed[][]) {
+  const [only] = parts;
+  if (parts.length === 1 && only) return only;
+  const last = parts.at(-1);
+  if (!last) return [];
+  const known = joined.get(last);
+  if (known?.parts.length === parts.length && parts.every((p, i) => p === known.parts[i]))
+    return known.rows;
+  const rows = parts.flat();
+  joined.set(last, { parts, rows });
+  return rows;
+}
+/** Reads what is known now and works out which pages to listen to. Nothing here waits. */
+function gather(
+  repo: LocalDocuments,
+  plugin: string,
+  path: string,
+  options: { filter: Filter; size: number } | undefined,
+  restricted: boolean,
+  pages: number,
+): Feed {
+  const filter = { ...options?.filter, ...(restricted ? { shared: true } : {}) };
+  const size = options?.size ?? 50;
+  const queries: Query[] = [];
+  const parts: Indexed[][] = [];
+  let settled = true;
+  let all = false;
+  let after: string | undefined;
+  for (let n = 0; n < (options ? 1 : pages); n++) {
+    const query = { path, filter, size, after };
+    queries.push(query);
+    const known = repo.rows<Indexed>(query);
+    settled &&= known.settled;
+    if (!known.rows) break;
+    parts.push(known.rows);
+    all = known.rows.length < size;
+    if (all) break;
+    after = known.rows.at(-1)?.id;
+  }
+  const names = Object.keys(options?.filter ?? {});
+  return {
+    plugin,
+    queries,
+    rows: parts.length ? join(parts) : undefined,
+    settled,
+    all,
+    unfiltered: names.every((n) => n === 'deletedAt' && options?.filter.deletedAt === null),
+    more: !options && parts.length > 0 && !all,
+  };
+}
+/** Keeps the same array while its members are the same, so memoised work below is not repeated. */
+function useSame<T>(list: T[]) {
+  const kept = useRef(list);
+  if (kept.current.length !== list.length || list.some((x, i) => x !== kept.current[i]))
+    kept.current = list;
+  return kept.current;
+}
 const Sessions = createContext<Session | null>(null);
 export function useSpace() {
   const s = useContext(Sessions);
@@ -119,7 +245,7 @@ export function Spaces({
   savePreferences,
   children,
 }: {
-  repo: Documents;
+  repo: LocalDocuments;
   profile: UserProfile;
   preferences: UserPreferences;
   weekStart: Session['weekStart'];
@@ -181,18 +307,15 @@ export function Spaces({
   const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
   const [focus, focusOn] = useState<SearchableItem>();
   const [visit, arrive] = useState(0);
-  const [cache, load] = useState<Record<string, Indexed[]>>({});
-  const [whole, mark] = useState<Record<string, boolean>>({});
-  const [overflow, setOverflow] = useState<Record<string, boolean>>({});
-  const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
+  const [paged, setPages] = useState<{ of: string; counts: Record<string, number> }>({
+    of: '',
+    counts: {},
+  });
+  const pageCounts = paged.of === activeIdentity ? paged.counts : {};
   const previous = useRef(activeIdentity);
 
   useEffect(() => {
     if (previous.current !== activeIdentity) {
-      load({});
-      mark({});
-      setOverflow({});
-      setPageCounts({});
       focusOn(undefined);
       previous.current = activeIdentity;
     }
@@ -244,43 +367,76 @@ export function Spaces({
     })
     .map((c) => c.pluginId);
 
-  useEffect(() => {
-    if (!mine && mode === 'hidden') load({});
-  }, [mine, mode]);
+  const pathOf = (p: string) => `${space.root}/modules/${p}/items`;
+  const restricted = !mine && !space.circle;
+  const queryOf = (p: string) => {
+    const plugin = registry.getById(p);
+    if (quickCaptureOpen && quickCaptureTarget === p && !current) return plugin?.fullQuery?.(day);
+    return mode === 'small' ? plugin?.dashboardQuery?.(day) : plugin?.fullQuery?.(day);
+  };
+  const open = (p: string, options: ReturnType<typeof queryOf>) =>
+    gather(repo, p, pathOf(p), options, restricted, pageCounts[p] ?? 1);
 
-  const identity = JSON.stringify([uid, space.root, space.join, space.role, space.scopes, enabled]);
-  const records: Record<string, Indexed[]> = {};
-  const index: SearchableItem[] = [];
-  const metrics: Record<string, NormalizedTimeSeriesPoint[]> = {};
-  const areas = resolveLifeAreas(preferences.lifeAreas);
+  // Pages without records of their own, such as Settings, look at what is here but ask for nothing.
+  const feeds =
+    mode === 'hidden'
+      ? mine
+        ? enabled.map((p) => {
+            const plugin = registry.getById(p);
+            const full = open(p, plugin?.fullQuery?.(day));
+            return full.rows ? full : open(p, plugin?.dashboardQuery?.(day));
+          })
+        : []
+      : enabled.filter((p) => queryOf(p)?.size !== 0).map((p) => open(p, queryOf(p)));
+  useListening(repo, mode === 'hidden' ? none : feeds.flatMap((f) => f.queries));
 
-  for (const p of enabled) {
-    const docs = cache[identity + p] ?? [];
-    records[p] = docs;
-    const totals = new Map<string, number>();
-    for (const d of docs) {
-      if (d.deletedAt || typeof d.payload?.title !== 'string') continue;
-      index.push({
-        id: d.id,
-        pluginId: p,
-        title: d.payload.title,
-        subtitle: d.payload.body,
-        links: d.payload.links,
-        tags: d.payload.tags ?? [],
-        areaId: d.payload.areaId,
-        routePath: `/p/${p}`,
-        entityType: 'items',
-        updatedAt: d.updatedAt,
-      });
-      for (const [date, value] of Object.entries(d.payload.activity ?? {}))
-        totals.set(date, (totals.get(date) ?? 0) + value);
-    }
-    metrics[p] = Array.from(totals, ([date, value]) => ({ date, value })).sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-  }
+  const shown = useSame(
+    feeds.flatMap((f) =>
+      f.rows ? [digest(f.plugin, f.rows, registry.getById(f.plugin)?.payloadSchema)] : [],
+    ),
+  );
+  const { records, index, metrics } = useMemo(
+    () => ({
+      records: Object.fromEntries(shown.map((d) => [d.plugin, d.docs])) as Record<
+        string,
+        Indexed[]
+      >,
+      index: shown.flatMap((d) => d.index),
+      metrics: Object.fromEntries(shown.map((d) => [d.plugin, d.points])),
+    }),
+    [shown],
+  );
+  const areas = useMemo(() => resolveLifeAreas(preferences.lifeAreas), [preferences.lifeAreas]);
+  const loaded = Object.fromEntries(feeds.map((f) => [f.plugin, !!f.rows]));
+  const complete = Object.fromEntries(
+    feeds.map((f) => [f.plugin, !!f.rows && f.all && f.unfiltered]),
+  );
+  const overflow = Object.fromEntries(feeds.map((f) => [f.plugin, f.more]));
 
-  const complete = Object.fromEntries(enabled.map((p) => [p, !!whole[identity + p]]));
+  // The search index on this device follows along whenever nothing else is happening. No reads.
+  const whole = feeds
+    .filter((f) => f.all && f.settled && !registry.getById(f.plugin)?.fullQuery && mode === 'full')
+    .map((f) => f.plugin)
+    .join();
+  const { root: spaceRoot } = space;
+  useEffect(
+    () =>
+      whenIdle(() => {
+        for (const { plugin, docs } of shown) {
+          const entities = docs.flatMap((d) => entityOf(spaceRoot, plugin, d));
+          localIndex.upsertMany(uid, entities);
+          if (whole.split(',').includes(plugin))
+            localIndex.removeSpacePluginMissing(
+              uid,
+              spaceRoot,
+              plugin,
+              new Set(entities.map((e) => e.uri)),
+            );
+        }
+      }),
+    [uid, spaceRoot, shown, whole],
+  );
+
   const configMap = new Map(configs.map((c) => [c.pluginId, c]));
 
   const context = (p: string): SpaceContext => {
@@ -304,16 +460,6 @@ export function Spaces({
     };
   };
 
-  const queryOf = (p: string) => {
-    const plugin = registry.getById(p);
-    if (quickCaptureOpen && quickCaptureTarget === p && !current) {
-      return plugin?.fullQuery?.(day);
-    }
-    return mode === 'small' ? plugin?.dashboardQuery?.(day) : plugin?.fullQuery?.(day);
-  };
-
-  const feeds = mode === 'hidden' ? [] : enabled.filter((p) => queryOf(p)?.size !== 0);
-
   const resolvedFocus =
     (deepPlugin && deepId
       ? index.find((i) => i.pluginId === deepPlugin && i.id === deepId)
@@ -321,33 +467,15 @@ export function Spaces({
 
   const session: Session = {
     registry,
-    ready: feeds.every((p) => !!cache[identity + p]),
-    publish: (plugin, row) => {
-      const key = identity + plugin;
-      const indexedRow = row as Indexed;
-      load((old) => ({
-        ...old,
-        [key]: [indexedRow, ...(old[key] ?? []).filter((i) => i.id !== row.id)],
-      }));
-      if (!indexedRow.deletedAt && typeof indexedRow.payload?.title === 'string') {
-        localIndex.upsertMany(uid, [
-          {
-            uri: entityUri(space.root, plugin, 'items', indexedRow.id),
-            spaceRoot: space.root,
-            pluginId: plugin,
-            entityType: 'items',
-            id: indexedRow.id,
-            title: indexedRow.payload.title,
-            subtitle: indexedRow.payload.body?.slice(0, 240),
-            snippet: indexedRow.payload.body?.slice(0, 140),
-            tags: indexedRow.payload.tags ?? [],
-            areaId: indexedRow.payload.areaId,
-            links: indexedRow.payload.links,
-            routePath: `/p/${plugin}`,
-            updatedAt: indexedRow.updatedAt,
-          },
-        ]);
-      }
+    ready: feeds.every((f) => !!f.rows),
+    settled: feeds.every((f) => f.settled),
+    loaded,
+    warm: (p) => {
+      const plugin = registry.getById(p);
+      const options = plugin?.fullQuery?.(day);
+      if (!plugin?.dashboardQuery || options?.size === 0) return;
+      if (!permits(reach(p), 'view_only') || !configMap.get(p)?.enabled) return;
+      for (const query of open(p, options).queries) repo.follow(query, () => {})();
     },
     records,
     index,
@@ -373,7 +501,13 @@ export function Spaces({
     mine,
     overflow,
     loadMore: (pluginId) =>
-      setPageCounts((old) => ({ ...old, [pluginId]: (old[pluginId] ?? 1) + 1 })),
+      setPages((old) => {
+        const counts = old.of === activeIdentity ? old.counts : {};
+        return {
+          of: activeIdentity,
+          counts: { ...counts, [pluginId]: (counts[pluginId] ?? 1) + 1 },
+        };
+      }),
     updateModuleSettings,
     savePreferences,
     select: (nextRoot) => {
@@ -402,64 +536,29 @@ export function Spaces({
 
   return (
     <Sessions.Provider value={session}>
-      <div key={activeIdentity}>
-        {feeds.map((p) => (
-          <Feed
-            key={identity + p}
-            repo={repo}
-            path={`${space.root}/modules/${p}/items`}
-            restricted={!mine && !space.circle}
-            options={queryOf(p)}
-            pages={pageCounts[p] ?? 1}
-            onOverflow={(hasMore) =>
-              setOverflow((old) => (old[p] === hasMore ? old : { ...old, [p]: hasMore }))
-            }
-            receive={(rows, all) => {
-              const schema = registry.getById(p)?.payloadSchema;
-              const valid = rows.filter((row) =>
-                schema ? schema.safeParse(row.payload).success : true,
-              );
-              load((old) => ({ ...old, [identity + p]: valid }));
-              const q = queryOf(p);
-              const fKeys = Object.keys(q?.filter ?? {});
-              const isAllLive =
-                fKeys.length === 0 ||
-                (fKeys.length === 1 && fKeys[0] === 'deletedAt' && q?.filter.deletedAt === null);
-              mark((old) => ({ ...old, [identity + p]: all && isAllLive }));
-              // Keep local IndexedDB secondary index hydrated with 0 extra reads!
-              const entities = valid
-                .filter((d) => !d.deletedAt && typeof d.payload?.title === 'string')
-                .map((d) => ({
-                  uri: entityUri(space.root, p, 'items', d.id),
-                  spaceRoot: space.root,
-                  pluginId: p,
-                  entityType: 'items',
-                  id: d.id,
-                  title: d.payload.title,
-                  subtitle: d.payload.body?.slice(0, 240),
-                  snippet: d.payload.body?.slice(0, 140),
-                  tags: d.payload.tags ?? [],
-                  areaId: d.payload.areaId,
-                  links: d.payload.links,
-                  routePath: `/p/${p}`,
-                  updatedAt: d.updatedAt,
-                }));
-              if (entities.length) localIndex.upsertMany(uid, entities);
-              if (all && !queryOf(p)) {
-                localIndex.removeSpacePluginMissing(
-                  uid,
-                  space.root,
-                  p,
-                  new Set(entities.map((e) => e.uri)),
-                );
-              }
-            }}
-          />
-        ))}
-        {children(session)}
-      </div>
+      <div key={activeIdentity}>{children(session)}</div>
     </Sessions.Provider>
   );
+}
+function entityOf(root: string, plugin: string, d: Indexed): IndexedEntity[] {
+  if (d.deletedAt || typeof d.payload?.title !== 'string') return [];
+  return [
+    {
+      uri: entityUri(root, plugin, 'items', d.id),
+      spaceRoot: root,
+      pluginId: plugin,
+      entityType: 'items',
+      id: d.id,
+      title: d.payload.title,
+      subtitle: d.payload.body?.slice(0, 240),
+      snippet: d.payload.body?.slice(0, 140),
+      tags: d.payload.tags ?? [],
+      areaId: d.payload.areaId,
+      links: d.payload.links,
+      routePath: `/p/${plugin}`,
+      updatedAt: d.updatedAt,
+    },
+  ];
 }
 
 export function LoadMoreBar({ pluginId }: { pluginId: string }) {
@@ -554,61 +653,4 @@ export function ScopeBanner({ path }: { path: string }) {
       </button>
     </div>
   );
-}
-
-function Feed({
-  repo,
-  path,
-  restricted,
-  options,
-  pages,
-  onOverflow,
-  receive,
-}: {
-  repo: Documents;
-  path: string;
-  restricted: boolean;
-  options?: { filter: Filter; size: number };
-  pages: number;
-  onOverflow: (hasMore: boolean) => void;
-  receive: (rows: Indexed[], all: boolean) => void;
-}) {
-  const listener = useRef(receive);
-  listener.current = receive;
-  const overflowCb = useRef(onOverflow);
-  overflowCb.current = onOverflow;
-  const serialized = JSON.stringify({
-    ...options?.filter,
-    ...(restricted ? { shared: true } : {}),
-  });
-  const size = options?.size ?? 50;
-  const paged = !options;
-
-  useEffect(() => {
-    const stops: (() => void)[] = [];
-    const parts: Indexed[][] = [];
-    function subscribe(n: number, after?: string) {
-      stops[n] = repo.watch<Indexed>(
-        path,
-        JSON.parse(serialized),
-        (rows) => {
-          for (const stop of stops.splice(n + 1)) stop();
-          parts.splice(n, parts.length, rows);
-          listener.current(parts.flat(), rows.length < size);
-          const last = rows.at(-1);
-          if (paged && last && rows.length === size && n + 1 < pages) subscribe(n + 1, last.id);
-          else overflowCb.current(paged && rows.length === size);
-        },
-        size,
-        after,
-      );
-    }
-    subscribe(0);
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [repo, path, serialized, size, paged, pages]);
-
-  // Never render DOM elements above AppShell! Pagination is exposed via `LoadMoreBar`.
-  return null;
 }

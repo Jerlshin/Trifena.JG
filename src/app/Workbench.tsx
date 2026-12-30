@@ -10,7 +10,7 @@ import { QuickAdd } from '../design-system/Fields';
 import { Meter, Stat } from '../design-system/Figures';
 import { Heat } from '../design-system/Heat';
 import { Ledger } from '../design-system/Ledger';
-import { Action, Heading, Problem, Skeleton } from '../design-system/Primitives';
+import { Action, Heading, Problem, Recover, Skeleton } from '../design-system/Primitives';
 import { Ring } from '../design-system/Ring';
 import { Empty, Sheet, Tabs } from '../design-system/Surface';
 import { SwitchRow } from '../design-system/Switch';
@@ -167,6 +167,13 @@ export default function Workbench() {
             ) : (
               <Action onClick={() => retry(true)}>Show error</Action>
             )}
+            <Recover
+              title="This part did not open"
+              details="TypeError: Failed to fetch dynamically imported module"
+              actions={<Action tone="primary">Reload</Action>}
+            >
+              The rest of the page still works. Nothing you wrote is lost.
+            </Recover>
             <div className="split">
               <Empty>
                 There’s room for a new ritual.

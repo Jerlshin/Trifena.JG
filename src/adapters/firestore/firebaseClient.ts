@@ -3,14 +3,25 @@ import {
   type PublicFirebaseConfig,
 } from '@shared/schemas/runtimeConfig';
 import { type FirebaseApp, getApps, initializeApp } from 'firebase/app';
-import { type Auth, connectAuthEmulator, getAuth } from 'firebase/auth';
+import {
+  type Auth,
+  browserLocalPersistence,
+  connectAuthEmulator,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth';
 import {
   connectFirestoreEmulator,
+  doc,
   type Firestore,
+  getDocFromCache,
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
+  terminate,
 } from 'firebase/firestore';
 
 export function readBuildTimeFirebaseConfig(): PublicFirebaseConfig | null {
@@ -28,15 +39,23 @@ export function readBuildTimeFirebaseConfig(): PublicFirebaseConfig | null {
 }
 
 let activeConfig: PublicFirebaseConfig | null = null;
+let returning = false;
+let durable = true;
 let cachedServices: { app: FirebaseApp; auth: Auth; db: Firestore } | null = null;
 let authEmulatorConnected = false;
 
-export function configureFirebaseWebConfig(config: PublicFirebaseConfig): void {
+export function configureFirebaseWebConfig(config: PublicFirebaseConfig, known = false): void {
   activeConfig = config;
+  returning = known;
+}
+/** Whether an accepted change survives closing the page. */
+export function keepsQueue() {
+  return durable;
 }
 
 export function resetFirebaseServicesCache(): void {
   cachedServices = null;
+  durable = true;
 }
 
 function createOrGetFirestore(app: FirebaseApp): Firestore {
@@ -50,6 +69,51 @@ function createOrGetFirestore(app: FirebaseApp): Firestore {
     // Fallback if Firestore was already initialized on this FirebaseApp instance
     return getFirestore(app);
   }
+}
+/**
+ * `getAuth` also prepares the sign-in window, which loads a Google frame before it says who is here.
+ * Someone already signed in needs neither. The window is passed in when they sign in again.
+ */
+function createOrGetAuth(app: FirebaseApp): Auth {
+  if (!returning) return getAuth(app);
+  try {
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+function useFirestoreEmulator(db: Firestore, config: PublicFirebaseConfig) {
+  if (!config.useEmulators) return;
+  const [host, port] = (config.firestoreEmulatorHost || '127.0.0.1:8080').split(':');
+  try {
+    connectFirestoreEmulator(db, host || '127.0.0.1', Number(port) || 8080);
+  } catch {
+    // Ignore if emulator was already bound to this Firestore instance
+  }
+}
+/**
+ * Local storage can hang without an error: another tab mid-upgrade, a full disk, a browser bug. One
+ * read from the cache tells. If it stays silent Firestore starts again in memory, and the outbox
+ * keeps every change until the server has it. A single-tab cache would open the same storage, so it
+ * could not help here.
+ */
+export async function ensureFirestoreAnswers(patience = 3000): Promise<void> {
+  const services = getFirebaseServices();
+  if (!durable) return;
+  const probe = getDocFromCache(doc(services.db, 'users/probe')).then(
+    () => true,
+    () => true,
+  );
+  const silent = new Promise<false>((resolve) => setTimeout(resolve, patience, false));
+  if (await Promise.race([probe, silent])) return;
+  durable = false;
+  // The hanging instance may never finish closing, so nothing waits for it.
+  void terminate(services.db).catch(() => {});
+  const db = initializeFirestore(services.app, { localCache: memoryLocalCache() });
+  if (activeConfig) useFirestoreEmulator(db, activeConfig);
+  cachedServices = { ...services, db };
 }
 
 export function getFirebaseServices(overrideConfig?: PublicFirebaseConfig): {
@@ -69,22 +133,16 @@ export function getFirebaseServices(overrideConfig?: PublicFirebaseConfig): {
 
   const existing = getApps()[0];
   const app = existing ?? initializeApp(config);
-  const auth = getAuth(app);
+  const auth = createOrGetAuth(app);
   const db = createOrGetFirestore(app);
 
   if (config.useEmulators) {
     const authEmulatorHost = config.authEmulatorHost || 'http://127.0.0.1:9099';
-    const fsEmulatorHost = config.firestoreEmulatorHost || '127.0.0.1:8080';
-    const [host, portStr] = fsEmulatorHost.split(':');
     if (!authEmulatorConnected) {
       connectAuthEmulator(auth, authEmulatorHost, { disableWarnings: true });
       authEmulatorConnected = true;
     }
-    try {
-      connectFirestoreEmulator(db, host || '127.0.0.1', Number(portStr) || 8080);
-    } catch {
-      // Ignore if emulator was already bound to this Firestore instance
-    }
+    useFirestoreEmulator(db, config);
   }
 
   cachedServices = { app, auth, db };

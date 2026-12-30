@@ -1,4 +1,4 @@
-import { change } from '@core/data/documents';
+import { change, put } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { contentFields, live, rootOf } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
@@ -73,14 +73,19 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
             ctx.index ?? [],
           );
           const item = makeItem(ctx.viewerUid, payload, ctx.spaceType === 'circle');
-          await ctx.repo.write([change(`${rootOf(ctx)}/modules/notes/items`, item)]);
+          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/notes/items`, item)]);
         },
       },
       commands: async () => ({ default: (await import('./Notes')).Commands }),
     },
     {
       insights: () => import('./insights'),
-      route: () => import('./Notes'),
+      // The first note opens with the page, so both halves are fetched together.
+      route: async () => {
+        const [page] = await Promise.all([import('./Notes'), import('./Editor')]);
+        await page.Editor.preload();
+        return page;
+      },
       widget: async () => ({ default: (await import('./Notes')).Widget }),
       capture: async () => ({ default: (await import('./Notes')).Capture }),
       label: 'Quick note',

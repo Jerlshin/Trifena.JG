@@ -1,4 +1,5 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
+import { change } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
@@ -242,20 +243,21 @@ export default function Rhythm() {
     e.target.value = '';
     if (!file) return;
     const parsed = parseIcsEvents(await file.text(), model.profile.timezone);
-    for (const event of parsed)
-      await model.save(
-        makeItem(
-          model.uid,
-          {
-            ...event,
-            kind: 'event' as const,
-            tags: ['imported'],
-            links: [],
-            activity: { [event.date]: 1 },
-          },
-          !model.mine,
-        ),
-      );
+    const items = parsed.map((event) =>
+      makeItem(
+        model.uid,
+        {
+          ...event,
+          kind: 'event' as const,
+          tags: ['imported'],
+          links: [],
+          activity: { [event.date]: 1 },
+        },
+        !model.mine,
+      ),
+    );
+    for (let i = 0; i < items.length; i += 100)
+      model.repo.post(items.slice(i, i + 100).map((item) => change(model.path, item)));
     useShellStore
       .getState()
       .pushToast({ message: `Imported ${parsed.length} calendar events`, tone: 'positive' });

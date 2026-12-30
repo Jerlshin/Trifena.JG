@@ -21,6 +21,16 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     }
   });
 
+  it('says a missing script is missing instead of sending the page in its place', async () => {
+    const app = createServerApp({ clientDistDir: tmpDir, env: {} });
+    const gone = await app.request('/assets/plugin-money-Money-abcd1234.js');
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get('cache-control')).toBe('no-store');
+    const page = await app.request('/p/money');
+    expect(page.status).toBe(200);
+    expect(page.headers.get('cache-control')).toContain('no-cache');
+  });
+
   it('serves GET /healthz with COOP same-origin-allow-popups and live Firebase CSP', async () => {
     const app = createServerApp({ clientDistDir: tmpDir, env: {} });
     const res = await app.request('/healthz');
@@ -182,7 +192,9 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     expect(config.firestore.indexes).toBe('firebase/firestore.indexes.json');
     expect(config.hosting.public).toBe('dist/client');
     expect(config.hosting.ignore).toEqual(['firebase.json', '**/.*', '**/node_modules/**']);
-    expect(config.hosting.rewrites).toEqual([{ source: '**', destination: '/index.html' }]);
+    expect(config.hosting.rewrites).toEqual([
+      { source: '!/assets/**', destination: '/index.html' },
+    ]);
 
     const headersBySource = new Map(
       config.hosting.headers.map((entry) => [

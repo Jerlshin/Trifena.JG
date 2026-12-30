@@ -5,12 +5,13 @@ import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
 import { useShellStore } from '@core/state/shellStore';
+import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
 import { Check, LogOut } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { token } from '../../design-system/contract';
 import { Meter } from '../../design-system/Figures';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
@@ -18,7 +19,7 @@ import { useMedia } from '../../design-system/useMedia';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
 
-const LazyByokPanel = lazy(() => import('@core/ai/ByokPanel'));
+const LazyByokPanel = loadable(() => import('@core/ai/ByokPanel'));
 
 interface SettingsBackupPageProps {
   auth: AuthAdapter;
@@ -271,9 +272,7 @@ function Account({
         </Action>
       </section>
       <section className="chapter">
-        <Suspense fallback={<Skeleton label="Opening…" />}>
-          <LazyByokPanel />
-        </Suspense>
+        <LazyByokPanel waiting={<Skeleton label="Opening…" />} />
       </section>
     </div>
   );

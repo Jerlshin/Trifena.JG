@@ -1,4 +1,4 @@
-import { change } from '@core/data/documents';
+import { change, put } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { contentFields, live, rootOf } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
@@ -79,7 +79,7 @@ export function hearth(spec: TrifenaPluginManifest): TrifenaPluginManifest {
             },
             ctx.spaceType === 'circle',
           );
-          await ctx.repo.write([change(`${rootOf(ctx)}/modules/hearth/items`, item)]);
+          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/hearth/items`, item)]);
         },
       },
     },
