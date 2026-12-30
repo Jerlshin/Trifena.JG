@@ -77,7 +77,7 @@ export function createServerApp(options?: ServerAppOptions) {
     c.json({
       status: 'ok',
       service: 'trifena',
-      phase: 1,
+      phase: 2,
       runtime: process.version,
       timestamp: new Date().toISOString(),
     }),
@@ -99,7 +99,7 @@ export function createServerApp(options?: ServerAppOptions) {
     c.json(
       {
         error: 'not_found',
-        message: 'API route not implemented in Phase 1.',
+        message: 'Unknown API route.',
       },
       404,
     ),

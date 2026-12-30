@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+
+const config = JSON.parse(readFileSync('firebase.json', 'utf8'));
+assert.equal(JSON.parse(readFileSync('.firebaserc', 'utf8')).projects.default, 'trifena-life');
+const root = config.hosting.public;
+assert.equal(root, 'dist/client');
+const html = readFileSync(`${root}/index.html`, 'utf8');
+const worker = readFileSync(`${root}/sw.js`, 'utf8');
+const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
+assert(initial.has('registerSW.js'));
+const files = [
+  'registerSW.js',
+  ...readdirSync(`${root}/assets`)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => `assets/${f}`),
+];
+const groups = {};
+let eager = 0;
+for (const file of files) {
+  const source = readFileSync(`${root}/${file}`);
+  const size = gzipSync(source).length;
+  const plugin = file.match(/assets\/plugin-(\w+)-/);
+  if (plugin) {
+    assert(
+      !worker.includes(file) && !initial.has(file),
+      `Disabled code in shell or precache: ${file}`,
+    );
+    groups[plugin[1]] = (groups[plugin[1]] ?? 0) + size;
+  }
+  if (initial.has(file)) eager += size;
+  console.log(initial.has(file) ? 'entry' : 'split', file, size);
+}
+assert(
+  files.some(
+    (f) =>
+      f.startsWith('assets/index-') &&
+      readFileSync(`${root}/${f}`, 'utf8').includes('trifena-life'),
+  ),
+  'Missing Firebase project',
+);
+assert(eager < 180000, 'Eager shell exceeds budget');
+console.log('gzip bytes', JSON.stringify({ eager, ...groups }));

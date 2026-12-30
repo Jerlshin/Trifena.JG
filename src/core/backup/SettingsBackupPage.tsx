@@ -1,10 +1,11 @@
+import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
-import type { BackupArchiveV1, UserPreferences, UserProfile } from '@shared/schemas/base';
+import type { BackupArchiveV2, UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -52,9 +53,9 @@ export function SettingsBackupPage({
   onWorkspaceRestored,
 }: SettingsBackupPageProps) {
   const pushToast = useShellStore((s) => s.pushToast);
-  const [importMode, setImportMode] = useState<ImportMode>('merge_newer');
+  const [importMode, setImportMode] = useState<ImportMode>('skip_existing');
   const [dryRun, setDryRun] = useState<{
-    archive: BackupArchiveV1;
+    archive: BackupArchiveV2;
     summary: BackupDryRunSummary;
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -63,6 +64,9 @@ export function SettingsBackupPage({
   const handleExportJson = async () => {
     setBusy(true);
     try {
+      if (!navigator.onLine && store.backendName === 'firestore')
+        throw Error('Reconnect to create a complete backup.');
+      await syncDrafts(store.documents, user.uid);
       const archive = await exportPersonalBackupJson(store, defaultPluginRegistry, user.uid);
       const jsonText = JSON.stringify(archive, null, 2);
       const blob = new Blob([jsonText], { type: 'application/json' });
@@ -308,8 +312,9 @@ export function SettingsBackupPage({
                 style={{ color: 'var(--text-secondary)' }}
               >
                 Exports your complete profile, theme preferences, Bento layouts, all enabled &amp;
-                disabled plugin configs, and plugin records with a SHA-256 integrity checksum.
-                Passphrase-encrypted <code>.trifena.enc</code> archives arrive in Phase 5.
+                disabled modules, links and history. Circle records and permissions are preserved as
+                private snapshots. Restoring never grants access. Passphrase-encrypted{' '}
+                <code>.trifena.enc</code> archives arrive in Phase 5.
               </p>
               {preferences.lastBackupExportedAt && (
                 <p className="text-xs tabular-nums" style={{ color: 'var(--status-positive)' }}>
@@ -345,7 +350,10 @@ export function SettingsBackupPage({
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setImportMode(mode)}
+                  onClick={() => {
+                    setImportMode(mode);
+                    setDryRun(null);
+                  }}
                   className="min-h-10 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-medium"
                   style={{
                     backgroundColor:
@@ -358,7 +366,7 @@ export function SettingsBackupPage({
                     ? 'Skip existing'
                     : mode === 'merge_newer'
                       ? 'Merge newer'
-                      : 'Replace all'}
+                      : 'Replace matching IDs'}
                 </button>
               ))}
             </div>
@@ -449,7 +457,7 @@ export function SettingsBackupPage({
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || !dryRun.summary.valid}
                     onClick={() => void handleConfirmImport()}
                     className="min-h-10 cursor-pointer rounded-[var(--radius-md)] px-4 font-semibold"
                     style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
@@ -493,7 +501,16 @@ export function SettingsBackupPage({
           <div className="pt-2">
             <button
               type="button"
-              onClick={() => void auth.signOut()}
+              onClick={() =>
+                void syncDrafts(store.documents, user.uid)
+                  .then(() => auth.signOut())
+                  .catch(() =>
+                    pushToast({
+                      message: 'Reconnect and save pending drafts before signing out.',
+                      tone: 'warning',
+                    }),
+                  )
+              }
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-4 text-xs font-semibold"
               style={{
                 borderColor: 'var(--status-danger)',

@@ -1,6 +1,8 @@
+import { useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
+import { Movable, Sort } from '@core/ui/Sort';
 import * as Dialog from '@radix-ui/react-dialog';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import type {
@@ -21,7 +23,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 interface BentoCanvasProps {
   profile: UserProfile;
@@ -66,11 +68,20 @@ export function BentoCanvas({
   profile,
   preferences,
   moduleConfigs,
-  context,
   onUpdateLayouts,
   onDismissChecklist,
   onNavigate,
 }: BentoCanvasProps) {
+  const session = useSpace();
+  const viewport = () =>
+    window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1024 ? 'tablet' : 'desktop';
+  const [device, setDevice] = useState<string>(viewport);
+  useEffect(() => {
+    const resize = () => setDevice(viewport());
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  const placements = preferences.bentoLayouts[device as keyof ViewportLayouts];
   const customizeCanvas = useShellStore((s) => s.customizeCanvas);
   const setCustomizeCanvas = useShellStore((s) => s.setCustomizeCanvas);
   const pushToast = useShellStore((s) => s.pushToast);
@@ -84,10 +95,10 @@ export function BentoCanvas({
   // Strict zero-bloat invariant: disabled plugins render 0 widgets on the canvas!
   const visiblePlacements = useMemo(
     () =>
-      [...preferences.bentoLayouts.desktop]
+      [...placements]
         .filter((item) => enabledPluginIds.has(item.pluginId))
         .sort((a, b) => a.order - b.order),
-    [preferences.bentoLayouts.desktop, enabledPluginIds],
+    [placements, enabledPluginIds],
   );
 
   const availableWidgets = useMemo(
@@ -105,31 +116,25 @@ export function BentoCanvas({
   const commitDesktopPlacements = async (nextDesktop: BentoWidgetPlacement[]) => {
     const normalized = nextDesktop.map((item, idx) => ({ ...item, order: idx }));
     const nextLayouts: ViewportLayouts = {
-      desktop: normalized,
-      tablet: normalized.map((p) => ({
-        ...p,
-        size: p.size === '4x1' ? '2x1' : p.size === '4x2' ? '2x2' : p.size,
-      })),
-      mobile: normalized.map((p) => ({ ...p, size: '2x1' })),
+      ...preferences.bentoLayouts,
+      [device]: normalized,
     };
     await onUpdateLayouts(nextLayouts);
   };
 
-  const handleMove = async (index: number, direction: -1 | 1) => {
+  const handleMove = async (index: number, direction: number) => {
     const target = index + direction;
     if (target < 0 || target >= visiblePlacements.length) return;
     const copy = [...visiblePlacements];
     const [moved] = copy.splice(index, 1);
     if (!moved) return;
     copy.splice(target, 0, moved);
-    const hidden = preferences.bentoLayouts.desktop.filter(
-      (p) => !enabledPluginIds.has(p.pluginId),
-    );
+    const hidden = placements.filter((p) => !enabledPluginIds.has(p.pluginId));
     await commitDesktopPlacements([...copy, ...hidden]);
   };
 
   const handleResize = async (instanceId: string, nextSize: WidgetSize) => {
-    const nextDesktop = preferences.bentoLayouts.desktop.map((item) =>
+    const nextDesktop = placements.map((item) =>
       item.instanceId === instanceId ? { ...item, size: nextSize } : item,
     );
     await commitDesktopPlacements(nextDesktop);
@@ -137,9 +142,7 @@ export function BentoCanvas({
 
   const handleRemove = async (instanceId: string) => {
     const previous = preferences.bentoLayouts;
-    const nextDesktop = preferences.bentoLayouts.desktop.filter(
-      (item) => item.instanceId !== instanceId,
-    );
+    const nextDesktop = placements.filter((item) => item.instanceId !== instanceId);
     await commitDesktopPlacements(nextDesktop);
     pushToast({
       message: 'Widget removed from canvas',
@@ -156,9 +159,9 @@ export function BentoCanvas({
       pluginId,
       widgetId,
       size: defaultSize,
-      order: preferences.bentoLayouts.desktop.length,
+      order: placements.length,
     };
-    await commitDesktopPlacements([...preferences.bentoLayouts.desktop, instance]);
+    await commitDesktopPlacements([...placements, instance]);
     setAddWidgetOpen(false);
     pushToast({ message: 'Widget added to Bento canvas' });
   };
@@ -177,7 +180,7 @@ export function BentoCanvas({
             className="mt-1 text-2xl font-medium sm:text-3xl"
             style={{ color: 'var(--text-primary)' }}
           >
-            Welcome back, {profile.displayName}
+            {session.mine ? `Welcome back, ${profile.displayName}` : session.space.title}
           </h1>
         </div>
 
@@ -223,7 +226,13 @@ export function BentoCanvas({
         </div>
       </header>
 
-      {!profile.onboardingChecklistDismissed && (
+      <div className="line quiet">
+        <button type="button" className="action" onClick={() => onNavigate('/connections')}>
+          Connections · {session.members.length} circles
+        </button>
+        <span>{session.space.title}</span>
+      </div>
+      {session.mine && !profile.onboardingChecklistDismissed && (
         <section
           aria-label="Getting started guide"
           className="surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5"
@@ -306,92 +315,104 @@ export function BentoCanvas({
           aria-label="Bento dashboard widgets"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {visiblePlacements.map((placement, index) => {
-            const manifest = defaultPluginRegistry.getById(placement.pluginId);
-            const widgetDef = manifest?.dashboardWidgets.find(
-              (w) => w.widgetId === placement.widgetId,
-            );
-            const LazyWidget = getLazyWidget(placement.pluginId, placement.widgetId);
-            if (!manifest || !widgetDef || !LazyWidget) return null;
+          <Sort
+            ids={visiblePlacements.map((p) => p.instanceId)}
+            drop={(from, to) => void handleMove(from, to - from)}
+          >
+            {visiblePlacements.map((placement, index) => {
+              const manifest = defaultPluginRegistry.getById(placement.pluginId);
+              const widgetDef = manifest?.dashboardWidgets.find(
+                (w) => w.widgetId === placement.widgetId,
+              );
+              const LazyWidget = getLazyWidget(placement.pluginId, placement.widgetId);
+              if (!manifest || !widgetDef || !LazyWidget) return null;
 
-            return (
-              <article
-                key={placement.instanceId}
-                className={`surface-card flex flex-col justify-between p-5 ${spanClasses(placement.size)}`}
-              >
-                {customizeCanvas && (
-                  <div
-                    className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
-                    style={{ borderColor: 'var(--border-subtle)' }}
-                  >
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleMove(index, -1)}
-                        disabled={index === 0}
-                        aria-label={`Move ${widgetDef.title} earlier`}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
-                        style={{ borderColor: 'var(--border-subtle)' }}
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleMove(index, 1)}
-                        disabled={index === visiblePlacements.length - 1}
-                        aria-label={`Move ${widgetDef.title} later`}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
-                        style={{ borderColor: 'var(--border-subtle)' }}
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {widgetDef.supportedSizes.map((sz) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => void handleResize(placement.instanceId, sz)}
-                          className="h-7 cursor-pointer rounded px-2 text-[11px] font-medium tabular-nums"
-                          style={{
-                            backgroundColor:
-                              placement.size === sz
-                                ? 'var(--accent-soft)'
-                                : 'var(--bg-surface-subtle)',
-                            color:
-                              placement.size === sz ? 'var(--accent)' : 'var(--text-secondary)',
-                          }}
-                        >
-                          {sz}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => void handleRemove(placement.instanceId)}
-                        aria-label={`Remove ${widgetDef.title}`}
-                        className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded"
-                        style={{ color: 'var(--status-danger)' }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <Suspense
-                  fallback={
-                    <div
-                      className="h-28 rounded-[var(--radius-md)]"
-                      style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-                    />
-                  }
+              return (
+                <Movable
+                  enabled={customizeCanvas}
+                  id={placement.instanceId}
+                  label={widgetDef.title}
+                  key={placement.instanceId}
+                  className={`surface-card flex flex-col justify-between p-5 ${spanClasses(placement.size)}`}
                 >
-                  <LazyWidget context={context} size={placement.size} config={{}} />
-                </Suspense>
-              </article>
-            );
-          })}
+                  {customizeCanvas && (
+                    <div
+                      className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleMove(index, -1)}
+                          disabled={index === 0}
+                          aria-label={`Move ${widgetDef.title} earlier`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
+                          style={{ borderColor: 'var(--border-subtle)' }}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleMove(index, 1)}
+                          disabled={index === visiblePlacements.length - 1}
+                          aria-label={`Move ${widgetDef.title} later`}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
+                          style={{ borderColor: 'var(--border-subtle)' }}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        {widgetDef.supportedSizes.map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => void handleResize(placement.instanceId, sz)}
+                            className="h-7 cursor-pointer rounded px-2 text-[11px] font-medium tabular-nums"
+                            style={{
+                              backgroundColor:
+                                placement.size === sz
+                                  ? 'var(--accent-soft)'
+                                  : 'var(--bg-surface-subtle)',
+                              color:
+                                placement.size === sz ? 'var(--accent)' : 'var(--text-secondary)',
+                            }}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => void handleRemove(placement.instanceId)}
+                          aria-label={`Remove ${widgetDef.title}`}
+                          className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded"
+                          style={{ color: 'var(--status-danger)' }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <Suspense
+                    fallback={
+                      <div
+                        className="h-28 rounded-[var(--radius-md)]"
+                        style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
+                      />
+                    }
+                  >
+                    <LazyWidget
+                      context={session.context(placement.pluginId)}
+                      size={placement.size}
+                      config={{}}
+                    />
+                  </Suspense>
+                </Movable>
+              );
+            })}
+          </Sort>
         </section>
       )}
 

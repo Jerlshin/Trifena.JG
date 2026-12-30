@@ -102,6 +102,7 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
     queryKey: user ? workspaceQueryKey(user.uid) : ['workspace', 'anonymous'],
     enabled: Boolean(store && user),
     staleTime: 60_000,
+    networkMode: 'offlineFirst',
     queryFn: async () => {
       if (!store || !user) throw new Error('Workspace unavailable');
       return loadOrBootstrapWorkspace(store, user);

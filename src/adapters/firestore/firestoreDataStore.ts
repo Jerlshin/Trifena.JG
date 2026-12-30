@@ -1,3 +1,4 @@
+import { collect } from '@core/data/documents';
 import type {
   AuthAdapter,
   AuthUser,
@@ -24,6 +25,7 @@ import {
   clearIndexedDbPersistence,
   collection,
   doc,
+  documentId,
   type Firestore,
   getDoc,
   getDocs,
@@ -31,11 +33,13 @@ import {
   orderBy,
   query,
   setDoc,
+  startAfter,
   terminate,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { FirestoreDocuments } from './documents';
 import {
   configureFirebaseWebConfig,
   getFirebaseServices,
@@ -173,6 +177,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
 }
 
 class FirestoreDataStore implements DataStore {
+  readonly documents = new FirestoreDocuments(() => getFirebaseServices().db);
   readonly backendName = 'firestore' as const;
 
   async getUserProfile(uid: string): Promise<UserProfile | null> {
@@ -200,16 +205,9 @@ class FirestoreDataStore implements DataStore {
   }
 
   async listModuleConfigs(uid: string): Promise<ModuleConfig[]> {
-    const { db } = getFirebaseServices();
-    const q = query(
-      collection(db, 'users', uid, 'moduleConfigs'),
-      orderBy('navOrder', 'asc'),
-      limit(50),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as ModuleConfig);
+    const rows = await collect<ModuleConfig>(this.documents, `users/${uid}/moduleConfigs`);
+    return rows.sort((a, b) => a.navOrder - b.navOrder);
   }
-
   async saveModuleConfig(uid: string, config: ModuleConfig): Promise<void> {
     const { db } = getFirebaseServices();
     await setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), config, { merge: true });
@@ -231,18 +229,26 @@ class FirestoreDataStore implements DataStore {
   ): Promise<PluginRecord[]> {
     const { db } = getFirebaseServices();
     const baseRef = collection(db, 'users', uid, 'entries');
-    const constraints = options.includeDeleted
-      ? [where('pluginId', '==', pluginId), orderBy('updatedAt', 'desc'), limit(options.limit)]
-      : [
+    const rows: PluginRecord[] = [];
+    let after: string | undefined;
+    while (rows.length < options.limit) {
+      const size = Math.min(50, options.limit - rows.length);
+      const snap = await getDocs(
+        query(
+          baseRef,
           where('pluginId', '==', pluginId),
-          where('deletedAt', '==', null),
-          orderBy('updatedAt', 'desc'),
-          limit(options.limit),
-        ];
-    const snap = await getDocs(query(baseRef, ...constraints));
-    return snap.docs.map((d) => d.data() as PluginRecord);
+          ...(options.includeDeleted ? [] : [where('deletedAt', '==', null)]),
+          orderBy(documentId()),
+          ...(after ? [startAfter(after)] : []),
+          limit(size),
+        ),
+      );
+      rows.push(...snap.docs.map((d) => d.data() as PluginRecord));
+      if (snap.size < size) break;
+      after = snap.docs.at(-1)?.id;
+    }
+    return rows;
   }
-
   async savePluginRecord(uid: string, record: PluginRecord): Promise<void> {
     const { db } = getFirebaseServices();
     await setDoc(doc(db, 'users', uid, 'entries', record.id), record, { merge: true });

@@ -1,3 +1,6 @@
+import { habits } from '@plugins/habits/manifest';
+import { notes } from '@plugins/notes/manifest';
+import { tasks } from '@plugins/tasks/manifest';
 import { type BackupPluginPayload, CURRENT_SCHEMA_VERSION } from '@shared/schemas/base';
 import { z } from 'zod';
 import { PluginRegistry } from './registry';
@@ -72,9 +75,9 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
     widgetTitle: 'Pinned Scratchpad',
     widgetDescription: 'Fast debounced Markdown jot pad with conflict-copy protection.',
     defaultSize: '2x2',
-    supportsSummaryOnlyView: false,
+    supportsSummaryOnlyView: true,
     highlights: [
-      'Personal vs. Shared Notebooks with per-notebook scope',
+      'Private and shared circle notebooks with item permissions',
       'Bidirectional [[links]] across notes, goals & verses',
       'Debounced offline saves with non-destructive conflict copies',
       'Time-Capsule notes sealed until a future date',
@@ -273,7 +276,7 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
       supportedScopes: spec.supportsSummaryOnlyView
         ? ['private', 'summary_only', 'view_only', 'comment', 'contribute', 'full_edit']
         : ['private', 'view_only', 'comment', 'contribute', 'full_edit'],
-      defaultSharedScope: spec.supportsSummaryOnlyView ? 'summary_only' : 'view_only',
+      defaultSharedScope: 'private',
       supportsSummaryOnlyView: spec.supportsSummaryOnlyView,
       supportsItemLevelOverride: true,
     },
@@ -283,7 +286,16 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
 export function createDefaultPluginRegistry(): PluginRegistry {
   const registry = new PluginRegistry();
   for (const spec of PHASE_1_CATALOG_SPECS) {
-    registry.register(createSkeletonManifest(spec));
+    const manifest = createSkeletonManifest(spec);
+    registry.register(
+      spec.id === 'habits'
+        ? habits(manifest)
+        : spec.id === 'tasks'
+          ? tasks(manifest)
+          : spec.id === 'notes'
+            ? notes(manifest)
+            : manifest,
+    );
   }
   return registry;
 }

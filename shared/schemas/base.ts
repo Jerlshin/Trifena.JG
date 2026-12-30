@@ -130,3 +130,15 @@ export const BackupArchiveV1Schema = z.object({
 });
 
 export type BackupArchiveV1 = z.infer<typeof BackupArchiveV1Schema>;
+
+export const BackupArchiveV2Schema = BackupArchiveV1Schema.extend({
+  format: z.literal('trifena-backup-v2'),
+  schemaVersion: z.literal(2),
+  data: BackupArchiveV1Schema.shape.data.extend({
+    legacy: z.record(BackupPluginPayloadSchema),
+    history: z.array(
+      BaseDocumentSchema.extend({ source: z.string(), document: z.record(z.unknown()) }),
+    ),
+  }),
+});
+export type BackupArchiveV2 = z.infer<typeof BackupArchiveV2Schema>;

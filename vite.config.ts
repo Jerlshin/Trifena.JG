@@ -38,6 +38,14 @@ export default defineConfig({
         ],
       },
       workbox: {
+        globIgnores: ['assets/plugin-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/plugin-.*\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'enabled-code', expiration: { maxEntries: 40 } },
+          },
+        ],
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
@@ -58,7 +66,16 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
+        chunkFileNames(chunk) {
+          const plugin = chunk.moduleIds
+            .find((id) => id.includes('/src/plugins/') && !id.endsWith('/manifest.ts'))
+            ?.split('/src/plugins/')[1]
+            ?.split('/')[0];
+          return plugin ? `assets/plugin-${plugin}-[name]-[hash].js` : 'assets/[name]-[hash].js';
+        },
         manualChunks(id) {
+          if (id.includes('commonjsHelpers') || id.includes('node_modules/tslib')) return 'common';
+
           if (
             id.includes('node_modules/@firebase/firestore') ||
             id.includes('node_modules/firebase/firestore')

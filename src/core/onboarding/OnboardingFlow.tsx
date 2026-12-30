@@ -33,14 +33,8 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
   const [displayCurrency, setDisplayCurrency] = useState(profile.displayCurrency);
   const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(preferences.themeMode);
   const [accent, setAccent] = useState<UserPreferences['accent']>(preferences.accent);
-  const [presetId, setPresetId] = useState<string>('connected-pair');
-  const [selectedPlugins, setSelectedPlugins] = useState<string[]>([
-    'habits',
-    'money',
-    'tasks',
-    'scripture',
-    'notes',
-  ]);
+  const [presetId, setPresetId] = useState<string>('daily');
+  const [selectedPlugins, setSelectedPlugins] = useState<string[]>(['habits', 'tasks', 'notes']);
   const [submitting, setSubmitting] = useState(false);
 
   const allManifests = defaultPluginRegistry.getAll();
@@ -100,7 +94,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
             {[1, 2, 3].map((idx) => (
               <span
                 key={idx}
-                className="h-1.5 w-7 rounded-full transition-colors"
+                className="h-1.5 w-7 rounded-full"
                 style={{
                   backgroundColor: idx <= step ? 'var(--accent)' : 'var(--border-subtle)',
                 }}
@@ -158,7 +152,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                       key={code}
                       type="button"
                       onClick={() => setDisplayCurrency(code)}
-                      className="min-h-10 cursor-pointer rounded-full border px-3.5 text-xs font-semibold tabular-nums transition-colors"
+                      className="min-h-10 cursor-pointer rounded-full border px-3.5 text-xs font-semibold tabular-nums"
                       style={{
                         backgroundColor:
                           displayCurrency === code ? 'var(--accent)' : 'var(--bg-surface-subtle)',
@@ -291,7 +285,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                     key={preset.id}
                     type="button"
                     onClick={() => handlePresetPick(preset.id)}
-                    className="cursor-pointer rounded-[var(--radius-md)] border p-3.5 text-left transition-colors"
+                    className="cursor-pointer rounded-[var(--radius-md)] border p-3.5 text-left"
                     style={{
                       backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
                       borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
@@ -339,7 +333,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                       type="button"
                       onClick={() => togglePluginSelection(manifest.id)}
                       aria-pressed={checked}
-                      className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors"
+                      className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium"
                       style={{
                         backgroundColor: checked ? 'var(--accent)' : 'var(--bg-surface-subtle)',
                         borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',

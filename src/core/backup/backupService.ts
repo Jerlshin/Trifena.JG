@@ -1,11 +1,15 @@
+import type { Member } from '@core/connections/model';
+import { change, collect, type Documents } from '@core/data/documents';
 import type { DataStore } from '@core/data/types';
+import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { PluginRegistry } from '@core/plugins/registry';
+import type { SpaceContext } from '@core/plugins/types';
+import type { BaseDocument } from '@shared/schemas/base';
 import {
-  type BackupArchiveV1,
   BackupArchiveV1Schema,
+  type BackupArchiveV2,
+  BackupArchiveV2Schema,
   type BackupPluginPayload,
-  CURRENT_SCHEMA_VERSION,
-  type PluginRecord,
 } from '@shared/schemas/base';
 
 export type ImportMode = 'skip_existing' | 'merge_newer' | 'replace';
@@ -28,17 +32,17 @@ export interface BackupCommitResult {
   skippedPluginRecords: number;
 }
 
-function stableStringify(value: unknown): string {
+function stableStringify(value: unknown, legacy = false): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((item) => stableStringify(item)).join(',')}]`;
+    return `[${value.map((item) => stableStringify(item, legacy)).join(',')}]`;
   }
   const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-    a.localeCompare(b),
+    legacy ? a.localeCompare(b) : a < b ? -1 : a > b ? 1 : 0,
   );
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v, legacy)}`).join(',')}}`;
 }
 
 export async function computeSha256Hex(input: string): Promise<string> {
@@ -52,241 +56,289 @@ export async function computeSha256Hex(input: string): Promise<string> {
     .join('');
 }
 
-/**
- * Exports a complete plain-JSON portable snapshot for a user's personal space
- * (Phase 1 lean Zero-Data-Loss format: includes schemaVersion + SHA-256 checksum).
- */
+function context(repo: Documents, uid: string): SpaceContext {
+  return {
+    repo,
+    spaceType: 'personal',
+    spaceId: uid,
+    viewerUid: uid,
+    effectiveScope: 'full_edit',
+    readOnly: false,
+  };
+}
+type History = BackupArchiveV2['data']['history'][number];
+async function history(repo: Documents, uid: string) {
+  const stored = await collect<History>(repo, `users/${uid}/archive`);
+  const rows = new Map(stored.map((r) => [r.source, r]));
+  async function retain(path: string, doc: BaseDocument) {
+    const source = `${path}/${doc.id}`;
+    const id = await computeSha256Hex(source);
+    rows.set(source, { ...doc, id, source, document: { ...doc } });
+  }
+  async function capture(path: string, filter: Record<string, string> = {}) {
+    const items = await collect(repo, path, filter);
+    for (const i of items) await retain(path, i);
+    return items;
+  }
+  const memberOf = (await capture('memberships', { uid })) as Member[];
+  await capture('grants', { owner: uid });
+  await capture('grants', { viewer: uid });
+  await capture(`users/${uid}/summaries`);
+  await capture(`users/${uid}/cheers`);
+  for (const p of ['tasks', 'notes']) {
+    const path = `users/${uid}/modules/${p}`;
+    await capture(`${path}/summaries`);
+    for (const item of await collect(repo, `${path}/items`, { shared: true }))
+      await capture(`${path}/items/${item.id}/comments`);
+  }
+  for (const m of memberOf.filter((m) => m.active)) {
+    const root = `circles/${m.circle}`;
+    const circle = await repo.read(root);
+    if (circle) await retain('circles', circle);
+    if (m.role !== 'owner') continue;
+    await capture('memberships', { circle: m.circle });
+    await capture(`${root}/summaries`);
+    await capture(`${root}/cheers`);
+    for (const p of defaultPluginRegistry.getAll().filter((p) => p.deliveryPhase === 2)) {
+      const path = `${root}/modules/${p.id}/items`;
+      const items = await capture(path);
+      if (p.id !== 'habits') await capture(`${root}/modules/${p.id}/summaries`);
+      for (const i of items) await capture(`${path}/${i.id}/comments`);
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+async function legacyRows(store: DataStore, uid: string, pluginId: string) {
+  return store.listPluginRecords(uid, pluginId, {
+    limit: Number.MAX_SAFE_INTEGER,
+    includeDeleted: true,
+  });
+}
 export async function exportPersonalBackupJson(
   store: DataStore,
   registry: PluginRegistry,
   uid: string,
-): Promise<BackupArchiveV1> {
-  const profile = await store.getUserProfile(uid);
-  const preferences = await store.getUserPreferences(uid);
-  if (!profile || !preferences) {
-    throw new Error('Cannot export backup before user profile and preferences are initialized.');
-  }
-
-  const moduleConfigs = await store.listModuleConfigs(uid);
+): Promise<BackupArchiveV2> {
+  const [profile, preferences, moduleConfigs] = await Promise.all([
+    store.getUserProfile(uid),
+    store.getUserPreferences(uid),
+    store.listModuleConfigs(uid),
+  ]);
+  if (!profile || !preferences) throw Error('Open your workspace before backing up.');
   const exportedAt = new Date().toISOString();
+  const legacy: Record<string, BackupPluginPayload> = {};
   const plugins: Record<string, BackupPluginPayload> = {};
-
-  for (const manifest of registry.getAll()) {
-    // Export ALL plugin data (including currently disabled plugins — soft-state rule!)
-    const records = await store.listPluginRecords(uid, manifest.id, {
-      limit: 5000,
-      includeDeleted: true,
-    });
-    const grouped: Record<string, PluginRecord[]> = {};
-    for (const rec of records) {
-      const list = grouped[rec.entityType] ?? [];
-      list.push(rec);
-      grouped[rec.entityType] = list;
+  for (const m of registry.getAll()) {
+    const records: BackupPluginPayload['records'] = Object.create(null);
+    for (const row of await legacyRows(store, uid, m.id)) {
+      records[row.entityType] ??= [];
+      records[row.entityType]?.push(row);
     }
-    plugins[manifest.id] = {
-      pluginId: manifest.id,
-      schemaVersion: manifest.schemaVersion,
-      exportedAt,
-      records: grouped,
-    };
+    legacy[m.id] = { pluginId: m.id, schemaVersion: 1, records, exportedAt };
+    if (m.deliveryPhase === 2)
+      plugins[m.id] = await m.exportAdapter.exportJson(context(store.documents, uid));
   }
-
-  const data = {
+  const data = BackupArchiveV2Schema.shape.data.parse({
     profile,
     preferences,
     moduleConfigs,
     plugins,
-  };
-
-  const sha256Checksum = await computeSha256Hex(stableStringify(data));
-
-  return BackupArchiveV1Schema.parse({
-    format: 'trifena-backup-v1',
-    appVersion: '0.1.0',
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    legacy,
+    history: await history(store.documents, uid),
+  });
+  return BackupArchiveV2Schema.parse({
+    format: 'trifena-backup-v2',
+    schemaVersion: 2,
+    appVersion: '0.2.0',
+    scope: { spaceType: 'personal', spaceId: uid },
     exportedAt,
-    scope: {
-      spaceType: 'personal',
-      spaceId: uid,
-    },
-    sha256Checksum,
     data,
+    sha256Checksum: await computeSha256Hex(stableStringify(data)),
   });
 }
-
-export async function parseAndVerifyBackupJson(rawJson: string): Promise<{
-  archive: BackupArchiveV1;
-  checksumVerified: boolean;
-}> {
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(rawJson);
-  } catch {
-    throw new Error('Backup file is not valid JSON.');
+export async function parseAndVerifyBackupJson(rawJson: string) {
+  const raw = JSON.parse(rawJson);
+  if (raw.format === 'trifena-backup-v1') {
+    const v1 = BackupArchiveV1Schema.parse(raw);
+    if (v1.schemaVersion !== 1) throw Error('Unsupported v1 schema');
+    const verified = v1.sha256Checksum === (await computeSha256Hex(stableStringify(v1.data, true)));
+    const data = { ...v1.data, legacy: v1.data.plugins, plugins: {}, history: [] };
+    const archive = BackupArchiveV2Schema.parse({
+      ...v1,
+      format: 'trifena-backup-v2',
+      schemaVersion: 2,
+      data,
+      sha256Checksum: verified ? await computeSha256Hex(stableStringify(data)) : v1.sha256Checksum,
+    });
+    return { archive, checksumVerified: verified };
   }
-
-  const archive = BackupArchiveV1Schema.parse(parsedJson);
-  const recomputed = await computeSha256Hex(stableStringify(archive.data));
+  const archive = BackupArchiveV2Schema.parse(raw);
   return {
     archive,
-    checksumVerified: recomputed === archive.sha256Checksum,
+    checksumVerified:
+      archive.sha256Checksum === (await computeSha256Hex(stableStringify(archive.data))),
   };
 }
-
+function validate(archive: BackupArchiveV2, uid: string) {
+  const { profile, preferences, moduleConfigs, plugins, legacy, history } = archive.data;
+  if (
+    archive.scope.spaceType !== 'personal' ||
+    archive.scope.spaceId !== uid ||
+    profile.uid !== uid ||
+    preferences.uid !== uid
+  )
+    throw Error('Choose a backup for this account.');
+  const valid = (v: string) =>
+    /^[\w.-]+$/.test(v) && !['.', '..', '__proto__', 'constructor', 'prototype'].includes(v);
+  if (moduleConfigs.some((c) => !valid(c.pluginId)) || history.some((r) => !valid(r.id)))
+    throw Error('Invalid identifier');
+  for (const bag of [plugins, legacy]) {
+    for (const [p, payload] of Object.entries(bag)) {
+      const manifest = defaultPluginRegistry.getById(p);
+      if (!manifest || p !== payload.pluginId || payload.schemaVersion !== manifest.schemaVersion)
+        throw Error('Unknown module version');
+      if (bag === plugins && manifest.deliveryPhase !== 2) throw Error('Unsupported plugin');
+      for (const [kind, rows] of Object.entries(payload.records)) {
+        if (
+          bag === plugins &&
+          kind !== 'items' &&
+          !(p === 'habits' && ['habitLogs', 'habitRollups'].includes(kind))
+        )
+          throw Error('Unsupported record type');
+        for (const r of rows) {
+          if (!valid(r.id) || r.pluginId !== p || r.entityType !== kind || r.schemaVersion !== 1)
+            throw Error('Invalid record');
+          if (bag === plugins && kind === 'items') {
+            if (
+              !manifest.payloadSchema?.safeParse(r.payload.payload).success ||
+              typeof r.payload.author !== 'string' ||
+              typeof r.payload.shared !== 'boolean' ||
+              !['view_only', 'comment', 'contribute', 'full_edit'].includes(String(r.payload.cap))
+            )
+              throw Error('Invalid item');
+          }
+        }
+      }
+    }
+  }
+}
+function decide(
+  old: { updatedAt: string } | null | undefined,
+  row: { updatedAt: string },
+  mode: ImportMode,
+) {
+  if (!old) return 'insert';
+  if (mode === 'skip_existing' || (mode === 'merge_newer' && old.updatedAt >= row.updatedAt))
+    return 'skip';
+  return 'update';
+}
+async function restore(
+  store: DataStore,
+  uid: string,
+  archive: BackupArchiveV2,
+  mode: ImportMode,
+  apply: boolean,
+  verified: boolean,
+) {
+  validate(archive, uid);
+  const { profile, preferences, moduleConfigs, plugins, legacy, history } = archive.data;
+  const [a, b, configs] = await Promise.all([
+    store.getUserProfile(uid),
+    store.getUserPreferences(uid),
+    store.listModuleConfigs(uid),
+  ]);
+  const counts = () => ({ toInsert: 0, toUpdate: 0, toSkip: 0 });
+  const summary: BackupDryRunSummary = {
+    valid: verified,
+    checksumVerified: verified,
+    archiveExportedAt: archive.exportedAt,
+    archiveSchemaVersion: 2,
+    profileChange: decide(a, profile, mode),
+    preferencesChange: decide(b, preferences, mode),
+    moduleConfigs: counts(),
+    pluginRecords: counts(),
+    warnings: verified ? [] : ['Checksum mismatch. Restore is blocked.'],
+  };
+  const changes = moduleConfigs.filter((c) => {
+    const action = decide(
+      configs.find((v) => v.pluginId === c.pluginId),
+      c,
+      mode,
+    );
+    summary.moduleConfigs[
+      action === 'skip' ? 'toSkip' : action === 'insert' ? 'toInsert' : 'toUpdate'
+    ]++;
+    return action !== 'skip';
+  });
+  if (apply) {
+    if (summary.profileChange !== 'skip') await store.saveUserProfile(profile);
+    if (summary.preferencesChange !== 'skip') await store.saveUserPreferences(preferences);
+    if (changes.length) await store.saveModuleConfigsBatch(uid, changes);
+  }
+  const stats = summary.pluginRecords;
+  for (const [id, payload] of Object.entries(legacy)) {
+    const existing = new Map((await legacyRows(store, uid, id)).map((r) => [r.id, r]));
+    for (const r of Object.values(payload.records).flat()) {
+      const action = decide(existing.get(r.id), r, mode);
+      if (action === 'skip') {
+        stats.toSkip++;
+        continue;
+      }
+      if (action === 'insert') stats.toInsert++;
+      else stats.toUpdate++;
+      if (apply) await store.savePluginRecord(uid, r);
+    }
+  }
+  for (const [p, payload] of Object.entries(plugins)) {
+    const adapter = defaultPluginRegistry.getById(p)?.importAdapter;
+    if (!adapter) throw Error('Unknown module');
+    const c = context(store.documents, uid);
+    if (apply) {
+      const r = await adapter.commitImport(c, payload, mode);
+      stats.toInsert += r.imported;
+      stats.toSkip += r.skipped;
+    } else {
+      const r = await adapter.dryRunImport(c, payload, mode);
+      stats.toInsert += r.toInsert;
+      stats.toUpdate += r.toUpdate;
+      stats.toSkip += r.toSkip;
+    }
+  }
+  const path = `users/${uid}/archive`;
+  const existing = new Map((await collect(store.documents, path)).map((r) => [r.id, r]));
+  for (const h of history) {
+    const action = decide(existing.get(h.id), h, mode);
+    if (action === 'skip') {
+      stats.toSkip++;
+      continue;
+    }
+    if (action === 'insert') stats.toInsert++;
+    else stats.toUpdate++;
+    if (apply) await store.documents.write([change(path, h)]);
+  }
+  return summary;
+}
 export async function dryRunImportPersonalBackup(
   store: DataStore,
   uid: string,
   rawJson: string,
   mode: ImportMode,
-): Promise<{ archive: BackupArchiveV1; summary: BackupDryRunSummary }> {
+) {
   const { archive, checksumVerified } = await parseAndVerifyBackupJson(rawJson);
-  const warnings: string[] = [];
-  if (!checksumVerified) {
-    warnings.push('SHA-256 checksum mismatch: file may have been edited after export.');
-  }
-  if (archive.schemaVersion > CURRENT_SCHEMA_VERSION) {
-    warnings.push(
-      `Backup schema v${archive.schemaVersion} is newer than current app schema v${CURRENT_SCHEMA_VERSION}.`,
-    );
-  }
-
-  const existingProfile = await store.getUserProfile(uid);
-  const existingPrefs = await store.getUserPreferences(uid);
-  const existingConfigs = await store.listModuleConfigs(uid);
-  const existingConfigById = new Map(existingConfigs.map((c) => [c.pluginId, c]));
-
-  const moduleConfigs = { toInsert: 0, toUpdate: 0, toSkip: 0 };
-  for (const cfg of archive.data.moduleConfigs) {
-    const existing = existingConfigById.get(cfg.pluginId);
-    if (!existing) {
-      moduleConfigs.toInsert += 1;
-    } else if (mode === 'skip_existing') {
-      moduleConfigs.toSkip += 1;
-    } else if (mode === 'merge_newer') {
-      if (cfg.updatedAt > existing.updatedAt) {
-        moduleConfigs.toUpdate += 1;
-      } else {
-        moduleConfigs.toSkip += 1;
-      }
-    } else {
-      moduleConfigs.toUpdate += 1;
-    }
-  }
-
-  const pluginRecords = { toInsert: 0, toUpdate: 0, toSkip: 0 };
-  for (const [pluginId, pluginPayload] of Object.entries(archive.data.plugins)) {
-    const existingRecords = await store.listPluginRecords(uid, pluginId, {
-      limit: 5000,
-      includeDeleted: true,
-    });
-    const existingById = new Map(existingRecords.map((r) => [r.id, r]));
-
-    for (const records of Object.values(pluginPayload.records)) {
-      for (const rec of records) {
-        const existing = existingById.get(rec.id);
-        if (!existing) {
-          pluginRecords.toInsert += 1;
-        } else if (mode === 'skip_existing') {
-          pluginRecords.toSkip += 1;
-        } else if (mode === 'merge_newer') {
-          if (rec.updatedAt > existing.updatedAt) {
-            pluginRecords.toUpdate += 1;
-          } else {
-            pluginRecords.toSkip += 1;
-          }
-        } else {
-          pluginRecords.toUpdate += 1;
-        }
-      }
-    }
-  }
-
-  const decideSingle = (
-    existing: { updatedAt: string } | null,
-    incoming: { updatedAt: string },
-  ) => {
-    if (!existing) return 'insert' as const;
-    if (mode === 'skip_existing') return 'skip' as const;
-    if (mode === 'merge_newer') return incoming.updatedAt > existing.updatedAt ? 'update' : 'skip';
-    return 'update' as const;
-  };
-
-  return {
-    archive,
-    summary: {
-      valid: true,
-      checksumVerified,
-      archiveExportedAt: archive.exportedAt,
-      archiveSchemaVersion: archive.schemaVersion,
-      profileChange: decideSingle(existingProfile, archive.data.profile),
-      preferencesChange: decideSingle(existingPrefs, archive.data.preferences),
-      moduleConfigs,
-      pluginRecords,
-      warnings,
-    },
-  };
+  return { archive, summary: await restore(store, uid, archive, mode, false, checksumVerified) };
 }
-
 export async function commitImportPersonalBackup(
   store: DataStore,
   uid: string,
-  archive: BackupArchiveV1,
+  archive: BackupArchiveV2,
   mode: ImportMode,
 ): Promise<BackupCommitResult> {
-  const existingProfile = await store.getUserProfile(uid);
-  const existingPrefs = await store.getUserPreferences(uid);
-  const existingConfigs = await store.listModuleConfigs(uid);
-  const existingConfigById = new Map(existingConfigs.map((c) => [c.pluginId, c]));
-
-  const shouldWrite = (existing: { updatedAt: string } | null, incoming: { updatedAt: string }) => {
-    if (!existing) return true;
-    if (mode === 'skip_existing') return false;
-    if (mode === 'merge_newer') return incoming.updatedAt > existing.updatedAt;
-    return true;
-  };
-
-  if (shouldWrite(existingProfile, archive.data.profile)) {
-    await store.saveUserProfile({ ...archive.data.profile, uid });
-  }
-  if (shouldWrite(existingPrefs, archive.data.preferences)) {
-    await store.saveUserPreferences({ ...archive.data.preferences, uid });
-  }
-
-  let restoredModuleConfigs = 0;
-  const configsToWrite = archive.data.moduleConfigs.filter((cfg) =>
-    shouldWrite(existingConfigById.get(cfg.pluginId) ?? null, cfg),
-  );
-  if (configsToWrite.length > 0) {
-    await store.saveModuleConfigsBatch(uid, configsToWrite);
-    restoredModuleConfigs = configsToWrite.length;
-  }
-
-  let restoredPluginRecords = 0;
-  let skippedPluginRecords = 0;
-
-  for (const [pluginId, pluginPayload] of Object.entries(archive.data.plugins)) {
-    const existingRecords = await store.listPluginRecords(uid, pluginId, {
-      limit: 5000,
-      includeDeleted: true,
-    });
-    const existingById = new Map(existingRecords.map((r) => [r.id, r]));
-
-    for (const records of Object.values(pluginPayload.records)) {
-      for (const rec of records) {
-        const existing = existingById.get(rec.id) ?? null;
-        if (shouldWrite(existing, rec)) {
-          await store.savePluginRecord(uid, rec);
-          restoredPluginRecords += 1;
-        } else {
-          skippedPluginRecords += 1;
-        }
-      }
-    }
-  }
-
+  const verified = await parseAndVerifyBackupJson(JSON.stringify(archive));
+  if (!verified.checksumVerified) throw Error('Checksum mismatch. Nothing was restored.');
+  const summary = await restore(store, uid, verified.archive, mode, true, true);
   return {
-    restoredModuleConfigs,
-    restoredPluginRecords,
-    skippedPluginRecords,
+    restoredModuleConfigs: summary.moduleConfigs.toInsert + summary.moduleConfigs.toUpdate,
+    restoredPluginRecords: summary.pluginRecords.toInsert + summary.pluginRecords.toUpdate,
+    skippedPluginRecords: summary.pluginRecords.toSkip,
   };
 }
