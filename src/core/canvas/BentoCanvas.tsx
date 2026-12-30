@@ -1,3 +1,4 @@
+import { backupDue, remindLater } from '@core/backup/reminder';
 import { useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
@@ -86,6 +87,7 @@ export function BentoCanvas({
   const setCustomizeCanvas = useShellStore((s) => s.setCustomizeCanvas);
   const pushToast = useShellStore((s) => s.pushToast);
   const [addWidgetOpen, setAddWidgetOpen] = useState(false);
+  const [due, remind] = useState(() => backupDue(preferences, profile));
 
   const enabledPluginIds = useMemo(
     () => new Set(moduleConfigs.filter((c) => c.enabled).map((c) => c.pluginId)),
@@ -228,10 +230,35 @@ export function BentoCanvas({
 
       <div className="line quiet">
         <button type="button" className="action" onClick={() => onNavigate('/connections')}>
-          Connections · {session.members.length} circles
+          {session.members.length
+            ? `Connections · ${session.members.length} ${session.members.length === 1 ? 'circle' : 'circles'}`
+            : 'Connect with someone'}
         </button>
         <span>{session.space.title}</span>
       </div>
+      {session.mine && due !== null && (
+        <section aria-label="Backup reminder" className="line scope">
+          <span className="grow">
+            {preferences.lastBackupExportedAt
+              ? `Your last backup was ${due} days ago.`
+              : 'You have not made a backup yet.'}{' '}
+            It takes one tap.
+          </span>
+          <button type="button" className="action" onClick={() => onNavigate('/settings')}>
+            Back up
+          </button>
+          <button
+            type="button"
+            className="action"
+            onClick={() => {
+              remindLater();
+              remind(null);
+            }}
+          >
+            Later
+          </button>
+        </section>
+      )}
       {session.mine && !profile.onboardingChecklistDismissed && (
         <section
           aria-label="Getting started guide"
@@ -239,17 +266,17 @@ export function BentoCanvas({
         >
           <div className="space-y-1">
             <h2 className="text-base font-medium" style={{ color: 'var(--text-primary)' }}>
-              Your modular shell is ready
+              Your space is ready
             </h2>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Try toggling modules in <strong>Plugins</strong>, pressing{' '}
+              Turn modules on or off in <strong>Plugins</strong>, press{' '}
               <kbd
                 className="rounded border px-1.5 py-0.5 text-[11px]"
                 style={{ borderColor: 'var(--border-strong)' }}
               >
                 ⌘K
               </kbd>{' '}
-              for quick navigation, or saving a portable JSON snapshot in <strong>Settings</strong>.
+              to find anything, and keep a backup from <strong>Settings</strong>.
             </p>
           </div>
           <div className="flex items-center gap-2">

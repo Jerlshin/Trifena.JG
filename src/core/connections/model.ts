@@ -27,10 +27,42 @@ export const levels: PermissionScope[] = [
   'contribute',
   'full_edit',
 ];
-export const modules = ['habits', 'tasks', 'notes'] as const;
+/** Modules a circle can share. Memberships written before 1.0 lack some keys, which read as private. */
+export const modules = [
+  'habits',
+  'tasks',
+  'notes',
+  'money',
+  'goals',
+  'scripture',
+  'journal',
+] as const;
+/** Personal ledgers and journals can never be opened to another person, not even by a grant. */
+export const grantable: readonly string[] = ['habits', 'tasks', 'notes', 'goals', 'scripture'];
+/** Modules that publish separate number-only summary documents. */
+export const summarized: readonly string[] = ['habits', 'tasks', 'notes', 'goals'];
 export type Scopes = Record<string, PermissionScope>;
-export const privateScopes: Scopes = { habits: 'private', tasks: 'private', notes: 'private' };
-export const fullScopes: Scopes = { habits: 'full_edit', tasks: 'full_edit', notes: 'full_edit' };
+function every(scope: PermissionScope): Scopes {
+  return Object.fromEntries(modules.map((id) => [id, scope]));
+}
+export const privateScopes: Scopes = every('private');
+export const fullScopes: Scopes = every('full_edit');
+/** The levels that mean something for a module, given who is receiving them. */
+export function offered(module: string, personal: boolean, viewer = false) {
+  if (personal && !grantable.includes(module)) return levels.slice(0, 1);
+  return levels.filter(
+    (level, i) =>
+      (level !== 'summary_only' || summarized.includes(module)) && (!viewer || personal || i <= 2),
+  );
+}
+export function preset(scope: PermissionScope, personal: boolean, viewer = false): Scopes {
+  return Object.fromEntries(
+    modules.map((id) => {
+      const allowed = offered(id, personal, viewer);
+      return [id, allowed.includes(scope) ? scope : (allowed.at(viewer ? -1 : 0) ?? 'private')];
+    }),
+  );
+}
 export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
 export function permits(scope: PermissionScope | undefined, required: PermissionScope) {
   return levels.indexOf(scope ?? 'private') >= levels.indexOf(required);

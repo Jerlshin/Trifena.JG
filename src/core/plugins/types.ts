@@ -12,6 +12,12 @@ export interface SpaceContext {
   repo?: import('@core/data/documents').Documents;
   index?: SearchableItem[];
   metrics?: Record<string, NormalizedTimeSeriesPoint[]>;
+  /** Records already loaded for this space, by plugin. */
+  records?: Record<string, import('@shared/schemas/base').BaseDocument[]>;
+  /** True when every record of that plugin is loaded, so totals need no further reads. */
+  complete?: Record<string, boolean>;
+  timezone?: string;
+  currency?: string;
   spaceType: 'personal' | 'circle';
   spaceId: string;
   viewerUid: string;
@@ -85,6 +91,9 @@ export interface NormalizedTimeSeries {
   pluginId: string;
   label: string;
   unit: string;
+  /** Set when values are integer minor units of this currency. */
+  currency?: string;
+  /** Days without a point count as zero for `sum`, and as unknown for everything else. */
   aggregation: 'sum' | 'avg' | 'rate' | 'last';
   points: NormalizedTimeSeriesPoint[];
   correlatable: boolean;
@@ -102,6 +111,27 @@ export interface PluginAnalyticsProvider {
     context: SpaceContext,
     weekIso: string,
   ): Promise<{ headline: string; highlights: string[] }>;
+}
+
+export interface GoalMetricOption {
+  id: string;
+  label: string;
+  unit: string;
+  currency?: string;
+}
+export interface GoalMetricReading {
+  /** A whole number, or minor units when the option carries a currency. */
+  value: number;
+  asOf: string;
+}
+/** Lets Goals follow another module's numbers without importing it. */
+export interface PluginGoalMetricProvider {
+  listMetrics(context: SpaceContext): Promise<GoalMetricOption[]>;
+  readMetric(
+    context: SpaceContext,
+    metricId: string,
+    range: DateRange,
+  ): Promise<GoalMetricReading | null>;
 }
 
 export interface SearchableItem {
@@ -169,11 +199,16 @@ export type PluginIconName =
   | 'target'
   | 'heart-handshake';
 
+export interface FeedQuery {
+  filter: import('@core/data/documents').Filter;
+  size: number;
+}
+
 export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   id: string;
   version: string;
   schemaVersion: number;
-  deliveryPhase: 1 | 2 | 3 | 4;
+  highlights: string[];
   displayName: string;
   shortDescription: string;
   category: PluginCategory;
@@ -185,10 +220,18 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   routes: PluginRouteDefinition[];
   dashboardWidgets: DashboardWidgetDefinition[];
   payloadSchema?: z.ZodType;
-  dashboardQuery?: (day: string) => { filter: import('@core/data/documents').Filter; size: number };
+  /** What the dashboard needs. A size of 0 loads nothing until the module opens. */
+  dashboardQuery?: (day: string) => FeedQuery;
+  /** Replaces the default unfiltered pages when a module keeps a long, dated history. */
+  fullQuery?: (day: string) => FeedQuery;
+  /** Opening this module does not need other modules' records for links. */
+  standalone?: boolean;
+  /** Has no records of its own to share. Visible wherever another module is. */
+  derived?: boolean;
   commands?: () => Promise<{ default: ComponentType<{ close: () => void; query: string }> }>;
   quickCaptureAction?: QuickCaptureAction;
   analyticsProvider?: PluginAnalyticsProvider;
+  goalMetricProvider?: PluginGoalMetricProvider;
   searchIndexer?: PluginSearchIndexer;
   exportAdapter: PluginExportAdapter;
   importAdapter: PluginImportAdapter;

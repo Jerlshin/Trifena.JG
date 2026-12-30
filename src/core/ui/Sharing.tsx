@@ -17,7 +17,7 @@ export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) =
             checked={!!item.summarized}
             onChange={(e) => edit({ ...item, summarized: e.target.checked })}
           />{' '}
-          Include in shared daily counts only when I publish
+          Count this when I share daily totals
         </label>
       )}
       {mine && (
@@ -27,7 +27,7 @@ export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) =
             checked={item.shared}
             onChange={(e) => edit({ ...item, shared: e.target.checked })}
           />
-          Share with people granted access to this module
+          Show this to people I share this module with
         </label>
       )}
       {mine && item.shared && (
@@ -113,18 +113,23 @@ interface Counts extends BaseDocument {
 }
 
 // Publishing is an explicit owner action. Read all opted-in records, independent of current pagination.
-export function Totals({ plugin }: { plugin: 'notes' | 'tasks' }) {
+const counted = {
+  notes: { name: 'Notes', label: 'notes created' },
+  tasks: { name: 'Tasks', label: 'tasks completed' },
+  goals: { name: 'Goals', label: 'goals moved forward' },
+};
+export function Totals({ plugin }: { plugin: keyof typeof counted }) {
   const { repo, space, profile, context, mine } = useSpace();
   const only = context(plugin).effectiveScope === 'summary_only';
   const root = `${space.root}/modules/${plugin}`;
   const day = getTodayLocalDate(profile.timezone);
   const snapshot = useList<Counts>(repo, only ? `${root}/summaries` : '', { day }, 1)[0];
   const [status, setStatus] = useState('');
-  const label = plugin === 'notes' ? 'notes created' : 'tasks completed';
+  const { label, name } = counted[plugin];
   if (only)
     return (
       <section className="widget stack">
-        <h2>{plugin === 'notes' ? 'Notes' : 'Tasks'} · Shared totals</h2>
+        <h2>{name} · Shared totals</h2>
         <p>
           {snapshot
             ? `${snapshot.done} of ${snapshot.total} ${label} today`

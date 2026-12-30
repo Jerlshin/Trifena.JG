@@ -59,12 +59,12 @@ export function PluginManagerPage({
             className="text-xs font-medium uppercase tracking-wider"
             style={{ color: 'var(--text-muted)' }}
           >
-            Plugin Registry · {enabledCount} of {sortedConfigs.length} enabled
+            {enabledCount} of {sortedConfigs.length} modules on
           </p>
           <h1 className="mt-1 text-2xl font-medium sm:text-3xl">Assemble your Trifena</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Enable only the modules that fit your rhythm. Turning a plugin off hides its navigation,
-            widgets, and listeners immediately while keeping every byte of history safe.
+            Turn on only what fits your life. Turning a module off hides its pages, widgets and
+            numbers right away and keeps every record.
           </p>
         </div>
       </header>
@@ -96,15 +96,6 @@ export function PluginManagerPage({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-sans text-base font-semibold">{manifest.displayName}</h2>
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
-                      style={{
-                        backgroundColor: 'var(--bg-surface-subtle)',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      Phase {manifest.deliveryPhase}
-                    </span>
                     {manifest.sharingCapabilities.supportsSummaryOnlyView && (
                       <span
                         className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -114,13 +105,21 @@ export function PluginManagerPage({
                         }}
                       >
                         <Shield className="h-3 w-3" aria-hidden="true" />
-                        Summary-safe sharing
+                        Can share totals only
                       </span>
                     )}
                   </div>
                   <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                     {manifest.shortDescription}
                   </p>
+                  <details>
+                    <summary className="text-xs">What it does</summary>
+                    <ul className="stack tight text-xs">
+                      {manifest.highlights.map((h) => (
+                        <li key={h}>{h}</li>
+                      ))}
+                    </ul>
+                  </details>
                 </div>
               </div>
 
