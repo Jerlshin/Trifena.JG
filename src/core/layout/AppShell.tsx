@@ -101,7 +101,7 @@ export function AppShell({
             <Switcher />
           </div>
           <button
-            className="action md:hidden"
+            className="action mobile-only"
             aria-label="Search"
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
@@ -131,6 +131,14 @@ export function AppShell({
           </button>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="action primary wide-only"
+              aria-label="Quick capture"
+              onClick={() => setQuickCaptureOpen(true)}
+            >
+              <Plus size={18} />
+            </button>
             {/* Calm Sync & Offline Status Pill */}
             <div
               role="status"

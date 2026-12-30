@@ -33,14 +33,8 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
   const [displayCurrency, setDisplayCurrency] = useState(profile.displayCurrency);
   const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(preferences.themeMode);
   const [accent, setAccent] = useState<UserPreferences['accent']>(preferences.accent);
-  const [presetId, setPresetId] = useState<string>('connected-pair');
-  const [selectedPlugins, setSelectedPlugins] = useState<string[]>([
-    'habits',
-    'money',
-    'tasks',
-    'scripture',
-    'notes',
-  ]);
+  const [presetId, setPresetId] = useState<string>('daily');
+  const [selectedPlugins, setSelectedPlugins] = useState<string[]>(['habits', 'tasks', 'notes']);
   const [submitting, setSubmitting] = useState(false);
 
   const allManifests = defaultPluginRegistry.getAll();

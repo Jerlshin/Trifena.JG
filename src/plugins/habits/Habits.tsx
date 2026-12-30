@@ -1,6 +1,7 @@
-import { revise } from '@core/data/documents';
+import { change, revise } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { useShellStore } from '@core/state/shellStore';
+import { Comments, Sharing } from '@core/ui/Sharing';
 import { Movable, Sort } from '@core/ui/Sort';
 import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import { arrayMove } from '@dnd-kit/sortable';
@@ -13,6 +14,7 @@ import { lazy, Suspense, useState } from 'react';
 import { anchors, days, type Entry, type Habit, modes, schedules } from './engine';
 import { List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
 
+const Group = lazy(async () => ({ default: (await import('./Graphs')).Group }));
 const Graphs = lazy(() => import('./Graphs'));
 function Editor({
   model,
@@ -44,15 +46,25 @@ function Editor({
     },
   );
   const patch = (v: Partial<Habit>) => set({ ...h, ...v });
+  const [cap, limit] = useState(entry?.cap ?? 'full_edit');
+  const [circle, select] = useState('');
+  const choices = model.members.filter(
+    (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
+  );
   const [step, write] = useState('');
   const [error, fail] = useState('');
   const canSave = h.title.trim() && h.days.length && (h.mode !== 'Routine' || h.steps.length);
   const save = async () => {
     const next = entry
-      ? revise(entry, { payload: h })
+      ? revise(entry, { payload: h, cap })
       : makeItem(model.uid, h, !!model.space.circle);
     try {
-      await model.save(next);
+      if (circle) {
+        // A shared copy carries the definition only. Existing personal logs stay under the author.
+        const copy = makeItem(model.uid, { ...h, summary: false }, true);
+        await model.repo.write([change(`circles/${circle}/modules/habits/items`, copy)]);
+        model.select(`circles/${circle}`);
+      } else await model.save(next);
       close();
     } catch {
       fail('Could not save. Check your access and try again.');
@@ -223,16 +235,33 @@ function Editor({
         />
       </label>
       {model.mine ? (
-        <label className="line quiet">
-          <input
-            type="checkbox"
-            checked={h.summary}
-            onChange={(e) => patch({ summary: e.target.checked })}
-          />
-          Include in future shared summaries. Your notes stay private.
+        <label className="field">
+          Visibility
+          <select
+            value={circle || (h.summary ? 'summary_only' : 'private')}
+            onChange={(e) => {
+              const v = e.target.value;
+              select(v === 'private' || v === 'summary_only' ? '' : v);
+              patch({ summary: v === 'summary_only' });
+            }}
+          >
+            <option value="private">Private</option>
+            <option value="summary_only">Summary only · future check-ins</option>
+            {choices.map((m) => (
+              <option key={m.circle} value={m.circle}>
+                Shared circle · {m.name}
+              </option>
+            ))}
+          </select>
+          {circle
+            ? 'Only the habit definition is copied. Past logs and private notes stay here.'
+            : 'Only people with an explicit grant can see summaries.'}
         </label>
       ) : (
         <p className="scope">Shared circle habit · everyone logs independently</p>
+      )}
+      {entry && model.space.circle && model.space.role === 'owner' && (
+        <Sharing item={{ ...entry, cap }} edit={(next) => limit(next.cap)} />
       )}
       {error}
       <div className="line">
@@ -252,7 +281,7 @@ function Editor({
           disabled={!canSave}
           onClick={() => void save()}
         >
-          Save habit
+          {circle ? 'Create circle habit' : 'Save habit'}
         </button>
       </div>
     </Sheet>
@@ -281,6 +310,11 @@ export default function Habits() {
       {!model.canLog ? (
         <>
           <Pulse root={model.space.root} date={today} title="Shared progress" />
+          {model.space.circle && (
+            <Suspense fallback={<p>Opening group history…</p>}>
+              <Group model={model} today={today} />
+            </Suspense>
+          )}
           {model.active.map((h) => (
             <p key={h.id}>{h.payload.title}</p>
           ))}
@@ -362,6 +396,7 @@ export default function Habits() {
           )}
         </>
       )}
+      {model.space.circle && model.active.map((h) => <Discussion key={h.id} item={h} />)}
       {editor && (
         <Editor
           day={date}
@@ -371,5 +406,15 @@ export default function Habits() {
         />
       )}
     </div>
+  );
+}
+
+function Discussion({ item }: { item: Entry }) {
+  const [open, set] = useState(false);
+  return (
+    <details className="panel" onToggle={(e) => set(e.currentTarget.open)}>
+      <summary>Discuss {item.payload.title}</summary>
+      {open && <Comments item={item} plugin="habits" />}
+    </details>
   );
 }

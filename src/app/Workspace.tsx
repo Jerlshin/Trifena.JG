@@ -1,10 +1,12 @@
 import { BentoCanvas } from '@core/canvas/BentoCanvas';
 import { type Session, Spaces } from '@core/connections/Spaces';
+import { pendingDrafts, syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataRuntime } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { AppShell } from '@core/layout/AppShell';
 import { OnboardingFlow } from '@core/onboarding/OnboardingFlow';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
+import { useShellStore } from '@core/state/shellStore';
 import { useThemeSync } from '@core/theme/useTheme';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
@@ -46,6 +48,25 @@ export default function AuthenticatedWorkspace({
     if (location.hash.startsWith('#invite=') && location.pathname !== '/connections')
       void appRouter.navigate({ to: '/connections', hash: location.hash.slice(1) });
   }, [appRouter]);
+  useEffect(() => {
+    const retry = () =>
+      void syncDrafts(runtime.store.documents, user.uid).catch(() =>
+        useShellStore.getState().setSyncStatus('error'),
+      );
+    if (navigator.onLine) retry();
+    window.addEventListener('online', retry);
+    const guard = (event: BeforeUnloadEvent) => {
+      if (pendingDrafts(user.uid).length) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => {
+      window.removeEventListener('beforeunload', guard);
+      window.removeEventListener('online', retry);
+    };
+  }, [runtime.store, user.uid]);
   const workspace = useWorkspace(runtime.store, user);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -53,6 +74,16 @@ export default function AuthenticatedWorkspace({
   const accent = workspace.data?.preferences.accent ?? 'sage';
   useThemeSync(themeMode, accent);
 
+  if (workspace.isError)
+    return (
+      <main className="page">
+        <h1>Couldn’t open your space</h1>
+        <p>Check your connection and try again.</p>
+        <button type="button" className="action" onClick={() => void workspace.refetch()}>
+          Retry
+        </button>
+      </main>
+    );
   if (workspace.isLoading || !workspace.data) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
@@ -173,6 +204,8 @@ export default function AuthenticatedWorkspace({
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domAnimation}>
         <Spaces
+          registry={defaultPluginRegistry}
+          route={pathname}
           repo={runtime.store.documents}
           profile={profile}
           configs={moduleConfigs}

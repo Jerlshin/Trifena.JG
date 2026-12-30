@@ -1,6 +1,6 @@
 import type { BaseDocument } from '@shared/schemas/base';
 
-export type Filter = Record<string, string | boolean>;
+export type Filter = Record<string, string | boolean | null>;
 export type Change = { path: string; data: BaseDocument; baseRevision?: number; mergeKey?: string };
 export interface Documents {
   read<T extends BaseDocument>(path: string): Promise<T | null>;
@@ -15,6 +15,7 @@ export interface Documents {
     filter: Filter,
     receive: (docs: T[]) => void,
     size?: number,
+    after?: string,
   ): () => void;
   write(changes: Change[]): Promise<void>;
 }
@@ -47,7 +48,11 @@ export function base(id: string = crypto.randomUUID()): BaseDocument {
 export function revise<T extends BaseDocument>(doc: T, patch: Partial<T>): T {
   return { ...doc, ...patch, updatedAt: new Date().toISOString(), revision: doc.revision + 1 };
 }
-export function change(collection: string, data: BaseDocument, baseRevision?: number): Change {
+export function change<T extends BaseDocument>(
+  collection: string,
+  data: T,
+  baseRevision?: number,
+): Change {
   if (!/^[\w-]+$/.test(data.id)) throw new Error('Invalid record identifier');
   return { path: `${collection}/${data.id}`, data, baseRevision };
 }

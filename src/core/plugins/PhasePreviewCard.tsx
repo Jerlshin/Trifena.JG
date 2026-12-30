@@ -138,9 +138,8 @@ export function PhasePreviewCard({
         </div>
 
         <p className="mt-6 text-xs" style={{ color: 'var(--text-muted)' }}>
-          Phase 1 verifies strict manifest isolation, lazy chunk loading, soft-state toggling
-          (turning this module off hides all routes and widgets while preserving records), and full
-          JSON backup portability before Phase {phase} domain features are built.
+          This module is planned for Phase {phase}. You can hide the preview in Plugins and keep
+          your layout.
         </p>
       </div>
     </div>

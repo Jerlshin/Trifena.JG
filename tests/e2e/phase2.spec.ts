@@ -16,10 +16,11 @@ for (const [width, height] of [
   [1440, 900],
   [820, 1180],
   [390, 844],
-])
+] as const)
   for (const theme of ['light', 'dark']) {
     test(`Daily workflows ${width} ${theme}`, async ({ page }) => {
-      test.setTimeout(75000);
+      test.setTimeout(45000);
+      page.setDefaultTimeout(5000);
       await page.setViewportSize({ width, height });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -46,8 +47,52 @@ for (const [width, height] of [
       await expect(page.getByText('Weekday rhythm')).toBeVisible();
       await scan(page);
       await button(/Switch space/).click();
+      await scan(page);
       await button('Manage connections').click();
       await expect(page.getByText('Join by invitation')).toBeVisible();
+      await scan(page);
+      await button('Quick capture').click();
+      await button('New task').click();
+      await scan(page);
+      await page.getByLabel('New task', { exact: true }).fill('Walk together today !high #home');
+      await button('Add task').click();
+      await page.keyboard.press('Control+k');
+      await page.getByPlaceholder('Jump to a module or action…').fill('Walk together');
+      await page.getByRole('option', { name: /Walk together · tasks/ }).click();
+      await expect(page.getByText('Task details')).toBeVisible();
+      await page.getByLabel('Repeat').selectOption('Daily');
+      await button('Save task').click();
+      await button('Board').click();
+      await scan(page);
+      await page.keyboard.press('Control+k');
+      await page.getByPlaceholder('Jump to a module or action…').fill('Notes');
+      await page.getByRole('option', { name: /Notes & Second Brain/ }).click();
+      await button('New note').click();
+      await page.getByLabel('Note title').fill('Daily thoughts');
+      await page.getByLabel('Note body').fill('Today [[');
+      await button('Walk').click();
+      await expect(page.getByLabel('Note body')).toHaveValue('Today [[Walk]]');
+      await button('Pin note').click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await scan(page);
+      await button('Open settings and profile').click();
+      await page.getByRole('tab', { name: /JSON Backup/ }).click();
+      await scan(page);
+      const file = page.waitForEvent('download');
+      await button(/Export JSON Backup/).click();
+      const download = await file;
+      const backup = JSON.parse(
+        await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'),
+      );
+      expect(backup.format).toBe('trifena-backup-v2');
+      expect(backup.data.plugins.notes.records.items[0].payload.payload.body).toBe(
+        'Today [[Walk]]',
+      );
+      expect(backup.data.plugins.tasks.records.items[0].payload.payload.repeat).toBe('Daily');
+      await page.goto('/plugins');
+      const toggle = page.getByRole('switch', { name: /Toggle Habits & Routines/i });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', 'false');
       await scan(page);
       expect(errors).toEqual([]);
     });

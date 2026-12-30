@@ -7,11 +7,11 @@ module.exports = {
         'Only src/adapters/firestore/ may import firebase/* SDK modules to guarantee database portability.',
       severity: 'error',
       from: {
-        path: '^(src|shared)/',
+        path: '^(src|shared|server)/',
         pathNot: '^src/adapters/firestore/',
       },
       to: {
-        path: '^node_modules/firebase',
+        path: '^node_modules/(?:@firebase/|firebase(?:/|$))',
       },
     },
     {

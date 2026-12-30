@@ -15,6 +15,12 @@ export interface StarterPreset {
 
 export const STARTER_PRESETS: readonly StarterPreset[] = [
   {
+    id: 'daily',
+    name: 'Daily rhythm',
+    tagline: 'Routines, tasks and a notebook for everything in between.',
+    pluginIds: ['habits', 'tasks', 'notes'],
+  },
+  {
     id: 'calm-minimalist',
     name: 'Calm Minimalist',
     tagline: 'Daily habits, clean notes, and quiet mood check-ins.',

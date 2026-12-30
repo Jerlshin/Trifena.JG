@@ -92,3 +92,32 @@ it('compares local day labels across timezones even on different UTC dates', () 
   expect(together(rows, ['a', 'b', 'c'], day)).toBeCloseTo(2 / 3);
   expect(together(rows, ['a', 'b'], '2026-12-29')).toBe(0);
 });
+
+it('publishes normalized credits only from the active space and date range', async () => {
+  const { defaultPluginRegistry } = await import('@core/plugins/catalog');
+  const provider = defaultPluginRegistry.getById('habits')?.analyticsProvider;
+  const repo = new MemoryDocuments();
+  for (const root of ['users/a', 'circles/pair']) {
+    const h = makeItem('a', habit);
+    await repo.write(logBatch('a', 'Asia/Kolkata', root, h, day, check, undefined, [h]).batch);
+  }
+  const context = {
+    repo,
+    spaceType: 'personal',
+    viewerUid: 'a',
+    spaceId: 'a',
+    effectiveScope: 'full_edit',
+    readOnly: false,
+  } as const;
+  const dates = { startDate: '2026-12-01', endDate: day };
+  expect((await provider?.getTimeSeries(context, dates))?.[0]?.points).toEqual([
+    { date: day, value: 1 },
+  ]);
+  expect((await provider?.getTimeSeries({ ...context, spaceId: 'b' }, dates))?.[0]?.points).toEqual(
+    [],
+  );
+  expect(
+    (await provider?.getKPIs({ ...context, spaceType: 'circle', spaceId: 'pair' }, dates))?.[0]
+      ?.value,
+  ).toBe(1);
+});

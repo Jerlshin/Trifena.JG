@@ -1,6 +1,9 @@
+import { useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
+import type { SearchableItem } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
+import { Sheet, Tabs } from '@core/ui/Surface';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ModuleConfig, UserPreferences } from '@shared/schemas/base';
 import { Command } from 'cmdk';
@@ -8,15 +11,13 @@ import {
   Download,
   Home,
   Moon,
-  Plus,
   Puzzle,
   Search,
   Settings,
   SlidersHorizontal,
   Sun,
-  X,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 interface CommandPaletteProps {
   moduleConfigs: ModuleConfig[];
@@ -25,6 +26,18 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
 }
 
+const commands = new Map(
+  defaultPluginRegistry
+    .getAll()
+    .flatMap((m) => (m.commands ? [[m.id, lazy(m.commands)] as const] : [])),
+);
+const captures = new Map(
+  defaultPluginRegistry
+    .getAll()
+    .flatMap((p) =>
+      p.quickCaptureAction ? [[p.id, lazy(p.quickCaptureAction.lazySheetComponent)] as const] : [],
+    ),
+);
 export function CommandPalette({
   moduleConfigs,
   preferences,
@@ -50,6 +63,36 @@ export function CommandPalette({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, setOpen]);
 
+  const session = useSpace();
+  const [target, pick] = useState('');
+  const [query, type] = useState('');
+  const [results, show] = useState<SearchableItem[]>([]);
+  const actions = enabledManifests.filter(
+    (m) =>
+      m.quickCaptureAction &&
+      !session.context(m.id).readOnly &&
+      (m.id !== 'habits' || session.mine || session.space.circle),
+  );
+  const current = actions.find((m) => m.id === target) ?? actions[0];
+  const Capture = current ? captures.get(current.id) : null;
+  const close = () => setQuickCaptureOpen(false);
+  useEffect(() => {
+    if (!open) {
+      type('');
+      show([]);
+      return;
+    }
+    let live = true;
+    const requests = defaultPluginRegistry
+      .getEnabledManifests(moduleConfigs)
+      .map((m) => m.searchIndexer?.searchLocal(session.context(m.id), query, 10) ?? []);
+    void Promise.all(requests).then((items) => {
+      if (live) show(items.flat());
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, query, session, moduleConfigs]);
   const runAndClose = (action: () => void) => {
     action();
     setOpen(false);
@@ -75,6 +118,8 @@ export function CommandPalette({
               >
                 <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 <Command.Input
+                  value={query}
+                  onValueChange={type}
                   placeholder="Jump to a module or action…"
                   className="w-full bg-transparent text-sm outline-none"
                   style={{ color: 'var(--text-primary)' }}
@@ -95,6 +140,55 @@ export function CommandPalette({
                   No matching commands or enabled modules.
                 </Command.Empty>
 
+                {open && (
+                  <Suspense fallback={null}>
+                    {actions.map((m) => {
+                      const Inline = commands.get(m.id);
+                      return Inline ? (
+                        <Inline key={m.id} query={query} close={() => setOpen(false)} />
+                      ) : null;
+                    })}
+                  </Suspense>
+                )}
+                <Command.Group heading="Capture">
+                  {actions.map((m) => (
+                    <Command.Item
+                      key={m.id}
+                      onSelect={() =>
+                        runAndClose(() => {
+                          pick(m.id);
+                          setQuickCaptureOpen(true);
+                        })
+                      }
+                    >
+                      {m.quickCaptureAction?.label}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+                <Command.Group heading="Your spaces">
+                  {session.spaces.map((s) => (
+                    <Command.Item
+                      key={s.root}
+                      onSelect={() => runAndClose(() => session.select(s.root))}
+                    >
+                      {s.title}
+                    </Command.Item>
+                  ))}
+                  <Command.Item onSelect={() => runAndClose(() => onNavigate('/connections'))}>
+                    Connections
+                  </Command.Item>
+                </Command.Group>
+                <Command.Group heading="Records">
+                  {results.map((i) => (
+                    <Command.Item
+                      key={i.id}
+                      value={`${i.id} ${i.title} ${i.subtitle ?? ''} ${i.tags.join(' ')}`}
+                      onSelect={() => runAndClose(() => session.jump(i))}
+                    >
+                      {i.title} · {i.pluginId}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
                 <Command.Group heading="Navigation">
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/'))}>
                     <span className="inline-flex items-center gap-2.5">
@@ -176,77 +270,31 @@ export function CommandPalette({
         </Dialog.Portal>
       </Dialog.Root>
 
-      {/* Mobile / Universal Quick-Add Sheet */}
-      <Dialog.Root open={quickCaptureOpen} onOpenChange={setQuickCaptureOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
-          <Dialog.Content className="surface-float safe-bottom fixed right-0 bottom-0 left-0 z-50 mx-auto max-w-lg rounded-b-none p-5 sm:bottom-6 sm:rounded-[var(--radius-lg)]">
-            <div className="flex items-center justify-between">
-              <Dialog.Title className="flex items-center gap-2 text-base font-semibold">
-                <Plus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-                Quick Capture
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  aria-label="Close quick capture"
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </Dialog.Close>
-            </div>
-            <Dialog.Description className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Shows capture entry points strictly for your enabled plugins.
-            </Dialog.Description>
-
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              {enabledManifests.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickCaptureOpen(false);
-                    onNavigate('/plugins');
-                  }}
-                  className="col-span-2 min-h-12 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold"
-                  style={{
-                    borderColor: 'var(--accent)',
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  Enable a module to unlock Quick Capture
-                </button>
-              ) : (
-                enabledManifests.map((manifest) => (
-                  <button
-                    key={manifest.id}
-                    type="button"
-                    onClick={() => {
-                      setQuickCaptureOpen(false);
-                      onNavigate(`/p/${manifest.id}`);
-                    }}
-                    className="flex min-h-14 cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 text-left text-xs font-semibold"
-                    style={{
-                      borderColor: 'var(--border-subtle)',
-                      backgroundColor: 'var(--bg-canvas)',
-                    }}
-                  >
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)]"
-                      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                    >
-                      <PluginIcon name={manifest.icon} className="h-4 w-4" />
-                    </span>
-                    <span className="truncate">{manifest.displayName}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {quickCaptureOpen && (
+        <Sheet title="Quick Capture" close={close}>
+          <span className="eyebrow">{session.space.title}</span>
+          {current && Capture ? (
+            <>
+              <Tabs
+                values={actions.map((m) => m.quickCaptureAction?.label ?? m.id)}
+                value={current.quickCaptureAction?.label ?? current.id}
+                set={(label) =>
+                  pick(actions.find((m) => m.quickCaptureAction?.label === label)?.id ?? '')
+                }
+              />
+              <Suspense fallback={<div className="h-24">Opening…</div>}>
+                <Capture
+                  context={session.context(current.id)}
+                  onComplete={close}
+                  onCancel={close}
+                />
+              </Suspense>
+            </>
+          ) : (
+            <p>No capture actions in this space.</p>
+          )}
+        </Sheet>
+      )}
     </>
   );
 }

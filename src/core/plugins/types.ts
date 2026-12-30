@@ -105,6 +105,7 @@ export interface PluginAnalyticsProvider {
 }
 
 export interface SearchableItem {
+  links?: import('@core/links/types').Reference[];
   id: string;
   pluginId: string;
   entityType: string;
@@ -183,6 +184,9 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   defaultSettings: TSettings;
   routes: PluginRouteDefinition[];
   dashboardWidgets: DashboardWidgetDefinition[];
+  payloadSchema?: z.ZodType;
+  dashboardQuery?: (day: string) => { filter: import('@core/data/documents').Filter; size: number };
+  commands?: () => Promise<{ default: ComponentType<{ close: () => void; query: string }> }>;
   quickCaptureAction?: QuickCaptureAction;
   analyticsProvider?: PluginAnalyticsProvider;
   searchIndexer?: PluginSearchIndexer;

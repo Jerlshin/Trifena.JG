@@ -21,7 +21,15 @@ export class MemoryDocuments implements Documents {
           ([key, data]) =>
             key === `${path}/${data.id}` &&
             data.id > after &&
-            Object.entries(filter).every(([k, v]) => Reflect.get(data, k) === v),
+            Object.entries(filter).every(
+              ([k, v]) =>
+                k
+                  .split('.')
+                  .reduce<unknown>(
+                    (d, key) => (d && typeof d === 'object' ? Reflect.get(d, key) : undefined),
+                    data,
+                  ) === v,
+            ),
         )
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .slice(0, size)
@@ -33,10 +41,11 @@ export class MemoryDocuments implements Documents {
     filter: Filter,
     receive: (docs: T[]) => void,
     size = 50,
+    after = '',
   ) {
     let live = true;
     const send = () =>
-      void this.page<T>(path, filter, '', size).then((items) => {
+      void this.page<T>(path, filter, after, size).then((items) => {
         if (live) receive(items);
       });
     this.listeners.add(send);
@@ -48,13 +57,33 @@ export class MemoryDocuments implements Documents {
       if (this.persist) window.removeEventListener('storage', send);
     };
   }
-  async write(changes: Change[]) {
+  async write(changes: Change[]): Promise<void> {
+    // localStorage has no compare-and-swap. Serialize the whole revision check and commit across sandbox tabs.
+    if (this.persist && navigator.locks)
+      return navigator.locks.request(this.key, () => this.commit(changes));
+    this.commit(changes);
+  }
+  private commit(changes: Change[]) {
     this.refresh();
     for (const { path, baseRevision } of changes) {
       if (baseRevision !== undefined && (this.records.get(path)?.revision ?? 0) !== baseRevision)
         throw new RevisionConflict();
     }
-    for (const { path, data } of changes) this.records.set(path, structuredClone(data));
+    for (const { path, data, mergeKey } of changes) {
+      const old = this.records.get(path);
+      const value =
+        mergeKey && old
+          ? {
+              ...data,
+              revision: old.revision + 1,
+              marks: {
+                ...Reflect.get(old, 'marks'),
+                [mergeKey]: Reflect.get(data, 'marks')[mergeKey],
+              },
+            }
+          : data;
+      this.records.set(path, structuredClone(value));
+    }
     if (this.persist) localStorage.setItem(this.key, JSON.stringify([...this.records]));
     for (const send of this.listeners) send();
   }

@@ -1,9 +1,12 @@
 import type { Documents, Filter } from '@core/data/documents';
-import type { SpaceContext } from '@core/plugins/types';
+import type { Reference } from '@core/links/graph';
+import type { PluginRegistry } from '@core/plugins/registry';
+import type { NormalizedTimeSeriesPoint, SearchableItem, SpaceContext } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { Sheet } from '@core/ui/Surface';
+import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument, ModuleConfig, UserProfile } from '@shared/schemas/base';
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { effective, fullScopes, type Grant, type Member, permits, type Scopes } from './model';
 
 export function useList<T extends BaseDocument>(
@@ -34,7 +37,21 @@ interface Space {
   role: Member['role'];
   join: string;
 }
+interface Indexed extends BaseDocument {
+  payload: {
+    title: string;
+    body?: string;
+    tags?: string[];
+    links?: Reference[];
+    activity?: Record<string, number>;
+  };
+}
 export interface Session {
+  publish: (plugin: string, row: BaseDocument) => void;
+  records: Record<string, BaseDocument[]>;
+  index: SearchableItem[];
+  focus?: SearchableItem;
+  jump: (item: SearchableItem) => void;
   repo: Documents;
   profile: UserProfile;
   configs: ModuleConfig[];
@@ -57,12 +74,16 @@ export function Spaces({
   repo,
   profile,
   configs,
+  route,
+  registry,
   navigate,
   children,
 }: {
   repo: Documents;
   profile: UserProfile;
   configs: ModuleConfig[];
+  route: string;
+  registry: PluginRegistry;
   navigate: Session['navigate'];
   children: (session: Session) => ReactNode;
 }) {
@@ -109,9 +130,65 @@ export function Spaces({
     space.circle ? 'memberships' : '',
     space.circle ? { circle: space.circle } : {},
   ).filter((m) => m.active);
+  const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
+  const [focus, focusOn] = useState<SearchableItem>();
+  const [cache, load] = useState<Record<string, Indexed[]>>({});
+  const previous = useRef(activeIdentity);
+  useEffect(() => {
+    if (previous.current !== activeIdentity) {
+      load({});
+      focusOn(undefined);
+      previous.current = activeIdentity;
+    }
+  }, [activeIdentity]);
+  const day = getTodayLocalDate(profile.timezone);
+  const command = useShellStore((s) => s.quickCaptureOpen);
+  const enabled = configs
+    .filter(
+      (c) =>
+        c.enabled &&
+        permits(effective(space.role, space.scopes[c.pluginId]), 'view_only') &&
+        registry.getById(c.pluginId)?.dashboardQuery,
+    )
+    .map((c) => c.pluginId);
+  const mode = command || route.startsWith('/p/') ? 'full' : route === '/' ? 'small' : 'hidden';
+  useEffect(() => {
+    if (!mine && mode === 'hidden') load({});
+  }, [mine, mode]);
+  const identity = JSON.stringify([uid, space.root, space.join, space.role, space.scopes, enabled]);
+  const records: Record<string, Indexed[]> = {};
+  const index: SearchableItem[] = [];
+  const metrics: Record<string, NormalizedTimeSeriesPoint[]> = {};
+  for (const p of enabled) {
+    const docs = cache[identity + p] ?? [];
+    records[p] = docs;
+    const totals = new Map<string, number>();
+    for (const d of docs) {
+      if (d.deletedAt || typeof d.payload?.title !== 'string') continue;
+      index.push({
+        id: d.id,
+        pluginId: p,
+        title: d.payload.title,
+        subtitle: d.payload.body,
+        links: d.payload.links,
+        tags: d.payload.tags ?? [],
+        routePath: `/p/${p}`,
+        entityType: 'items',
+        updatedAt: d.updatedAt,
+      });
+      for (const [date, value] of Object.entries(d.payload.activity ?? {}))
+        totals.set(date, (totals.get(date) ?? 0) + value);
+    }
+    metrics[p] = Array.from(totals, ([date, value]) => ({ date, value })).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+  }
   const context = (p: string): SpaceContext => {
     const scope = effective(space.role, space.scopes[p]);
     return {
+      repo,
+      index,
+      metrics,
       spaceId: space.root.slice(space.root.indexOf('/') + 1),
       spaceType: space.circle ? 'circle' : 'personal',
       viewerUid: uid,
@@ -120,6 +197,20 @@ export function Spaces({
     };
   };
   const session: Session = {
+    publish: (plugin, row) => {
+      const key = identity + plugin;
+      load((old) => ({
+        ...old,
+        [key]: [row as Indexed, ...(old[key] ?? []).filter((i) => i.id !== row.id)],
+      }));
+    },
+    records,
+    index,
+    focus: index.find((i) => i.id === focus?.id && i.pluginId === focus.pluginId),
+    jump: (item) => {
+      focusOn(item);
+      navigate(item.routePath);
+    },
     repo,
     profile,
     configs: configs.map((c) => ({
@@ -132,6 +223,7 @@ export function Spaces({
     space,
     mine,
     select: (path) => {
+      focusOn(undefined);
       set(path);
       navigate('/');
     },
@@ -140,7 +232,23 @@ export function Spaces({
   };
   return (
     <Sessions.Provider value={session}>
-      <div key={space.root + space.join + JSON.stringify(space.scopes) + space.role}>
+      <div key={activeIdentity}>
+        {mode !== 'hidden' &&
+          enabled.map((p) => (
+            <Feed
+              key={identity + p}
+              repo={repo}
+              path={`${space.root}/modules/${p}/items`}
+              restricted={!mine && !space.circle}
+              options={mode === 'small' ? registry.getById(p)?.dashboardQuery?.(day) : undefined}
+              plugin={p}
+              receive={(rows) => {
+                const schema = registry.getById(p)?.payloadSchema;
+                const valid = rows.filter((row) => schema?.safeParse(row.payload).success);
+                load((old) => ({ ...old, [identity + p]: valid }));
+              }}
+            />
+          ))}
         {children(session)}
       </div>
     </Sessions.Provider>
@@ -209,4 +317,60 @@ export function ScopeBanner({ path }: { path: string }) {
       </button>
     </div>
   );
+}
+
+function Feed({
+  repo,
+  path,
+  restricted,
+  options,
+  plugin,
+  receive,
+}: {
+  repo: Documents;
+  path: string;
+  restricted: boolean;
+  options?: { filter: Filter; size: number };
+  plugin: string;
+  receive: (rows: Indexed[]) => void;
+}) {
+  const listener = useRef(receive);
+  listener.current = receive;
+  const serialized = JSON.stringify({
+    ...options?.filter,
+    ...(restricted ? { shared: true } : {}),
+  });
+  const size = options?.size ?? 50;
+  const [pages, more] = useState(1);
+  const [overflow, expand] = useState(false);
+  useEffect(() => {
+    const stops: (() => void)[] = [];
+    const parts: Indexed[][] = [];
+    function subscribe(n: number, after?: string) {
+      stops[n] = repo.watch<Indexed>(
+        path,
+        JSON.parse(serialized),
+        (rows) => {
+          for (const stop of stops.splice(n + 1)) stop();
+          parts.splice(n, parts.length, rows);
+          listener.current(parts.flat());
+          const last = rows.at(-1);
+          if (size === 50 && last && rows.length === size && n + 1 < pages)
+            subscribe(n + 1, last.id);
+          else expand(size === 50 && rows.length === size);
+        },
+        size,
+        after,
+      );
+    }
+    subscribe(0);
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [repo, path, serialized, size, pages]);
+  return overflow ? (
+    <button type="button" className="action" onClick={() => more((p) => p + 1)}>
+      Load more {plugin}
+    </button>
+  ) : null;
 }

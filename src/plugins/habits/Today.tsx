@@ -9,6 +9,7 @@ import {
   formatLocalDate as format,
   getTodayLocalDate,
 } from '@shared/dates/localDate';
+import { Command } from 'cmdk';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import {
@@ -40,8 +41,8 @@ export function useDay() {
   }, [zone]);
   return today;
 }
-export function useHabits(date: Day, short = false) {
-  const state = useItems<Habit>('habits', short ? 5 : 50);
+export function useHabits(date: Day) {
+  const state = useItems<Habit>('habits');
   const { uid, repo, scope, mine, space, profile, canAdd } = state;
   const active = state.items.filter((h) => h.payload.state === 'Active');
   const canLog = canAdd && (mine || !!space.circle);
@@ -338,7 +339,7 @@ export function Pulse({ root, title, date }: { root: string; title: string; date
 }
 export function Widget() {
   const date = useDay();
-  const model = useHabits(date, true);
+  const model = useHabits(date);
   const { space, mine, active, marks, navigate, spaces } = model;
   const partner = spaces.find(
     (s) => s.root.startsWith('users/') && s.role !== 'owner' && s.scopes.habits !== 'private',
@@ -463,5 +464,26 @@ export function Matrix({ date, model }: { date: Day; model: Rhythm }) {
         ))}
       </div>
     </section>
+  );
+}
+export function Commands({ close }: { close: () => void }) {
+  const day = useDay();
+  const { active, log, marks } = useHabits(day);
+  return (
+    <Command.Group heading="Check in today">
+      {active
+        .filter((i) => scheduled(i.payload, day))
+        .map((h) => (
+          <Command.Item
+            key={h.id}
+            onSelect={() => {
+              log(h, day, toggle(h.payload, marks[key(h.id, day)] ?? clear));
+              close();
+            }}
+          >
+            Toggle {h.payload.title}
+          </Command.Item>
+        ))}
+    </Command.Group>
   );
 }

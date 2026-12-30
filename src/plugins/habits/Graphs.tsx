@@ -167,7 +167,7 @@ function Bars({ rows }: { rows: [string, number | null][] }) {
     </div>
   );
 }
-function Group({ model, today }: { model: Rhythm; today: Day }) {
+export function Group({ model, today }: { model: Rhythm; today: Day }) {
   const [history, store] = useState<Summary[]>([]);
   const {
     repo,

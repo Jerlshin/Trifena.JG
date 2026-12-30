@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
   function uid(){ return request.auth.uid; }
-  function signed(){return request.auth != null;}
+  function signed(){return request.auth != null &&
+    request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';}
   function mine(u){return signed() && uid()==u;}
   function next(){return request.resource.data;}
   function meta(){
@@ -11,6 +12,13 @@ service cloud.firestore {
   }
   function bounded(){return request.query.limit <= 50;}
   function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys.concat(['updatedAt','revision']));}
+  // Only agreed modules can appear in a share. No free-form text in a summary.
+  function scopes(s){
+    return s.keys().hasOnly(['habits','tasks','notes']) &&
+      s.habits in ['private','summary_only','view_only','comment','contribute','full_edit'] &&
+      s.tasks in ['private','summary_only','view_only','comment','contribute','full_edit'] &&
+      s.notes in ['private','summary_only','view_only','comment','contribute','full_edit'];
+  }
   function member(c,u){return get(/databases/$(database)/documents/memberships/$(c+'_'+u)).data;}
   function active(c,u){
     let m=member(c,u);
@@ -31,13 +39,13 @@ service cloud.firestore {
   }
   match /circles/{c}{
     allow get: if signed() && (resource.data.owner==uid() || active(c,uid()));
-    allow create: if signed() && meta() && next().owner==uid() && next().id==c && c.matches('[a-zA-Z0-9-]+');
+    allow create: if signed() && meta() && next().owner==uid() && next().name is string && next().id==c && c.matches('[a-zA-Z0-9-]+');
   }
   match /invites/{h}{
     allow get: if signed() && (resource.data.creator==uid() || valid(resource.data));
     allow list: if signed() && bounded() && resource.data.creator==uid();
-    allow create: if signed() && meta() && h.matches('[0-9a-f]{64}') && next().id==h
-      && next().creator==uid() && manager(next().circle) && invitedRole(next().role,next().circle)
+    allow create: if signed() && meta() && h.matches('[0-9a-f]{64}') && next().id==h && next().name is string && next().circle is string
+      && scopes(next().scopes) && next().creator==uid() && manager(next().circle) && invitedRole(next().role,next().circle)
       && next().maxUses is int && next().maxUses in [1,2,3,4,5,6,7,8,9,10]
       && next().uses==0 && valid(next()) && next().expires <= request.time.toMillis()+604800000;
     allow update: if signed() && meta() && resource.data.creator==uid() && manager(resource.data.circle)
@@ -50,6 +58,7 @@ service cloud.firestore {
     allow get: if signed() && participant();
     allow list: if signed() && bounded() && participant();
     allow create: if signed() && meta() && next().id==id && next().uid==uid() && next().status=='pending'
+      && next().label is string && next().label.size()<=256
       && next().creator!=uid() && valid(invite(next().hash))
       && invite(next().hash).circle==next().circle && invite(next().hash).creator==next().creator
       && invite(next().hash).role==next().role && invite(next().hash).scopes==next().scopes
@@ -65,7 +74,7 @@ service cloud.firestore {
        && getAfter(/databases/$(database)/documents/circles/$(m.circle)).data.owner==uid();}
     function admit(m){return m.active && manager(m.circle) && invitedRole(m.role,m.circle)
       && acceptance(m.requestId,m.circle,m.uid);}
-    function shape(){return next().id==id && id==next().circle+'_'+next().uid && meta();}
+    function shape(){return next().label is string && next().name is string && next().active is bool && scopes(next().scopes) && next().id==id && id==next().circle+'_'+next().uid && meta();}
     allow get: if signed() && visible();
     allow list: if signed() && bounded() && visible();
     allow create: if signed() && shape() && (founder(next()) || admit(next()));
@@ -82,8 +91,9 @@ service cloud.firestore {
   match /grants/{id}{
     allow get: if signed() && (resource.data.owner==uid() || (resource.data.viewer==uid() && linked(resource.data)));
     allow list: if signed() && bounded() && (resource.data.owner==uid() || resource.data.viewer==uid());
+    function resourceCheck(){return !exists(/databases/$(database)/documents/grants/$(id)) || (resource.data.owner==uid() && resource.data.viewer==next().viewer);}
     allow create, update: if signed() && meta() && next().owner==uid() && next().id==id
-      && id==uid()+'_'+next().viewer && linked(next());
+      && next().label is string && resourceCheck() && scopes(next().scopes) && id==uid()+'_'+next().viewer && linked(next());
   }
   function grant(u){return get(/databases/$(database)/documents/grants/$(u+'_'+uid())).data;}
   function level(s){return s=='full_edit'?5:s=='contribute'?4:s=='comment'?3:s=='view_only'?2:s=='summary_only'?1:0;}
@@ -101,21 +111,27 @@ service cloud.firestore {
   }
   function own(root,id){return root=='users'?mine(id):root=='circles' && owner(id);}
   match /{root}/{id}/modules/{p}/items/{item}{
+    function itemShape(){
+      return next().id==item && next().payload is map && next().payload.title is string
+        && next().shared is bool && next().cap in ['view_only','comment','contribute','full_edit'];
+    }
     function readable(){return access(root,id,p,2) && (root=='circles'|| mine(id) || resource.data.shared==true);}
     allow get: if readable();
     allow list: if bounded() && readable();
-    allow create: if meta() && next().id==item && next().author==uid() && access(root,id,p,4)
+    allow create: if meta() && itemShape() && next().author==uid() && access(root,id,p,4)
       && (root=='circles'|| mine(id) || next().shared==true);
-    allow update: if meta() && readable() && next().revision==resource.data.revision+1
+    allow update: if meta() && itemShape() && readable() && next().revision==resource.data.revision+1
       && next().author==resource.data.author && next().id==item && (
        own(root,id) || ((changed(['payload','deletedAt','deletedBy','purgeAfter']) &&
        ((access(root,id,p,5) && level(resource.data.cap)>=5) ||
        (access(root,id,p,4) && resource.data.author==uid() && level(resource.data.cap)>=4)))));
     match /comments/{message}{
       function parent(){return get(/databases/$(database)/documents/$(root)/$(id)/modules/$(p)/items/$(item)).data;}
-      allow get: if root=='circles' && access(root,id,p,2);
-      allow list: if bounded() && root=='circles' && access(root,id,p,2);
-      allow create: if root=='circles' && access(root,id,p,3) && level(parent().cap)>=3
+      function thread(n){return access(root,id,p,n) && (root=='circles' || mine(id) || parent().shared==true);}
+      allow get: if thread(2);
+      allow list: if bounded() && thread(2);
+      allow create: if thread(3) && (own(root,id) || level(parent().cap)>=3) && parent().deletedAt==null
+         && next().body is string && next().body.size()<=900
          && next().author==uid() && meta() && next().id==message;
     }
   }
@@ -129,8 +145,7 @@ service cloud.firestore {
       allow update: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','habitLogs','habitRollups','archive'];
     }
   }
-  match /{root}/{id}/summaries/{key}{
-    function safe(){
+    function safe(key){
      return next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','day','done','total','actor'])
        && next().id==key && next().actor==uid() && key==uid()+'_'+next().day
        && next().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && next().done is int && next().total is int
@@ -138,14 +153,23 @@ service cloud.firestore {
        && next().deletedAt==null && next().deletedBy==null && next().purgeAfter==null
        && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+');
     }
+  match /{root}/{id}/modules/{p}/summaries/{key}{
+    allow get: if p in ['tasks','notes'] && access(root,id,p,1);
+    allow list: if bounded() && p in ['tasks','notes'] && access(root,id,p,1);
+    allow create, update: if meta() && safe(key) && p in ['tasks','notes'] &&
+      access(root,id,p,4) && own(root,id);
+  }
+  match /{root}/{id}/summaries/{key}{
     allow get: if access(root,id,'habits',1);
     allow list: if bounded() && access(root,id,'habits',1);
-    allow create,update: if meta() && safe() && ((root=='users' && mine(id)) || (root=='circles' && circleAccess(id,'habits',4)));
+    allow create,update: if meta() && safe(key) && ((root=='users' && mine(id)) || (root=='circles' && circleAccess(id,'habits',4)));
   }
   match /{root}/{id}/cheers/{key}{
     allow get: if access(root,id,'habits',1);
     allow list: if bounded() && access(root,id,'habits',1);
-    allow create: if access(root,id,'habits',1) && meta() && next().actor==uid()
+    allow create: if access(root,id,'habits',1) && meta() && next().actor==uid() && next().id==key
+      && next().deletedAt==null && next().deletedBy==null && next().purgeAfter==null
+      && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+')
       && next().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && key==uid()+'_'+next().day
       && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','day','actor']);
   }

@@ -138,7 +138,7 @@ it('contributor edits own only, comment scope appends without mutation', async (
   await assertFails(b.page(`${root}/modules/notes/items`));
   member = revise(member, { scopes: { ...scopes, tasks: 'comment' } });
   await a.write([change('memberships', member)]);
-  await b.write([change(`${tasks}/one/comments`, doc('message', 'B'))]);
+  await b.write([change(`${tasks}/one/comments`, { ...doc('message', 'B'), body: 'Great' })]);
   await assertFails(b.write([change(tasks, doc('three', 'B'))]));
 });
 it('revocation immediately closes membership and grants', async () => {
@@ -188,4 +188,151 @@ it('measures 2 writes per private check-in and at most 12 reads per year', async
   const marks = await year(db, 'A', '2026');
   expect(Object.keys(marks)).toHaveLength(1);
   expect(db.operations.reads).toBe(12);
+});
+it('bounds a populated personal dashboard and a debounced revision save', async () => {
+  const { defaultPluginRegistry } = await import('@core/plugins/catalog');
+  const { makeItem } = await import('@core/data/items');
+  const { saveRevision } = await import('@core/data/drafts');
+  const user = 'quota';
+  const root = `users/${user}`;
+  const day = '2026-12-30';
+  const setup = client(user);
+  const db = client(user);
+  const config = defaultPluginRegistry.buildModuleConfigsForPreset(['habits', 'notes', 'tasks']);
+  await setup.write([
+    change('users', base(user)),
+    change(`${root}/meta`, base('preferences')),
+    ...config.map((c) => change(`${root}/moduleConfigs`, c)),
+  ]);
+  const path = `${root}/modules/notes/items`;
+  const n = makeItem(user, { title: 'Day', body: 'First', pinned: true });
+  await setup.write([change(path, n)]);
+  for (const p of ['tasks', 'habits']) {
+    const docs = Array.from({ length: 8 }, () =>
+      makeItem(user, { title: 'Hello', state: 'Active', due: day }),
+    );
+    await setup.write(docs.map((d) => change(`${root}/modules/${p}/items`, d)));
+  }
+  await db.read(root);
+  await db.read(`${root}/meta/preferences`);
+  await db.page(`${root}/moduleConfigs`);
+  await db.page('memberships', { uid: user });
+  await db.page('grants', { viewer: user });
+  for (const p of defaultPluginRegistry.getEnabledManifests(config)) {
+    const q = p.dashboardQuery?.(day);
+    if (!q) throw Error('Missing dashboard query');
+    expect(
+      await db.page(`${root}/modules/${p.id}/items`, q.filter, undefined, q.size),
+    ).toHaveLength(q.size);
+  }
+  await db.page(`${root}/habitRollups`, { id: day.slice(0, 7) }, undefined, 1);
+  await db.page(`${root}/cheers`, { day }, undefined, 5);
+  expect(db.operations).toEqual({ reads: 23, writes: 0 });
+  const writer = client(user);
+  await saveRevision(writer, path, user, { ...n, payload: { ...n.payload, body: 'Edited' } });
+  expect(writer.operations).toEqual({ reads: 1, writes: 1 });
+});
+it('enforces editable sharing, single item ceiling, downgrade, and concurrent notes', async () => {
+  const { makeItem } = await import('@core/data/items');
+  const { saveRevision } = await import('@core/data/drafts');
+  const x = client('X'),
+    y = client('Y');
+  const owner = await createCircle(x, 'X', 'Owner', 'Studio');
+  const scopes = { habits: 'contribute', notes: 'full_edit', tasks: 'contribute' } as const;
+  const { invite } = await issue(x, owner, 'editor', scopes, 2);
+  const join = await requestJoin(y, invite, 'Y', 'Reader');
+  const editor = await approve(x, join, 'editor', scopes);
+  const path = `circles/${owner.circle}/modules/notes/items`;
+  const note = makeItem('X', { title: 'Shared', body: 'First' }, true);
+  const capped = makeItem('X', { title: 'View', body: 'Only' }, true, 'view_only');
+  await x.write([change(path, note), change(path, capped)]);
+  await assertFails(y.write([change(path, revise(capped, {}))]));
+  await saveRevision(y, path, 'Y', { ...note, payload: { ...note.payload, body: 'Their edit' } });
+  const copy = await saveRevision(x, path, 'X', {
+    ...note,
+    payload: { ...note.payload, body: 'Local edit' },
+  });
+  expect(copy.payload).toMatchObject({ conflictOf: note.id });
+  const grant: Grant = {
+    ...base('X_Y'),
+    owner: 'X',
+    viewer: 'Y',
+    label: 'Owner',
+    ownerJoin: owner.requestId,
+    viewerJoin: editor.requestId,
+    circle: owner.circle,
+    name: owner.name,
+    role: 'editor',
+    scopes,
+  };
+  await x.write([
+    change('grants', grant),
+    change('users/X/modules/notes/items', note),
+    change('users/X/modules/notes/items', makeItem('X', { title: 'Private' })),
+  ]);
+  expect(await y.page('users/X/modules/notes/items', { shared: true })).toHaveLength(1);
+  await assertFails(y.page('users/X/modules/notes/items'));
+  await x.write([
+    change('grants', revise(grant, { scopes: privateScopes })),
+    change('memberships', revise(editor, { scopes: privateScopes })),
+  ]);
+  await assertFails(y.read(`${path}/${note.id}`));
+  await assertFails(y.read(`users/X/modules/notes/items/${note.id}`));
+});
+
+it('rejects anonymous Auth sessions and expired redemptions at server time', async () => {
+  const unauth = env
+    .authenticatedContext('A', { firebase: { sign_in_provider: 'anonymous', identities: {} } })
+    .firestore();
+  await assertFails(unauth.doc('users/A').get());
+  const { invite } = await issue(a, m, 'viewer', scopes, 1);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx
+      .firestore()
+      .doc(`invites/${invite.id}`)
+      .update({ expires: Date.now() - 10000 });
+  });
+  await assertFails(c.read(`invites/${invite.id}`));
+  await assertFails(requestJoin(c, invite, 'C', 'C'));
+});
+it('isolates module totals and blocks raw items and comments at summary scope', async () => {
+  const x = client('Anya'),
+    y = client('Bea');
+  const o = await createCircle(x, 'Anya', 'Anya', 'Family');
+  const s = { habits: 'summary_only', notes: 'summary_only', tasks: 'summary_only' } as const;
+  const { invite } = await issue(x, o, 'viewer', s, 1);
+  const j = await requestJoin(y, invite, 'Bea', 'Bea');
+  const v = await approve(x, j, 'viewer', s);
+  const grant: Grant = {
+    ...base('Anya_Bea'),
+    owner: 'Anya',
+    viewer: 'Bea',
+    name: o.name,
+    label: 'Anya',
+    role: 'editor',
+    ownerJoin: o.requestId,
+    viewerJoin: v.requestId,
+    circle: o.circle,
+    scopes: s,
+  };
+  await x.write([change('grants', grant)]);
+  const day = '2026-12-30';
+  const n = { ...base(`Anya_${day}`), actor: 'Anya', day, done: 2, total: 5 };
+  for (const path of ['users/Anya', `circles/${o.circle}`]) {
+    for (const p of ['habits', 'tasks', 'notes']) {
+      const module = `${path}/modules/${p}`;
+      const agg = p === 'habits' ? `${path}/summaries` : `${module}/summaries`;
+      await x.write([
+        change(agg, n),
+        change(`${module}/items`, { ...doc('demo', 'Anya'), shared: true }),
+      ]);
+      await assertFails(x.write([change(agg, { ...n, title: 'A private title' })]));
+      expect(await y.page(agg, { day })).toHaveLength(1);
+      await assertFails(y.read(`${module}/items/demo`));
+      await assertFails(y.page(`${module}/items/demo/comments`));
+      await assertFails(c.page(agg, { day }));
+    }
+  }
+  await x.write([change('grants', revise(grant, { scopes: { ...s, notes: 'private' } }))]);
+  await assertFails(y.page('users/Anya/modules/notes/summaries', { day }));
 });

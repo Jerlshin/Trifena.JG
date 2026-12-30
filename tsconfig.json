@@ -25,5 +25,13 @@
       "@plugins/*": ["src/plugins/*"]
     }
   },
-  "include": ["src", "shared", "tests/unit", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "shared",
+    "tests",
+    "playwright.config.ts",
+    "vitest.rules.ts",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }

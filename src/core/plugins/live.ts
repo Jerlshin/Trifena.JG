@@ -1,7 +1,13 @@
 import { change, collect, type Documents } from '@core/data/documents';
 import type { BackupPluginPayload, PluginRecord } from '@shared/schemas/base';
+import { z } from 'zod';
 import type { NormalizedTimeSeriesPoint, SpaceContext, TrifenaPluginManifest } from './types';
-
+export const contentFields = {
+  title: z.string(),
+  tags: z.array(z.string()),
+  links: z.array(z.object({ targetId: z.string(), targetPlugin: z.string(), label: z.string() })),
+  activity: z.record(z.number().finite()),
+};
 export function rootOf(c: SpaceContext) {
   return (c.spaceType === 'circle' ? 'circles/' : 'users/') + c.spaceId;
 }
@@ -79,7 +85,11 @@ export function adapters(id: string) {
         }
         if (old) toUpdate++;
         else toInsert++;
-        if (apply) await repo.write([change(path, unpack(rec), old?.revision ?? 0)]);
+        if (apply) {
+          const doc = unpack(rec);
+          if (old && kind === 'items') doc.revision = old.revision + 1;
+          await repo.write([change(path, doc, old?.revision ?? 0)]);
+        }
       }
     }
     return { toInsert, toUpdate, toSkip, warnings: [] };
@@ -117,19 +127,27 @@ export function live(
     widget: TrifenaPluginManifest['dashboardWidgets'][number]['lazyComponent'];
     capture: NonNullable<TrifenaPluginManifest['quickCaptureAction']>['lazySheetComponent'];
     label: string;
+    dashboardQuery: TrifenaPluginManifest['dashboardQuery'];
+    activity?: (
+      c: SpaceContext,
+      range: { startDate: string; endDate: string },
+    ) => Promise<NormalizedTimeSeriesPoint[]>;
   },
 ): TrifenaPluginManifest {
   const { id } = spec;
-  function series(
+  async function series(
     c: SpaceContext,
     r: { startDate: string; endDate: string },
-  ): NormalizedTimeSeriesPoint[] {
+  ): Promise<NormalizedTimeSeriesPoint[]> {
+    if (c.effectiveScope === 'private' || c.effectiveScope === 'summary_only') return [];
+    if (views.activity) return views.activity(c, r);
     return (c.metrics?.[id] ?? []).filter((d) => d.date >= r.startDate && d.date <= r.endDate);
   }
   return {
     ...spec,
     ...adapters(id),
     version: '0.2.0',
+    dashboardQuery: views.dashboardQuery,
     routes: spec.routes.map((r) => ({ ...r, lazyComponent: views.route })),
     dashboardWidgets: spec.dashboardWidgets.map((w) => ({
       ...w,
@@ -153,13 +171,13 @@ export function live(
             label: spec.displayName,
             unit: 'count',
             aggregation: 'sum',
-            points: series(c, r),
+            points: await series(c, r),
             correlatable: true,
           },
         ];
       },
       async getKPIs(c, r) {
-        const value = series(c, r).reduce((a, p) => a + p.value, 0);
+        const value = (await series(c, r)).reduce((a, p) => a + p.value, 0);
         return [
           { id, pluginId: id, label: spec.displayName, value, formattedValue: String(value) },
         ];

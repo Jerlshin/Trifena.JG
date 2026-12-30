@@ -43,13 +43,18 @@ export class FirestoreDocuments implements Documents {
     filter: Filter,
     receive: (docs: T[]) => void,
     size = 50,
+    after?: string,
   ) {
+    let initial = true;
     return onSnapshot(
-      this.build(path, filter, size),
+      this.build(path, filter, size, after),
       { includeMetadataChanges: true },
       (snap) => {
         if (snap.metadata.fromCache && navigator.onLine) return;
-        this.operations.reads += snap.docChanges().length;
+        if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+          this.operations.reads += initial ? Math.max(1, snap.size) : snap.docChanges().length;
+          initial = false;
+        }
         receive(snap.docs.map((d) => d.data() as T));
       },
       () => receive([]),

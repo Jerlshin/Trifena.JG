@@ -39,7 +39,7 @@ export default function Connections() {
   const [preview, show] = useState<Invite>();
   const [generated, share] = useState('');
   const [review, set] = useState<Review>();
-  const [role, as] = useState<Role>('viewer');
+  const [role, setRole] = useState<Role>('viewer');
   const [scopes, edit] = useState<Scopes>(privateScopes);
   const [max, uses] = useState(1);
   const [hours, ttl] = useState(48);
@@ -52,7 +52,11 @@ export default function Connections() {
       await fn();
       set(undefined);
     } catch {
-      fail(invalid);
+      fail(
+        review
+          ? 'Could not save these permissions. Check the invitation and your access.'
+          : invalid,
+      );
     } finally {
       wait(false);
     }
@@ -67,7 +71,7 @@ export default function Connections() {
             ? grants.find((g) => g.viewer === r.member.uid)
             : null;
     edit(prev?.scopes ?? privateScopes);
-    as(prev?.role ?? 'viewer');
+    setRole(prev?.role ?? 'viewer');
     set(r);
     fail('');
   }
@@ -188,7 +192,7 @@ export default function Connections() {
                 await requestJoin(repo, preview, uid, displayName);
                 show(undefined);
                 setCode('');
-                history.replaceState(null, '', location.pathname);
+                history.replaceState(history.state, '', location.pathname);
               })
             }
           >
@@ -280,13 +284,18 @@ export default function Connections() {
               <select
                 value={role}
                 onChange={(e) => {
-                  as(e.target.value as Role);
+                  setRole(e.target.value as Role);
                   if (e.target.value === 'viewer') edit(privateScopes);
                 }}
               >
                 <option>viewer</option>
                 <option>editor</option>
-                <option>admin</option>
+                {members.some(
+                  (m) =>
+                    m.role === 'owner' &&
+                    m.circle ===
+                      (review.kind === 'join' ? review.join.circle : review.member.circle),
+                ) && <option>admin</option>}
               </select>
             </label>
           )}
@@ -298,11 +307,7 @@ export default function Connections() {
                 onChange={(e) => edit({ ...scopes, [p]: e.target.value as Scopes[string] })}
               >
                 {levels
-                  .filter(
-                    (s, i) =>
-                      (role !== 'viewer' || review.kind === 'grant' || i <= 2) &&
-                      (p === 'habits' || s !== 'summary_only'),
-                  )
+                  .filter((_, i) => role !== 'viewer' || review.kind === 'grant' || i <= 2)
                   .map((s) => (
                     <option key={s} value={s}>
                       {s.replaceAll('_', ' ')}

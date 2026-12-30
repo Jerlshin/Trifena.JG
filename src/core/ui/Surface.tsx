@@ -45,8 +45,8 @@ export function Sheet({
         >
           <m.div
             className="surface-float sheet stack"
-            initial={{ y: 40, opacity: 0 }}
-            animate={{ y: offset, opacity: 1 }}
+            initial={{ y: 40 }}
+            animate={{ y: offset }}
             transition={{ type: 'spring', damping: 30, stiffness: 410 }}
           >
             <button
