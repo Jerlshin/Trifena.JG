@@ -1,6 +1,6 @@
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { STARTER_PRESETS } from '@core/plugins/registry';
-import { applyThemeTokens } from '@core/theme/useTheme';
+import { lights, preview, useThemeSync } from '@core/theme/useTheme';
 import { PluginIcon } from '@core/ui/Icon';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
@@ -18,6 +18,7 @@ interface OnboardingFlowProps {
     displayName: string;
     displayCurrency: string;
     themeMode: UserPreferences['themeMode'];
+    artWorld: UserPreferences['artWorld'];
     accent: UserPreferences['accent'];
     presetId: string;
     enabledPluginIds: string[];
@@ -28,7 +29,12 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [displayCurrency, setDisplayCurrency] = useState(profile.displayCurrency);
-  const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(preferences.themeMode);
+  const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(
+    preview.themeMode ?? preferences.themeMode,
+  );
+  const [artWorld, setArtWorld] = useState<UserPreferences['artWorld']>(
+    preview.artWorld ?? preferences.artWorld ?? 'river',
+  );
   const [accent, setAccent] = useState<UserPreferences['accent']>(preferences.accent);
   const [presetId, setPresetId] = useState<string>('daily');
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>(['habits', 'tasks', 'notes']);
@@ -36,13 +42,22 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
 
   const allManifests = defaultPluginRegistry.getAll();
 
+  useThemeSync(
+    themeMode,
+    accent,
+    preferences.surfaceStyle,
+    preferences.density,
+    preferences.fontScale,
+    preferences.serifHeadings,
+    { artWorld },
+    profile.timezone,
+  );
   const handleThemeChange = (
     nextMode: UserPreferences['themeMode'],
     nextAccent: UserPreferences['accent'],
   ) => {
     setThemeMode(nextMode);
     setAccent(nextAccent);
-    applyThemeTokens(nextMode, nextAccent);
   };
 
   const handlePresetPick = (id: string) => {
@@ -67,6 +82,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
         displayName,
         displayCurrency,
         themeMode,
+        artWorld,
         accent,
         presetId,
         enabledPluginIds: selectedPlugins,
@@ -135,15 +151,34 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
               </div>
             </fieldset>
             <fieldset>
+              <legend className="field">Art world</legend>
+              <div className="line">
+                {(
+                  [
+                    ['river', 'River valley'],
+                    ['coast', 'Open coast'],
+                  ] as const
+                ).map(([world, label]) => (
+                  <Action
+                    key={world}
+                    aria-pressed={artWorld === world}
+                    onClick={() => setArtWorld(world)}
+                  >
+                    {label}
+                  </Action>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
               <legend className="field">Appearance</legend>
               <div className="line">
-                {(['light', 'dark', 'system'] as const).map((mode) => (
+                {lights.map(([mode, label]) => (
                   <Action
                     key={mode}
                     aria-pressed={themeMode === mode}
                     onClick={() => handleThemeChange(mode, accent)}
                   >
-                    {mode}
+                    {label}
                   </Action>
                 ))}
               </div>
@@ -213,7 +248,8 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
             <div className="stack rule">
               <strong>{displayName}</strong>
               <p>
-                {profile.timezone} · {displayCurrency} · {themeMode}
+                {profile.timezone} · {displayCurrency} ·{' '}
+                {lights.find(([id]) => id === themeMode)?.[1]}
               </p>
             </div>
             <div className="stack">

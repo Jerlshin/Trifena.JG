@@ -217,7 +217,7 @@ function Explorer({ report, days }: { report: Report; days: ReturnType<typeof da
   if (!series) return null;
   const second = report.series.find((s) => s.seriesId === beside && s !== series);
   return (
-    <section className="chapter">
+    <section className="chapter explorer-folio">
       <h2>
         {series.label} {days.length > 31 ? 'by week' : 'by day'}
       </h2>
@@ -300,78 +300,88 @@ export default function Insights() {
   );
   const modules = providers(session);
   return (
-    <div className="page broad">
+    <div className="page broad showcase insights">
       <Heading title="Insights" kicker={`${session.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="analytics" />
       </Heading>
-      {session.mine && (
-        <Tabs values={['Overview', 'Weekly digest'] as const} value={view} set={look} />
-      )}
-      {view === 'Weekly digest' && session.mine ? (
-        <Week />
-      ) : !modules.length ? (
-        <Empty>
-          <p>Insights reads the modules you turn on.</p>
-          <Action onClick={() => session.navigate('/plugins')}>Choose modules</Action>
-        </Empty>
-      ) : (
-        <>
-          <div className="stack">
-            <fieldset className="filters">
-              <legend className="sr-only">Period</legend>
-              {spans.map((s) => (
-                <Action key={s} aria-pressed={s === span} onClick={() => choose(s)}>
-                  {s}
-                </Action>
-              ))}
-            </fieldset>
-            {span === 'Custom' && (
-              <div className="controls period">
-                <label className="field">
-                  From
-                  <input
-                    type="date"
-                    max={today}
-                    value={from}
-                    onChange={(e) => begin(e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  To
-                  <input type="date" max={today} value={to} onChange={(e) => end(e.target.value)} />
-                </label>
-              </div>
-            )}
-            {span === 'Custom' && !custom && (
-              <Problem>Choose a first and last day within one year.</Problem>
-            )}
-            <p className="quiet">
-              Compared with {shortDay(daysOf(before(range))[0] ?? today)} to{' '}
-              {shortDay(addDays(days[0] ?? today, -1))}. Worked out on this device from the modules
-              you can open.
-            </p>
-          </div>
-          {!report ? (
-            <Skeleton
-              label={`Adding up ${modules.map((p) => p.displayName).join(', ')}…`}
-              shape="ledger"
-            />
-          ) : (
-            <>
-              {report.missing.length > 0 && (
-                <Problem>
-                  {report.missing.join(', ')} could not be read just now. Everything else is
-                  current.
-                </Problem>
+      <div className="page-stock">
+        {session.mine && (
+          <Tabs values={['Overview', 'Weekly digest'] as const} value={view} set={look} />
+        )}
+        {view === 'Weekly digest' && session.mine ? (
+          <Week />
+        ) : !modules.length ? (
+          <Empty motif="boat">
+            <h2>Nothing to compare yet.</h2>
+            <p>Insights reads the modules you turn on, quietly on this device.</p>
+            <Action tone="primary" onClick={() => session.navigate('/plugins')}>
+              Choose modules
+            </Action>
+          </Empty>
+        ) : (
+          <>
+            <div className="stack">
+              <fieldset className="filters">
+                <legend className="sr-only">Period</legend>
+                {spans.map((s) => (
+                  <Action key={s} aria-pressed={s === span} onClick={() => choose(s)}>
+                    {s}
+                  </Action>
+                ))}
+              </fieldset>
+              {span === 'Custom' && (
+                <div className="controls period">
+                  <label className="field">
+                    From
+                    <input
+                      type="date"
+                      max={today}
+                      value={from}
+                      onChange={(e) => begin(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    To
+                    <input
+                      type="date"
+                      max={today}
+                      value={to}
+                      onChange={(e) => end(e.target.value)}
+                    />
+                  </label>
+                </div>
               )}
-              <Numbers report={report} days={days} />
-              <Explorer report={report} days={days} />
-              <Links report={report} days={days} />
-              <Balance report={report} />
-            </>
-          )}
-        </>
-      )}
+              {span === 'Custom' && !custom && (
+                <Problem>Choose a first and last day within one year.</Problem>
+              )}
+              <p className="quiet">
+                Compared with {shortDay(daysOf(before(range))[0] ?? today)} to{' '}
+                {shortDay(addDays(days[0] ?? today, -1))}. Worked out on this device from the
+                modules you can open.
+              </p>
+            </div>
+            {!report ? (
+              <Skeleton
+                label={`Adding up ${modules.map((p) => p.displayName).join(', ')}…`}
+                shape="ledger"
+              />
+            ) : (
+              <>
+                {report.missing.length > 0 && (
+                  <Problem>
+                    {report.missing.join(', ')} could not be read just now. Everything else is
+                    current.
+                  </Problem>
+                )}
+                <Numbers report={report} days={days} />
+                <Explorer report={report} days={days} />
+                <Links report={report} days={days} />
+                <Balance report={report} />
+              </>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

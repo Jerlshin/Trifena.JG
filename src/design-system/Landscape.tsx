@@ -1,0 +1,84 @@
+import { useLayoutEffect, useRef } from 'react';
+import { useMedia } from './useMedia';
+
+/** The art never owns an event target. One sample per frame moves two painted layers. */
+export function Landscape({ quiet = false }: { quiet?: boolean }) {
+  const plane = useRef<HTMLDivElement>(null);
+  const glow = useRef<HTMLDivElement>(null);
+  const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  useLayoutEffect(() => {
+    const sky = plane.current,
+      light = glow.current;
+    if (!sky || !light || reduced || quiet) return;
+    let frame = 0,
+      x = 0,
+      y = 0;
+    // Only the mark inside a primary control follows the pointer. Its hit target stays put.
+    let target: Element | null = null;
+    let mark: SVGElement | null = null;
+    let bounds: DOMRect | undefined;
+    function approach(next: Element | null) {
+      if (next === target) return;
+      if (mark) mark.style.transform = '';
+      target = next;
+      mark = target?.querySelector('svg') ?? null;
+      bounds = target?.getBoundingClientRect();
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerType === 'touch' && event.type === 'pointermove') return;
+      x = event.clientX;
+      y = event.clientY;
+      approach(
+        event.pointerType === 'mouse' && event.target instanceof Element
+          ? event.target.closest('.capture, .opening .primary')
+          : null,
+      );
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!sky || !light) return;
+        sky.style.transform = `translate3d(${(0.5 - x / innerWidth) * 12}px,${(0.5 - y / innerHeight) * 8}px,0)`;
+        light.style.transform = `translate3d(${x}px,${y}px,0)`;
+        light.style.opacity = '1';
+        if (mark && bounds) {
+          const dx = (x - bounds.left) / bounds.width - 0.5;
+          const dy = (y - bounds.top) / bounds.height - 0.5;
+          mark.style.transform = `translate3d(${dx * 6}px,${dy * 6}px,0)`;
+        }
+      });
+    }
+    function rest() {
+      approach(null);
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!sky || !light) return;
+      sky.style.transform = '';
+      light.style.opacity = '';
+    }
+    const lift = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') rest();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', move);
+    window.addEventListener('pointerup', lift);
+    window.addEventListener('pointercancel', rest);
+    window.addEventListener('blur', rest);
+    document.documentElement.addEventListener('pointerleave', rest);
+    return () => {
+      rest();
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', move);
+      window.removeEventListener('pointerup', lift);
+      window.removeEventListener('pointercancel', rest);
+      window.removeEventListener('blur', rest);
+      document.documentElement.removeEventListener('pointerleave', rest);
+    };
+  }, [reduced, quiet]);
+  return (
+    <div className="landscape" aria-hidden="true" data-still={quiet || reduced}>
+      <div ref={plane} className="woodcut" />
+      <div ref={glow} className="lamplight" />
+      <div className="pollen" />
+    </div>
+  );
+}

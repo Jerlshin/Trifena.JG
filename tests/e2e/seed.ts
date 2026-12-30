@@ -7,7 +7,9 @@ export async function onboard(page: Page, theme = 'light') {
   const button = (name: RegExp) => page.getByRole('button', { name });
   await page.goto('/');
   await button(/Continue/).click();
-  await page.getByRole('button', { name: theme, exact: true }).click();
+  await page
+    .getByRole('button', { name: theme === 'light' ? 'Morning' : 'Night', exact: true })
+    .click();
   await button(/Choose modules/).click();
   await button(/Review & launch/).click();
   await button(/Open my dashboard/).click();

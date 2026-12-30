@@ -1,4 +1,17 @@
 /* Time */
+.rhythm-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.rhythm-days .dated-body {
+  padding: var(--breath) var(--space-4);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.rhythm-days .dated-number {
+  font-style: italic;
+  color: var(--water);
+}
 .slot {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);
@@ -8,6 +21,9 @@
   padding: var(--space-3) var(--space-4);
   text-align: left;
   border-radius: var(--radius-md);
+}
+.slot:hover {
+  background: var(--bg-surface);
 }
 .slot + .slot {
   margin-top: var(--space-2);
@@ -46,6 +62,9 @@
 }
 .countdown-lead {
   text-align: left;
+  background: var(--grain), linear-gradient(155deg, var(--accent-soft) 18%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .countdown-lead .interval {
   font-size: var(--body);
@@ -59,15 +78,20 @@
 .countdowns {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  column-gap: var(--margin);
+  gap: var(--inset);
 }
 .countdown {
   display: grid;
   align-content: start;
   gap: var(--unit);
-  padding-block: var(--space-5);
-  border-top: var(--rule);
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
   text-align: left;
+}
+.countdown:hover {
+  background: var(--bg-surface);
 }
 .countdown > small {
   font-size: var(--small);
@@ -80,5 +104,11 @@
   .slot {
     grid-template-columns: 4.5rem minmax(0, 1fr);
     padding-inline: var(--space-3);
+  }
+  .rhythm-days .dated {
+    gap: 0;
+  }
+  .rhythm-days .dated > h2 {
+    background: var(--paper-wash);
   }
 }

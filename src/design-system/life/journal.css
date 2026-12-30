@@ -1,4 +1,23 @@
 /* Journal */
+.daybook .check-in {
+  max-width: 46rem;
+}
+.daybook .paper {
+  background:
+    repeating-linear-gradient(
+      transparent 0 calc(1.7em - 1px),
+      var(--border-subtle) calc(1.7em - 1px) 1.7em
+    )
+    content-box,
+    var(--bg-surface);
+  border: var(--fine-rule);
+}
+.calendar-card {
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  border: 0;
+  box-shadow: var(--rim);
+}
 .scale {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -12,7 +31,8 @@
   min-height: 5rem;
   padding: var(--fine) var(--micro);
   border-radius: var(--radius-md);
-  background: var(--bg-surface-subtle);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -22,6 +42,7 @@
 .scale button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--text-on-accent);
+  box-shadow: var(--shadow-tap);
 }
 .scale-number {
   font: 460 1.5rem / 1 var(--font-display);
@@ -97,6 +118,18 @@
 .month-page .dot:not([data-mood]) {
   background: none;
 }
+.year-folio {
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.mood-scale-key {
+  gap: var(--space-3);
+}
+.month-reader > select {
+  max-width: 22rem;
+}
 .year-map {
   display: grid;
   gap: var(--tick);
@@ -122,6 +155,7 @@
 .reflection {
   font: 440 1.3rem / 1.35 var(--font-display);
   letter-spacing: -0.02em;
+  max-width: var(--measure);
 }
 .reflection > textarea {
   min-height: 8rem;
@@ -131,8 +165,14 @@
   display: grid;
   gap: var(--space-3);
   max-width: 46rem;
-  padding-block: var(--inset);
-  border-top: var(--rule);
+  padding: var(--inset);
+  background: var(--bg-surface);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.journal-questions .leaf.shared {
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .question h2 {
   font: 430 clamp(1.7rem, 3.4vw, 2.7rem) / 1.15 var(--font-display);
@@ -140,4 +180,10 @@
 }
 .widget .question h2 {
   font-size: 1.5rem;
+}
+@media (max-width: 767px) {
+  .year-folio,
+  .kept-page {
+    padding: var(--space-4);
+  }
 }

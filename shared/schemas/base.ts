@@ -17,7 +17,7 @@ export const CurrencyCodeSchema = z
   .transform((v) => v.trim().toUpperCase())
   .refine((v) => v in ISO_4217_CURRENCIES, { message: 'Unsupported ISO-4217 currency code' });
 
-export const ThemeModeSchema = z.enum(['light', 'dark', 'system']);
+export const ThemeModeSchema = z.enum(['light', 'dark', 'system', 'golden', 'evening', 'auto']);
 export const AccentTokenSchema = z.enum(['sage', 'clay', 'slate', 'plum', 'ochre', 'pine']);
 export const SurfaceStyleSchema = z.enum(['linen', 'studio']);
 export const DensityModeSchema = z.enum(['spacious', 'balanced', 'compact']);
@@ -173,6 +173,8 @@ export type UserProfile = z.infer<typeof UserProfileSchema>;
 export const UserPreferencesSchema = BaseDocumentSchema.extend({
   uid: z.string().min(1),
   themeMode: ThemeModeSchema.default('system'),
+  artWorld: z.enum(['river', 'coast']).optional(),
+  richness: z.enum(['paper', 'wash', 'full']).optional(),
   accent: AccentTokenSchema.default('sage'),
   surfaceStyle: SurfaceStyleSchema.default('linen'),
   density: DensityModeSchema.default('balanced'),

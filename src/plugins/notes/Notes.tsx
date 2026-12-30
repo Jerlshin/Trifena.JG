@@ -196,12 +196,14 @@ export default function Notes() {
   }
 
   return (
-    <div className="page notes codex">
+    <div className="page notes codex showcase">
       <Heading
         title="Notes"
         kicker={`${model.space.title} · ${model.space.circle ? 'Shared notebooks' : 'Notebooks'}`}
       >
-        <ModuleMenu pluginId="notes" />
+        <ModuleMenu pluginId="notes">
+          <Totals plugin="notes" />
+        </ModuleMenu>
         {model.canAdd && (
           <>
             {showTemplates && (
@@ -280,7 +282,6 @@ export default function Notes() {
             ))}
           </div>
           <LoadMoreBar pluginId="notes" />
-          <Totals plugin="notes" />
         </div>
         {item ? (
           <div className="stack">
@@ -302,8 +303,15 @@ export default function Notes() {
             )}
           </div>
         ) : (
-          <Empty>
-            {model.items.length ? 'No notes match these filters.' : 'A fresh page for your ideas.'}
+          <Empty motif="quill">
+            <h2>
+              {model.items.length
+                ? 'No notes match these filters.'
+                : 'A fresh page for your ideas.'}
+            </h2>
+            {!model.items.length && model.canAdd && (
+              <p>What would you like to remember about today?</p>
+            )}
             {model.items.length > 0 && (
               <button
                 type="button"
@@ -317,7 +325,7 @@ export default function Notes() {
               </button>
             )}
             {model.canAdd && (
-              <button type="button" className="action" onClick={() => create()}>
+              <button type="button" className="action primary" onClick={() => create()}>
                 Start writing
               </button>
             )}

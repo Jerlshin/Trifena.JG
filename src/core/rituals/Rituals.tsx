@@ -286,7 +286,7 @@ function StateOfUs({ root }: { root: string }) {
         <h2 className="lead">{title}</h2>
         <div className="answers">
           {receipts.map((r) => (
-            <article key={r.id} className="leaf plain">
+            <article key={r.id} className="leaf plain letter-folio">
               <h3 className="eyebrow">{nameOf(r.author)}</h3>
               {answers[r.author] ? (
                 readParts(answers[r.author]?.body ?? '').map((p) => (
@@ -311,7 +311,8 @@ function StateOfUs({ root }: { root: string }) {
     );
   if (!permits(context('journal').effectiveScope, 'contribute'))
     return (
-      <Empty>
+      <Empty motif="quill">
+        <h2>Read-only circle access.</h2>
         <p>
           Your access to this circle lets you look, so this month’s questions are not open to you.
         </p>
@@ -404,7 +405,8 @@ function Together() {
   if (!events) return <Skeleton label="Gathering the month…" shape="reading" />;
   if (!events.length)
     return (
-      <Empty>
+      <Empty motif="boat">
+        <h2>A chapter waiting to be written.</h2>
         <p>What you share in this circle gathers here, thirty days at a time.</p>
       </Empty>
     );
@@ -422,44 +424,49 @@ export default function Rituals() {
   const [tab, view] = useState<(typeof rituals)[number]>('Appreciation Jar');
   if (!space.circle)
     return (
-      <div className="page broad">
+      <div className="page broad showcase">
         <Heading title="Shared Rituals" kicker="For the people you share a circle with" />
-        <p className="lead">
-          A jar of sealed thanks, a monthly check-in where nobody goes first, and a chapter of your
-          days together.
-        </p>
-        {members.length ? (
-          <div className="entries">
-            {members.map((m) => (
-              <div key={m.id} className="entry">
-                <div className="entry-name">
-                  <strong>{m.name}</strong>
-                  <small>{m.role}</small>
+        <div className="page-stock">
+          <p className="lead">
+            A jar of sealed thanks, a monthly check-in where nobody goes first, and a chapter of
+            your days together.
+          </p>
+          {members.length ? (
+            <div className="entries">
+              {members.map((m) => (
+                <div key={m.id} className="entry">
+                  <div className="entry-name">
+                    <strong>{m.name}</strong>
+                    <small>{m.role}</small>
+                  </div>
+                  <Action tone="primary" onClick={() => select(`circles/${m.circle}`)}>
+                    Enter {m.name}
+                  </Action>
                 </div>
-                <Action tone="primary" onClick={() => select(`circles/${m.circle}`)}>
-                  Enter {m.name}
-                </Action>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Empty>
-            <p>Start or join a circle in Connections, and its rituals open here.</p>
-          </Empty>
-        )}
+              ))}
+            </div>
+          ) : (
+            <Empty motif="boat">
+              <h2>Rituals open inside a circle.</h2>
+              <p>Start or join a circle in Connections, and its rituals open here.</p>
+            </Empty>
+          )}
+        </div>
       </div>
     );
   return (
-    <div className="page broad">
+    <div className="page broad showcase rituals-page">
       <Heading title="Shared Rituals" kicker={space.title} />
-      <Tabs values={rituals} value={tab} set={view} />
-      {tab === 'Appreciation Jar' ? (
-        <Jar key={space.root} root={space.root} />
-      ) : tab === 'State of Us' ? (
-        <StateOfUs key={space.root} root={space.root} />
-      ) : (
-        <Together key={space.root} />
-      )}
+      <div className="page-stock">
+        <Tabs values={rituals} value={tab} set={view} />
+        {tab === 'Appreciation Jar' ? (
+          <Jar key={space.root} root={space.root} />
+        ) : tab === 'State of Us' ? (
+          <StateOfUs key={space.root} root={space.root} />
+        ) : (
+          <Together key={space.root} />
+        )}
+      </div>
     </div>
   );
 }

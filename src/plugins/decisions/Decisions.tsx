@@ -369,7 +369,7 @@ export default function Decisions() {
   }
 
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Decisions" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="decisions" />
         {model.canAdd && (
@@ -378,77 +378,91 @@ export default function Decisions() {
           </Action>
         )}
       </Heading>
-      {showReviews && due.length > 0 && (
-        <section className="leaf" aria-label="Ready for hindsight">
-          <h2 className="eyebrow">Ready for honest hindsight</h2>
-          <div className="entries">
-            {due.map((item) => (
-              <div key={item.id} className="entry">
-                <span className="entry-name">
-                  <strong>{item.payload.title}</strong>
-                  <small>{item.payload.chosen && `You chose: ${item.payload.chosen}`}</small>
-                </span>
-                <Action
-                  tone="primary"
-                  aria-label={`Write review: ${item.payload.title}`}
-                  onClick={() => show(item.id)}
-                >
-                  Write review
-                </Action>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {showPrinciples && (
-        <Tabs values={['Decisions', 'Principles'] as const} value={tab} set={setTab} />
-      )}
+      <div className="page-stock">
+        {showReviews && due.length > 0 && (
+          <section className="leaf hindsight-due" aria-label="Ready for hindsight">
+            <h2 className="eyebrow">Ready for honest hindsight</h2>
+            <div className="entries">
+              {due.map((item) => (
+                <div key={item.id} className="entry">
+                  <span className="entry-name">
+                    <strong>{item.payload.title}</strong>
+                    <small>{item.payload.chosen && `You chose: ${item.payload.chosen}`}</small>
+                  </span>
+                  <Action
+                    tone="primary"
+                    aria-label={`Write review: ${item.payload.title}`}
+                    onClick={() => show(item.id)}
+                  >
+                    Write review
+                  </Action>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {showPrinciples && (
+          <Tabs values={['Decisions', 'Principles'] as const} value={tab} set={setTab} />
+        )}
 
-      {tab === 'Principles' ? (
-        model.principles.length ? (
-          <ol className="principles">
-            {model.principles.map((item) => (
-              <li key={item.id}>
-                <button type="button" onClick={() => show(item.id)}>
-                  {item.payload.title}
-                </button>
-                {item.payload.context && <p className="quiet">{item.payload.context}</p>}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>
-            <p>Distill hard-won lessons into principles you can read in one breath.</p>
-          </Empty>
-        )
-      ) : model.decisions.length ? (
-        <div>
-          {model.decisions.map((item) => (
-            <article key={item.id} className="decision">
-              <time dateTime={model.madeOn(item)}>
-                {format(model.madeOn(item), undefined, { dateStyle: 'medium' })}
-              </time>
-              <div>
-                <h2>
-                  <button type="button" className="lead" onClick={() => show(item.id)}>
+        {tab === 'Principles' ? (
+          model.principles.length ? (
+            <ol className="principles">
+              {model.principles.map((item) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => show(item.id)}>
                     {item.payload.title}
                   </button>
-                </h2>
-                <p>{item.payload.chosen || item.payload.emotionalState}</p>
-              </div>
-              <span className={`pill ${model.ready(item) ? 'accent' : ''}`}>{review(item)}</span>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <Empty>
-          <p>
-            Capture a choice, what you assumed and how you felt. Then read it back calmly, months
-            later.
-          </p>
-        </Empty>
-      )}
-      <LoadMoreBar pluginId="decisions" />
+                  {item.payload.context && <p className="quiet">{item.payload.context}</p>}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty motif="quill">
+              <h2>Keep the rules you earned.</h2>
+              <p>Distill hard-won lessons into principles you can read in one breath.</p>
+              {model.canAdd && (
+                <Action tone="tonal" onClick={() => setAdding(true)}>
+                  Write a principle
+                </Action>
+              )}
+            </Empty>
+          )
+        ) : model.decisions.length ? (
+          <div className="decision-list">
+            {model.decisions.map((item) => (
+              <article key={item.id} className="decision">
+                <time dateTime={model.madeOn(item)}>
+                  {format(model.madeOn(item), undefined, { dateStyle: 'medium' })}
+                </time>
+                <div>
+                  <h2>
+                    <button type="button" className="lead" onClick={() => show(item.id)}>
+                      {item.payload.title}
+                    </button>
+                  </h2>
+                  <p>{item.payload.chosen || item.payload.emotionalState}</p>
+                </div>
+                <span className={`pill ${model.ready(item) ? 'accent' : ''}`}>{review(item)}</span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Empty motif="quill">
+            <h2>Write your reasoning before hindsight edits it.</h2>
+            <p>
+              Capture a choice, what you assumed and how you felt. Then read it back calmly, months
+              later.
+            </p>
+            {model.canAdd && (
+              <Action tone="tonal" onClick={() => setAdding(true)}>
+                Record a decision
+              </Action>
+            )}
+          </Empty>
+        )}
+        <LoadMoreBar pluginId="decisions" />
+      </div>
 
       {adding && (
         <Sheet title="New decision or principle" close={() => setAdding(false)}>

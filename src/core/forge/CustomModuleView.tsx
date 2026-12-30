@@ -332,7 +332,7 @@ function Measure({
     );
   const say = (n: number) => `${n}${field?.unit ? ` ${field.unit}` : ''}`;
   return (
-    <aside className="leaf">
+    <aside className="leaf custom-measure">
       <dl className="facts">
         <dt>Entries</dt>
         <dd>{items.length}</dd>
@@ -390,7 +390,7 @@ export function createCustomRoute(def: CustomModuleDefinition) {
       </div>
     );
     return (
-      <div className="page broad">
+      <div className="page broad showcase">
         <Heading title={def.displayName} kicker={`${model.space.title} · Made in the Forge`}>
           {model.mine && (
             <Action tone="ghost" onClick={() => model.navigate('/forge')}>
@@ -403,34 +403,43 @@ export function createCustomRoute(def: CustomModuleDefinition) {
             </Action>
           )}
         </Heading>
-        {def.shortDescription && <p className="quiet">{def.shortDescription}</p>}
-        {items.length ? (
-          <div className="spread">
-            <div>
-              {def.cadence === 'collection' ? (
-                <div className="entries">
-                  {items
-                    .toSorted((a, b) => a.payload.title.localeCompare(b.payload.title))
-                    .map(row)}
-                </div>
-              ) : (
-                days.map((day) => (
-                  <Dated key={day} day={day} today={today}>
-                    {items.filter((i) => dayOf(i) === day).map(row)}
-                  </Dated>
-                ))
-              )}
-              <LoadMoreBar pluginId={def.id} />
+        <div className="page-stock">
+          {def.shortDescription && <p className="quiet">{def.shortDescription}</p>}
+          {items.length ? (
+            <div className="spread">
+              <div className="custom-days">
+                {def.cadence === 'collection' ? (
+                  <div className="entries">
+                    {items
+                      .toSorted((a, b) => a.payload.title.localeCompare(b.payload.title))
+                      .map(row)}
+                  </div>
+                ) : (
+                  days.map((day) => (
+                    <Dated key={day} day={day} today={today}>
+                      {items.filter((i) => dayOf(i) === day).map(row)}
+                    </Dated>
+                  ))
+                )}
+                <LoadMoreBar pluginId={def.id} />
+              </div>
+              <Measure def={def} items={items} today={today} />
             </div>
-            <Measure def={def} items={items} today={today} />
-          </div>
-        ) : (
-          <Empty>
-            <p>
-              Log the first one. Entries also appear in The River, Insights, Goals and your backups.
-            </p>
-          </Empty>
-        )}
+          ) : (
+            <Empty motif="sprig">
+              <h2>Ready for your first entry.</h2>
+              <p>
+                Log the first one. Entries also appear in The River, Insights, Goals and your
+                backups.
+              </p>
+              {model.canAdd && (
+                <Action tone="tonal" onClick={() => add(true)}>
+                  Log your first entry
+                </Action>
+              )}
+            </Empty>
+          )}
+        </div>
         {adding && (
           <Sheet title={`Log ${def.displayName}`} close={() => add(false)}>
             <EntryForm def={def} model={model} done={() => add(false)} />

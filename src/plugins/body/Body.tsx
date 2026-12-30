@@ -351,12 +351,13 @@ function Routines({ today }: { today: LocalDateString }) {
           })}
         </div>
       ) : (
-        <Empty>
+        <Empty motif="sprig">
+          <h2>Build a repeatable care routine.</h2>
           <p>Keep your reusable workout or care routines here.</p>
         </Empty>
       )}
       <form
-        className="leaf plain"
+        className="leaf plain routine-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
@@ -424,7 +425,7 @@ export default function Body() {
   const diary = useBody(day);
   if (!mine)
     return (
-      <Empty>
+      <Empty motif="sprig">
         <h1>Body stays with its owner</h1>
         <p>Body &amp; health logs are private to each person’s own space.</p>
       </Empty>
@@ -436,90 +437,96 @@ export default function Body() {
   // Two weeks up to today, or the days around an earlier one.
   const until = day < addDays(today, -13) ? addDays(day, 6) : today;
   return (
-    <div className="page broad">
+    <div className="page broad showcase body-page">
       <Heading title="Body" kicker={`Private to you · ${format(day)}`}>
-        {tab === 'Today' && (
-          <input
-            type="date"
-            className="input"
-            aria-label="Another day"
-            max={today}
-            value={day}
-            onChange={(e) => {
-              const { value } = e.target;
-              if (isValidLocalDate(value) && value <= today) setDay(value);
-            }}
-          />
-        )}
         <ModuleMenu pluginId="body" />
       </Heading>
-      <Tabs values={['Today', 'Routines'] as const} value={tab} set={setTab} />
-      {tab === 'Routines' ? (
-        <Routines today={today} />
-      ) : (
-        <>
-          <div className="strip day-strip">
-            {Array.from({ length: 14 }, (_, i) => addDays(until, -i)).map((d) => (
-              <button
-                type="button"
-                className="day-key"
-                key={d}
-                aria-pressed={d === day}
-                onClick={() => setDay(d)}
-              >
-                {format(d, undefined, { weekday: 'short' })}
-                <strong>{d.slice(-2)}</strong>
-              </button>
-            ))}
-          </div>
-          <div className="spread">
-            <DayCheckIn key={day} diary={diary} />
-            <Vitals diary={diary} />
-          </div>
-          {recorded.length > 0 && (
-            <section className="chapter">
-              <h2>{day === today ? 'The last seven days' : `Seven days to ${format(day)}`}</h2>
-              <p className="quiet">
-                {moved} minutes of movement
-                {slept.length > 0 &&
-                  featureEnabled(settings, 'sleep', true) &&
-                  `, ${asleep.toFixed(1)} hours of sleep on average`}
-                .
-              </p>
-              <Ledger
-                caption="Movement, sleep and water over seven days"
-                rows={recorded}
-                rowKey={(d) => d}
-                columns={[
-                  {
-                    label: 'Day',
-                    role: 'lead',
-                    cell: (d) => <strong>{d === today ? 'Today' : format(d)}</strong>,
-                  },
-                  { label: 'Movement', cell: (d) => diary.marks[d]?.moveType ?? 'Rest' },
-                  ...(featureEnabled(settings, 'sleep', true)
-                    ? [
-                        {
-                          label: 'Sleep',
-                          cell: (d: LocalDateString) =>
-                            diary.marks[d]?.sleepHours
-                              ? `${diary.marks[d]?.sleepHours} h asleep`
-                              : '–',
-                        },
-                      ]
-                    : []),
-                  {
-                    label: 'Minutes',
-                    role: 'figure',
-                    cell: (d) =>
-                      diary.marks[d]?.moveMins ? `${diary.marks[d]?.moveMins} min` : 'Rest',
-                  },
-                ]}
+      <div className="page-stock">
+        <Tabs values={['Today', 'Routines'] as const} value={tab} set={setTab} />
+        {tab === 'Routines' ? (
+          <Routines today={today} />
+        ) : (
+          <>
+            <div className="line date-line">
+              <span className="grow">{day === today ? 'Today' : format(day)}</span>
+              <input
+                type="date"
+                className="input"
+                aria-label="Another day"
+                max={today}
+                value={day}
+                onChange={(e) => {
+                  const { value } = e.target;
+                  if (isValidLocalDate(value) && value <= today) setDay(value);
+                }}
               />
-            </section>
-          )}
-        </>
-      )}
+              <Action disabled={day === today} onClick={() => setDay(today)}>
+                Today
+              </Action>
+            </div>
+            <div className="strip day-strip">
+              {Array.from({ length: 14 }, (_, i) => addDays(until, -i)).map((d) => (
+                <button
+                  type="button"
+                  className="day-key"
+                  key={d}
+                  aria-pressed={d === day}
+                  onClick={() => setDay(d)}
+                >
+                  {format(d, undefined, { weekday: 'short' })}
+                  <strong>{d.slice(-2)}</strong>
+                </button>
+              ))}
+            </div>
+            <div className="spread">
+              <DayCheckIn key={day} diary={diary} />
+              <Vitals diary={diary} />
+            </div>
+            {recorded.length > 0 && (
+              <section className="chapter">
+                <h2>{day === today ? 'The last seven days' : `Seven days to ${format(day)}`}</h2>
+                <p className="quiet">
+                  {moved} minutes of movement
+                  {slept.length > 0 &&
+                    featureEnabled(settings, 'sleep', true) &&
+                    `, ${asleep.toFixed(1)} hours of sleep on average`}
+                  .
+                </p>
+                <Ledger
+                  caption="Movement, sleep and water over seven days"
+                  rows={recorded}
+                  rowKey={(d) => d}
+                  columns={[
+                    {
+                      label: 'Day',
+                      role: 'lead',
+                      cell: (d) => <strong>{d === today ? 'Today' : format(d)}</strong>,
+                    },
+                    { label: 'Movement', cell: (d) => diary.marks[d]?.moveType ?? 'Rest' },
+                    ...(featureEnabled(settings, 'sleep', true)
+                      ? [
+                          {
+                            label: 'Sleep',
+                            cell: (d: LocalDateString) =>
+                              diary.marks[d]?.sleepHours
+                                ? `${diary.marks[d]?.sleepHours} h asleep`
+                                : '–',
+                          },
+                        ]
+                      : []),
+                    {
+                      label: 'Minutes',
+                      role: 'figure',
+                      cell: (d) =>
+                        diary.marks[d]?.moveMins ? `${diary.marks[d]?.moveMins} min` : 'Rest',
+                    },
+                  ]}
+                />
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -14,7 +14,7 @@
   --text-on-accent: #fffef9;
 
   --border-subtle: #dce1d5;
-  --border-strong: #87968b;
+  --border-strong: #78887c;
 
   /* Calm semantic tokens — never neon red/green */
   --status-positive: #286445;
@@ -56,19 +56,19 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #0b1e21;
-  --bg-surface: #12282a;
-  --bg-surface-subtle: #1e3536;
-  --bg-surface-hover: #264343;
-  --bg-elevated: #17302f;
+  --bg-canvas: #0b1c25;
+  --bg-surface: #122934;
+  --bg-surface-subtle: #1b343d;
+  --bg-surface-hover: #254350;
+  --bg-elevated: #17313b;
 
   --text-primary: #faf6e6;
   --text-secondary: #c3d5cd;
   --text-muted: #a4bcb6;
   --text-on-accent: #0b1e21;
 
-  --border-subtle: #304848;
-  --border-strong: #718b87;
+  --border-subtle: #2d464e;
+  --border-strong: #819999;
 
   --status-positive: #93debe;
   --status-positive-bg: #182a20;
@@ -163,15 +163,15 @@
   --accent-ring: rgba(106, 185, 188, 0.4);
 }
 
-/* ── Optional Direction B: "Studio Glass" Architectural Surface ─────────────── */
+/* Smooth surface */
 :root[data-surface="studio"][data-theme="light"] {
   --bg-canvas: #f4f6fa;
   --bg-surface: #fffef9;
   --bg-surface-subtle: #ebeff6;
   --bg-surface-hover: #e1e7f0;
-  --bg-elevated: rgba(255, 255, 255, 0.94);
+  --bg-elevated: #ffffff;
   --border-subtle: #dfe5ef;
-  --border-strong: #c5cfde;
+  --border-strong: #778496;
 }
 
 :root[data-surface="studio"][data-theme="dark"] {
@@ -179,9 +179,9 @@
   --bg-surface: #131722;
   --bg-surface-subtle: #1b2130;
   --bg-surface-hover: #242c3f;
-  --bg-elevated: rgba(19, 23, 34, 0.95);
+  --bg-elevated: #131722;
   --border-subtle: #232b3e;
-  --border-strong: #35415c;
+  --border-strong: #78869e;
 }
 
 :root {
@@ -244,7 +244,7 @@
   --touch: 2.75rem;
   --control: 3.125rem;
   --rule: 1px solid var(--border-subtle);
-  --strong-rule: 2px solid var(--text-primary);
+
   --layer-art: -1;
   --layer-tip: 2;
   --layer-nav: 30;
@@ -271,7 +271,7 @@
   --night: #021d2a;
   --ink-sky: var(--spruce);
   --paper-sky: var(--sky);
-  --plate: url("/art/day.webp");
+  --plate: var(--river);
   --evening: url("/art/night.webp");
   --partner: #754b69;
   --partner-bg: #f7e9f2;
@@ -288,7 +288,7 @@
 }
 :root[data-theme="dark"] {
   --veil: rgb(2 9 10 / 0.6);
-  --plate: var(--evening);
+
   --ink-sky: var(--moon);
   --paper-sky: var(--night);
   --partner: #efb9dc;
@@ -320,4 +320,99 @@
   :root {
     --toolbar: 3.8125rem;
   }
+}
+
+/* The sky and the paper respond independently. Ink and scope colours stay measurable. */
+:root {
+  --river: url("/art/day.webp");
+  --coast: url("/art/coast-day.webp");
+  --water: #286959;
+  --glint: #ffeeb9;
+  --weather: linear-gradient(transparent, transparent);
+  --print-opacity: 1;
+  --shade: #f8f2e3;
+  --fibre: color-mix(in srgb, var(--text-primary) 0.85%, transparent);
+  --deckle: 1.7rem;
+  --arch: 50% 50% var(--radius-lg) var(--radius-lg);
+  --fine-rule: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --strong-rule: var(--fine-rule);
+  --binding:
+    inset 0 0 0 1px color-mix(in srgb, var(--bg-surface) 55%, transparent),
+    0 10px 36px -15px rgb(13 35 31 / 0.22);
+  --overhang: -0.625rem;
+  --lift: -0.125rem;
+  --drift: 12s;
+  --ease-touch: cubic-bezier(0.22, 1.35, 0.38, 1);
+  --grain: repeating-linear-gradient(113deg, transparent 0 3px, var(--fibre) 3px 4px);
+}
+:root[data-theme="dark"] {
+  --river: var(--evening);
+  --coast: url("/art/coast-night.webp");
+  --water: #a0d4cd;
+  --glint: #ffdc9a;
+  --shade: #0e2530;
+  --binding: inset 0 0 0 1px rgb(255 248 210 / 0.09), 0 14px 44px -16px rgb(0 10 19 / 0.55);
+}
+:root[data-world="coast"] {
+  --plate: var(--coast);
+  --shade: #e7eff2;
+  --paper-sky: #f8e7ce;
+  --ink-sky: #132f49;
+  --water: #285781;
+}
+:root[data-world="coast"][data-theme="dark"] {
+  --shade: #122339;
+  --paper-sky: #0c2039;
+  --ink-sky: #fff0d6;
+  --water: #a5ccef;
+}
+:root[data-light="golden"] {
+  --weather: linear-gradient(
+    155deg,
+    rgb(250 125 42 / 0.36),
+    rgb(251 121 38 / 0.13) 57%,
+    rgb(255 208 64 / 0.07)
+  );
+  --shade: #ffe8cd;
+  --paper-sky: #ffdbac;
+}
+:root[data-light="evening"] {
+  --weather: linear-gradient(
+    170deg,
+    rgb(123 76 132 / 0.27) 12%,
+    rgb(248 114 74 / 0.33) 53%,
+    transparent 79%
+  );
+  --shade: #262331;
+  --paper-sky: #251d37;
+}
+:root[data-richness="wash"] {
+  --print-opacity: 0.42;
+}
+:root[data-richness="paper"] {
+  --plate: none;
+  --print-opacity: 0;
+  --shade: var(--bg-canvas);
+  --paper-sky: var(--bg-canvas);
+  --ink-sky: var(--text-primary);
+}
+:root[data-surface="studio"] {
+  --grain: none;
+  --deckle: var(--radius-md);
+}
+:root {
+  --print-size: cover;
+  --print-position: 75% bottom;
+  --paper-wash: color-mix(in srgb, var(--bg-canvas) 92%, var(--shade));
+  --card-stock: color-mix(in srgb, var(--bg-surface) 86%, var(--shade));
+  --bank: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  --tile-gutter: clamp(1rem, 1.6vw, 1.55rem);
+  --heading-space: clamp(8rem, 10vw, 10rem);
+}
+:root {
+  --grid-step: 4px;
+  --edge: clamp(1.25rem, 3.6vw, 4rem);
+  --horizon: clamp(11rem, 16vw, 18rem);
+  --rim: 0 0 0 1px color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --shadow-tap: inset 0 1px 1px rgb(255 255 255 / 0.14), 0 4px 12px -6px rgb(15 27 31 / 0.32);
 }

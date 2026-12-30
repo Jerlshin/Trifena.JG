@@ -238,7 +238,17 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
   const density = activeScene?.density ?? prefs?.density ?? 'balanced';
   const fontScale = prefs?.fontScale ?? 100;
   const serifHeadings = prefs?.serifHeadings ?? true;
-  useThemeSync(themeMode, accent, surfaceStyle, density, fontScale, serifHeadings);
+  useThemeSync(
+    themeMode,
+    accent,
+    surfaceStyle,
+    density,
+    fontScale,
+    serifHeadings,
+    prefs,
+    workspace.data?.profile.timezone,
+    !!workspace.data?.profile.onboardingCompleted,
+  );
 
   if (workspace.failed)
     return (
@@ -268,7 +278,7 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
   };
 
   const handleToggleTheme = () => {
-    const nextMode = preferences.themeMode === 'dark' ? 'light' : 'dark';
+    const nextMode = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     void workspace.savePreferences({ themeMode: nextMode });
   };
 

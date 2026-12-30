@@ -50,7 +50,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     // Open Settings -> Switch to Dark mode -> Run WCAG AA scan in Dark mode
     await page.getByRole('button', { name: /Settings & Backup/i }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-    await page.getByRole('button', { name: 'dark', exact: true }).click();
+    await page.getByRole('button', { name: 'Night', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     const darkScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();

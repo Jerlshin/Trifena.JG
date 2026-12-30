@@ -284,15 +284,17 @@ function Groceries({ model }: { model: Model }) {
   const aisles = [...new Set([...AISLES, ...toBuy.map((i) => i.payload.aisle ?? 'Other')])];
   const clearable = bought.filter(model.canEdit);
   return (
-    <div className="chapter">
+    <div className="chapter hearth-groceries">
       {model.canAdd && (
-        <QuickAdd
-          label="Quick add grocery"
-          placeholder="Oat milk, sourdough…"
-          add={(title) =>
-            void model.add({ kind: 'grocery', title, aisle: 'Produce', checked: false })
-          }
-        />
+        <div className="hearth-add">
+          <QuickAdd
+            label="Quick add grocery"
+            placeholder="Oat milk, sourdough…"
+            add={(title) =>
+              void model.add({ kind: 'grocery', title, aisle: 'Produce', checked: false })
+            }
+          />
+        </div>
       )}
       {toBuy.length ? (
         <div className="aisles">
@@ -311,8 +313,9 @@ function Groceries({ model }: { model: Model }) {
           })}
         </div>
       ) : (
-        <Empty>
-          <p>Your grocery list is clear.</p>
+        <Empty motif="sprig">
+          <h2>Your grocery list is clear.</h2>
+          <p>Add what the kitchen needs above, and tick items off in any aisle.</p>
         </Empty>
       )}
       {bought.length > 0 && (
@@ -360,12 +363,13 @@ function Meals({ model, open }: { model: Model; open: (id: string) => void }) {
   }
   if (!model.meals.length)
     return (
-      <Empty>
+      <Empty motif="sprig">
+        <h2>Set the table for the week.</h2>
         <p>Plan weekly meals and push ingredients straight to Groceries.</p>
       </Empty>
     );
   return (
-    <div>
+    <div className="meal-list">
       {model.meals.map((meal) => {
         const list = meal.payload.ingredients ?? [];
         return (
@@ -464,7 +468,8 @@ function Wishlists({ model, open }: { model: Model; open: (id: string) => void }
 
   if (!wishes.length)
     return (
-      <Empty>
+      <Empty motif="sprig">
+        <h2>Thoughtful wishes, kept in secret.</h2>
         <p>
           Keep gift ideas and wishlists here. In a circle, server rules hide who claimed a gift from
           the person it is for.
@@ -475,7 +480,7 @@ function Wishlists({ model, open }: { model: Model; open: (id: string) => void }
     (a, b) => Number(b === uid) - Number(a === uid),
   );
   return (
-    <div>
+    <div className="room-list">
       {forWhom.map((person) => (
         <section key={person} className="dated room">
           <h2>
@@ -554,7 +559,7 @@ export default function Hearth() {
     open(id);
   };
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Hearth" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="hearth" />
         {model.canAdd && (
@@ -563,16 +568,18 @@ export default function Hearth() {
           </Action>
         )}
       </Heading>
-      {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
-      {tab === 'Groceries' && <Groceries model={model} />}
-      {tab === 'Meals' && <Meals model={model} open={show} />}
-      {tab === 'Wishlists' && <Wishlists model={model} open={show} />}
-      {!tab && (
-        <Empty>
-          <p>Every part of this module is hidden. Your records are safe.</p>
-        </Empty>
-      )}
-      <LoadMoreBar pluginId="hearth" />
+      <div className="page-stock">
+        {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
+        {tab === 'Groceries' && <Groceries model={model} />}
+        {tab === 'Meals' && <Meals model={model} open={show} />}
+        {tab === 'Wishlists' && <Wishlists model={model} open={show} />}
+        {!tab && (
+          <Empty motif="sprig">
+            <p>Every part of this module is hidden. Your records are safe.</p>
+          </Empty>
+        )}
+        <LoadMoreBar pluginId="hearth" />
+      </div>
 
       {adding && (
         <Sheet title="Add to Hearth" close={() => setAdding(false)}>

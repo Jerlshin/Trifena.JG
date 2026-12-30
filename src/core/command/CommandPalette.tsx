@@ -367,8 +367,9 @@ export function CommandPalette({
                 <Command.Group heading="Workspace settings">
                   <Command.Item onSelect={() => runAndClose(onToggleTheme)}>
                     <span className="line">
-                      {preferences.themeMode === 'dark' ? <Sun /> : <Moon />}
-                      Switch to {preferences.themeMode === 'dark' ? 'Light' : 'Dark'} mode
+                      {document.documentElement.dataset.theme === 'dark' ? <Sun /> : <Moon />}
+                      Switch to{' '}
+                      {document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'} mode
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => setLowBattery(!lowBattery))}>

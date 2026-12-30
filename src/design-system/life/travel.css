@@ -8,6 +8,10 @@
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-4) var(--margin);
+  padding: var(--inset);
+  background: var(--grain), linear-gradient(125deg, var(--accent-soft) 14%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .journey > header > .grow {
   flex-basis: 18rem;
@@ -21,8 +25,41 @@
   padding-top: var(--space-2);
   color: var(--accent);
 }
+.itinerary-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.itinerary-days .dated-body {
+  padding: var(--breath) var(--space-4);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.itinerary-days .dated-number {
+  font-style: italic;
+  color: var(--water);
+}
+.packing-folio {
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
 .booking-code {
-  font: 640 var(--body) / 1.2 var(--font-sans);
+  font: 640 var(--small) / 1.2 var(--font-mono);
   letter-spacing: 0.08em;
+  padding: var(--micro) var(--space-2);
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--rim);
   overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .journey > header {
+    padding: var(--space-4);
+  }
+  .itinerary-days .dated {
+    gap: 0;
+  }
+  .itinerary-days .dated > h2 {
+    background: var(--paper-wash);
+  }
 }

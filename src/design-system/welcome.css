@@ -10,19 +10,21 @@
   background: var(--paper-sky);
   color: var(--ink-sky);
 }
-.landscape,
 .cover::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: var(--layer-art);
 }
-.landscape {
-  background: var(--plate) 75% bottom / cover no-repeat;
-}
+
 .cover::after {
-  background: linear-gradient(100deg, var(--paper-sky) 3%, transparent 69%);
-  mask-image: linear-gradient(black 60%, transparent 84%);
+  background: linear-gradient(
+    100deg,
+    var(--paper-sky) 15%,
+    color-mix(in srgb, var(--paper-sky) 85%, transparent) 33%,
+    transparent 67%
+  );
+  mask-image: linear-gradient(black 64%, transparent 84%);
 }
 .mast {
   display: flex;
@@ -110,16 +112,38 @@
 .cover :focus-visible {
   outline-color: var(--ink-sky);
 }
-.scene-dial {
+.cover-studio {
   position: absolute;
+  inset: auto var(--gutter) calc(var(--space-8) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.folio.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  color: inherit;
+}
+.folio::before {
+  content: "";
+  width: var(--space-8);
+  height: var(--hairline);
+  background: currentColor;
+}
+.scene-dial {
   display: flex;
   background: var(--bg-surface);
   padding: var(--unit);
   border-radius: var(--radius-pill);
-  right: var(--gutter);
-  bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
   box-shadow: var(--shadow-float);
   color: var(--text-primary);
+}
+.scene-dial button:where(:hover) {
+  background: var(--accent-soft);
 }
 .scene-dial button {
   display: flex;
@@ -142,7 +166,7 @@
   gap: var(--gutter);
   padding-block: var(--chapter);
   margin-inline: var(--gutter);
-  border-bottom: var(--rule);
+  border-bottom: var(--fine-rule);
 }
 .story-copy > * + * {
   margin-top: var(--space-6);
@@ -159,9 +183,9 @@
 .sample-spaces > div {
   padding: var(--margin);
   background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-paper);
-  border: var(--rule);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
+  background-image: var(--grain);
 }
 .specimen {
   min-height: 21rem;
@@ -207,7 +231,9 @@
 }
 .endpaper,
 .setup-art {
-  background: var(--plate) right center / cover;
+  background:
+    var(--weather),
+    var(--plate) right center / cover;
 }
 .endpaper {
   aspect-ratio: 1;
@@ -256,9 +282,9 @@
   }
 }
 @media (max-aspect-ratio: 4 / 3) {
-  .landscape {
-    background-size: auto min(70svh, 82vw);
-    background-position: 78% bottom;
+  .cover .landscape {
+    --print-size: auto min(70svh, 82vw);
+    --print-position: 78% bottom;
     mask-image: linear-gradient(transparent, black 18%);
     top: auto;
     height: min(70svh, 82vw);
@@ -318,18 +344,34 @@
     padding-inline: var(--space-3);
     gap: var(--tight);
   }
-  .landscape {
+  .cover .landscape {
     height: clamp(23rem, 52svh, 32rem);
-    background-size: cover;
-    background-position: 84% bottom;
+    --print-size: cover;
+    --print-position: 84% bottom;
   }
   .cover::after {
     display: none;
   }
-  .scene-dial {
-    right: 50%;
-    transform: translateX(50%);
+  .cover-studio {
+    justify-content: center;
     bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  }
+  .scene-dial button {
+    padding-inline: var(--space-3);
+    min-width: var(--touch);
+    justify-content: center;
+  }
+  .scene-dial:nth-child(2) button:where([aria-pressed="false"]) span {
+    display: none;
+  }
+  .scene-dial:nth-child(2) button span {
+    white-space: nowrap;
+  }
+  .folio.eyebrow {
+    margin-bottom: var(--space-4);
+  }
+  .opening {
+    margin-top: var(--space-4);
   }
 }
 .setup {

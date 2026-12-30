@@ -310,7 +310,7 @@ export default function Library() {
   const entry = active?.payload;
 
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Library" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="library" />
         {model.canAdd && (
@@ -319,72 +319,80 @@ export default function Library() {
           </Action>
         )}
       </Heading>
-      <Tabs values={STATUSES} value={shelf} set={setShelf} />
+      <div className="page-stock">
+        <Tabs values={STATUSES} value={shelf} set={setShelf} />
 
-      {!rows.length ? (
-        <Empty>
-          <p>Nothing on the “{shelf}” shelf yet.</p>
-        </Empty>
-      ) : shelf === 'In Progress' ? (
-        <Desk model={model} rows={rows} open={show} />
-      ) : (
-        <Ledger
-          caption={`${shelf} shelf`}
-          rows={rows}
-          rowKey={(i) => i.id}
-          columns={[
-            {
-              label: 'Work',
-              role: 'lead',
-              cell: (i) => (
-                <button type="button" onClick={() => show(i.id)}>
-                  {i.payload.title}
-                </button>
-              ),
-            },
-            { label: 'By', cell: (i) => i.payload.creator || 'Unknown' },
-            {
-              label: showMoods ? 'Format and mood' : 'Format',
-              cell: (i) =>
-                [i.payload.mediaType, showMoods && i.payload.mood].filter(Boolean).join(' · '),
-            },
-            {
-              label: shelf === 'Finished' ? 'Finished' : 'Length',
-              role: 'figure',
-              cell: ({ payload: p }) =>
-                shelf !== 'Finished' ? (
-                  p.unit === 'percent' ? (
-                    '–'
-                  ) : (
-                    `${p.total} ${p.unit}`
-                  )
-                ) : (
-                  <>
-                    {p.finishedOn && isValidLocalDate(p.finishedOn) ? format(p.finishedOn) : '–'}
-                    {p.rating > 0 && (
-                      <span className="stars">
-                        <span aria-hidden="true">{stars(p.rating)}</span>
-                        <span className="sr-only">, {p.rating} of 5</span>
-                      </span>
-                    )}
-                  </>
+        {!rows.length ? (
+          <Empty motif="quill">
+            <h2>An unhurried reading list.</h2>
+            <p>Nothing on the “{shelf}” shelf yet.</p>
+            {model.canAdd && (
+              <Action tone="tonal" onClick={() => setAdding(true)}>
+                Add to this shelf
+              </Action>
+            )}
+          </Empty>
+        ) : shelf === 'In Progress' ? (
+          <Desk model={model} rows={rows} open={show} />
+        ) : (
+          <Ledger
+            caption={`${shelf} shelf`}
+            rows={rows}
+            rowKey={(i) => i.id}
+            columns={[
+              {
+                label: 'Work',
+                role: 'lead',
+                cell: (i) => (
+                  <button type="button" onClick={() => show(i.id)}>
+                    {i.payload.title}
+                  </button>
                 ),
-            },
-          ]}
-        />
-      )}
-      {quoted && (
-        <figure className="leaf quotation">
-          <blockquote>{quoted.payload.quotes.at(-1)}</blockquote>
-          <figcaption>
-            <button type="button" onClick={() => show(quoted.id)}>
-              {quoted.payload.title}
-            </button>
-            {quoted.payload.creator && `, ${quoted.payload.creator}`}
-          </figcaption>
-        </figure>
-      )}
-      <LoadMoreBar pluginId="library" />
+              },
+              { label: 'By', cell: (i) => i.payload.creator || 'Unknown' },
+              {
+                label: showMoods ? 'Format and mood' : 'Format',
+                cell: (i) =>
+                  [i.payload.mediaType, showMoods && i.payload.mood].filter(Boolean).join(' · '),
+              },
+              {
+                label: shelf === 'Finished' ? 'Finished' : 'Length',
+                role: 'figure',
+                cell: ({ payload: p }) =>
+                  shelf !== 'Finished' ? (
+                    p.unit === 'percent' ? (
+                      '–'
+                    ) : (
+                      `${p.total} ${p.unit}`
+                    )
+                  ) : (
+                    <>
+                      {p.finishedOn && isValidLocalDate(p.finishedOn) ? format(p.finishedOn) : '–'}
+                      {p.rating > 0 && (
+                        <span className="stars">
+                          <span aria-hidden="true">{stars(p.rating)}</span>
+                          <span className="sr-only">, {p.rating} of 5</span>
+                        </span>
+                      )}
+                    </>
+                  ),
+              },
+            ]}
+          />
+        )}
+        {quoted && (
+          <figure className="leaf quotation">
+            <blockquote>{quoted.payload.quotes.at(-1)}</blockquote>
+            <figcaption>
+              <button type="button" onClick={() => show(quoted.id)}>
+                {quoted.payload.title}
+              </button>
+              {quoted.payload.creator && `, ${quoted.payload.creator}`}
+            </figcaption>
+          </figure>
+        )}
+        <LoadMoreBar pluginId="library" />
+      </div>
 
       {adding && (
         <Sheet title="Add to library" close={() => setAdding(false)}>

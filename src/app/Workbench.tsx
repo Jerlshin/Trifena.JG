@@ -4,13 +4,17 @@ import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { useState } from 'react';
 import { Brand } from '../design-system/Brand';
 import { Bars, Columns, Spark, Trend } from '../design-system/Charts';
+import { Current } from '../design-system/Current';
 import { token, tokenNames } from '../design-system/contract';
 import { Dated } from '../design-system/Dated';
 import { QuickAdd } from '../design-system/Fields';
 import { Meter, Stat } from '../design-system/Figures';
+import { Flow } from '../design-system/Flow';
 import { Heat } from '../design-system/Heat';
+import { Landscape } from '../design-system/Landscape';
 import { Ledger } from '../design-system/Ledger';
 import { Action, Heading, Problem, Recover, Skeleton } from '../design-system/Primitives';
+import { Print } from '../design-system/Print';
 import { Ring } from '../design-system/Ring';
 import { Empty, Sheet, Tabs } from '../design-system/Surface';
 import { SwitchRow } from '../design-system/Switch';
@@ -25,6 +29,7 @@ const plot = {
 };
 const week = amounts.map((_, i) => assertLocalDate(`2026-06-0${i + 1}`));
 export default function Workbench() {
+  const [day, selectDay] = useState(0);
   const [theme, set] = useState<'light' | 'dark'>('light');
   const [accent, pick] = useState<(typeof accents)[number]>('sage');
   const [density, size] = useState<'compact' | 'balanced' | 'spacious'>('balanced');
@@ -52,7 +57,26 @@ export default function Workbench() {
             ))}
           </div>
           <Tabs values={['compact', 'balanced', 'spacious'] as const} value={density} set={size} />
+          <Current
+            values={[
+              { label: 'Monday', count: 3 },
+              { label: 'Sunday', count: 1 },
+              { label: 'Friday', count: 6 },
+            ]}
+            index={day}
+            choose={selectDay}
+          />
+          <Flow order="print">
+            <article className="tile tile-2x1">
+              <Print motif="quill" />
+              <div className="widget stack">
+                <h2>In the margins</h2>
+                <p>Leave a line for tomorrow.</p>
+              </div>
+            </article>
+          </Flow>
           <div className="panorama">
+            <Landscape />
             <span className="eyebrow">Type and setting</span>
             <h2>A home for the everyday.</h2>
           </div>

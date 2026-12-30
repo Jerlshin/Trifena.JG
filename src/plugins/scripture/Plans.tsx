@@ -253,14 +253,20 @@ export function Plans({ model }: { model: Model }) {
         </Action>
       )}
       {plans.length ? (
-        <div>
+        <div className="plan-list">
           {plans.map((p) => (
             <PlanCard key={p.id} item={p} model={model} />
           ))}
         </div>
       ) : (
-        <Empty>
-          <p>Read at your own pace. A plan here only moves when you do.</p>
+        <Empty motif="quill">
+          <h2>Read at your own pace.</h2>
+          <p>A plan here only moves when you do, so there is never anything to catch up on.</p>
+          {model.canAdd && (
+            <Action tone="tonal" onClick={() => add(true)}>
+              Start a reading plan
+            </Action>
+          )}
         </Empty>
       )}
       {adding && (

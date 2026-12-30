@@ -11,6 +11,7 @@ import {
 } from '@shared/dates/localDate';
 import { Printer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Current } from '../../design-system/Current';
 import { Dated } from '../../design-system/Dated';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Tabs } from '../../design-system/Surface';
@@ -88,7 +89,7 @@ export default function River() {
   const days = useMemo(() => byDay(filtered), [filtered]);
   // Moving back lifts later days off the top, so the chosen day is always the first one shown.
   const skip = Math.min(back, Math.max(0, days.length - 1));
-  const top = days[skip]?.[0];
+
   const past = useMemo(() => filtered.filter((e) => e.date <= today), [filtered, today]);
 
   function openEvent(ev: TimelineEvent) {
@@ -107,7 +108,7 @@ export default function River() {
       ? (areas.find((a) => a.id === areaFilter)?.label ?? areaFilter)
       : '';
   return (
-    <div className="page broad">
+    <div className="page broad showcase river">
       <Heading title="The River" kicker={`${space.title} · ${format(today)}`}>
         {view === 'Story Mode' && past.length > 0 && (
           <Action tone="tonal" onClick={() => window.print()}>
@@ -116,120 +117,155 @@ export default function River() {
           </Action>
         )}
       </Heading>
-      <Tabs values={['Stream', 'Story Mode'] as const} value={view} set={setView} />
-      <div className="river-tools">
-        <fieldset className="filters">
-          <legend className="sr-only">How far back</legend>
-          {spans.map((n) => (
-            <Action key={n} aria-pressed={span === n} onClick={() => setSpan(n)}>
-              {n} days
-            </Action>
-          ))}
-        </fieldset>
-        <div className="controls">
-          <label className="field">
-            Module
-            <select value={pluginFilter} onChange={(e) => setPluginFilter(e.target.value)}>
-              <option value="">Everything</option>
-              {configs
-                .filter((c) => c.enabled)
-                .map((c) => {
-                  const m = registry.getById(c.pluginId);
-                  return m?.timelineProvider ? (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName}
-                    </option>
-                  ) : null;
-                })}
-            </select>
-          </label>
-          <label className="field">
-            Life Area
-            <select value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)}>
-              <option value="">All areas</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {allTags.length > 0 && (
-            <label className="field">
-              Tag
-              <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
-                <option value="">Any tag</option>
-                {allTags.map((t) => (
-                  <option key={t} value={t}>
-                    #{t}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-      </div>
-      {events === null ? (
-        <Skeleton label="Gathering your days…" shape="ledger" />
-      ) : (view === 'Stream' ? days : past).length === 0 ? (
-        <Empty>
-          <p>
-            Nothing in these days yet. A habit, a check-in, a note or an expense shows up here on
-            the day it belongs to.
-          </p>
-        </Empty>
-      ) : view === 'Story Mode' ? (
-        <Story
-          title={lens || (space.circle ? space.title : `${profile.displayName}’s recent days`)}
-          from={startDate}
-          to={today}
-          events={past}
-        />
-      ) : (
-        <>
-          {days.length > 2 && top && (
-            <label className="day-slider">
-              <span>
-                Move back through the days <strong>{format(top)}</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={days.length - 1}
-                value={skip}
-                aria-valuetext={`From ${format(top)}`}
-                onChange={(e) => scrub(Number(e.target.value))}
-              />
-            </label>
-          )}
-          <div>
-            {days.slice(skip).map(([day, items]) => (
-              <Dated key={day} day={day} today={today}>
-                {items.map((ev) => {
-                  const manifest = registry.getById(ev.pluginId);
-                  return (
-                    <div key={`${ev.pluginId}:${ev.id}`} className="entry moment">
-                      {manifest && <PluginIcon name={manifest.icon} />}
-                      <button type="button" className="entry-name" onClick={() => openEvent(ev)}>
-                        <strong>{ev.title}</strong>
-                        <small>
-                          {[
-                            manifest?.displayName,
-                            ev.subtitle,
-                            ...(ev.tags ?? []).slice(0, 2).map((t) => `#${t}`),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </small>
-                      </button>
-                    </div>
-                  );
-                })}
-              </Dated>
+      <div className="page-stock">
+        <Tabs values={['Stream', 'Story Mode'] as const} value={view} set={setView} />
+        <div className="river-tools">
+          <fieldset className="filters">
+            <legend className="sr-only">How far back</legend>
+            {spans.map((n) => (
+              <Action key={n} aria-pressed={span === n} onClick={() => setSpan(n)}>
+                {n} days
+              </Action>
             ))}
-          </div>
-        </>
-      )}
+          </fieldset>
+          <details className="river-filters">
+            <summary>
+              Filter moments
+              {pluginFilter || areaFilter || tagFilter
+                ? ` · ${[pluginFilter, areaFilter, tagFilter].filter(Boolean).length} active`
+                : ''}
+            </summary>
+            <div className="controls">
+              <label className="field">
+                Module
+                <select
+                  value={pluginFilter}
+                  onChange={(e) => {
+                    scrub(0);
+                    setPluginFilter(e.target.value);
+                  }}
+                >
+                  <option value="">Everything</option>
+                  {configs
+                    .filter((c) => c.enabled)
+                    .map((c) => {
+                      const m = registry.getById(c.pluginId);
+                      return m?.timelineProvider ? (
+                        <option key={m.id} value={m.id}>
+                          {m.displayName}
+                        </option>
+                      ) : null;
+                    })}
+                </select>
+              </label>
+              <label className="field">
+                Life Area
+                <select
+                  value={areaFilter}
+                  onChange={(e) => {
+                    scrub(0);
+                    setAreaFilter(e.target.value);
+                  }}
+                >
+                  <option value="">All areas</option>
+                  {areas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {allTags.length > 0 && (
+                <label className="field">
+                  Tag
+                  <select
+                    value={tagFilter}
+                    onChange={(e) => {
+                      scrub(0);
+                      setTagFilter(e.target.value);
+                    }}
+                  >
+                    <option value="">Any tag</option>
+                    {allTags.map((t) => (
+                      <option key={t} value={t}>
+                        #{t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {(pluginFilter || areaFilter || tagFilter) && (
+              <Action
+                onClick={() => {
+                  setPluginFilter('');
+                  setAreaFilter('');
+                  setTagFilter('');
+                  scrub(0);
+                }}
+              >
+                Clear filters
+              </Action>
+            )}
+          </details>
+        </div>
+        {events === null ? (
+          <Skeleton label="Gathering your days…" shape="ledger" />
+        ) : (view === 'Stream' ? days : past).length === 0 ? (
+          <Empty>
+            <h2>
+              {pluginFilter || areaFilter || tagFilter
+                ? 'No moments match this view.'
+                : 'A quiet stretch of water.'}
+            </h2>
+            <p>
+              Nothing in these days yet. A habit, a check-in, a note or an expense shows up here on
+              the day it belongs to.
+            </p>
+          </Empty>
+        ) : view === 'Story Mode' ? (
+          <Story
+            title={lens || (space.circle ? space.title : `${profile.displayName}’s recent days`)}
+            from={startDate}
+            to={today}
+            events={past}
+          />
+        ) : (
+          <>
+            <Current
+              values={days.map(([day, items]) => ({ label: format(day), count: items.length }))}
+              index={skip}
+              choose={scrub}
+            />
+            <div className="river-days">
+              {days.slice(skip).map(([day, items]) => (
+                <Dated key={day} day={day} today={today}>
+                  {items.map((ev) => {
+                    const manifest = registry.getById(ev.pluginId);
+                    return (
+                      <div key={`${ev.pluginId}:${ev.id}`} className="entry moment">
+                        {manifest && <PluginIcon name={manifest.icon} />}
+                        <button type="button" className="entry-name" onClick={() => openEvent(ev)}>
+                          <strong>{ev.title}</strong>
+                          <small>
+                            {[
+                              manifest?.displayName,
+                              ev.subtitle,
+                              ...(ev.tags ?? []).slice(0, 2).map((t) => `#${t}`),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </Dated>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

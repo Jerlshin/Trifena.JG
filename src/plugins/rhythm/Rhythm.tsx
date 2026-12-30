@@ -272,7 +272,7 @@ export default function Rhythm() {
   }
 
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Time" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="rhythm" />
         {model.canAdd && (
@@ -281,111 +281,135 @@ export default function Rhythm() {
           </Action>
         )}
       </Heading>
-      {showCountdowns && (
-        <Tabs values={['Agenda', 'Countdowns'] as const} value={tab} set={setTab} />
-      )}
+      <div className="page-stock">
+        {showCountdowns && (
+          <Tabs values={['Agenda', 'Countdowns'] as const} value={tab} set={setTab} />
+        )}
 
-      {tab === 'Countdowns' ? (
-        countdowns.length ? (
-          <>
-            {next && (
-              <button type="button" className="leaf countdown-lead" onClick={() => open(next.item)}>
-                <span className="eyebrow">Next · {format(next.day)}</span>
-                <Remaining day={next.day} today={today} />
-                <span className="lead">{next.item.payload.title}</span>
-                {next.item.payload.body && <span className="quiet">{next.item.payload.body}</span>}
-              </button>
-            )}
-            <div className="countdowns">
-              {[...waiting.slice(1), ...passed].map(({ item, day }) => (
+        {tab === 'Countdowns' ? (
+          countdowns.length ? (
+            <>
+              {next && (
                 <button
-                  key={item.id}
                   type="button"
-                  className="countdown"
-                  onClick={() => open(item)}
+                  className="leaf countdown-lead"
+                  onClick={() => open(next.item)}
                 >
-                  <Remaining day={day} today={today} />
-                  <strong>{item.payload.title}</strong>
-                  <small>
-                    {format(day)}
-                    {item.payload.repeatYearly && ' · every year'}
-                  </small>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <Empty>
-            <p>Name a trip, anniversary, or milestone to count down toward calmly.</p>
-          </Empty>
-        )
-      ) : (
-        <div className="spread">
-          <div>
-            {days.size ? (
-              [...days].map(([day, rows]) => (
-                <Dated key={day} day={day} today={today}>
-                  {rows.map((item) => (
-                    <Slot key={item.id} item={item} open={open} />
-                  ))}
-                </Dated>
-              ))
-            ) : (
-              <Empty>
-                <p>Nothing ahead yet. The day is yours.</p>
-              </Empty>
-            )}
-            {earlier.length > 0 && (
-              <details className="disclosure">
-                <summary>Earlier · {earlier.length}</summary>
-                <div className="entries">
-                  {earlier.map(({ item, day }) => (
-                    <div key={item.id} className="entry">
-                      <button type="button" className="entry-name" onClick={() => open(item)}>
-                        <strong>{item.payload.title}</strong>
-                        <small>{format(day)}</small>
-                      </button>
-                      <span className="quiet">{inWords(day, today)}</span>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-          <aside className="stack">
-            {showCountdowns && next && (
-              <button type="button" className="leaf countdown-lead" onClick={() => open(next.item)}>
-                <span className="eyebrow">Next countdown</span>
-                <Remaining day={next.day} today={today} />
-                <span className="lead">{next.item.payload.title}</span>
-              </button>
-            )}
-            {showIcs && (
-              <section className="record-block" aria-label="Calendar files">
-                <h2 className="eyebrow">Calendar files</h2>
-                <p className="quiet">
-                  Move events in or out as a standard .ics file. It stays on this device.
-                </p>
-                <div className="line">
-                  {model.canAdd && (
-                    <label className="action file">
-                      Import .ics
-                      <input
-                        type="file"
-                        accept=".ics,text/calendar"
-                        className="sr-only"
-                        onChange={(e) => void importIcs(e)}
-                      />
-                    </label>
+                  <span className="eyebrow">Next · {format(next.day)}</span>
+                  <Remaining day={next.day} today={today} />
+                  <span className="lead">{next.item.payload.title}</span>
+                  {next.item.payload.body && (
+                    <span className="quiet">{next.item.payload.body}</span>
                   )}
-                  {model.items.length > 0 && <Action onClick={download}>Export .ics</Action>}
-                </div>
-              </section>
-            )}
-          </aside>
-        </div>
-      )}
-      <LoadMoreBar pluginId="rhythm" />
+                </button>
+              )}
+              <div className="countdowns">
+                {[...waiting.slice(1), ...passed].map(({ item, day }) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="countdown"
+                    onClick={() => open(item)}
+                  >
+                    <Remaining day={day} today={today} />
+                    <strong>{item.payload.title}</strong>
+                    <small>
+                      {format(day)}
+                      {item.payload.repeatYearly && ' · every year'}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Empty motif="boat">
+              <h2>A day worth looking forward to.</h2>
+              <p>Name a trip, anniversary, or milestone to count down toward calmly.</p>
+              {model.canAdd && (
+                <Action tone="tonal" onClick={() => setAdding(true)}>
+                  Add a countdown
+                </Action>
+              )}
+            </Empty>
+          )
+        ) : (
+          <div className="spread">
+            <div className="rhythm-days">
+              {days.size ? (
+                [...days].map(([day, rows]) => (
+                  <Dated key={day} day={day} today={today}>
+                    {rows.map((item) => (
+                      <Slot key={item.id} item={item} open={open} />
+                    ))}
+                  </Dated>
+                ))
+              ) : (
+                <Empty motif="boat">
+                  <h2>An unhurried calendar.</h2>
+                  <p>Nothing ahead yet. The day is yours.</p>
+                  {model.canAdd && (
+                    <Action tone="tonal" onClick={() => setAdding(true)}>
+                      Plan an event
+                    </Action>
+                  )}
+                </Empty>
+              )}
+              {earlier.length > 0 && (
+                <details className="disclosure">
+                  <summary>Earlier · {earlier.length}</summary>
+                  <div className="entries">
+                    {earlier.map(({ item, day }) => (
+                      <div key={item.id} className="entry">
+                        <button type="button" className="entry-name" onClick={() => open(item)}>
+                          <strong>{item.payload.title}</strong>
+                          <small>{format(day)}</small>
+                        </button>
+                        <span className="quiet">{inWords(day, today)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+            <aside className="stack">
+              {showCountdowns && next && (
+                <button
+                  type="button"
+                  className="leaf countdown-lead"
+                  onClick={() => open(next.item)}
+                >
+                  <span className="eyebrow">Next countdown</span>
+                  <Remaining day={next.day} today={today} />
+                  <span className="lead">{next.item.payload.title}</span>
+                </button>
+              )}
+              {showIcs && (
+                <section className="record-block" aria-label="Calendar files">
+                  <h2 className="eyebrow">Calendar files</h2>
+                  <p className="quiet">
+                    Move events in or out as a standard .ics file. It stays on this device.
+                  </p>
+                  <div className="line">
+                    {model.canAdd && (
+                      <label className="action file">
+                        Import .ics
+                        <input
+                          type="file"
+                          accept=".ics,text/calendar"
+                          className="sr-only"
+                          onChange={(e) => void importIcs(e)}
+                        />
+                      </label>
+                    )}
+                    {model.items.length > 0 && <Action onClick={download}>Export .ics</Action>}
+                  </div>
+                </section>
+              )}
+            </aside>
+          </div>
+        )}
+        <LoadMoreBar pluginId="rhythm" />
+      </div>
 
       {adding && (
         <Sheet title="New event or countdown" close={() => setAdding(false)}>

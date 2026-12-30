@@ -5,10 +5,23 @@
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--inset) var(--margin);
+  gap: var(--inset);
 }
 
 /* Connections */
+.circle-folio {
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+  border-top: 0;
+}
+.connect-card {
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
 .page .circle-name {
   font: 440 clamp(1.9rem, 3vw, 2.6rem) / 1.1 var(--font-display);
   letter-spacing: -0.04em;
@@ -72,9 +85,9 @@
   width: 100%;
   margin-inline: auto;
   padding: var(--margin);
-  background: var(--bg-surface);
-  border: var(--rule);
-  border-radius: var(--radius-lg);
+  background: var(--grain), var(--bg-surface);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
 }
 .story-page > header {
   display: grid;
@@ -116,8 +129,10 @@
   flex-direction: column;
   gap: var(--breath);
   padding: var(--inset);
-  border-radius: var(--radius-lg);
-  background: var(--status-shared-bg);
+  border-radius: var(--deckle);
+  overflow: hidden;
+  background: var(--grain), linear-gradient(160deg, var(--status-shared-bg) 35%, var(--card-stock));
+  box-shadow: var(--rim);
 }
 .envelope::before {
   content: "";
@@ -140,8 +155,11 @@
     right / 50% 100% no-repeat;
 }
 .keepsake {
-  border-left: 2px solid var(--status-shared);
-  padding-left: var(--breath);
+  padding: var(--inset);
+  background: var(--grain), var(--bg-surface);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-left: 3px solid var(--status-shared);
+  box-shadow: var(--rim);
 }
 .keepsake > :where(p) {
   font: 420 1.45rem / 1.4 var(--font-display);
@@ -160,6 +178,7 @@
 .prompts {
   display: grid;
   gap: var(--margin);
+  max-width: 48rem;
 }
 .prompts > li {
   display: grid;
@@ -167,6 +186,7 @@
 }
 .prompts > li > span {
   font: 430 2.6rem / 1 var(--font-display);
+  font-style: italic;
   color: var(--status-shared);
 }
 .prompts label {
@@ -181,14 +201,21 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: var(--bg-canvas);
+  background: var(--bg-surface);
   font: 420 1.1rem / 1.6 var(--font-display);
   letter-spacing: normal;
 }
 .answers {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: var(--breath);
+  gap: var(--inset);
+}
+.letter-folio {
+  background: var(--grain), linear-gradient(155deg, var(--bg-surface) 30%, var(--card-stock));
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border: 0;
+  border-left: 3px solid var(--status-shared);
+  box-shadow: var(--rim);
 }
 @media (max-width: 767px) {
   .prompts > li {
@@ -197,35 +224,49 @@
   .prompts > li > span {
     font-size: 1.8rem;
   }
+  .circle-folio,
+  .connect-card,
+  .keepsake {
+    padding: var(--space-4);
+  }
 }
 @media print {
   .story-page {
     max-width: none;
     padding: 0;
     border: 0;
+    box-shadow: none;
   }
   .story-page :is(section, .quiet, small) {
     border-color: var(--print-rule);
     color: inherit;
   }
-  .page:has(.story-page) > :not(.story-page),
+  .page-stock:has(.story-page) > :not(.story-page),
   .story-page .action {
     display: none;
   }
 }
 
 /* The Forge */
+.forge-list {
+  max-width: 54rem;
+}
+.forge-builder {
+  max-width: 44rem;
+}
 .blueprints {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: var(--inset) var(--margin);
+  gap: var(--inset);
 }
 .blueprints > article {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  border-top: 2px solid var(--accent);
-  padding-top: var(--space-4);
+  padding: var(--inset);
+  background: var(--grain), linear-gradient(145deg, var(--bg-surface) 30%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .blueprints h3,
 .live-sample h3 {
@@ -255,6 +296,30 @@
 .field-row > .action {
   justify-self: start;
 }
+.live-sample {
+  background: var(--grain), linear-gradient(155deg, var(--accent-soft) 15%, var(--card-stock));
+  border-radius: var(--deckle);
+  border: 0;
+  box-shadow: var(--rim);
+}
+.custom-measure {
+  background: var(--grain), linear-gradient(155deg, var(--accent-soft) 15%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.custom-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.custom-days .dated-body {
+  padding: var(--breath) var(--inset);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.custom-days .dated-number {
+  font-style: italic;
+  color: var(--water);
+}
 @media (min-width: 1024px) {
   .live-sample {
     position: sticky;
@@ -270,6 +335,17 @@
 .settings > [role="tabpanel"] {
   min-width: 0;
   outline-offset: var(--space-2);
+}
+.settings-body {
+  max-width: 48rem;
+}
+.caution-card {
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-top: 0;
+  border-left: 3px solid var(--status-danger);
+  box-shadow: var(--rim);
 }
 .section-index {
   display: flex;
@@ -308,6 +384,9 @@
 .settings .spread {
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
 }
+.settings .live-sample {
+  background: var(--grain), linear-gradient(155deg, var(--bg-surface) 30%, var(--card-stock));
+}
 .choice .action {
   text-transform: capitalize;
 }
@@ -330,8 +409,24 @@
 }
 
 /* Manage modules */
+.module-head {
+  align-items: end;
+  gap: var(--space-4);
+  max-width: 58rem;
+}
+.module-list {
+  max-width: 58rem;
+}
 .module-row {
   align-items: flex-start;
+}
+.module-on {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--card-stock);
+  border-bottom: 0;
+  margin-bottom: var(--space-2);
+  box-shadow: var(--rim);
 }
 .module-row > .drag {
   margin-top: var(--unit);
@@ -348,6 +443,12 @@
 }
 .module-row li {
   padding-block: var(--micro);
+}
+.blueprints h3 > .module-icon {
+  color: var(--accent);
+}
+.blueprints li:last-child {
+  border-bottom: 0;
 }
 .module-controls {
   display: flex;
@@ -396,5 +497,108 @@
   .module-row .module-controls {
     flex-direction: column-reverse;
     align-items: flex-end;
+  }
+  .custom-days .dated {
+    gap: 0;
+  }
+  .custom-days .dated > h2 {
+    background: var(--paper-wash);
+  }
+  .rituals-page > .page-stock > .tabs {
+    gap: 0;
+  }
+  .rituals-page > .page-stock > .tabs button {
+    padding-inline: var(--space-2);
+    font-size: 0.78rem;
+  }
+}
+.river.page {
+  max-width: 65rem;
+}
+.river .page-stock {
+  gap: var(--space-4);
+}
+.river-filters {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.river-filters[open] {
+  grid-column: 1 / -1;
+}
+.river-filters .controls {
+  margin-block: var(--space-3);
+}
+.river .river-tools {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+.river .day-slider {
+  /* The painted line has a native range over it. */
+  padding: var(--space-4) var(--space-5);
+  background: var(--card-stock);
+  border-radius: var(--radius-lg);
+}
+.current {
+  position: relative;
+  display: block;
+  height: var(--control);
+  margin-inline: var(--space-2);
+}
+.current svg {
+  width: 100%;
+  height: 100%;
+}
+.current i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--space-5);
+  height: var(--space-5);
+  background: var(--sun);
+  border: var(--tick) solid var(--bg-surface);
+  box-shadow: 0 0 0 var(--micro) var(--water);
+  border-radius: 50%;
+}
+.current input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.current:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--unit);
+}
+.river-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.river-days .dated-body {
+  padding: var(--breath) var(--inset);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.river-days .dated-number {
+  font-style: italic;
+  color: var(--water);
+}
+.moment .entry-name strong {
+  font: 480 var(--reading) / 1.4 var(--font-display);
+}
+.moment .entry-name:hover strong {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+@media (max-width: 767px) {
+  .river .river-tools {
+    grid-template-columns: 1fr;
+  }
+  .river-days .dated {
+    gap: 0;
+  }
+  .river-days .dated h2 {
+    background: var(--paper-wash);
   }
 }

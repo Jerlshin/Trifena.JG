@@ -1,7 +1,7 @@
 import { useSpace } from '@core/connections/Spaces';
 import { featureEnabled } from '@core/plugins/live';
 import { SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 import { SwitchRow } from '../../design-system/Switch';
@@ -10,12 +10,24 @@ import { SwitchRow } from '../../design-system/Switch';
  * Reusable `Customize module` button & Sub-Feature Toggle sheet for any module header.
  * Lets users hide unused tabs, fields, or mechanics inside an enabled module without losing data.
  */
-export function ModuleMenu({ pluginId }: { pluginId: string }) {
-  const { registry, configs, updateModuleSettings, mine } = useSpace();
+export function ModuleMenu({ pluginId, children }: { pluginId: string; children?: ReactNode }) {
+  const { registry, configs, updateModuleSettings, mine, space } = useSpace();
   const [open, setOpen] = useState(false);
   const manifest = registry.getById(pluginId);
   const flags = manifest?.subFeatures ?? [];
-  if (!mine || !flags.length || !updateModuleSettings) return null;
+  if (!mine || !flags.length || !updateModuleSettings) {
+    if (!children || space.role !== 'owner') return null;
+    return (
+      <>
+        <Action onClick={() => setOpen(true)}>Sharing options</Action>
+        {open && (
+          <Sheet title="Sharing options" close={() => setOpen(false)}>
+            {children}
+          </Sheet>
+        )}
+      </>
+    );
+  }
 
   const cfg = configs.find((c) => c.pluginId === pluginId);
   const settings = (cfg?.settings ?? {}) as Record<string, unknown>;
@@ -60,6 +72,7 @@ export function ModuleMenu({ pluginId }: { pluginId: string }) {
               />
             ))}
           </div>
+          {children}
         </Sheet>
       )}
     </>

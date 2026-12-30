@@ -334,7 +334,7 @@ export default function People() {
     .sort((a, b) => (a.birthday ?? '').localeCompare(b.birthday ?? ''));
 
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="People" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="people" />
         {model.canAdd && (
@@ -343,89 +343,98 @@ export default function People() {
           </Action>
         )}
       </Heading>
-
-      {model.rows.length ? (
-        <div className="spread people">
-          <div className="stack">
-            {birthdays.length > 0 && (
-              <p className="lead">
-                {birthdays
-                  .map(({ item, birthday }) => {
-                    const gap = birthday ? diff(model.today, birthday) : 0;
-                    return `${item.payload.title}’s birthday is ${gap === 0 ? 'today' : gap === 1 ? 'tomorrow' : `in ${gap} days`}.`;
-                  })
-                  .join(' ')}
-              </p>
-            )}
-            {showWarmth && (
-              <Tabs
-                values={['By name', 'Due a hello'] as const}
-                value={chosen}
-                set={(next) => {
-                  beside.current = undefined;
-                  setOrder(next);
-                }}
-              />
-            )}
-            {model.rows.length > 3 && (
-              <input
-                className="input"
-                type="search"
-                aria-label="Search people"
-                placeholder="Search by name…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            )}
-            {rows.length ? (
-              <div className="entries">
-                {rows.map((row) => (
-                  <div
-                    key={row.item.id}
-                    className="entry"
-                    data-current={wide && row.item.id === friend?.item.id}
-                  >
-                    <Portrait friend={row} />
-                    <button
-                      type="button"
-                      className="entry-name"
-                      aria-current={wide && row.item.id === friend?.item.id ? 'true' : undefined}
-                      onClick={() => open(row.item.id)}
+      <div className="page-stock">
+        {model.rows.length ? (
+          <div className="spread people">
+            <div className="stack">
+              {birthdays.length > 0 && (
+                <p className="lead birthday-note">
+                  {birthdays
+                    .map(({ item, birthday }) => {
+                      const gap = birthday ? diff(model.today, birthday) : 0;
+                      return `${item.payload.title}’s birthday is ${gap === 0 ? 'today' : gap === 1 ? 'tomorrow' : `in ${gap} days`}.`;
+                    })
+                    .join(' ')}
+                </p>
+              )}
+              {showWarmth && (
+                <Tabs
+                  values={['By name', 'Due a hello'] as const}
+                  value={chosen}
+                  set={(next) => {
+                    beside.current = undefined;
+                    setOrder(next);
+                  }}
+                />
+              )}
+              {model.rows.length > 3 && (
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Search people"
+                  placeholder="Search by name…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {rows.length ? (
+                <div className="entries">
+                  {rows.map((row) => (
+                    <div
+                      key={row.item.id}
+                      className="entry"
+                      data-current={wide && row.item.id === friend?.item.id}
                     >
-                      <strong>{row.item.payload.title}</strong>
-                      <small>
-                        {row.item.payload.relationship} · {ago(row.elapsed)}
-                      </small>
-                    </button>
-                    {showWarmth && row.left <= 0 && <span className="pill accent">Say hello</span>}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="quiet">Nobody here by that name.</p>
+                      <Portrait friend={row} />
+                      <button
+                        type="button"
+                        className="entry-name"
+                        aria-current={wide && row.item.id === friend?.item.id ? 'true' : undefined}
+                        onClick={() => open(row.item.id)}
+                      >
+                        <strong>{row.item.payload.title}</strong>
+                        <small>
+                          {row.item.payload.relationship} · {ago(row.elapsed)}
+                        </small>
+                      </button>
+                      {showWarmth && row.left <= 0 && (
+                        <span className="pill accent">Say hello</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="quiet">Nobody here by that name.</p>
+              )}
+            </div>
+            {wide && friend && (
+              <section className="leaf plain person-folio" aria-label={friend.item.payload.title}>
+                <div className="line">
+                  <Portrait friend={friend} large />
+                  <h2 className="grow person-name">{friend.item.payload.title}</h2>
+                </div>
+                <Detail
+                  key={friend.item.id}
+                  model={model}
+                  friend={friend}
+                  close={() => open(undefined)}
+                />
+              </section>
             )}
           </div>
-          {wide && friend && (
-            <section className="leaf plain" aria-label={friend.item.payload.title}>
-              <div className="line">
-                <Portrait friend={friend} large />
-                <h2 className="grow person-name">{friend.item.payload.title}</h2>
-              </div>
-              <Detail
-                key={friend.item.id}
-                model={model}
-                friend={friend}
-                close={() => open(undefined)}
-              />
-            </section>
-          )}
-        </div>
-      ) : (
-        <Empty>
-          <p>Remember the small details that show you care. No feeds, no scores.</p>
-        </Empty>
-      )}
-      <LoadMoreBar pluginId="people" />
+        ) : (
+          <Empty motif="sprig">
+            <h2>Keep the people you love close.</h2>
+            <p>Remember birthdays, small favourites, and gift ideas. No feeds, no scores.</p>
+            {model.canAdd && (
+              <Action tone="tonal" onClick={() => setAdding(true)}>
+                Add someone close
+              </Action>
+            )}
+          </Empty>
+        )}
+        <LoadMoreBar pluginId="people" />
+      </div>
 
       {adding && (
         <Sheet title="Add someone close" close={() => setAdding(false)}>

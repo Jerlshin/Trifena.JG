@@ -31,7 +31,8 @@ function MemoryStudio({ model, verses }: { model: Model; verses: Item<Verse>[] }
 
   if (!withText.length)
     return (
-      <Empty>
+      <Empty motif="quill">
+        <h2>Bring a passage to practise.</h2>
         <p>
           Add the words of any saved verse from your own Bible, and practise recalling it here a
           little at a time.
@@ -41,7 +42,7 @@ function MemoryStudio({ model, verses }: { model: Model; verses: Item<Verse>[] }
   if (!current) {
     const [next] = withText.flatMap((v) => v.payload.memory?.nextReview ?? []).sort();
     return (
-      <Empty>
+      <Empty motif="quill">
         <h2>All caught up for today</h2>
         {next && <p>The next verse comes back on {format(next)}.</p>}
         <Action onClick={() => more(true)}>Practise anyway</Action>
@@ -168,7 +169,10 @@ function PrayerList({ model }: { model: Model }) {
             ))}
           </div>
         ) : (
-          <Empty>
+          <Empty motif="quill">
+            <h2>
+              {status === 'Answered' ? 'No answered prayers recorded yet.' : 'A quiet prayer list.'}
+            </h2>
             <p>
               {status === 'Answered'
                 ? 'Answered prayers stay here to look back on.'
@@ -233,7 +237,7 @@ export default function Scripture() {
   const [book, only] = useState('');
   const [chain, setChain] = useState('');
   const [active, open] = useState('');
-  const [browsing, browse] = useState(true);
+  const [browsing, browse] = useState(false);
   const [adding, add] = useState(false);
   const focused = model.focus?.pluginId === 'scripture' ? model.focus.id : null;
 
@@ -266,7 +270,7 @@ export default function Scripture() {
 
   let shelf = '';
   return (
-    <div className="page broad codex">
+    <div className="page broad codex showcase">
       <Heading title="Scripture" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="scripture" />
         {model.canAdd && (
@@ -275,102 +279,135 @@ export default function Scripture() {
           </Action>
         )}
       </Heading>
-      <Tabs values={tabs} value={tab} set={view} />
-      {tab === 'Reading plans' ? (
-        <Plans model={model} />
-      ) : tab === 'Memory' ? (
-        <MemoryStudio model={model} verses={verses} />
-      ) : tab === 'Prayers' ? (
-        <PrayerList model={model} />
-      ) : verses.length ? (
+      {tab === 'Verses' ? (
         <>
-          {!browsing && item && (
-            <Action className="mobile-only start" onClick={() => browse(true)}>
-              All verses
-            </Action>
-          )}
-          <div className="notebooks" data-browse={browsing || !item}>
-            <div className="stack">
-              <input
-                className="input"
-                type="search"
-                aria-label="Search verses"
-                placeholder="Words, tags or references"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <select
-                className="input"
-                aria-label="Filter by book"
-                value={book}
-                onChange={(e) => only(e.target.value)}
+          <div className="codex-bar line">
+            <Tabs values={tabs} value={tab} set={view} />
+            {verses.length > 0 && (
+              <Action
+                className="mobile-only"
+                aria-expanded={browsing}
+                onClick={() => browse(!browsing)}
               >
-                <option value="">Every book</option>
-                {[...new Set(verses.map((v) => v.payload.book))].map((b) => (
-                  <option key={b} value={b}>
-                    {bookName(b)}
-                  </option>
-                ))}
-              </select>
-              {chains.length > 0 && (
+                {browsing ? 'Close verses' : `Browse verses · ${verses.length}`}
+              </Action>
+            )}
+          </div>
+          {verses.length ? (
+            <div className="notebooks" data-browse={browsing || !item}>
+              <div className="stack">
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Search verses"
+                  placeholder="Words, tags or references"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
                 <select
                   className="input"
-                  aria-label="Filter by study chain"
-                  value={chain}
-                  onChange={(e) => setChain(e.target.value)}
+                  aria-label="Filter by book"
+                  value={book}
+                  onChange={(e) => only(e.target.value)}
                 >
-                  <option value="">All study chains</option>
-                  {chains.map((c) => (
-                    <option key={c} value={c}>
-                      Chain: {c}
+                  <option value="">Every book</option>
+                  {[...new Set(verses.map((v) => v.payload.book))].map((b) => (
+                    <option key={b} value={b}>
+                      {bookName(b)}
                     </option>
                   ))}
                 </select>
-              )}
-              <div className="stack library">
-                {visible.map((v) => {
-                  const first = v.payload.book !== shelf;
-                  shelf = v.payload.book;
-                  return (
-                    <div key={v.id}>
-                      {first && <h2 className="eyebrow book-name">{bookName(shelf)}</h2>}
-                      <button
-                        type="button"
-                        className="note-index"
-                        aria-pressed={v.id === item?.id}
-                        onClick={() => {
-                          open(v.id);
-                          browse(false);
-                        }}
-                      >
-                        <strong>{v.payload.title}</strong>
-                        <span>
-                          {[v.payload.translation, v.payload.text.slice(0, 60)]
-                            .filter(Boolean)
-                            .join(' · ') || 'Reference only'}
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })}
+                {chains.length > 0 && (
+                  <select
+                    className="input"
+                    aria-label="Filter by study chain"
+                    value={chain}
+                    onChange={(e) => setChain(e.target.value)}
+                  >
+                    <option value="">All study chains</option>
+                    {chains.map((c) => (
+                      <option key={c} value={c}>
+                        Chain: {c}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <div className="stack library">
+                  {visible.map((v) => {
+                    const first = v.payload.book !== shelf;
+                    shelf = v.payload.book;
+                    return (
+                      <div key={v.id}>
+                        {first && <h2 className="eyebrow book-name">{bookName(shelf)}</h2>}
+                        <button
+                          type="button"
+                          className="note-index"
+                          aria-pressed={v.id === item?.id}
+                          onClick={() => {
+                            open(v.id);
+                            browse(false);
+                          }}
+                        >
+                          <strong>{v.payload.title}</strong>
+                          <span>
+                            {[v.payload.translation, v.payload.text.slice(0, 60)]
+                              .filter(Boolean)
+                              .join(' · ') || 'Reference only'}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <LoadMoreBar pluginId="scripture" />
               </div>
-              <LoadMoreBar pluginId="scripture" />
+              {item ? (
+                <VersePage key={item.id} item={item} model={model} />
+              ) : (
+                <Empty motif="quill">
+                  <h2>No verses match that filter.</h2>
+                  <p>Nothing kept matches that yet.</p>
+                  <Action
+                    tone="tonal"
+                    onClick={() => {
+                      search('');
+                      only('');
+                      setChain('');
+                    }}
+                  >
+                    Clear filters
+                  </Action>
+                </Empty>
+              )}
             </div>
-            {item ? (
-              <VersePage key={item.id} item={item} model={model} />
-            ) : (
-              <Empty>
-                <p>Nothing kept matches that yet.</p>
+          ) : (
+            <div className="page-stock">
+              <Empty motif="quill">
+                <h2>An open study margin.</h2>
+                <p>
+                  Keep the first verse that stayed with you. You bring the words, from your own
+                  Bible.
+                </p>
+                {model.canAdd && (
+                  <Action tone="tonal" onClick={() => add(true)}>
+                    Keep your first verse
+                  </Action>
+                )}
               </Empty>
-            )}
-          </div>
+            </div>
+          )}
         </>
       ) : (
-        <Empty>
-          <p>
-            Keep the first verse that stayed with you. You bring the words, from your own Bible.
-          </p>
-        </Empty>
+        <div className="page-stock">
+          <Tabs values={tabs} value={tab} set={view} />
+          {tab === 'Reading plans' ? (
+            <Plans model={model} />
+          ) : tab === 'Memory' ? (
+            <MemoryStudio model={model} verses={verses} />
+          ) : (
+            <PrayerList model={model} />
+          )}
+        </div>
       )}
       {adding && (
         <Sheet title="Keep a verse" close={() => add(false)}>

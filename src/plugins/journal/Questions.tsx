@@ -187,48 +187,51 @@ export default function Questions() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <div className="page">
+    <div className="page showcase journal-questions">
       <Heading title="A question for us" kicker={`${space.title} · ${format(day)}`} />
-      <section className="leaf shared" aria-label="Question of the day">
-        <Question key={day} day={day} />
-      </section>
-      <div className="filters">
-        <Action onClick={() => view(addDays(day, -1))}>Day before</Action>
-        {day < today && <Action onClick={() => view(today)}>Today</Action>}
-      </div>
-      {permits(context('journal').effectiveScope, 'contribute') && <Ask />}
-      {past.length ? (
-        <section className="chapter">
-          <div className="chapter-line">
-            <h2>Answered before</h2>
-            <Action onClick={keepsake}>Export keepsake (.md)</Action>
-          </div>
-          <div className="entries">
-            {past.map((a) => (
-              <div className="entry" key={a.id}>
-                <button
-                  type="button"
-                  className="entry-name"
-                  onClick={() => {
-                    if (isValidLocalDate(a.prompt)) view(a.prompt);
-                    window.scrollTo({ top: 0 });
-                  }}
-                >
-                  <strong>{a.question}</strong>
-                  <small>{isValidLocalDate(a.prompt) && format(a.prompt)}</small>
-                </button>
-              </div>
-            ))}
-          </div>
+      <div className="page-stock">
+        <section className="leaf shared" aria-label="Question of the day">
+          <Question key={day} day={day} />
         </section>
-      ) : (
-        <Empty>
-          <p>
-            One question a day, for everyone here. Each answer stays closed until the reader has
-            written their own.
-          </p>
-        </Empty>
-      )}
+        <div className="filters">
+          <Action onClick={() => view(addDays(day, -1))}>Day before</Action>
+          {day < today && <Action onClick={() => view(today)}>Today</Action>}
+        </div>
+        {permits(context('journal').effectiveScope, 'contribute') && <Ask />}
+        {past.length ? (
+          <section className="chapter">
+            <div className="chapter-line">
+              <h2>Answered before</h2>
+              <Action onClick={keepsake}>Export keepsake (.md)</Action>
+            </div>
+            <div className="entries">
+              {past.map((a) => (
+                <div className="entry" key={a.id}>
+                  <button
+                    type="button"
+                    className="entry-name"
+                    onClick={() => {
+                      if (isValidLocalDate(a.prompt)) view(a.prompt);
+                      window.scrollTo({ top: 0 });
+                    }}
+                  >
+                    <strong>{a.question}</strong>
+                    <small>{isValidLocalDate(a.prompt) && format(a.prompt)}</small>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <Empty motif="quill">
+            <h2>One shared question each day.</h2>
+            <p>
+              Each answer stays closed until the reader has written their own, so both voices arrive
+              together.
+            </p>
+          </Empty>
+        )}
+      </div>
     </div>
   );
 }

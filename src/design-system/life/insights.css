@@ -1,9 +1,25 @@
 /* Insights */
+.insights .stat {
+  border: 0;
+  padding: var(--space-4);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.explorer-folio {
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+  border-top: 0;
+}
 .observation {
   display: grid;
   gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-top: var(--rule);
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .period {
   max-width: 26rem;
@@ -15,9 +31,9 @@
   width: 100%;
   margin-inline: auto;
   padding: var(--margin);
-  background: var(--bg-surface);
-  border: var(--rule);
-  border-radius: var(--radius-lg);
+  background: var(--grain), var(--bg-surface);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
 }
 .weekly-letter > header h2 {
   text-align: center;
@@ -36,4 +52,11 @@
 .widget .digest-headline {
   font: 620 var(--body) / 1.4 var(--font-sans);
   letter-spacing: normal;
+}
+@media (max-width: 767px) {
+  .explorer-folio,
+  .observation,
+  .weekly-letter {
+    padding: var(--space-4);
+  }
 }
