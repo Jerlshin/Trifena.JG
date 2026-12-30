@@ -1,17 +1,20 @@
 import { revise } from '@core/data/documents';
 import { makeItem, useItems } from '@core/data/items';
+import { Prose } from '@core/ui/Prose';
 import { Comments, Totals } from '@core/ui/Sharing';
 import { Empty } from '@core/ui/Surface';
-import { getTodayLocalDate } from '@shared/dates/localDate';
+import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import { Command } from 'cmdk';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { type Note, note, templates } from './engine';
+import { Sealed } from './Capsule';
+import { type Note, note, sealed, templates } from './engine';
 
 const Editor = lazy(() => import('./Editor'));
-function useNotes() {
+export function useNotes() {
   const model = useItems<Note>('notes');
+  const today = getTodayLocalDate(model.profile.timezone);
   function add(title: string, body: string, pinned = false) {
-    const n = note(title, body, getTodayLocalDate(model.profile.timezone), model.index);
+    const n = note(title, body, today, model.index);
     const entry = makeItem(model.uid, { ...n, pinned }, !model.mine);
     void model.save(entry);
     return entry;
@@ -20,7 +23,7 @@ function useNotes() {
     (a, b) =>
       Number(b.payload.pinned) - Number(a.payload.pinned) || b.updatedAt.localeCompare(a.updatedAt),
   );
-  return { ...model, add, items };
+  return { ...model, add, items, today };
 }
 function Compose({
   model,
@@ -70,7 +73,13 @@ export function Widget() {
       {pinned ? (
         <>
           <strong>{pinned.payload.title}</strong>
-          <p className="quiet whitespace-pre-wrap">{pinned.payload.body.slice(0, 360)}</p>
+          {sealed(pinned.payload) ? (
+            <p className="quiet">
+              Sealed until {formatLocalDate(pinned.payload.capsule?.unlockDate ?? model.today)}
+            </p>
+          ) : (
+            <Prose brief body={pinned.payload.body.slice(0, 600)} />
+          )}
         </>
       ) : (
         <Compose model={model} pin />
@@ -157,7 +166,7 @@ export default function Notes() {
                 key={i.id}
                 onClick={() => open(i.id)}
               >
-                {i.payload.pinned ? '◆ ' : ''}
+                {sealed(i.payload) ? '✉ ' : i.payload.pinned ? '◆ ' : ''}
                 {i.payload.title || 'Untitled'}
               </button>
             ))}
@@ -183,13 +192,17 @@ export default function Notes() {
         {item ? (
           <Suspense fallback={<div className="panel h-96">Opening notebook…</div>}>
             <div className="stack">
-              <Editor
-                key={item.id}
-                path={model.path}
-                item={item}
-                editable={model.canEdit(item)}
-                remove={model.trash}
-              />
+              {sealed(item.payload) ? (
+                <Sealed key={item.id} item={item} model={model} />
+              ) : (
+                <Editor
+                  key={item.id}
+                  path={model.path}
+                  item={item}
+                  editable={model.canEdit(item)}
+                  remove={model.trash}
+                />
+              )}
               {(model.space.circle || item.shared) && (
                 <Comments key={item.id} item={item} plugin="notes" />
               )}

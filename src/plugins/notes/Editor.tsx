@@ -1,57 +1,15 @@
 import { useSpace } from '@core/connections/Spaces';
-import { draftKey, flushDraft, keepDraft, recover } from '@core/data/drafts';
 import type { Item } from '@core/data/items';
+import { useDraft } from '@core/data/useDraft';
 import { references } from '@core/links/graph';
 import { Related } from '@core/links/Related';
-import { useShellStore } from '@core/state/shellStore';
+import { Prose } from '@core/ui/Prose';
 import { Sharing } from '@core/ui/Sharing';
 import { Tabs } from '@core/ui/Surface';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { SealForm } from './Capsule';
 import { blocks, continued, type Note } from './engine';
 
-function Preview({ body, toggle }: { body: string; toggle?: (i: number) => void }) {
-  return (
-    <div className="prose stack">
-      {body.split('\n').map((line, i) => {
-        const key = `${i}-${line}`;
-        if (/^#{1,3} /.test(line)) return <h2 key={key}>{line.replace(/^#+ /, '')}</h2>;
-        if (line === '---') return <hr key={key} />;
-        if (line.startsWith('> '))
-          return (
-            <blockquote key={key} className="scope">
-              {line.slice(2)}
-            </blockquote>
-          );
-        if (/^- \[[ x]\] /.test(line))
-          return (
-            <label className="line" key={key}>
-              <input
-                type="checkbox"
-                disabled={!toggle}
-                checked={line.startsWith('- [x]')}
-                onChange={() => toggle?.(i)}
-              />
-              {line.slice(6) || 'Checklist item'}
-            </label>
-          );
-        return (
-          <p key={key}>
-            {line
-              .replace(/^- /, '• ')
-              .split(/(\*\*[^*]+\*\*)/g)
-              .map((part, j) =>
-                part.startsWith('**') ? (
-                  <strong key={`${j}-${part}`}>{part.slice(2, -2)}</strong>
-                ) : (
-                  part
-                ),
-              )}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
 export default function Editor({
   item,
   path,
@@ -63,83 +21,19 @@ export default function Editor({
   editable: boolean;
   remove: (item: Item<Note>) => void;
 }) {
-  const { repo, profile, index, space, records } = useSpace();
-  const uid = profile.uid;
-  const key = draftKey(uid, path, item.id);
-  const [row, render] = useState(() => recover<Note>(key) ?? item);
-  const ref = useRef(row);
-  const [status, set] = useState('Saved');
+  const { index, space, records } = useSpace();
+  const { row, status, edit, patch, flush, current, settled } = useDraft<Note>(item, path, {
+    place: 'Notes',
+    derive: (n) => ({ ...n, links: references(n.body, index, n.links) }),
+  });
   const [view, show] = useState<'Write' | 'Read'>('Write');
   const [at, caret] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
-  const timer = useRef<number>(0);
   const n = row.payload;
   const before = n.body.slice(0, at);
   const query = before.match(/\[\[([^\]\n]*)$/)?.[1];
   const slash = /(^|\n)\/$/.test(before);
   const original = (records.notes as Item<Note>[] | undefined)?.find((x) => x.id === n.conflictOf);
-  const save = useRef(async () => {});
-  save.current = async () => {
-    clearTimeout(timer.current);
-    if (!recover(key)) return;
-    if (!navigator.onLine) {
-      set('Draft saved on this tab');
-      return;
-    }
-    try {
-      set('Saving…');
-      const saved = await flushDraft<Note>(repo, key, uid);
-      if (!saved) return;
-      const next = recover<Note>(key) ?? saved;
-      ref.current = next;
-      render(next);
-      set(saved.id !== item.id ? 'Both versions preserved' : 'Saved');
-      if (saved.id !== item.id)
-        useShellStore
-          .getState()
-          .pushToast({ message: 'Another edit arrived. Both copies are in Notes.' });
-    } catch {
-      set('Draft retained · check access and retry');
-    }
-  };
-  useEffect(() => {
-    const flush = () => void save.current();
-    const hide = () => {
-      if (document.hidden) flush();
-    };
-    window.addEventListener('pagehide', flush);
-    window.addEventListener('online', flush);
-    document.addEventListener('visibilitychange', hide);
-    if (recover(key)) flush();
-    return () => {
-      window.removeEventListener('online', flush);
-      window.removeEventListener('pagehide', flush);
-      document.removeEventListener('visibilitychange', hide);
-      flush();
-    };
-  }, [key]);
-  useEffect(() => {
-    if (item.revision > ref.current.revision && item.id === ref.current.id && !recover(key)) {
-      ref.current = item;
-      render(item);
-    }
-  }, [item, key]);
-  function edit(v: Item<Note>) {
-    const next = {
-      ...v,
-      revision: ref.current.revision,
-      payload: { ...v.payload, links: references(v.payload.body, index, v.payload.links) },
-    };
-    ref.current = next;
-    render(next);
-    keepDraft(key, next);
-    set('Editing…');
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save.current(), 1500);
-  }
-  function patch(v: Partial<Note>) {
-    edit({ ...ref.current, payload: { ...ref.current.payload, ...v } });
-  }
   function insert(start: number, str: string) {
     patch({ body: n.body.slice(0, start) + str + n.body.slice(at) });
     caret(start + str.length);
@@ -154,7 +48,7 @@ export default function Editor({
     return (
       <section className="panel">
         <h2>{n.title}</h2>
-        <Preview body={n.body} />
+        <Prose body={n.body} />
         <Related id={row.id} />
       </section>
     );
@@ -162,7 +56,7 @@ export default function Editor({
     <section
       className="panel"
       onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) void save.current();
+        if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}
     >
       <div className="line">
@@ -272,7 +166,7 @@ export default function Editor({
           )}
         </>
       ) : (
-        <Preview
+        <Prose
           body={n.body}
           toggle={(i) =>
             patch({
@@ -290,7 +184,7 @@ export default function Editor({
         {status}
       </p>
       {status.includes('retry') && (
-        <button type="button" className="action" onClick={() => void save.current()}>
+        <button type="button" className="action" onClick={() => void flush()}>
           Retry save
         </button>
       )}
@@ -310,12 +204,18 @@ export default function Editor({
         </label>
       </div>
       <Sharing item={row} edit={edit} />
+      <SealForm
+        prepare={async () => {
+          await flush();
+          return settled() && current().id === item.id ? current() : null;
+        }}
+      />
       <button
         className="action"
         type="button"
         onClick={async () => {
-          await save.current();
-          if (!recover(key) && ref.current.id === item.id) remove(ref.current);
+          await flush();
+          if (settled() && current().id === item.id) remove(current());
         }}
       >
         Move to Trash
