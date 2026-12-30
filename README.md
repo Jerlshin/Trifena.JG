@@ -1,8 +1,8 @@
 # Trifena — Modular Personal & Relational Life-OS
 
-> **Status:** **Phase 1 Complete (Hardened & Verified)** — Core Shell PWA, *Linen & Ink* design system, Google Sign-In + Firestore adapter, Plugin Registry skeleton, 60s onboarding, plain JSON backup/restore, baseline `firestore.rules`, and Cloud Run Node.js 22/24 Hono runtime are live on `main` and ready for `.cloud.run` smoke deploy before Phase 2.
+> **Phase 2 is ready for local review.** Phase 1 remains live at [trifena-life.web.app](https://trifena-life.web.app). This branch adds consent-based connections, habits, tasks, notes and portable JSON v2 backups. See the [verification report](docs/09-phase-2-verification.md) for reproducible local checks, operating limits and the rollout checklist.
 
-**Trifena** is a calm, plug-and-play, offline-resilient **Personal & Relational Life-OS** (installable PWA across laptop, tablet, and mobile phone). Users assemble their own app from opt-in modular plugins—Habits, Tasks, Notes, Multi-Currency Money & Splits, Bible Quotes/Verses & Study, Unified Analytics, Goals, and Mood/Journal—starting strictly **private by default**, connecting only via cryptographic invite codes plus two-step mutual approval, and architected to run indefinitely at **$0 extra monthly infrastructure cost** on the Google AI Pro + Google Cloud Starter Tier ecosystem.
+**Trifena** is an installable personal and shared workspace across phone, tablet and laptop. Choose the tools you need, keep personal records private by default and share selected items with approved people. The current deployment target is Firebase Hosting, Auth and Firestore on Spark. Hono remains available for local testing and portability.
 
 ---
 
@@ -10,7 +10,7 @@
 
 1. **All-in-One Without Bloat:** Every domain module is an opt-in, lazy-loaded plugin. Disabling a module hides its navigation, widgets, listeners, and analytics cleanly without deleting historical data.
 2. **Private by Default, Connected by Consent:** Zero public feeds or directory discovery. Connections require high-entropy expiring invite codes/QR + explicit two-step approval, with granular per-module and per-item RBAC (`private` → `summary_only` → `view_only` → `comment` → `contribute` → `full_edit`).
-3. **Zero Ongoing Hosting Cost & Longevity:** Engineered for Google Cloud Starter Tier (Cloud Run + Firebase Auth + Cloud Firestore, $0 extra/month) with zero-key daily FX caching, user-entered translation-agnostic scripture reflections (zero copyright/API dependency), strict quota budgets, repository-abstracted persistence, and full-fidelity JSON/CSV/encrypted backup & round-trip import.
+3. **Cost and portability.** Bounded queries, monthly rollups and debounced saves reduce Firestore operations. Repository interfaces and same-account JSON exports keep data portable. Review [the measured costs](docs/09-phase-2-verification.md#firestore-budget) before increasing the number of users.
 4. **Craft Across Every Screen:** Warm tactile minimalism (*Linen & Ink*), thumb-zone mobile PWA ergonomics, tablet split-views, and Linear/Raycast-fast desktop Bento + `Cmd+K` workflows.
 
 ---
@@ -27,6 +27,8 @@
 | [05 — UI/UX & Design System](docs/05-ui-ux-and-design-system.md) | Aesthetic directions (*Linen & Ink* vs. *Studio Glass*), semantic Light/Dark/Accent tokens, adaptive Desktop/Tablet/Mobile PWA wireframes, 60-second onboarding, unambiguous shared-space scoping, and WCAG AA edge states |
 | [06 — Tech Stack & ADRs](docs/06-tech-stack-and-adr.md) | ADRs covering Vite 6 + React 19 + TanStack Router + Hono Node 22/24, Firestore repository abstraction, TanStack Query + Zustand, Tailwind v4 + Radix UI + Recharts, validation/testing gates, and modular directory layout |
 | [07 — Roadmap & Milestones](docs/07-roadmap-and-milestones.md) | Vertical-slice Phases 0–5 with deliverables, exit criteria, security/quota verification checks, and risk mitigations |
+| [08 — Master elevation plan](docs/08-master-elevation-and-phase-2-plan.md) | Phase 1 audit, implementation sequence and remaining roadmap |
+| [09 — Phase 2 verification](docs/09-phase-2-verification.md) | Test results, bundle sizes, quota measurements, restore behavior and release checklist |
 
 ---
 
