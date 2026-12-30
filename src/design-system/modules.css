@@ -539,15 +539,15 @@
   }
 }
 /* Bound pages and a separate, compact index. The page can grow with the letter. */
-.notes .notebooks > .stack:first-child,
-.notes .notebooks > .empty,
+.codex .notebooks > .stack:first-child,
+.codex .notebooks > .empty,
 .codex .notebooks > .stack > .record-block {
   padding: var(--space-4);
   background: var(--paper-wash);
   border-radius: var(--deckle);
   box-shadow: var(--binding);
 }
-.notes .notebooks > .empty {
+.codex .notebooks > .empty {
   padding: var(--margin);
   width: 100%;
   max-width: none;

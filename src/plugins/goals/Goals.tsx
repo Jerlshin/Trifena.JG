@@ -397,7 +397,7 @@ function GoalChapter({ item, model, current }: { item: Row; model: Model; curren
   const number = readNumber(value, goal.currency);
   return (
     <article className="goal" ref={article}>
-      <div className="stack">
+      <div className="stack goal-story">
         <div>
           <p className="eyebrow">
             {[goal.horizon, remaining(goal, model.today)].filter(Boolean).join(' · ')}
@@ -458,7 +458,7 @@ function GoalChapter({ item, model, current }: { item: Row; model: Model; curren
           )}
         </div>
       </div>
-      <div className="stack">
+      <div className="stack goal-steps">
         {editable && goal.target > 0 && !goal.metric && (
           <form
             className="quick-add"
@@ -581,6 +581,11 @@ const nothing = {
   Resting: 'Goals you set down for a while wait here.',
   Reached: 'What you reach stays here to look back on.',
 };
+const emptyHeadings = {
+  Active: 'Chart a quiet horizon.',
+  Resting: 'Nothing resting right now.',
+  Reached: 'Milestones reached stay here.',
+};
 export default function Goals() {
   const model = useGoals();
   const { active, open } = useOpenRecord(model, 'goals');
@@ -600,7 +605,7 @@ export default function Goals() {
         : latest(b).localeCompare(latest(a)),
     );
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Goals" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="goals">
           <Totals plugin="goals" />
@@ -611,32 +616,40 @@ export default function Goals() {
           </Action>
         )}
       </Heading>
-      <Tabs
-        values={['Active', 'Resting', 'Reached'] as const}
-        value={tab}
-        set={(next) => {
-          open(undefined);
-          view(next);
-        }}
-      />
-      {!shown.length ? (
-        <Empty>
-          <p>{nothing[tab]}</p>
-        </Empty>
-      ) : tab === 'Active' ? (
-        <div>
-          {shown.map((g) => (
-            <GoalChapter key={g.id} item={g} model={model} current={g.id === active?.id} />
-          ))}
-        </div>
-      ) : (
-        <div className="entries">
-          {shown.map((g) => (
-            <GoalRow key={g.id} item={g} model={model} open={() => open(g.id)} />
-          ))}
-        </div>
-      )}
-      <LoadMoreBar pluginId="goals" />
+      <div className="page-stock">
+        <Tabs
+          values={['Active', 'Resting', 'Reached'] as const}
+          value={tab}
+          set={(next) => {
+            open(undefined);
+            view(next);
+          }}
+        />
+        {!shown.length ? (
+          <Empty motif="hill">
+            <h2>{emptyHeadings[tab]}</h2>
+            <p>{nothing[tab]}</p>
+            {tab === 'Active' && model.canAdd && (
+              <Action tone="tonal" onClick={() => add(true)}>
+                Set your first goal
+              </Action>
+            )}
+          </Empty>
+        ) : tab === 'Active' ? (
+          <div className="goal-list">
+            {shown.map((g) => (
+              <GoalChapter key={g.id} item={g} model={model} current={g.id === active?.id} />
+            ))}
+          </div>
+        ) : (
+          <div className="entries goals-secondary">
+            {shown.map((g) => (
+              <GoalRow key={g.id} item={g} model={model} open={() => open(g.id)} />
+            ))}
+          </div>
+        )}
+        <LoadMoreBar pluginId="goals" />
+      </div>
       {active && tab !== 'Active' && tab === found && (
         <GoalSheet item={active} model={model} close={() => open(undefined)} />
       )}

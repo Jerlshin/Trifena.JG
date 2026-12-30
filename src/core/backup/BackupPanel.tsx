@@ -201,7 +201,7 @@ export function BackupPanel({
     });
   const records = preview?.summary.pluginRecords;
   return (
-    <div className="stack">
+    <div className="stack settings-body">
       <section className="chapter">
         <h2>Take everything with you</h2>
         <p className="quiet">

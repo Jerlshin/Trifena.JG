@@ -32,7 +32,9 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
   const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(
     preview.themeMode ?? preferences.themeMode,
   );
-  const artWorld = preview.artWorld ?? preferences.artWorld ?? 'river';
+  const [artWorld, setArtWorld] = useState<UserPreferences['artWorld']>(
+    preview.artWorld ?? preferences.artWorld ?? 'river',
+  );
   const [accent, setAccent] = useState<UserPreferences['accent']>(preferences.accent);
   const [presetId, setPresetId] = useState<string>('daily');
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>(['habits', 'tasks', 'notes']);
@@ -146,6 +148,25 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                     </option>
                   ))}
                 </select>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="field">Art world</legend>
+              <div className="line">
+                {(
+                  [
+                    ['river', 'River valley'],
+                    ['coast', 'Open coast'],
+                  ] as const
+                ).map(([world, label]) => (
+                  <Action
+                    key={world}
+                    aria-pressed={artWorld === world}
+                    onClick={() => setArtWorld(world)}
+                  >
+                    {label}
+                  </Action>
+                ))}
               </div>
             </fieldset>
             <fieldset>

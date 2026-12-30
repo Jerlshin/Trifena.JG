@@ -398,11 +398,13 @@ export function BentoCanvas({
                 >
                   <Print
                     motif={
-                      placement.pluginId === 'notes'
+                      ['notes', 'journal', 'scripture', 'library', 'decisions'].includes(
+                        placement.pluginId,
+                      )
                         ? 'quill'
-                        : placement.pluginId === 'habits'
+                        : ['habits', 'body', 'people', 'hearth'].includes(placement.pluginId)
                           ? 'sprig'
-                          : placement.pluginId === 'money'
+                          : ['money', 'travel', 'analytics'].includes(placement.pluginId)
                             ? 'boat'
                             : 'hill'
                     }

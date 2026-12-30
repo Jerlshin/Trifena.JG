@@ -63,8 +63,8 @@ function SyncLine() {
           : 'Synced';
   const Icon = status === 'Offline' ? CloudOff : status === 'Synced' ? CheckCircle2 : RefreshCw;
   return (
-    <div className="sync" role="status" title={status}>
-      <Icon size={16} />
+    <div className="sync" role="status" aria-label={status} data-sync={status}>
+      <Icon size={16} aria-hidden="true" />
       <span>{status}</span>
     </div>
   );

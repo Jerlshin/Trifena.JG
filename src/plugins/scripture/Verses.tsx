@@ -290,113 +290,119 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
         <h2 className="reference">{v.title}</h2>
         {v.translation && <p className="quiet">{v.translation}</p>}
       </header>
-      {editable && words ? (
-        <div className="stack">
-          <label className="field">
-            Passage
-            <textarea
-              className="passage"
-              maxLength={6000}
-              placeholder="Type the words from your own Bible, or leave this empty"
-              value={v.text}
-              onChange={(e) => patch({ text: e.target.value })}
-            />
-          </label>
-          <Translation value={v.translation} set={(translation) => patch({ translation })} />
+      <div className="verse-spread">
+        <div className="stack verse-body">
+          {editable && words ? (
+            <div className="stack">
+              <label className="field">
+                Passage
+                <textarea
+                  className="passage"
+                  maxLength={6000}
+                  placeholder="Type the words from your own Bible, or leave this empty"
+                  value={v.text}
+                  onChange={(e) => patch({ text: e.target.value })}
+                />
+              </label>
+              <Translation value={v.translation} set={(translation) => patch({ translation })} />
+            </div>
+          ) : (
+            <blockquote className="passage">{v.text || 'No words saved yet.'}</blockquote>
+          )}
+          {editable && (
+            <Action className="start" onClick={() => reword(!words)}>
+              {words ? 'Done with the words' : 'Edit the words'}
+            </Action>
+          )}
+          {editable ? (
+            <label className="field">
+              Reflection
+              <textarea
+                className="paper"
+                maxLength={20000}
+                placeholder="What is this saying to you today?"
+                value={v.body}
+                onChange={(e) => patch({ body: e.target.value })}
+                onBlur={() => void flush()}
+              />
+            </label>
+          ) : (
+            <Prose body={v.body} />
+          )}
+          {editable && (
+            <p className="quiet" role="status">
+              {status}
+            </p>
+          )}
         </div>
-      ) : (
-        <blockquote className="passage">{v.text || 'No words saved yet.'}</blockquote>
-      )}
-      {editable && (
-        <Action className="start" onClick={() => reword(!words)}>
-          {words ? 'Done with the words' : 'Edit the words'}
-        </Action>
-      )}
-      {editable ? (
-        <label className="field">
-          Reflection
-          <textarea
-            className="paper"
-            maxLength={20000}
-            placeholder="What is this saying to you today?"
-            value={v.body}
-            onChange={(e) => patch({ body: e.target.value })}
-            onBlur={() => void flush()}
-          />
-        </label>
-      ) : (
-        <Prose body={v.body} />
-      )}
-      {editable && (
-        <p className="quiet" role="status">
-          {status}
-        </p>
-      )}
-      <section className="record-block" aria-label="References">
-        <h3 className="eyebrow">References</h3>
-        {v.codes.length > 0 ? (
-          <div className="chips">
-            {v.codes.map((c) => (
-              <Action
-                key={c}
-                className="tag"
-                disabled={!editable}
-                aria-label={editable ? `Remove reference ${c}` : c}
-                onClick={() => patch({ codes: v.codes.filter((x) => x !== c) })}
-              >
-                {c}
-                {editable && <X size={14} aria-hidden="true" />}
-              </Action>
-            ))}
-          </div>
-        ) : (
-          <p className="quiet">None yet.</p>
-        )}
-        {editable && (
-          <QuickAdd
-            label="Add a reference"
-            placeholder="Rom 8:28, CCC 1822, G26"
-            maxLength={60}
-            add={(typed) => {
-              const passage = parsePassage(typed);
-              const next = passage ? label(passage) : typed;
-              if (!v.codes.includes(next)) patch({ codes: [...v.codes, next] });
-            }}
-          />
-        )}
-        {near.length > 0 && (
-          <div className="filters">
-            <span className="quiet">You also kept</span>
-            {near.slice(0, 6).map((other) => (
-              <Action
-                key={other.id}
-                onClick={() => {
-                  const target = model.index.find((i) => i.id === other.id);
-                  if (target) model.jump(target);
+        <aside className="stack verse-marginalia" aria-label="Marginal references">
+          <section className="record-block" aria-label="References">
+            <h3 className="eyebrow">References</h3>
+            {v.codes.length > 0 ? (
+              <div className="chips">
+                {v.codes.map((c) => (
+                  <Action
+                    key={c}
+                    className="tag"
+                    disabled={!editable}
+                    aria-label={editable ? `Remove reference ${c}` : c}
+                    onClick={() => patch({ codes: v.codes.filter((x) => x !== c) })}
+                  >
+                    {c}
+                    {editable && <X size={14} aria-hidden="true" />}
+                  </Action>
+                ))}
+              </div>
+            ) : (
+              <p className="quiet">None yet.</p>
+            )}
+            {editable && (
+              <QuickAdd
+                label="Add a reference"
+                placeholder="Rom 8:28, CCC 1822, G26"
+                maxLength={60}
+                add={(typed) => {
+                  const passage = parsePassage(typed);
+                  const next = passage ? label(passage) : typed;
+                  if (!v.codes.includes(next)) patch({ codes: [...v.codes, next] });
                 }}
-              >
-                {other.payload.title}
-              </Action>
-            ))}
-          </div>
-        )}
-      </section>
-      <Related id={item.id} pluginId="scripture" />
-      {editable && (
-        <details className="disclosure">
-          <summary>Study chain and tags</summary>
-          <label className="field">
-            Study chain (optional)
-            <input
-              maxLength={48}
-              placeholder="Peace in Anxiety, Advent…"
-              value={v.chain ?? ''}
-              onChange={(e) => patch({ chain: e.target.value || undefined })}
-            />
-          </label>
-          <TagInput value={v.tags} onChange={(tags) => patch({ tags })} />
-        </details>
-      )}
+              />
+            )}
+            {near.length > 0 && (
+              <div className="filters">
+                <span className="quiet">You also kept</span>
+                {near.slice(0, 6).map((other) => (
+                  <Action
+                    key={other.id}
+                    onClick={() => {
+                      const target = model.index.find((i) => i.id === other.id);
+                      if (target) model.jump(target);
+                    }}
+                  >
+                    {other.payload.title}
+                  </Action>
+                ))}
+              </div>
+            )}
+          </section>
+          <Related id={item.id} pluginId="scripture" />
+          {editable && (
+            <details className="disclosure">
+              <summary>Study chain and tags</summary>
+              <label className="field">
+                Study chain (optional)
+                <input
+                  maxLength={48}
+                  placeholder="Peace in Anxiety, Advent…"
+                  value={v.chain ?? ''}
+                  onChange={(e) => patch({ chain: e.target.value || undefined })}
+                />
+              </label>
+              <TagInput value={v.tags} onChange={(tags) => patch({ tags })} />
+            </details>
+          )}
+        </aside>
+      </div>
       {editable && <Sharing item={row} edit={edit} />}
       <ShareCopy item={row} model={model} />
       {(model.space.circle || item.shared) && <Comments item={item} plugin="scripture" />}

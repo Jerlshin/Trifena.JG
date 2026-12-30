@@ -118,3 +118,21 @@ The local aggregate `npm run verify:release` exited 0 with the workspace Temurin
 | Playwright speed, isolated worker | 9 passing tests. Three usable returns 35.5–65 ms, offline return 42 ms, unreachable server 61 ms. Sampled everyday actions 2–19 ms. Warm page switches 12–15 ms with no placeholder or second read. All original limits retained. |
 
 The cases above used local synthetic data. Physical phone safe areas, software keyboards, touch feel, sustained frame rate, screen readers, real Google sign-in and real multi-account production sessions still need human or hardware verification. Axe does not establish full visual contrast over illustrations. A first offline visit to an optional coast print can show its base colour until the print has loaded online.
+
+## Living art full platform realization
+
+31 December 2026 · `feat/living-art-elevation` → merged to `main` and released to <https://trifena-life.web.app>. [Audit brief](../living-art/AUDIT-READY.md).
+
+All 16 built-in modules, The River, Trifena Forge (studio + generated custom modules), Living Relational Rituals, Connections, Manage Modules, Settings/Backup/Trash/BYOK, Inspector Drawer, Omnibox, and Onboarding now run on the Living Artwork showcase system. The legacy `.page:not(.showcase)` fallback CSS was retired cleanly.
+
+| Check | Result |
+| --- | --- |
+| Strict TypeScript, Biome, Design Contract, Dependency-Cruiser | Passed. **138 tokens · 366 classes · 0 errors · 0 warnings · 0 dependency violations** (210 modules, 1,210 dependencies). |
+| Vitest unit suite | **225 / 225** passing tests across 24 files. |
+| Build & bundle audit | **148,981 B** eager JS gzip (budget 160,000 B; +0 B vs. Part 1). Precache 55 entries (2,403.91 KiB); optional coast prints excluded and under 210 KB each; zero disabled plugin chunks in shell/precache. |
+| Firestore Emulator rules (`demo-trifena`) | **27 / 27** passing tests across 2 files. |
+| Playwright `app` suite | **86 / 86** passing tests, including all **252 Darwin Chromium visual baselines** (`maxDiffPixelRatio: 0.0007`), WCAG 2.1 A/AA axe checks, 0 overlaps, 0 horizontal scroll, Forge custom tracker Art World inheritance, phone Scripture single-page view, and Inspector Drawer Escape focus restoration. |
+| Estimated Spark reads (seeded sandbox) | Dashboard **63** first / **27** repeat (limits 70 / 30); Habits 27, Money 12, Journal 7, Goals 27, Scripture 27, Insights 34. |
+| Playwright `speed` suite (isolated worker) | **9 / 9** passing tests: return visits **35.3–69.1 ms**, unreachable server **55.8 ms**, offline return **42.1 ms**, everyday actions **2–16 ms**, warm page switches **11–16 ms**. |
+
+Hardware safe areas, virtual keyboards, sustained mobile frame rate, screen readers, and real Google multi-account production sessions remain for human verification.

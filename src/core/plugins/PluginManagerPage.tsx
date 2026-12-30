@@ -129,7 +129,7 @@ export function PluginManagerPage({
     </>
   );
   return (
-    <div className="page broad" ref={page}>
+    <div className="page broad showcase" ref={page}>
       <Heading
         title="Assemble your Trifena"
         kicker={`${running.length} of ${all.length} modules on`}
@@ -140,84 +140,89 @@ export function PluginManagerPage({
           </Action>
         )}
       </Heading>
-      <p className="quiet">
-        Turning a module off hides its pages, widgets and numbers, and keeps every record.
-      </p>
-      <label className="field period">
-        Show
-        <select value={category} onChange={(e) => only(e.target.value)}>
-          {categories.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <section className="chapter">
-        <h2>In use</h2>
-        {on.length ? (
-          <div className="entries">
-            <Sort
-              ids={on.map((m) => m.manifest.id)}
-              drop={(at, to) => {
-                if (!category) move(at, to);
-              }}
-            >
-              {on.map(({ manifest }) => {
-                const at = running.indexOf(manifest.id);
-                return (
-                  <Movable
-                    key={manifest.id}
-                    id={manifest.id}
-                    label={manifest.displayName}
-                    enabled={!category}
-                    className="entry module-row"
-                  >
-                    <div className="contents" data-module={manifest.id}>
-                      {body(
-                        manifest,
-                        true,
-                        <div className="filters">
-                          <Action
-                            aria-label={`Move ${manifest.displayName} up`}
-                            disabled={at <= 0}
-                            onClick={() => move(at, at - 1)}
-                          >
-                            Move up
-                          </Action>
-                          <Action
-                            aria-label={`Move ${manifest.displayName} down`}
-                            disabled={at === running.length - 1}
-                            onClick={() => move(at, at + 1)}
-                          >
-                            Move down
-                          </Action>
-                        </div>,
-                      )}
-                    </div>
-                  </Movable>
-                );
-              })}
-            </Sort>
-          </div>
-        ) : (
-          <Empty>
-            <p>{category ? 'Nothing of this kind is on.' : 'Turn on the first one below.'}</p>
-          </Empty>
-        )}
-      </section>
-      {off.length > 0 && (
+      <div className="page-stock">
+        <div className="line module-head">
+          <p className="quiet grow">
+            Turning a module off hides its pages, widgets and numbers, and keeps every record.
+          </p>
+          <label className="field period">
+            Show
+            <select value={category} onChange={(e) => only(e.target.value)}>
+              {categories.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <section className="chapter">
-          <h2>Available</h2>
-          <div className="entries">
-            {off.map(({ manifest }) => (
-              <article key={manifest.id} className="entry module-row" data-module={manifest.id}>
-                {body(manifest, false)}
-              </article>
-            ))}
-          </div>
+          <h2>In use</h2>
+          {on.length ? (
+            <div className="entries module-list">
+              <Sort
+                ids={on.map((m) => m.manifest.id)}
+                drop={(at, to) => {
+                  if (!category) move(at, to);
+                }}
+              >
+                {on.map(({ manifest }) => {
+                  const at = running.indexOf(manifest.id);
+                  return (
+                    <Movable
+                      key={manifest.id}
+                      id={manifest.id}
+                      label={manifest.displayName}
+                      enabled={!category}
+                      className="entry module-row module-on"
+                    >
+                      <div className="contents" data-module={manifest.id}>
+                        {body(
+                          manifest,
+                          true,
+                          <div className="filters">
+                            <Action
+                              aria-label={`Move ${manifest.displayName} up`}
+                              disabled={at <= 0}
+                              onClick={() => move(at, at - 1)}
+                            >
+                              Move up
+                            </Action>
+                            <Action
+                              aria-label={`Move ${manifest.displayName} down`}
+                              disabled={at === running.length - 1}
+                              onClick={() => move(at, at + 1)}
+                            >
+                              Move down
+                            </Action>
+                          </div>,
+                        )}
+                      </div>
+                    </Movable>
+                  );
+                })}
+              </Sort>
+            </div>
+          ) : (
+            <Empty motif="hill">
+              <h2>Nothing turned on here yet.</h2>
+              <p>{category ? 'Nothing of this kind is on.' : 'Turn on the first one below.'}</p>
+            </Empty>
+          )}
         </section>
-      )}
+        {off.length > 0 && (
+          <section className="chapter">
+            <h2>Available</h2>
+            <div className="entries module-list">
+              {off.map(({ manifest }) => (
+                <article key={manifest.id} className="entry module-row" data-module={manifest.id}>
+                  {body(manifest, false)}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

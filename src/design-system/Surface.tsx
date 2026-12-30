@@ -118,10 +118,23 @@ export function Tabs<T extends string>({
   value: T;
   set: (v: T) => void;
 }) {
+  const activeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = activeRef.current;
+    const bar = el?.parentElement;
+    if (!el || !bar || bar.scrollWidth <= bar.clientWidth) return;
+    el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [value]);
   return (
     <div className="line tabs">
       {values.map((tab) => (
-        <button key={tab} type="button" aria-pressed={tab === value} onClick={() => set(tab)}>
+        <button
+          key={tab}
+          ref={tab === value ? activeRef : undefined}
+          type="button"
+          aria-pressed={tab === value}
+          onClick={() => set(tab)}
+        >
           {tab === value && <span className="ink" aria-hidden="true" />}
           <span>{tab}</span>
         </button>

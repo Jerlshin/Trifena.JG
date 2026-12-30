@@ -263,52 +263,89 @@ export function Widget() {
   );
 }
 
-function Upkeep({ model, open }: { model: Model; open: (id: string) => void }) {
+function Upkeep({
+  model,
+  open,
+  add,
+}: {
+  model: Model;
+  open: (id: string) => void;
+  add: () => void;
+}) {
   // Rooms follow the most pressing thing inside them.
   const rooms = new Map<string, Chore[]>();
   for (const chore of model.chores)
     rooms.set(chore.item.payload.room, [...(rooms.get(chore.item.payload.room) ?? []), chore]);
   if (!rooms.size)
     return (
-      <Empty>
+      <Empty motif="hill">
+        <h2>A calm rhythm for your home.</h2>
         <p>Add recurring chores or maintenance. Each one simply says when it is next ready.</p>
+        {model.canAdd && (
+          <Action tone="tonal" onClick={add}>
+            Add first chore
+          </Action>
+        )}
       </Empty>
     );
+  const nextUp = model.chores[0];
   return (
-    <div>
-      {[...rooms].map(([room, chores]) => (
-        <section key={room} className="dated room">
-          <h2>{room}</h2>
-          <div className="dated-body">
-            {chores.map((chore) => (
-              <div key={chore.item.id} className="entry chore">
-                <button type="button" className="entry-name" onClick={() => open(chore.item.id)}>
-                  <strong>{chore.item.payload.title}</strong>
-                  <small>
-                    {nextTime(chore)} · every {days(chore.every)}
-                  </small>
-                </button>
-                <div className="freshness">
-                  <Meter
-                    bare
-                    ratio={chore.state.pct / 100}
-                    label={`${chore.item.payload.title} freshness`}
-                  />
-                </div>
-                {model.canEdit(chore.item) && (
-                  <Action
-                    tone="tonal"
-                    aria-label={`Done today: ${chore.item.payload.title}`}
-                    onClick={() => model.markDone(chore.item)}
-                  >
-                    Done today
-                  </Action>
-                )}
-              </div>
-            ))}
+    <div className="stack">
+      {nextUp && (
+        <section className="leaf next-chore" aria-label="Next maintenance action">
+          <div className="line">
+            <div className="grow">
+              <p className="eyebrow">Next up · {nextUp.item.payload.room}</p>
+              <button type="button" className="lead" onClick={() => open(nextUp.item.id)}>
+                {nextUp.item.payload.title}
+              </button>
+              <p className="quiet">
+                {nextTime(nextUp)} · every {days(nextUp.every)}
+              </p>
+            </div>
+            {model.canEdit(nextUp.item) && (
+              <Action tone="primary" onClick={() => model.markDone(nextUp.item)}>
+                Done today
+              </Action>
+            )}
           </div>
         </section>
-      ))}
+      )}
+      <div className="room-list">
+        {[...rooms].map(([room, chores]) => (
+          <section key={room} className="dated room">
+            <h2>{room}</h2>
+            <div className="dated-body">
+              {chores.map((chore) => (
+                <div key={chore.item.id} className="entry chore">
+                  <button type="button" className="entry-name" onClick={() => open(chore.item.id)}>
+                    <strong>{chore.item.payload.title}</strong>
+                    <small>
+                      {nextTime(chore)} · every {days(chore.every)}
+                    </small>
+                  </button>
+                  <div className="freshness">
+                    <Meter
+                      bare
+                      ratio={chore.state.pct / 100}
+                      label={`${chore.item.payload.title} freshness`}
+                    />
+                  </div>
+                  {model.canEdit(chore.item) && (
+                    <Action
+                      tone="tonal"
+                      aria-label={`Done today: ${chore.item.payload.title}`}
+                      onClick={() => model.markDone(chore.item)}
+                    >
+                      Done today
+                    </Action>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
@@ -347,7 +384,7 @@ export default function Home() {
     : [];
 
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Upkeep" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="home" />
         {model.canAdd && (
@@ -356,41 +393,49 @@ export default function Home() {
           </Action>
         )}
       </Heading>
-      {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
+      <div className="page-stock">
+        {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
 
-      {tab === 'Upkeep' && <Upkeep model={model} open={show} />}
-      {tab === 'Assets' &&
-        (assets.length ? (
-          <Ledger
-            caption="Household assets"
-            rows={assets}
-            rowKey={(i) => i.id}
-            columns={[
-              {
-                label: 'Item',
-                role: 'lead',
-                cell: (i) => (
-                  <button type="button" onClick={() => show(i.id)}>
-                    {i.payload.title}
-                  </button>
-                ),
-              },
-              { label: 'Room', cell: (i) => i.payload.room },
-              { label: 'Serial', cell: (i) => i.payload.serial ?? '–' },
-              { label: 'Warranty', role: 'figure', cell: (i) => warranty(i.payload, today) },
-            ]}
-          />
-        ) : (
-          <Empty>
-            <p>Record appliances, documents, serial numbers and warranties, with QR labels.</p>
+        {tab === 'Upkeep' && <Upkeep model={model} open={show} add={() => setAdding(true)} />}
+        {tab === 'Assets' &&
+          (assets.length ? (
+            <Ledger
+              caption="Household assets"
+              rows={assets}
+              rowKey={(i) => i.id}
+              columns={[
+                {
+                  label: 'Item',
+                  role: 'lead',
+                  cell: (i) => (
+                    <button type="button" onClick={() => show(i.id)}>
+                      {i.payload.title}
+                    </button>
+                  ),
+                },
+                { label: 'Room', cell: (i) => i.payload.room },
+                { label: 'Serial', cell: (i) => i.payload.serial ?? '–' },
+                { label: 'Warranty', role: 'figure', cell: (i) => warranty(i.payload, today) },
+              ]}
+            />
+          ) : (
+            <Empty motif="hill">
+              <h2>Keep serials and warranties close.</h2>
+              <p>Record appliances, documents, serial numbers and warranties, with QR labels.</p>
+              {model.canAdd && (
+                <Action tone="tonal" onClick={() => setAdding(true)}>
+                  Add first asset
+                </Action>
+              )}
+            </Empty>
+          ))}
+        {!tab && (
+          <Empty motif="hill">
+            <p>Both parts of this module are hidden. Your records are safe.</p>
           </Empty>
-        ))}
-      {!tab && (
-        <Empty>
-          <p>Both parts of this module are hidden. Your records are safe.</p>
-        </Empty>
-      )}
-      <LoadMoreBar pluginId="home" />
+        )}
+        <LoadMoreBar pluginId="home" />
+      </div>
 
       {adding && (
         <Sheet title="Add home entry" close={() => setAdding(false)}>

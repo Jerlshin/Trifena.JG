@@ -110,7 +110,7 @@ export function AutomationsPanel({
     saveAreas([...areas, { id, label, tone: 'accent' }]);
   }
   return (
-    <div className="stack">
+    <div className="stack settings-body">
       <section className="chapter">
         <h2>Gentle suggestions</h2>
         <p className="quiet">

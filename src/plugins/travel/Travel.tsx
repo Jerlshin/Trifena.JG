@@ -317,7 +317,7 @@ function Itinerary({ model, item }: { model: Model; item: Row }) {
         {editable && <Action onClick={() => setAdding(true)}>Add booking</Action>}
       </div>
       {days.size ? (
-        <div>
+        <div className="itinerary-days">
           {[...days].map(([day, rows]) => (
             <Dated key={day} day={day} today={model.today}>
               {rows.map(({ booking, at }) => (
@@ -358,7 +358,7 @@ function Packing({ model, item }: { model: Model; item: Row }) {
   const { packing, title } = item.payload;
   const editable = model.canEdit(item);
   return (
-    <section aria-label="Packing" className="leaf">
+    <section aria-label="Packing" className="leaf packing-folio">
       <Packed trip={item.payload} />
       {packing.length > 0 && (
         <div>
@@ -485,6 +485,11 @@ const nothing = {
   Active: 'No trip under way. Switch a planned trip to Active when you leave.',
   Memory: 'Past trips settle here, with their bookings and what you wrote about them.',
 };
+const emptyHeadings = {
+  Planning: 'Where to next?',
+  Active: 'No journey under way.',
+  Memory: 'Past journeys settle here.',
+};
 export default function Travel() {
   const model = useTravel();
   const { active, open } = useOpenRecord(model, 'travel');
@@ -500,7 +505,7 @@ export default function Travel() {
   const shown = trips.find((t) => t.id === active?.id) ?? trips[0];
   const others = trips.filter((t) => t !== shown);
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Travel" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="travel" />
         {model.canAdd && (
@@ -509,41 +514,49 @@ export default function Travel() {
           </Action>
         )}
       </Heading>
-      <Tabs values={phases} value={phase} set={setPhase} />
-      {shown ? (
-        <Journey key={shown.id} model={model} item={shown} />
-      ) : (
-        <Empty>
-          <p>{nothing[phase]}</p>
-        </Empty>
-      )}
-      {others.length > 0 && (
-        <section className="chapter">
-          <h2>{phase === 'Memory' ? 'Earlier journeys' : 'Also ahead'}</h2>
-          <div className="entries">
-            {others.map((t) => (
-              <div key={t.id} className="entry">
-                <button
-                  type="button"
-                  className="entry-name"
-                  onClick={() => {
-                    setPhase(phase);
-                    open(t.id);
-                    window.scrollTo({ top: 0 });
-                  }}
-                >
-                  <strong>{t.payload.title}</strong>
-                  <small>
-                    {t.payload.destination} · {span(t.payload)}
-                  </small>
-                </button>
-                <span className="quiet">{when(t.payload, model.today)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      <LoadMoreBar pluginId="travel" />
+      <div className="page-stock">
+        <Tabs values={phases} value={phase} set={setPhase} />
+        {shown ? (
+          <Journey key={shown.id} model={model} item={shown} />
+        ) : (
+          <Empty motif="boat">
+            <h2>{emptyHeadings[phase]}</h2>
+            <p>{nothing[phase]}</p>
+            {phase === 'Planning' && model.canAdd && (
+              <Action tone="tonal" onClick={() => setAdding(true)}>
+                Plan a trip
+              </Action>
+            )}
+          </Empty>
+        )}
+        {others.length > 0 && (
+          <section className="chapter">
+            <h2>{phase === 'Memory' ? 'Earlier journeys' : 'Also ahead'}</h2>
+            <div className="entries">
+              {others.map((t) => (
+                <div key={t.id} className="entry">
+                  <button
+                    type="button"
+                    className="entry-name"
+                    onClick={() => {
+                      setPhase(phase);
+                      open(t.id);
+                      window.scrollTo({ top: 0 });
+                    }}
+                  >
+                    <strong>{t.payload.title}</strong>
+                    <small>
+                      {t.payload.destination} · {span(t.payload)}
+                    </small>
+                  </button>
+                  <span className="quiet">{when(t.payload, model.today)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <LoadMoreBar pluginId="travel" />
+      </div>
       {adding && (
         <Sheet title="New trip" close={() => setAdding(false)}>
           <TripForm model={model} done={() => setAdding(false)} />

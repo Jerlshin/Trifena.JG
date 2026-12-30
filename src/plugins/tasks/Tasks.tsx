@@ -68,7 +68,7 @@ function Add({
 
   return (
     <form
-      className="stack tight"
+      className="stack tight task-compose"
       onSubmit={(e) => {
         e.preventDefault();
         if (!task.title) return;
@@ -580,139 +580,170 @@ export default function Tasks() {
     items.map((i) => <Entry key={i.id} item={i} model={model} open={open} dated={dated} />);
 
   return (
-    <div className="page broad tasks">
+    <div className="page broad showcase tasks">
       <Heading title="Tasks" kicker={`${model.space.title} · ${formatLocalDate(today)}`}>
         <ModuleMenu pluginId="tasks">
           <Totals plugin="tasks" />
         </ModuleMenu>
       </Heading>
-      <Add
-        model={model}
-        onAdded={(added) => {
-          if (!added.due && tab === 'Today') view('Inbox');
-        }}
-      />
-      <Tabs values={availableTabs} value={tab} set={view} />
+      <div className="page-stock">
+        <Add
+          model={model}
+          onAdded={(added) => {
+            if (!added.due && tab === 'Today') view('Inbox');
+          }}
+        />
+        <Tabs values={availableTabs} value={tab} set={view} />
 
-      {(allTags.length > 0 || model.items.length > 3) && tab !== 'Board' && (
-        <div className="filters">
-          <select
-            className="input"
-            aria-label="Filter by priority"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-          >
-            <option value="">All priorities</option>
-            <option value="high">High priority</option>
-            <option value="normal">Normal</option>
-            <option value="low">Low</option>
-          </select>
-          {allTags.length > 0 && (
+        {(allTags.length > 0 || model.items.length > 3) && tab !== 'Board' && (
+          <div className="filters">
             <select
               className="input"
-              aria-label="Filter by tag"
-              value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
+              aria-label="Filter by priority"
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
             >
-              <option value="">All tags</option>
-              {allTags.map((t) => (
-                <option key={t} value={t}>
-                  #{t}
-                </option>
-              ))}
+              <option value="">All priorities</option>
+              <option value="high">High priority</option>
+              <option value="normal">Normal</option>
+              <option value="low">Low</option>
             </select>
-          )}
-        </div>
-      )}
-
-      {tab === 'Board' ? (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs keyboard focus
-        <section className="lanes" aria-label="Board" tabIndex={0}>
-          <Sort
-            ids={ids}
-            drop={(from, to) => {
-              const i = model.items[from];
-              const dest = model.items[to];
-              if (!i) return;
-              const stage = dest?.payload.stage ?? stages[to - model.items.length];
-              if (!stage) return;
-              const task = transition(i.payload, stage, today);
-              if (dest) {
-                task.priority = dest.payload.priority;
-                task.rank = dest.payload.rank + (from < to ? 1 : -1);
-              }
-              void model.update(i, task);
-            }}
-          >
-            {stages.map((s) => (
-              <Lane key={s} stage={s} model={model} open={open} />
-            ))}
-          </Sort>
-        </section>
-      ) : list.length === 0 ? (
-        <Empty>
-          <p>
-            {tagFilter || priorityFilter
-              ? 'Nothing matches these filters.'
-              : tab === 'Logbook'
-                ? 'Finished tasks will collect here, by day.'
-                : 'Space to breathe. Nothing is waiting here.'}
-          </p>
-        </Empty>
-      ) : tab === 'Upcoming' || tab === 'Logbook' ? (
-        <div>
-          {byDay(list, (i) =>
-            tab === 'Upcoming' ? i.payload.due : finishedOn(i.payload, i.updatedAt),
-          ).map(([day, items]) => (
-            <Dated key={day} day={day} today={today}>
-              {rows(items)}
-            </Dated>
-          ))}
-        </div>
-      ) : tab === 'Inbox' ? (
-        <section className="entries" aria-label="Inbox">
-          {rows(list, true)}
-        </section>
-      ) : (
-        <div className="spread today">
-          <div className="stack">
-            {now.length > 0 && (
-              <section className="chapter">
-                <h2>Due today</h2>
-                <div className="entries">{rows(now)}</div>
-              </section>
+            {allTags.length > 0 && (
+              <select
+                className="input"
+                aria-label="Filter by tag"
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+              >
+                <option value="">All tags</option>
+                {allTags.map((t) => (
+                  <option key={t} value={t}>
+                    #{t}
+                  </option>
+                ))}
+              </select>
             )}
-            {carried.length > 0 && (
-              <section className="chapter">
-                <div className="chapter-line">
-                  <h2>Carried over</h2>
-                  {model.canAdd && (
-                    <>
-                      <Action tone="tonal" onClick={() => triageOverdue(today)}>
-                        Move to Today
-                      </Action>
-                      <Action tone="ghost" onClick={() => triageOverdue(addDays(today, 1))}>
-                        Push to Tomorrow
-                      </Action>
-                    </>
-                  )}
-                </div>
-                <p className="quiet">From earlier days. Move them whenever you are ready.</p>
-                <div className="entries">{rows(carried, true)}</div>
-              </section>
+            {(tagFilter || priorityFilter) && (
+              <Action
+                tone="ghost"
+                onClick={() => {
+                  setTagFilter('');
+                  setPriorityFilter('');
+                }}
+              >
+                Clear filters
+              </Action>
             )}
           </div>
-          <aside className="leaf" aria-label="Today at a glance">
-            {showTimer && first && <FocusTimer key={first.id} title={first.payload.title} />}
-            <p className="quiet">
-              {list.length} waiting
-              {list.some((i) => i.payload.estimateMins) &&
-                ` · about ${list.reduce((n, i) => n + (i.payload.estimateMins ?? 0), 0)} minutes`}
+        )}
+
+        {tab === 'Board' ? (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs keyboard focus
+          <section className="lanes" aria-label="Board" tabIndex={0}>
+            <Sort
+              ids={ids}
+              drop={(from, to) => {
+                const i = model.items[from];
+                const dest = model.items[to];
+                if (!i) return;
+                const stage = dest?.payload.stage ?? stages[to - model.items.length];
+                if (!stage) return;
+                const task = transition(i.payload, stage, today);
+                if (dest) {
+                  task.priority = dest.payload.priority;
+                  task.rank = dest.payload.rank + (from < to ? 1 : -1);
+                }
+                void model.update(i, task);
+              }}
+            >
+              {stages.map((s) => (
+                <Lane key={s} stage={s} model={model} open={open} />
+              ))}
+            </Sort>
+          </section>
+        ) : list.length === 0 ? (
+          <Empty motif="hill">
+            <h2>
+              {tagFilter || priorityFilter
+                ? 'Nothing matches these filters.'
+                : tab === 'Logbook'
+                  ? 'A fresh logbook.'
+                  : 'Space to breathe.'}
+            </h2>
+            <p>
+              {tagFilter || priorityFilter
+                ? 'Try clearing a filter to see the rest of your tasks.'
+                : tab === 'Logbook'
+                  ? 'Finished tasks will collect here, by day.'
+                  : 'Nothing is waiting here right now.'}
             </p>
-          </aside>
-        </div>
-      )}
-      <LoadMoreBar pluginId="tasks" />
+            {(tagFilter || priorityFilter) && (
+              <Action
+                tone="tonal"
+                onClick={() => {
+                  setTagFilter('');
+                  setPriorityFilter('');
+                }}
+              >
+                Clear filters
+              </Action>
+            )}
+          </Empty>
+        ) : tab === 'Upcoming' || tab === 'Logbook' ? (
+          <div className="task-days">
+            {byDay(list, (i) =>
+              tab === 'Upcoming' ? i.payload.due : finishedOn(i.payload, i.updatedAt),
+            ).map(([day, items]) => (
+              <Dated key={day} day={day} today={today}>
+                {rows(items)}
+              </Dated>
+            ))}
+          </div>
+        ) : tab === 'Inbox' ? (
+          <section className="entries task-inbox" aria-label="Inbox">
+            {rows(list, true)}
+          </section>
+        ) : (
+          <div className="spread today">
+            <div className="stack">
+              {now.length > 0 && (
+                <section className="chapter">
+                  <h2>Due today</h2>
+                  <div className="entries">{rows(now)}</div>
+                </section>
+              )}
+              {carried.length > 0 && (
+                <section className="chapter">
+                  <div className="chapter-line">
+                    <h2>Carried over</h2>
+                    {model.canAdd && (
+                      <>
+                        <Action tone="tonal" onClick={() => triageOverdue(today)}>
+                          Move to Today
+                        </Action>
+                        <Action tone="ghost" onClick={() => triageOverdue(addDays(today, 1))}>
+                          Push to Tomorrow
+                        </Action>
+                      </>
+                    )}
+                  </div>
+                  <p className="quiet">From earlier days. Move them whenever you are ready.</p>
+                  <div className="entries">{rows(carried, true)}</div>
+                </section>
+              )}
+            </div>
+            <aside className="leaf focus-well" aria-label="Today at a glance">
+              {showTimer && first && <FocusTimer key={first.id} title={first.payload.title} />}
+              <p className="quiet">
+                {list.length} waiting
+                {list.some((i) => i.payload.estimateMins) &&
+                  ` · about ${list.reduce((n, i) => n + (i.payload.estimateMins ?? 0), 0)} minutes`}
+              </p>
+            </aside>
+          </div>
+        )}
+        <LoadMoreBar pluginId="tasks" />
+      </div>
       {current && model.items.some((i) => i.id === current.id) && (
         <Detail key={current.id} item={current} model={model} close={() => open(undefined)} />
       )}

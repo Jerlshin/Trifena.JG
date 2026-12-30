@@ -251,166 +251,172 @@ export default function Connections() {
   );
   const [live, closed] = [invites.filter((i) => usable(i)), invites.filter((i) => !usable(i))];
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Connections" kicker="People you choose" />
-      {error && !review && !preview && <Problem>{error}</Problem>}
-      {requests.map((join) => (
-        <section className="leaf shared" key={join.id}>
-          <h2>
-            {join.label} wants to join {join.name}
-          </h2>
-          <p className="quiet">
-            Check with them, in person or by phone, that this is their account ID: {join.uid}
-          </p>
-          <div className="filters">
-            <Action tone="primary" onClick={() => open({ kind: 'join', join })}>
-              Review access
-            </Action>
-            <Action
-              onClick={() =>
-                void run(() =>
-                  repo.write([change('connectionRequests', revise(join, { status: 'declined' }))]),
-                )
-              }
-            >
-              Decline
-            </Action>
-          </div>
-        </section>
-      ))}
-      {waiting.map((j) => (
-        <p className="leaf plain" key={j.id}>
-          Your request to join {j.name} is waiting for their approval.
-        </p>
-      ))}
-      {declined.map((j) => (
-        <p className="leaf plain" key={j.id}>
-          Your request to join {j.name} was declined. You can ask them for a new invitation.
-        </p>
-      ))}
-      {members.map((member) => (
-        <CircleSection
-          key={member.id}
-          me={member}
-          name={nameOf}
-          open={open}
-          enter={() => select(`circles/${member.circle}`)}
-        />
-      ))}
-      {!members.length && (
-        <Empty>
-          <h2>Your space is private</h2>
-          <p>Start a circle for two, or invite a small group.</p>
-        </Empty>
-      )}
-      {invites.length > 0 && (
-        <section className="chapter">
-          <h2>Invitations</h2>
-          {live.length > 0 && (
-            <div className="entries">
-              {live.map((i) => (
-                <div key={i.id} className="entry">
-                  <div className="entry-name">
-                    <strong>{i.name}</strong>
-                    <small>
-                      Used {i.uses} of {i.maxUses} · open until {until(i.expires)}
-                    </small>
-                  </div>
-                  <Action
-                    aria-label={`Revoke invite to ${i.name}`}
-                    onClick={() =>
-                      void run(() => repo.write([change('invites', revise(i, { revoked: true }))]))
-                    }
-                  >
-                    Revoke invite
-                  </Action>
-                </div>
-              ))}
+      <div className="page-stock">
+        {error && !review && !preview && <Problem>{error}</Problem>}
+        {requests.map((join) => (
+          <section className="leaf shared" key={join.id}>
+            <h2>
+              {join.label} wants to join {join.name}
+            </h2>
+            <p className="quiet">
+              Check with them, in person or by phone, that this is their account ID: {join.uid}
+            </p>
+            <div className="filters">
+              <Action tone="primary" onClick={() => open({ kind: 'join', join })}>
+                Review access
+              </Action>
+              <Action
+                onClick={() =>
+                  void run(() =>
+                    repo.write([
+                      change('connectionRequests', revise(join, { status: 'declined' })),
+                    ]),
+                  )
+                }
+              >
+                Decline
+              </Action>
             </div>
-          )}
-          {closed.length > 0 && (
-            <details className="disclosure">
-              <summary>Closed invitations ({closed.length})</summary>
-              {closed.map((i) => (
-                <p key={i.id}>
-                  {i.name}, used {i.uses} of {i.maxUses},{' '}
-                  {i.revoked ? 'revoked' : i.uses >= i.maxUses ? 'fully used' : 'expired'}
-                </p>
-              ))}
-            </details>
-          )}
-        </section>
-      )}
-      <section className="chapter">
-        <div className="pair">
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                await createCircle(repo, uid, displayName, name.trim());
-                setName('');
-              });
-            }}
-          >
-            <h2>Start a circle</h2>
-            <p className="quiet">You decide who joins and what each person can see.</p>
-            <label className="field">
-              Circle name
-              <input
-                required
-                maxLength={60}
-                placeholder="Our home"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <Action
-              type="submit"
-              tone={members.length ? 'tonal' : 'primary'}
-              className="start"
-              disabled={busy || !name.trim()}
+          </section>
+        ))}
+        {waiting.map((j) => (
+          <p className="leaf plain" key={j.id}>
+            Your request to join {j.name} is waiting for their approval.
+          </p>
+        ))}
+        {declined.map((j) => (
+          <p className="leaf plain" key={j.id}>
+            Your request to join {j.name} was declined. You can ask them for a new invitation.
+          </p>
+        ))}
+        {members.map((member) => (
+          <CircleSection
+            key={member.id}
+            me={member}
+            name={nameOf}
+            open={open}
+            enter={() => select(`circles/${member.circle}`)}
+          />
+        ))}
+        {!members.length && (
+          <Empty motif="boat">
+            <h2>Your space is private</h2>
+            <p>Start a circle for two, or invite a small group.</p>
+          </Empty>
+        )}
+        {invites.length > 0 && (
+          <section className="chapter">
+            <h2>Invitations</h2>
+            {live.length > 0 && (
+              <div className="entries">
+                {live.map((i) => (
+                  <div key={i.id} className="entry">
+                    <div className="entry-name">
+                      <strong>{i.name}</strong>
+                      <small>
+                        Used {i.uses} of {i.maxUses} · open until {until(i.expires)}
+                      </small>
+                    </div>
+                    <Action
+                      aria-label={`Revoke invite to ${i.name}`}
+                      onClick={() =>
+                        void run(() =>
+                          repo.write([change('invites', revise(i, { revoked: true }))]),
+                        )
+                      }
+                    >
+                      Revoke invite
+                    </Action>
+                  </div>
+                ))}
+              </div>
+            )}
+            {closed.length > 0 && (
+              <details className="disclosure">
+                <summary>Closed invitations ({closed.length})</summary>
+                {closed.map((i) => (
+                  <p key={i.id}>
+                    {i.name}, used {i.uses} of {i.maxUses},{' '}
+                    {i.revoked ? 'revoked' : i.uses >= i.maxUses ? 'fully used' : 'expired'}
+                  </p>
+                ))}
+              </details>
+            )}
+          </section>
+        )}
+        <section className="chapter">
+          <div className="pair">
+            <form
+              className="stack connect-card"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => {
+                  await createCircle(repo, uid, displayName, name.trim());
+                  setName('');
+                });
+              }}
             >
-              Create circle
-            </Action>
-          </form>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                if (attempts.filter((t) => Date.now() - t < 900000).length >= 5) throw Error();
-                attempts.push(Date.now());
-                const i = await repo.read<Invite>(`invites/${await digestCode(code)}`);
-                if (!i || i.creator === uid || !usable(i)) throw Error();
-                show(i);
-              });
-            }}
-          >
-            <h2>Join by invitation</h2>
-            <p className="quiet">You see what it offers before you ask to join.</p>
-            <label className="field">
-              Invite code
-              <input
-                placeholder="XXXX-XXXX-XXXX"
-                autoComplete="off"
-                value={code}
-                onChange={(e) => {
-                  show(undefined);
-                  setCode(e.target.value);
-                }}
-              />
-            </label>
-            <Action type="submit" tone="tonal" className="start" disabled={busy || !code}>
-              Review invitation
-            </Action>
-          </form>
-        </div>
-        <p className="quiet">
-          Your personal items stay yours. What you add to a circle stays with the circle if you
-          leave it.
-        </p>
-      </section>
+              <h2>Start a circle</h2>
+              <p className="quiet">You decide who joins and what each person can see.</p>
+              <label className="field">
+                Circle name
+                <input
+                  required
+                  maxLength={60}
+                  placeholder="Our home"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <Action
+                type="submit"
+                tone={members.length ? 'tonal' : 'primary'}
+                className="start"
+                disabled={busy || !name.trim()}
+              >
+                Create circle
+              </Action>
+            </form>
+            <form
+              className="stack connect-card"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => {
+                  if (attempts.filter((t) => Date.now() - t < 900000).length >= 5) throw Error();
+                  attempts.push(Date.now());
+                  const i = await repo.read<Invite>(`invites/${await digestCode(code)}`);
+                  if (!i || i.creator === uid || !usable(i)) throw Error();
+                  show(i);
+                });
+              }}
+            >
+              <h2>Join by invitation</h2>
+              <p className="quiet">You see what it offers before you ask to join.</p>
+              <label className="field">
+                Invite code
+                <input
+                  placeholder="XXXX-XXXX-XXXX"
+                  autoComplete="off"
+                  value={code}
+                  onChange={(e) => {
+                    show(undefined);
+                    setCode(e.target.value);
+                  }}
+                />
+              </label>
+              <Action type="submit" tone="tonal" className="start" disabled={busy || !code}>
+                Review invitation
+              </Action>
+            </form>
+          </div>
+          <p className="quiet">
+            Your personal items stay yours. What you add to a circle stays with the circle if you
+            leave it.
+          </p>
+        </section>
+      </div>
       {preview && (
         <Sheet title={`Join ${preview.name}`} close={() => show(undefined)}>
           <p>You would join as {preview.role}, with this access.</p>
@@ -603,7 +609,9 @@ export default function Connections() {
       {generated && (
         <Sheet title="Your invitation" close={() => share(undefined)}>
           <div className="invitation">
-            <QRCodeSVG value={url} marginSize={4} size={200} title="Invitation QR code" />
+            <span className="qr">
+              <QRCodeSVG value={url} marginSize={4} size={200} title="Invitation QR code" />
+            </span>
             <strong>{generated.code}</strong>
             <p className="quiet">{url}</p>
             <p>
@@ -646,7 +654,7 @@ function CircleSection({
   const group = useList<Member>(repo, 'memberships', { circle: me.circle }).filter((m) => m.active);
   const manages = ['admin', 'owner'].includes(me.role);
   return (
-    <section className="chapter">
+    <section className="chapter circle-folio">
       <div className="chapter-line">
         <h2 className="circle-name">{me.name}</h2>
         <div className="filters">

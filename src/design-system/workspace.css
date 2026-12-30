@@ -157,7 +157,7 @@ kbd {
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
-.sync[title="Synced"] svg {
+.sync[data-sync="Synced"] svg {
   color: var(--status-positive);
 }
 .notice {
@@ -208,6 +208,9 @@ body:has(> .veil) .notifications {
   z-index: var(--layer-dialog);
   overflow: hidden;
   width: min(94vw, 39rem);
+  border-radius: var(--deckle);
+  background-image: var(--grain);
+  box-shadow: var(--binding), var(--shadow-float);
 }
 [cmdk-list] {
   max-height: min(60dvh, 31rem);
@@ -307,7 +310,7 @@ body:has(> .veil) .notifications {
   .rail,
   .bar .capture,
   .search-trigger :is(span, kbd),
-  .sync[title="Synced"] span {
+  .sync[data-sync="Synced"] span {
     display: none;
   }
   .bar {
@@ -339,7 +342,7 @@ body:has(> .veil) .notifications {
     gap: 0;
     font-size: var(--label);
   }
-  .sync[title="Synced"] {
+  .sync[data-sync="Synced"] {
     display: none;
   }
   .mobile-destinations {
@@ -621,34 +624,12 @@ body:has(> .veil) .notifications {
 }
 /* A clear patch of sky above the working sheet. */
 @media screen {
-  #workspace > :is(.page:not(.showcase), .skeleton, .empty, .leaf, .recover),
+  #workspace > :is(.skeleton, .empty, .leaf, .recover),
   .page-stock {
     background: var(--grain), var(--paper-wash);
     border-radius: var(--deckle);
     padding: var(--inset);
     box-shadow: var(--binding);
-  }
-  #workspace > .page:not(.showcase):has(> .chapter-head:first-child) {
-    isolation: isolate;
-    position: relative;
-    background: none;
-    box-shadow: none;
-    padding-top: 0;
-  }
-  #workspace > .page:not(.showcase):has(> .chapter-head:first-child)::before {
-    content: "";
-    position: absolute;
-    inset: var(--heading-space) 0 0;
-    background: var(--grain), var(--paper-wash);
-    border-radius: var(--deckle);
-    box-shadow: var(--binding);
-    z-index: var(--layer-art);
-  }
-  :where(#workspace > .page:not(.showcase)) > .chapter-head:where(:first-child) {
-    min-height: var(--heading-space);
-    margin-inline: calc(-1 * var(--inset));
-    color: var(--ink-sky);
-    padding: var(--space-4) var(--unit);
   }
   #workspace .chapter-head .eyebrow {
     color: inherit;
@@ -720,7 +701,7 @@ body:has(> .veil) .notifications {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sync[title="Syncing…"] svg {
+  .sync[data-sync="Syncing…"] svg {
     animation: breathe var(--breathe) alternate infinite;
   }
   .page-stock > :where(.statement-body, .daily-checks, .rhythm-report, .story-page) {
@@ -755,16 +736,5 @@ body:has(> .veil) .notifications {
   }
   .bar .search-trigger {
     box-shadow: none;
-  }
-}
-@media (max-width: 767px) {
-  :where(#workspace > .page:not(.showcase)) > .chapter-head:where(:first-child) {
-    padding: var(--space-3) var(--unit);
-  }
-  #workspace > .page:not(.showcase):has(> .chapter-head:first-child > :nth-child(2)) {
-    --heading-space: 10rem;
-  }
-  #workspace > .page:not(.showcase) > .chapter-head .grow {
-    min-width: 100%;
   }
 }

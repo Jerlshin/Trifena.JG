@@ -231,7 +231,9 @@
 }
 .endpaper,
 .setup-art {
-  background: var(--plate) right center / cover;
+  background:
+    var(--weather),
+    var(--plate) right center / cover;
 }
 .endpaper {
   aspect-ratio: 1;

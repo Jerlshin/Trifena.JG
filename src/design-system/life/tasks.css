@@ -1,4 +1,7 @@
 /* Tasks */
+.tasks .task-compose {
+  max-width: 44rem;
+}
 .task-link {
   flex: 1;
   display: grid;
@@ -17,14 +20,36 @@
   background: var(--accent-soft);
   border-radius: var(--radius-md);
 }
+.focus-well {
+  background: var(--grain), linear-gradient(155deg, var(--accent-soft) 18%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
 .leaf .focus-timer > * {
   flex-basis: 100%;
 }
 .leaf .focus-timer .amount {
   font: 420 clamp(3rem, 6vw, 4.6rem) / 1 var(--font-display);
+  letter-spacing: -0.04em;
 }
 .tasks .entry[data-priority="high"] .tick-box::before {
   border-color: var(--status-warning);
+}
+.task-inbox {
+  max-width: 52rem;
+}
+.task-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.task-days .dated-body {
+  padding: var(--breath) var(--inset);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.task-days .dated-number {
+  font-style: italic;
+  color: var(--water);
 }
 .lanes {
   display: grid;
@@ -38,19 +63,29 @@
   gap: var(--space-2);
   min-width: 0;
   min-height: 16rem;
-  border-top: var(--strong-rule);
-  padding-top: var(--space-3);
+  padding: var(--space-4);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.lane > h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--fine-rule);
 }
 .lane[data-over="true"] {
   background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .lane article {
   display: flex;
   align-items: start;
   padding: var(--unit) var(--space-3) var(--unit) 0;
   background: var(--bg-surface);
-  border: var(--rule);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-paper), var(--rim);
 }
 .lane article > .drag {
   background: none;
@@ -74,14 +109,29 @@
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    gap: var(--space-4);
+    gap: var(--space-3);
     padding-bottom: var(--space-3);
   }
   .lane {
-    flex: 0 0 min(86%, 22rem);
+    flex: 0 0 min(86%, 21rem);
     scroll-snap-align: start;
   }
   .today > .leaf {
     order: -1;
+  }
+}
+@media (max-width: 767px) {
+  .tasks > .page-stock > .tabs {
+    gap: 0;
+  }
+  .tasks > .page-stock > .tabs button {
+    padding-inline: var(--space-2);
+    font-size: 0.82rem;
+  }
+  .task-days .dated {
+    gap: 0;
+  }
+  .task-days .dated > h2 {
+    background: var(--paper-wash);
   }
 }

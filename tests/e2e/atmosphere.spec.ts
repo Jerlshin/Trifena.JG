@@ -221,3 +221,57 @@ test('a thousand tasks still make a short, responsive focus list', async ({ page
   await expect(page.locator('.tiles .task-link')).toHaveCount(2);
   await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
 });
+
+test('all elevated surfaces inherit art worlds, phone scripture opens cleanly, and inspector restores focus', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.clock.setFixedTime(instant);
+  await offlineRates(page);
+  await settle(page, life(assertLocalDate('2026-06-18')), 'dark');
+  // Switch to Open coast + Evening and verify elevated modules and forged tracker stay sound.
+  await page.goto('/');
+  await button(page, 'Mood studio').click();
+  await button(page, 'Open coast').click();
+  await button(page, 'Evening').click();
+  await button(page, 'Done').click();
+  for (const path of [
+    '/p/tasks',
+    '/p/goals',
+    '/p/journal',
+    '/p/scripture',
+    '/p/rhythm',
+    '/forge',
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('.showcase')).toBeVisible();
+    await sound(page);
+  }
+  // Install a Forge blueprint and verify the generated module inherits the Living Artwork shell.
+  await page
+    .getByRole('button', { name: /^Install blueprint/ })
+    .first()
+    .click();
+  await expect(page.locator('.showcase')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'coast');
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'evening');
+  await sound(page);
+  // Open Inspector drawer from The River (via SPA navigation so session index is warm) and confirm Escape restores focus.
+  await button(page, 'Tasks').click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await button(page, 'The River').click();
+  const moment = page.locator('.moment .entry-name', { hasText: 'Call the dentist' }).first();
+  await moment.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByLabel('Item inspector')).toBeVisible();
+  await sound(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(moment).toBeFocused();
+  // On phone, Scripture opens directly as one verse reading page with the index toggle.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/p/scripture');
+  await expect(page.getByRole('button', { name: /^Browse verses/ })).toBeVisible();
+  await expect(page.locator('.manuscript')).toBeVisible();
+  await sound(page);
+});

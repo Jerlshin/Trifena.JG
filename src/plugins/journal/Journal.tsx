@@ -84,7 +84,7 @@ function Calendar({ day, set }: { day: LocalDateString; set: (d: LocalDateString
   const blanks = lead.filter((d) => d < first);
   const dates = Array.from({ length: daysInMonth(month) }, (_, i) => addDays(first, i));
   return (
-    <section className="leaf plain" aria-label="Journal calendar">
+    <section className="leaf plain calendar-card" aria-label="Journal calendar">
       <Turn
         title={monthTitle(month)}
         backLabel="Previous month"
@@ -407,7 +407,7 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
   }
   return (
     <>
-      <section className="chapter" aria-label="Year of moods">
+      <section className="chapter year-folio" aria-label="Year of moods">
         <Turn
           title={year}
           backLabel="Previous year"
@@ -416,12 +416,21 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
           {...(year < thisYear ? { next: () => set(year + 1) } : {})}
         />
         <YearMap year={year} marks={marks} today={today} open={open} />
-        <p className="quiet">
-          {count} {count === 1 ? 'day' : 'days'} with a mood, from pale for rough to deep for
-          bright.
-        </p>
+        <div className="line mood-scale-key">
+          <p className="quiet grow">
+            {count} {count === 1 ? 'day' : 'days'} with a mood, from pale for rough to deep for
+            bright.
+          </p>
+          <span className="line quiet" aria-hidden="true">
+            <span>Rough</span>
+            {[1, 2, 3, 4, 5].map((m) => (
+              <i key={m} className="dot mood-ink" data-mood={m} />
+            ))}
+            <span>Bright</span>
+          </span>
+        </div>
       </section>
-      <section className="chapter">
+      <section className="chapter month-reader">
         <h2>Read a month</h2>
         <select
           className="input"
@@ -444,7 +453,8 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
           ) : pages.length ? (
             pages.map((p) => <Page key={p.title + p.kind} page={p} open={open} />)
           ) : (
-            <Empty>
+            <Empty motif="quill">
+              <h2>A quiet month.</h2>
               <p>No pages in {monthTitle(month)}.</p>
             </Empty>
           ))}
@@ -461,7 +471,7 @@ export default function Journal() {
   if (space.circle) return <Questions />;
   if (!mine)
     return (
-      <Empty>
+      <Empty motif="quill">
         <h1>Journals are private</h1>
         <p>No one can open another person’s pages.</p>
       </Empty>
@@ -475,30 +485,32 @@ export default function Journal() {
     Year: 'Your year',
   }[tab];
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title={title} kicker={`Private to you · ${format(day)}`}>
         <ModuleMenu pluginId="journal" />
       </Heading>
-      <Tabs values={['Day', 'Week', 'Year'] as const} value={tab} set={view} />
-      {tab === 'Day' && (
-        <div className="spread">
-          <CheckIn key={day} day={day} />
-          <aside className="stack">
-            <Calendar day={day} set={set} />
-            {day === today && showOnThisDay && <Before today={today} />}
-          </aside>
-        </div>
-      )}
-      {tab === 'Week' && <Week today={today} />}
-      {tab === 'Year' && (
-        <Year
-          today={today}
-          open={(d) => {
-            set(d);
-            view('Day');
-          }}
-        />
-      )}
+      <div className="page-stock">
+        <Tabs values={['Day', 'Week', 'Year'] as const} value={tab} set={view} />
+        {tab === 'Day' && (
+          <div className="spread daybook">
+            <CheckIn key={day} day={day} />
+            <aside className="stack">
+              <Calendar day={day} set={set} />
+              {day === today && showOnThisDay && <Before today={today} />}
+            </aside>
+          </div>
+        )}
+        {tab === 'Week' && <Week today={today} />}
+        {tab === 'Year' && (
+          <Year
+            today={today}
+            open={(d) => {
+              set(d);
+              view('Day');
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

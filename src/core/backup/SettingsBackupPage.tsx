@@ -221,7 +221,7 @@ function Account({
     }
   }
   return (
-    <div className="stack">
+    <div className="stack settings-body">
       <section className="chapter">
         <h2>{user.displayName}</h2>
         <dl className="facts">
@@ -239,13 +239,20 @@ function Account({
         <p className="quiet">
           Someone who invited you to a circle may ask for your account ID, to be sure it is you.
         </p>
+      </section>
+      <section className="chapter">
+        <LazyByokPanel waiting={<Skeleton label="Opening…" />} />
+      </section>
+      <section className="chapter caution-card">
+        <h2>This device</h2>
+        <p className="quiet">
+          Signing out flushes pending changes, clears cached local records on this browser, and
+          wipes any local AI key.
+        </p>
         <Action tone="danger" className="start" onClick={() => void leave()}>
           <LogOut size={16} aria-hidden="true" />
           Sign out &amp; clear local cache
         </Action>
-      </section>
-      <section className="chapter">
-        <LazyByokPanel waiting={<Skeleton label="Opening…" />} />
       </section>
     </div>
   );
@@ -263,40 +270,42 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
       ?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [tab]);
   return (
-    <div className="page broad">
+    <div className="page broad showcase">
       <Heading title="Settings" kicker="Yours to keep" />
-      <Tabs.Root
-        className="settings"
-        orientation={wide ? 'vertical' : 'horizontal'}
-        value={tab}
-        onValueChange={(id) => navigate(`/settings/${id}`)}
-      >
-        <Tabs.List ref={index} className="section-index" aria-label="Settings sections">
-          {sections.map(([id, label]) => (
-            <Tabs.Trigger key={id} value={id}>
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-        <Tabs.Content value="appearance">
-          <Appearance {...props} />
-        </Tabs.Content>
-        <Tabs.Content value="automations">
-          <AutomationsPanel
-            preferences={props.preferences}
-            onSavePreferences={props.onSavePreferences}
-          />
-        </Tabs.Content>
-        <Tabs.Content value="backup">
-          <BackupPanel {...props} />
-        </Tabs.Content>
-        <Tabs.Content value="trash">
-          <TrashPanel />
-        </Tabs.Content>
-        <Tabs.Content value="account">
-          <Account {...props} />
-        </Tabs.Content>
-      </Tabs.Root>
+      <div className="page-stock">
+        <Tabs.Root
+          className="settings"
+          orientation={wide ? 'vertical' : 'horizontal'}
+          value={tab}
+          onValueChange={(id) => navigate(`/settings/${id}`)}
+        >
+          <Tabs.List ref={index} className="section-index" aria-label="Settings sections">
+            {sections.map(([id, label]) => (
+              <Tabs.Trigger key={id} value={id}>
+                {label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <Tabs.Content value="appearance">
+            <Appearance {...props} />
+          </Tabs.Content>
+          <Tabs.Content value="automations">
+            <AutomationsPanel
+              preferences={props.preferences}
+              onSavePreferences={props.onSavePreferences}
+            />
+          </Tabs.Content>
+          <Tabs.Content value="backup">
+            <BackupPanel {...props} />
+          </Tabs.Content>
+          <Tabs.Content value="trash">
+            <TrashPanel />
+          </Tabs.Content>
+          <Tabs.Content value="account">
+            <Account {...props} />
+          </Tabs.Content>
+        </Tabs.Root>
+      </div>
     </div>
   );
 }

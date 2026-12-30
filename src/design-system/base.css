@@ -711,10 +711,12 @@ label.line,
   width: min(27rem, 100vw);
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--inset);
-  background: var(--bg-elevated);
-  border-left: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-float);
+  background: var(--grain), var(--bg-elevated);
+  border-left: var(--fine-rule);
+  border-radius: var(--deckle) 0 0 var(--deckle);
+  box-shadow: var(--binding), var(--shadow-float);
 }
 @media (max-width: 767px) {
   .inspector-frame {
@@ -723,11 +725,10 @@ label.line,
   .inspector-drawer {
     width: 100%;
     height: auto;
-    max-height: 88vh;
+    max-height: 88%;
     border-left: none;
-    border-top: 1px solid var(--border-subtle);
-    border-top-left-radius: var(--radius-lg);
-    border-top-right-radius: var(--radius-lg);
+    border-top: var(--fine-rule);
+    border-radius: var(--deckle) var(--deckle) 0 0;
     padding-bottom: calc(var(--inset) + env(safe-area-inset-bottom));
   }
 }

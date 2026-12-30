@@ -118,7 +118,7 @@ export function TrashPanel() {
   const count = going?.rows.length ?? 0;
   const things = `${count} ${count === 1 ? 'item' : 'items'}`;
   return (
-    <div className="stack">
+    <div className="stack settings-body">
       <section className="chapter">
         <h2>Trash</h2>
         <p className="quiet">
@@ -194,14 +194,19 @@ export function TrashPanel() {
             ))
         ) : (
           !error && (
-            <Empty>
-              <p>{rows.length ? 'Nothing in Trash matches that.' : 'Trash is empty.'}</p>
+            <Empty motif="hill">
+              <h2>{rows.length ? 'Nothing matches that filter.' : 'Trash is empty.'}</h2>
+              <p>
+                {rows.length
+                  ? 'Try clearing your search or module filter.'
+                  : 'Anything you remove rests here for 30 days before you choose to clear it.'}
+              </p>
             </Empty>
           )
         )}
       </section>
       {canPurge && !!rows?.length && (
-        <section className="chapter">
+        <section className="chapter caution-card">
           <h2>Remove for good</h2>
           <p className="quiet">
             This cannot be undone. Export a backup first if you may want something later.
