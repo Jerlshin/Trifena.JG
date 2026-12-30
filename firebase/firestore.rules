@@ -1,56 +1,153 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // =========================================================================
-    // TRIFENA PHASE 1 BASELINE SECURITY RULES — STRICT DENY-BY-DEFAULT
-    // Enforces complete owner account isolation on /users/{uid}.
-    // Circle RBAC, invites, and shared spaces expand cleanly in Phase 2.
-    // =========================================================================
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(uid) {
-      return isSignedIn() && request.auth.uid == uid;
-    }
-
-    function validSchemaVersion() {
-      return request.resource.data.schemaVersion is int &&
-             request.resource.data.schemaVersion >= 1;
-    }
-
-    match /users/{uid} {
-      allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validSchemaVersion();
-      allow delete: if false;
-
-      match /meta/{docId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validSchemaVersion();
-        allow delete: if false;
-      }
-
-      match /moduleConfigs/{pluginId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validSchemaVersion();
-        allow delete: if false;
-      }
-
-      match /entries/{entryId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validSchemaVersion();
-        // Default deletions use soft-delete tombstones (deletedAt); hard deletes stay restricted.
-        allow delete: if false;
-      }
-
-      match /auditLogs/{logId} {
-        allow read, create: if isOwner(uid) && validSchemaVersion();
-        allow update, delete: if false;
-      }
+ match /databases/{database}/documents {
+  function uid(){ return request.auth.uid; }
+  function signed(){return request.auth != null;}
+  function mine(u){return signed() && uid()==u;}
+  function next(){return request.resource.data;}
+  function meta(){
+    return next().schemaVersion == 1 && next().revision is int && next().revision >= 1
+      && next().createdAt is string && next().updatedAt is string;
+  }
+  function bounded(){return request.query.limit <= 50;}
+  function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys.concat(['updatedAt','revision']));}
+  function member(c,u){return get(/databases/$(database)/documents/memberships/$(c+'_'+u)).data;}
+  function active(c,u){
+    let m=member(c,u);
+    return m.active && m.uid==u && m.circle==c;
+  }
+  function owner(c){return get(/databases/$(database)/documents/circles/$(c)).data.owner==uid();}
+  function manager(c){return owner(c) || (active(c,uid()) && member(c,uid()).role=='admin');}
+  function invitedRole(role,c){return role in ['editor','viewer'] || (role=='admin' && owner(c));}
+  function valid(i){return i.revoked==false && i.expires>request.time.toMillis() && i.uses<i.maxUses;}
+  function invite(h){return get(/databases/$(database)/documents/invites/$(h)).data;}
+  function joinAfter(id){return getAfter(/databases/$(database)/documents/connectionRequests/$(id)).data;}
+  function acceptance(id,c,u){
+    let j=joinAfter(id);
+    let i=getAfter(/databases/$(database)/documents/invites/$(j.hash)).data;
+    return j.status=='approved' && j.uid==u && j.circle==c && j.creator==uid()
+      && get(/databases/$(database)/documents/connectionRequests/$(id)).data.status=='pending'
+      && i.lastRequest==id && i.uses==invite(j.hash).uses+1;
+  }
+  match /circles/{c}{
+    allow get: if signed() && (resource.data.owner==uid() || active(c,uid()));
+    allow create: if signed() && meta() && next().owner==uid() && next().id==c && c.matches('[a-zA-Z0-9-]+');
+  }
+  match /invites/{h}{
+    allow get: if signed() && (resource.data.creator==uid() || valid(resource.data));
+    allow list: if signed() && bounded() && resource.data.creator==uid();
+    allow create: if signed() && meta() && h.matches('[0-9a-f]{64}') && next().id==h
+      && next().creator==uid() && manager(next().circle) && invitedRole(next().role,next().circle)
+      && next().maxUses is int && next().maxUses in [1,2,3,4,5,6,7,8,9,10]
+      && next().uses==0 && valid(next()) && next().expires <= request.time.toMillis()+604800000;
+    allow update: if signed() && meta() && resource.data.creator==uid() && manager(resource.data.circle)
+      && ((changed(['revoked']) && next().revoked==true) ||
+          (changed(['uses','lastRequest']) && valid(resource.data) && next().uses==resource.data.uses+1
+          && joinAfter(next().lastRequest).hash==h && joinAfter(next().lastRequest).status=='approved'));
+  }
+  match /connectionRequests/{id}{
+    function participant(){return resource.data.creator==uid() || resource.data.uid==uid();}
+    allow get: if signed() && participant();
+    allow list: if signed() && bounded() && participant();
+    allow create: if signed() && meta() && next().id==id && next().uid==uid() && next().status=='pending'
+      && next().creator!=uid() && valid(invite(next().hash))
+      && invite(next().hash).circle==next().circle && invite(next().hash).creator==next().creator
+      && invite(next().hash).role==next().role && invite(next().hash).scopes==next().scopes
+      && invite(next().hash).name==next().name;
+    allow update: if signed() && meta() && resource.data.creator==uid() && manager(resource.data.circle)
+      && changed(['status']) && resource.data.status=='pending'
+      && (next().status=='declined' || (next().status=='approved' &&
+       getAfter(/databases/$(database)/documents/memberships/$(next().circle+'_'+next().uid)).data.requestId==id));
+  }
+  match /memberships/{id}{
+    function visible(){return resource.data.uid==uid() || active(resource.data.circle,uid());}
+    function founder(m){return m.uid==uid() && m.role=='owner' && !exists(/databases/$(database)/documents/circles/$(m.circle))
+       && getAfter(/databases/$(database)/documents/circles/$(m.circle)).data.owner==uid();}
+    function admit(m){return m.active && manager(m.circle) && invitedRole(m.role,m.circle)
+      && acceptance(m.requestId,m.circle,m.uid);}
+    function shape(){return next().id==id && id==next().circle+'_'+next().uid && meta();}
+    allow get: if signed() && visible();
+    allow list: if signed() && bounded() && visible();
+    allow create: if signed() && shape() && (founder(next()) || admit(next()));
+    allow update: if signed() && shape() && resource.data.role!='owner'
+      && ( (!resource.data.active && admit(next())) ||
+       (resource.data.active && (
+       (changed(['active']) && next().active==false && (resource.data.uid==uid() || owner(resource.data.circle))) ||
+       (owner(resource.data.circle) && changed(['role','scopes']) && invitedRole(next().role,next().circle)))));
+  }
+  function linked(g){
+    return active(g.circle,g.owner) && active(g.circle,g.viewer)
+      && member(g.circle,g.owner).requestId==g.ownerJoin && member(g.circle,g.viewer).requestId==g.viewerJoin;
+  }
+  match /grants/{id}{
+    allow get: if signed() && (resource.data.owner==uid() || (resource.data.viewer==uid() && linked(resource.data)));
+    allow list: if signed() && bounded() && (resource.data.owner==uid() || resource.data.viewer==uid());
+    allow create, update: if signed() && meta() && next().owner==uid() && next().id==id
+      && id==uid()+'_'+next().viewer && linked(next());
+  }
+  function grant(u){return get(/databases/$(database)/documents/grants/$(u+'_'+uid())).data;}
+  function level(s){return s=='full_edit'?5:s=='contribute'?4:s=='comment'?3:s=='view_only'?2:s=='summary_only'?1:0;}
+  function circleAccess(c,p,n){
+    let m=member(c,uid());
+    return active(c,uid()) && (m.role=='owner' || ((n<=2 || m.role!='viewer') && level(m.scopes[p])>=n));
+  }
+  function personalAccess(u,p,n){
+    let g=grant(u);
+    return g.owner==u && g.viewer==uid() && linked(g) && level(g.scopes[p])>=n;
+  }
+  function access(root,id,p,n){
+    return signed() && p in ['habits','tasks','notes'] && (root=='circles'?circleAccess(id,p,n):
+      root=='users' && (mine(id) || personalAccess(id,p,n)));
+  }
+  function own(root,id){return root=='users'?mine(id):root=='circles' && owner(id);}
+  match /{root}/{id}/modules/{p}/items/{item}{
+    function readable(){return access(root,id,p,2) && (root=='circles'|| mine(id) || resource.data.shared==true);}
+    allow get: if readable();
+    allow list: if bounded() && readable();
+    allow create: if meta() && next().id==item && next().author==uid() && access(root,id,p,4)
+      && (root=='circles'|| mine(id) || next().shared==true);
+    allow update: if meta() && readable() && next().revision==resource.data.revision+1
+      && next().author==resource.data.author && next().id==item && (
+       own(root,id) || ((changed(['payload','deletedAt','deletedBy','purgeAfter']) &&
+       ((access(root,id,p,5) && level(resource.data.cap)>=5) ||
+       (access(root,id,p,4) && resource.data.author==uid() && level(resource.data.cap)>=4)))));
+    match /comments/{message}{
+      function parent(){return get(/databases/$(database)/documents/$(root)/$(id)/modules/$(p)/items/$(item)).data;}
+      allow get: if root=='circles' && access(root,id,p,2);
+      allow list: if bounded() && root=='circles' && access(root,id,p,2);
+      allow create: if root=='circles' && access(root,id,p,3) && level(parent().cap)>=3
+         && next().author==uid() && meta() && next().id==message;
     }
   }
+  match /users/{u}{
+    allow get: if mine(u);
+    allow create,update: if mine(u) && meta();
+    match /{bucket}/{item}{
+      allow get: if mine(u) && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
+      allow list: if mine(u) && bounded() && bucket in ['moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
+      allow create: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
+      allow update: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','habitLogs','habitRollups','archive'];
+    }
+  }
+  match /{root}/{id}/summaries/{key}{
+    function safe(){
+     return next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','day','done','total','actor'])
+       && next().id==key && next().actor==uid() && key==uid()+'_'+next().day
+       && next().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && next().done is int && next().total is int
+       && next().done>=0 && next().total>=next().done && next().total<=10000
+       && next().deletedAt==null && next().deletedBy==null && next().purgeAfter==null
+       && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+');
+    }
+    allow get: if access(root,id,'habits',1);
+    allow list: if bounded() && access(root,id,'habits',1);
+    allow create,update: if meta() && safe() && ((root=='users' && mine(id)) || (root=='circles' && circleAccess(id,'habits',4)));
+  }
+  match /{root}/{id}/cheers/{key}{
+    allow get: if access(root,id,'habits',1);
+    allow list: if bounded() && access(root,id,'habits',1);
+    allow create: if access(root,id,'habits',1) && meta() && next().actor==uid()
+      && next().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && key==uid()+'_'+next().day
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','day','actor']);
+  }
+ }
 }

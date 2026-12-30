@@ -128,3 +128,10 @@
   --accent-soft: #2b1f2a;
   --accent-ring: rgba(200, 154, 192, 0.4);
 }
+
+:root {
+  --breath: 0.75rem;
+  --inset: clamp(1rem, 2vw, 1.65rem);
+  --fine: 0.45rem;
+  --veil: color-mix(in srgb, var(--text-primary) 20%, transparent);
+}

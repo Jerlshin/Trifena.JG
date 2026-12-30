@@ -5,6 +5,7 @@ import type {
   UserPreferences,
   UserProfile,
 } from '@shared/schemas/base';
+import { MemoryDocuments } from './documents';
 
 interface MemoryBucket {
   profiles: Record<string, UserProfile>;
@@ -35,12 +36,14 @@ function deepClone<T>(value: T): T {
  */
 export class InMemoryDataStore implements DataStore {
   readonly backendName = 'memory' as const;
+  readonly documents: MemoryDocuments;
   private bucket: MemoryBucket;
   private readonly persistToBrowserStorage: boolean;
 
   constructor(options?: { persistToBrowserStorage?: boolean }) {
     this.persistToBrowserStorage = options?.persistToBrowserStorage ?? false;
     this.bucket = this.loadInitialBucket();
+    this.documents = new MemoryDocuments(this.persistToBrowserStorage);
   }
 
   private loadInitialBucket(): MemoryBucket {

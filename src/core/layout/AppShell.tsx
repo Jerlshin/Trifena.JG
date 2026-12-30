@@ -1,3 +1,4 @@
+import { ScopeBanner, Switcher } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
@@ -6,7 +7,6 @@ import {
   CheckCircle2,
   CloudOff,
   Home,
-  Lock,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Users,
   X,
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect } from 'react';
@@ -97,30 +98,16 @@ export function AppShell({
               )}
             </button>
 
-            {/* Unmistakable Active Space Pill (Phase 1: Mine · Private; Phase 2 adds Shared Circles) */}
-            <div
-              className="inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <span className="sr-only">Active workspace scope:</span>
-              <Lock className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              <span>Mine</span>
-              <span
-                className="hidden rounded-full px-1.5 py-0.5 text-[10px] font-medium sm:inline"
-                style={{
-                  backgroundColor: 'var(--bg-surface-subtle)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Private
-              </span>
-            </div>
+            <Switcher />
           </div>
-
+          <button
+            className="action md:hidden"
+            aria-label="Search"
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+          >
+            <Search size={17} />
+          </button>
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
@@ -165,6 +152,8 @@ export function AppShell({
                   <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Offline</span>
                 </>
+              ) : syncStatus === 'error' ? (
+                <span>Check sync</span>
               ) : syncStatus === 'syncing' ? (
                 <>
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -194,6 +183,7 @@ export function AppShell({
           </div>
         </div>
 
+        <ScopeBanner path={currentPath} />
         {!isOnline && (
           <div
             role="status"
@@ -255,6 +245,13 @@ export function AppShell({
           </nav>
 
           <div className="space-y-1 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+            <SidebarItem
+              icon={<Users size={17} />}
+              label="Connections"
+              active={currentPath === '/connections'}
+              collapsed={sidebarCollapsed}
+              onClick={() => onNavigate('/connections')}
+            />
             <SidebarItem
               icon={<Puzzle className="h-4 w-4" aria-hidden="true" />}
               label="Plugins"

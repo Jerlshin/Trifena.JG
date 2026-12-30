@@ -4,6 +4,7 @@ import type {
   UserPreferences,
   UserProfile,
 } from '@shared/schemas/base';
+import type { Documents } from './documents';
 
 /**
  * Abstract persistence & auth contracts.
@@ -37,6 +38,7 @@ export interface QueryPageOptions {
 }
 
 export interface DataStore {
+  readonly documents: Documents;
   readonly backendName: 'firestore' | 'memory';
 
   // User profile & preferences

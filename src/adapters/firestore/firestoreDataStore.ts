@@ -36,6 +36,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { FirestoreDocuments } from './documents';
 import {
   configureFirebaseWebConfig,
   getFirebaseServices,
@@ -173,6 +174,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
 }
 
 class FirestoreDataStore implements DataStore {
+  readonly documents = new FirestoreDocuments(() => getFirebaseServices().db);
   readonly backendName = 'firestore' as const;
 
   async getUserProfile(uid: string): Promise<UserProfile | null> {
