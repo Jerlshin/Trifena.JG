@@ -10,7 +10,7 @@ import { adoptDrafts, syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataRuntime } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { localIndex } from '@core/index/localIndex';
-import { AppShell } from '@core/layout/AppShell';
+import { AppShell, pageOf } from '@core/layout/AppShell';
 import { OnboardingFlow } from '@core/onboarding/OnboardingFlow';
 import { defaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
@@ -274,7 +274,6 @@ export default function AuthenticatedWorkspace({
       return (
         <Suspense fallback={<PageSkeleton />}>
           <LazySettingsBackupPage
-            key={initialTab}
             auth={runtime.auth}
             store={runtime.store}
             user={user}
@@ -370,7 +369,7 @@ export default function AuthenticatedWorkspace({
               onNavigate={navigate}
               onToggleTheme={handleToggleTheme}
             >
-              <ViewBoundary key={pathname} label="this view">
+              <ViewBoundary key={pageOf(pathname)} label="this view">
                 {renderRouteView(session)}
               </ViewBoundary>
               <Outlet />

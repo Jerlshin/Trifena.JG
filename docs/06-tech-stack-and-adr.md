@@ -15,7 +15,7 @@
 | **Cloud Run Server Runtime** | **Hono** + `@hono/node-server` on **Node.js 22/24 LTS** | < 150ms cold start, pure JS, binds `0.0.0.0:${PORT:-8080}`, portable anywhere |
 | **Primary Database & Auth** | Cloud Firestore + Firebase Auth (via Repository Adapter) | Permanent $0 Spark/Starter tier, native IndexedDB cache, real-time sync, declarative rules |
 | **State & Server Cache** | TanStack Query v5 + Zustand | Clean split between cached persisted data and lightweight shell UI state |
-| **Styling & Primitives** | Tailwind CSS v4 + Radix UI + `cmdk` + `@dnd-kit` + Lucide Icons | Semantic CSS token theming, WCAG AA keyboard/ARIA primitives, accessible drag-and-drop |
+| **Styling & Primitives** | Own design system (`src/design-system`) on the Tailwind CSS v4 theme and reset + Radix UI + `cmdk` + `@dnd-kit` + Lucide Icons | Semantic CSS token theming, WCAG AA keyboard/ARIA primitives, accessible drag-and-drop |
 | **Charts & Viz** | Recharts (lazy-loaded in Finance/Analytics) + Custom Lightweight SVGs | Theme-native tooltips, multi-currency formatting, zero Core Shell bloat |
 | **Validation & Quality** | Zod + Biome + `dependency-cruiser` + Vitest + Playwright + Firebase Emulator | Runtime schema validation, strict plugin import boundaries, automated rules & mobile tests |
 
@@ -70,7 +70,7 @@
 - **Status:** Proposed
 - **Context:** Trifena needs a bespoke calm visual identity (*Linen & Ink* default), zero corporate admin-template feel, effortless Light/Dark/Accent switching, WCAG 2.1 AA accessibility, and mobile-native drawer ergonomics.
 - **Decision:**
-  - **Styling:** **Tailwind CSS v4** driven by semantic CSS custom properties (`--bg-canvas`, `--bg-surface`, `--text-primary`, `--accent`, `--status-shared`, etc.).
+  - **Styling:** *Since the design migration of December 2026 the app generates no Tailwind utilities. It uses the theme and reset only, and every class comes from `src/design-system`.* Originally: **Tailwind CSS v4** driven by semantic CSS custom properties (`--bg-canvas`, `--bg-surface`, `--text-primary`, `--accent`, `--status-shared`, etc.).
   - **Headless UI Primitives:** **Radix UI** (`Dialog`, `Popover`, `DropdownMenu`, `Tabs`, `Switch`, `Tooltip`, `AlertDialog`, `Select`) + **`cmdk`** for the `Cmd+K` Command Palette + lightweight mobile bottom sheet primitive (`vaul` or Radix Dialog sheet).
   - **Drag-and-Drop (Bento Canvas):** **`@dnd-kit/core` + `@dnd-kit/sortable`** — lightweight, mobile touch-sensor ready, full keyboard reordering accessibility.
   - **Icons:** **`lucide-react`** — tree-shakeable, consistent stroke weight, clean minimal look.

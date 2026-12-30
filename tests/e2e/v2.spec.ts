@@ -64,19 +64,21 @@ test.describe('Trifena v2.0 — Core Fabric, Tier 2 Life-OS, Forge & Mobile Craf
     await expect(page.getByText(/Saved to Library/i)).toBeVisible();
 
     // 2. Verify all 8 new Tier 2 Life-OS modules boot cleanly with 0 axe violations
-    const tier2: Array<[string, RegExp]> = [
-      ['/p/rhythm', /Time, Rhythm/i],
-      ['/p/body', /Body, Fitness/i],
-      ['/p/people', /^People$/i],
-      ['/p/travel', /Travel & Packing/i],
-      ['/p/home', /Home, Chores/i],
-      ['/p/library', /Books, Media/i],
-      ['/p/decisions', /Decisions & Life Ledger/i],
-      ['/p/hearth', /Hearth, Meals/i],
+    const tier2: Array<[string, string]> = [
+      ['/p/rhythm', 'Time'],
+      ['/p/body', 'Body'],
+      ['/p/people', 'People'],
+      ['/p/travel', 'Travel'],
+      ['/p/home', 'Upkeep'],
+      ['/p/library', 'Library'],
+      ['/p/decisions', 'Decisions'],
+      ['/p/hearth', 'Hearth'],
     ];
     for (const [route, heading] of tier2) {
       await page.goto(route);
-      await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, exact: true, level: 1 }),
+      ).toBeVisible();
       await audit(page);
     }
 

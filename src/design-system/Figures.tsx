@@ -27,8 +27,11 @@ export function Meter({
   expected,
   tone = 'accent',
   detail,
+  bare,
 }: {
   label: string;
+  /** Leaves the name to assistive technology when the row already shows it. */
+  bare?: boolean;
   ratio: number;
   expected?: number;
   tone?: 'accent' | 'warning' | 'danger';
@@ -38,7 +41,7 @@ export function Meter({
   const percent = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
   return (
     <div className="stack tight">
-      <span className="line quiet" id={id}>
+      <span className={bare ? 'sr-only' : 'line quiet'} id={id}>
         <span className="grow">{label}</span>
         {detail && <span>{detail}</span>}
       </span>

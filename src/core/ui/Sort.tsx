@@ -67,7 +67,7 @@ export function Movable({
       {enabled && (
         <button
           type="button"
-          className="action touch-none cursor-grab"
+          className="action drag"
           {...attributes}
           {...listeners}
           aria-label={`Reorder ${label}`}

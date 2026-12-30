@@ -46,7 +46,7 @@ export function InspectorDrawer() {
           >
             <div className="line">
               <span className="pill accent">
-                {manifest && <PluginIcon name={manifest.icon} className="h-3.5 w-3.5" />}
+                {manifest && <PluginIcon name={manifest.icon} />}
                 {manifest?.displayName ?? item.pluginId}
               </span>
               <span className="grow quiet">{space.title}</span>

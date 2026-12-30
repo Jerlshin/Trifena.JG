@@ -317,7 +317,9 @@ export const others = [
   ['Cleo', 'Cleo'],
 ] as const;
 /** A circle of three with shared costs, for pages that only make sense with company. */
-export function company(): [string, BaseDocument][] {
+export function company(
+  today: LocalDateString = getTodayLocalDate(zone),
+): [string, BaseDocument][] {
   const circle = 'garden';
   const scopes = Object.fromEntries(
     ['habits', 'tasks', 'notes', 'money', 'scripture', 'goals', 'journal'].map((m) => [

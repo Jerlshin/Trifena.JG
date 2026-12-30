@@ -43,6 +43,8 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+/** Sections of Settings are one page. Moving between them keeps the keyboard and the scroll. */
+export const pageOf = (path: string) => (path.startsWith('/settings') ? '/settings' : path);
 export function AppShell({
   currentPath,
   profile,
@@ -53,12 +55,13 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const session = useSpace();
+  const page = pageOf(currentPath);
   useEffect(() => {
-    if (currentPath && !location.hash) {
+    if (page && !location.hash) {
       window.scrollTo(0, 0);
       document.getElementById('workspace')?.focus({ preventScroll: true });
     }
-  }, [currentPath]);
+  }, [page]);
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useShellStore((s) => s.toggleSidebar);
   const syncStatus = useShellStore((s) => s.syncStatus);

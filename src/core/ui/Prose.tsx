@@ -16,13 +16,7 @@ function renderInline(text: string, onWikiLink?: (label: string) => void): React
     if (part.startsWith('[[') && part.endsWith(']]') && part.length > 4) {
       const label = part.slice(2, -2).trim();
       return onWikiLink ? (
-        <button
-          key={key}
-          type="button"
-          className="wikilink inline cursor-pointer underline"
-          style={{ color: 'var(--accent)' }}
-          onClick={() => onWikiLink(label)}
-        >
+        <button key={key} type="button" className="wikilink" onClick={() => onWikiLink(label)}>
           {label}
         </button>
       ) : (
@@ -80,9 +74,7 @@ export function Prose({
         brief ? (
           <strong key={key}>{text}</strong>
         ) : line.startsWith('### ') ? (
-          <h3 key={key} className="font-semibold text-base">
-            {renderInline(text, onWikiLink)}
-          </h3>
+          <h3 key={key}>{renderInline(text, onWikiLink)}</h3>
         ) : (
           <h2 key={key}>{renderInline(text, onWikiLink)}</h2>
         ),

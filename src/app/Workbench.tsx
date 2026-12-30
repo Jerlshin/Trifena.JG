@@ -5,12 +5,16 @@ import { useState } from 'react';
 import { Brand } from '../design-system/Brand';
 import { Bars, Columns, Spark, Trend } from '../design-system/Charts';
 import { token, tokenNames } from '../design-system/contract';
+import { Dated } from '../design-system/Dated';
+import { QuickAdd } from '../design-system/Fields';
 import { Meter, Stat } from '../design-system/Figures';
 import { Heat } from '../design-system/Heat';
 import { Ledger } from '../design-system/Ledger';
 import { Action, Heading, Problem, Skeleton } from '../design-system/Primitives';
 import { Ring } from '../design-system/Ring';
 import { Empty, Sheet, Tabs } from '../design-system/Surface';
+import { SwitchRow } from '../design-system/Switch';
+import { Tick, TickRow } from '../design-system/Tick';
 import { accents } from '../design-system/tokens';
 
 const amounts = [12, 6, null, 23, 9, 18, 19];
@@ -27,6 +31,8 @@ export default function Workbench() {
   const [sheet, open] = useState(false);
   const [done, check] = useState(false);
   const [failed, retry] = useState(true);
+  const [errands, note] = useState(['Bread', 'Stamps']);
+  const [packed, pack] = useState<string[]>([]);
   useThemeSync(theme, accent, 'linen', density);
   return (
     <MotionConfig reducedMotion="user">
@@ -73,6 +79,45 @@ export default function Workbench() {
               Notebook
               <input placeholder="Try the keyboard focus ring" />
             </label>
+            <label className="field period">
+              Show
+              <select>
+                <option>Every kind</option>
+                <option>Only mine</option>
+              </select>
+            </label>
+          </section>
+          <section className="stack">
+            <h2>Rows and days</h2>
+            <SwitchRow
+              title="Share totals"
+              note="Numbers only, never the words behind them."
+              label="Share totals"
+              checked={done}
+              set={check}
+            />
+            <Dated day={assertLocalDate('2026-06-06')} today={assertLocalDate('2026-06-06')}>
+              <div className="entry">
+                <Tick label="Morning walk done" on={done} set={check} />
+                <div className="entry-name">
+                  <strong>Morning walk</strong>
+                  <small>By the river, 20 minutes</small>
+                </div>
+              </div>
+              {errands.map((name) => (
+                <TickRow
+                  key={name}
+                  label={name}
+                  on={packed.includes(name)}
+                  set={(on) => pack(on ? [...packed, name] : packed.filter((p) => p !== name))}
+                />
+              ))}
+              <QuickAdd
+                label="New errand"
+                placeholder="Something to pick up"
+                add={(name) => note([...errands.filter((e) => e !== name), name])}
+              />
+            </Dated>
           </section>
           <section className="stack">
             <h2>Reading and writing</h2>

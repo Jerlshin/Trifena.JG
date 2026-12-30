@@ -197,7 +197,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                     aria-pressed={selectedPlugins.includes(m.id)}
                     onClick={() => togglePluginSelection(m.id)}
                   >
-                    <PluginIcon name={m.icon} className="size-4" />
+                    <PluginIcon name={m.icon} />
                     {m.displayName}
                   </Action>
                 ))}
@@ -223,7 +223,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                     .filter((m) => selectedPlugins.includes(m.id))
                     .map((m) => (
                       <p className="line" key={m.id}>
-                        <PluginIcon name={m.icon} className="size-5" />
+                        <PluginIcon name={m.icon} />
                         {m.displayName}
                       </p>
                     ))}

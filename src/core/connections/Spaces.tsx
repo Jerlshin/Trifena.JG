@@ -27,6 +27,7 @@ import {
   summarized,
 } from './model';
 
+const none: never[] = [];
 export function useList<T extends BaseDocument>(
   repo: Documents,
   path: string,
@@ -45,7 +46,7 @@ export function useList<T extends BaseDocument>(
       size,
     );
   }, [repo, path, serialized, size]);
-  return path && result?.key === key ? result.docs : [];
+  return path && result?.key === key ? result.docs : none;
 }
 
 interface Space {
@@ -76,6 +77,8 @@ export interface Session {
   records: Record<string, BaseDocument[]>;
   index: SearchableItem[];
   focus?: SearchableItem;
+  /** Counts jumps, so asking for the same record twice opens it twice. */
+  visit: number;
   jump: (item: SearchableItem) => void;
   repo: Documents;
   profile: UserProfile;
@@ -177,6 +180,7 @@ export function Spaces({
 
   const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
   const [focus, focusOn] = useState<SearchableItem>();
+  const [visit, arrive] = useState(0);
   const [cache, load] = useState<Record<string, Indexed[]>>({});
   const [whole, mark] = useState<Record<string, boolean>>({});
   const [overflow, setOverflow] = useState<Record<string, boolean>>({});
@@ -348,7 +352,9 @@ export function Spaces({
     records,
     index,
     focus: resolvedFocus,
+    visit,
     jump: (item) => {
+      arrive((n) => n + 1);
       focusOn(item);
       navigate(item.routePath);
     },

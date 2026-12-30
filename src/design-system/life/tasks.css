@@ -1,0 +1,87 @@
+/* Tasks */
+.task-link {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  min-height: var(--touch);
+  text-align: left;
+}
+.focus-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+.sheet .focus-timer {
+  padding: var(--space-4);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.leaf .focus-timer > * {
+  flex-basis: 100%;
+}
+.leaf .focus-timer .amount {
+  font: 420 clamp(3rem, 6vw, 4.6rem) / 1 var(--font-display);
+}
+.tasks .entry[data-priority="high"] .tick-box::before {
+  border-color: var(--status-warning);
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--inset);
+  align-items: start;
+}
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 16rem;
+  border-top: var(--strong-rule);
+  padding-top: var(--space-3);
+}
+.lane[data-over="true"] {
+  background: var(--accent-soft);
+}
+.lane article {
+  display: flex;
+  align-items: start;
+  padding: var(--unit) var(--space-3) var(--unit) 0;
+  background: var(--bg-surface);
+  border: var(--rule);
+  border-radius: var(--radius-md);
+}
+.lane article > .drag {
+  background: none;
+  color: var(--text-muted);
+  padding-inline: 0;
+}
+.lane .entry {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--unit);
+  padding-block: 0;
+  border: 0;
+}
+.lane .entry-name {
+  flex-basis: 6rem;
+  align-content: start;
+  padding-block: var(--space-2);
+}
+@media (max-width: 1023px) {
+  .lanes {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
+  }
+  .lane {
+    flex: 0 0 min(86%, 22rem);
+    scroll-snap-align: start;
+  }
+  .today > .leaf {
+    order: -1;
+  }
+}

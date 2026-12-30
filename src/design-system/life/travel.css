@@ -1,0 +1,28 @@
+/* Travel */
+.journey {
+  display: grid;
+  gap: var(--inset);
+}
+.journey > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4) var(--margin);
+}
+.journey > header > .grow {
+  flex-basis: 18rem;
+}
+.journey :where(header) h2 {
+  font: 430 clamp(2.4rem, 5vw, 4.4rem) / 1 var(--font-display);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.journey :where(header) .lead {
+  padding-top: var(--space-2);
+  color: var(--accent);
+}
+.booking-code {
+  font: 640 var(--body) / 1.2 var(--font-sans);
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}

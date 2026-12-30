@@ -247,7 +247,7 @@ export function List({
               <Ring value={amount ?? 0} />
             </m.button>
           )}
-          <div className="habit-name grow min-w-0">
+          <div className="habit-name grow">
             <strong>{p.title}</strong>
             <p className="quiet">
               {rest

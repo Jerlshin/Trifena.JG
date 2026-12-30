@@ -97,7 +97,7 @@ function LiveScratchpad({
           <span className="quiet">{status}</span>
         </>
       ) : (
-        <p className="quiet whitespace-pre-wrap">{row.payload.body.slice(0, 500)}</p>
+        <p className="quiet pre">{row.payload.body.slice(0, 500)}</p>
       )}
     </div>
   );
@@ -195,7 +195,7 @@ export default function Notes() {
   }
 
   return (
-    <div className="page notes">
+    <div className="page notes codex">
       <Heading
         title="Notes"
         kicker={`${model.space.title} · ${model.space.circle ? 'Shared notebooks' : 'Notebooks'}`}

@@ -296,7 +296,7 @@ function Detail({ model, entry, close }: { model: Model; entry: Posted; close: (
           {entry.fx.fxDate}
         </p>
       )}
-      {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
+      {entry.note && <p className="pre">{entry.note}</p>}
       {entry.tags && entry.tags.length > 0 && (
         <div className="chips">
           {entry.tags.map((t) => (
@@ -853,7 +853,7 @@ function Bills({ model }: { model: Model }) {
             <div className="line rule" key={b.id}>
               <span className="grow">
                 <strong>{b.payload.title}</strong>
-                <span className="block quiet">
+                <span className="under quiet">
                   {cash(b.payload.amount, b.payload.currency)} {b.payload.every.toLowerCase()} ·{' '}
                   {dueLabel(b.payload.due, model.today)}
                 </span>

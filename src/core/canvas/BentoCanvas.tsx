@@ -61,21 +61,6 @@ function getLazyWidget(pluginId: string, widgetId: string) {
   return Component;
 }
 
-function spanClasses(size: WidgetSize): string {
-  switch (size) {
-    case '1x1':
-      return 'col-span-1';
-    case '2x1':
-      return 'col-span-1 sm:col-span-2';
-    case '2x2':
-      return 'col-span-1 sm:col-span-2 row-span-2';
-    case '4x1':
-      return 'col-span-1 sm:col-span-2 lg:col-span-4';
-    case '4x2':
-      return 'col-span-1 sm:col-span-2 lg:col-span-4 row-span-2';
-  }
-}
-
 export function BentoCanvas({
   profile,
   preferences,
@@ -421,7 +406,7 @@ export function BentoCanvas({
                   id={placement.instanceId}
                   label={widgetDef.title}
                   key={placement.instanceId}
-                  className={`tile ${spanClasses(placement.size)}`}
+                  className={`tile tile-${placement.size}`}
                 >
                   {customizeCanvas && (
                     <div className="line widget-controls">
@@ -497,7 +482,7 @@ export function BentoCanvas({
               >
                 <span className="grow">
                   <strong>{widget.title}</strong>
-                  <span className="block quiet">
+                  <span className="under quiet">
                     {plugin.displayName} · {widget.description}
                   </span>
                 </span>
@@ -536,7 +521,7 @@ export function BentoCanvas({
                 >
                   <span className="grow">
                     <strong>{tpl.name}</strong>
-                    <span className="block quiet">{tpl.description}</span>
+                    <span className="under quiet">{tpl.description}</span>
                   </span>
                   <span className="pill accent">Use</span>
                 </button>

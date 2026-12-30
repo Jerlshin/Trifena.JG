@@ -1,23 +1,24 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { references } from '@core/links/graph';
-import { Related } from '@core/links/Related';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Prose } from '@core/ui/Prose';
-import { Comments } from '@core/ui/Sharing';
-import { Empty, Sheet, Tabs } from '@core/ui/Surface';
+import { RecordFoot, useOpenRecord } from '@core/ui/Record';
 import { TagInput } from '@core/ui/TagInput';
 import {
-  addDaysLocalDate,
+  addDaysLocalDate as addDays,
+  diffDaysLocalDate as diff,
   formatLocalDate as format,
   getTodayLocalDate,
   isValidLocalDate,
   type LocalDateString,
 } from '@shared/dates/localDate';
 import { useState } from 'react';
+import { Action, Heading } from '../../design-system/Primitives';
+import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 
 export interface DecisionEntry {
   kind: 'decision' | 'principle';
@@ -39,23 +40,48 @@ export interface DecisionEntry {
 
 const STATES = ['Calm & Clear', 'Curious', 'Cautious', 'Stretched', 'Excited', 'Unsure'];
 
-function Form({
-  model,
-  done,
-}: {
-  model: ReturnType<typeof useItems<DecisionEntry>>;
-  done: () => void;
-}) {
-  const today = getTodayLocalDate(model.profile.timezone);
-  const [kind, setKind] = useState<'decision' | 'principle'>('decision');
-  const [title, setTitle] = useState('');
-  const [context, setContext] = useState('');
-  const [optionsText, setOptionsText] = useState('');
+type Row = Item<DecisionEntry>;
+const lines = (text: string) =>
+  text
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+function useDecisions() {
+  const model = useItems<DecisionEntry>('decisions');
+  const { timezone } = model.profile;
+  const today = getTodayLocalDate(timezone);
+  const of = (kind: DecisionEntry['kind']) =>
+    model.items
+      .filter((i) => i.payload.kind === kind)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const decisions = of('decision');
+  const ready = ({ payload: p }: Row) =>
+    p.status === 'Open' && !!p.reviewDate && p.reviewDate <= today;
+  return {
+    ...model,
+    today,
+    decisions,
+    principles: of('principle'),
+    ready,
+    due: decisions.filter(ready),
+    madeOn: (item: Row) => getTodayLocalDate(timezone, new Date(item.createdAt)),
+  };
+}
+type Model = ReturnType<typeof useDecisions>;
+
+function Form({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
+  const [opened] = useState(item);
+  const old = opened?.payload;
+  const [kind, setKind] = useState<DecisionEntry['kind']>(old?.kind ?? 'decision');
+  const [title, setTitle] = useState(old?.title ?? '');
+  const [context, setContext] = useState(old?.context ?? '');
+  const [options, setOptions] = useState('');
   const [chosen, setChosen] = useState('');
   const [assumptions, setAssumptions] = useState('');
-  const [emotionalState, setEmotionalState] = useState('Calm & Clear');
-  const [reviewDate, setReviewDate] = useState<string>(addDaysLocalDate(today, 90));
-  const [tags, setTags] = useState<string[]>([]);
+  const [emotionalState, setState] = useState('Calm & Clear');
+  const [reviewDate, setReview] = useState<string>(addDays(model.today, 90));
+  const [tags, setTags] = useState<string[]>(old?.tags ?? []);
 
   return (
     <form
@@ -63,29 +89,43 @@ function Form({
       onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;
-        const options = optionsText
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const entry: DecisionEntry = {
-          kind,
-          title: title.trim(),
-          context: context.trim(),
-          options,
-          chosen: chosen.trim(),
-          assumptions: assumptions.trim(),
-          emotionalState,
-          ...(kind === 'decision' && isValidLocalDate(reviewDate) ? { reviewDate } : {}),
-          status: 'Open',
-          tags,
-          links: references(`${context}\n${assumptions}`, model.index, [], model.space.root),
-          activity: { [today]: 1 },
-        };
-        void model.save(makeItem(model.uid, entry, !model.mine));
+        const links = references(
+          `${context}\n${assumptions}`,
+          model.index,
+          old?.links ?? [],
+          model.space.root,
+        );
+        const facts = { title: title.trim(), context: context.trim(), tags, links };
+        if (opened && old) {
+          if (!model.edit(opened, { ...opened, payload: { ...old, ...facts } })) return;
+        } else
+          void model.save(
+            makeItem<DecisionEntry>(
+              model.uid,
+              {
+                ...facts,
+                kind,
+                options: lines(options),
+                chosen: chosen.trim(),
+                assumptions: assumptions.trim(),
+                emotionalState,
+                ...(kind === 'decision' && isValidLocalDate(reviewDate) ? { reviewDate } : {}),
+                status: 'Open',
+                activity: { [model.today]: 1 },
+              },
+              !model.mine,
+            ),
+          );
         done();
       }}
     >
-      <Tabs values={['decision', 'principle'] as const} value={kind} set={setKind} />
+      {!item && (
+        <Tabs
+          values={['Decision', 'Principle'] as const}
+          value={kind === 'decision' ? 'Decision' : 'Principle'}
+          set={(v) => setKind(v === 'Decision' ? 'decision' : 'principle')}
+        />
+      )}
       <label className="field">
         {kind === 'decision' ? 'Decision title' : 'Principle'}
         <input
@@ -109,25 +149,15 @@ function Form({
           <label className="field">
             Options considered (one per line)
             <textarea
-              placeholder={'Option A: Stay put\nOption B: Relocate'}
-              value={optionsText}
-              onChange={(e) => setOptionsText(e.target.value)}
+              placeholder={'Stay put\nMove closer to the park'}
+              value={options}
+              onChange={(e) => setOptions(e.target.value)}
             />
           </label>
-          <div className="split">
-            <label className="field">
-              Chosen path
-              <input maxLength={160} value={chosen} onChange={(e) => setChosen(e.target.value)} />
-            </label>
-            <label className="field">
-              Emotional state
-              <select value={emotionalState} onChange={(e) => setEmotionalState(e.target.value)}>
-                {STATES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <label className="field">
+            Chosen path
+            <input maxLength={160} value={chosen} onChange={(e) => setChosen(e.target.value)} />
+          </label>
           <label className="field">
             Key assumptions &amp; expected outcome
             <textarea
@@ -136,195 +166,288 @@ function Form({
               onChange={(e) => setAssumptions(e.target.value)}
             />
           </label>
-          <label className="field">
-            Review date
-            <input type="date" value={reviewDate} onChange={(e) => setReviewDate(e.target.value)} />
-          </label>
+          <div className="controls">
+            <label className="field">
+              Emotional state
+              <select value={emotionalState} onChange={(e) => setState(e.target.value)}>
+                {STATES.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Review date
+              <input type="date" value={reviewDate} onChange={(e) => setReview(e.target.value)} />
+            </label>
+          </div>
         </>
       )}
       <TagInput value={tags} onChange={setTags} />
-      <button type="submit" className="action primary" disabled={!title.trim()}>
-        Save {kind}
-      </button>
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary" disabled={!title.trim()}>
+          Save {kind}
+        </Action>
+      </div>
     </form>
   );
 }
 
 export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <Form model={useItems<DecisionEntry>('decisions')} done={onComplete} />;
+  return <Form model={useDecisions()} done={onComplete} />;
 }
 
 export function Widget() {
-  const model = useItems<DecisionEntry>('decisions');
-  const today = getTodayLocalDate(model.profile.timezone);
-  const due = model.items.filter(
-    (i) =>
-      i.payload.kind === 'decision' &&
-      i.payload.status === 'Open' &&
-      i.payload.reviewDate &&
-      i.payload.reviewDate <= today,
-  );
-  const recent = model.items.filter((i) => i.payload.kind === 'decision').slice(0, 3);
-
+  const model = useDecisions();
+  const rows = (model.due.length ? model.due : model.decisions).slice(0, 3);
   return (
     <div className="widget stack">
-      <div className="line">
-        <span className="eyebrow grow">Decisions &amp; Principles</span>
-        {due.length > 0 && <span className="pill warning tabular-nums">{due.length} due</span>}
-      </div>
-      <h2>Life Ledger</h2>
-      {due.length ? (
-        due.slice(0, 2).map((item) => (
-          <div key={item.id} className="line rule">
-            <span className="grow">
-              <strong>{item.payload.title}</strong>
-              <span className="block quiet">Review date reached</span>
-            </span>
-            <span className="pill warning">Review</span>
-          </div>
-        ))
-      ) : recent.length ? (
-        recent.map((item) => (
-          <div key={item.id} className="line rule">
-            <span className="grow">
-              <strong>{item.payload.title}</strong>
-              <span className="block quiet">
-                {item.payload.chosen || item.payload.emotionalState}
+      <span className="eyebrow">Decisions</span>
+      <h2>{model.due.length ? 'Ready for Hindsight' : 'Life Ledger'}</h2>
+      {rows.length ? (
+        <div className="entries">
+          {rows.map((item) => (
+            <div key={item.id} className="entry">
+              <span className="entry-name">
+                <strong>{item.payload.title}</strong>
+                <small>{item.payload.chosen || item.payload.emotionalState}</small>
               </span>
-            </span>
-            <span className="pill">{item.payload.status}</span>
-          </div>
-        ))
+            </div>
+          ))}
+        </div>
       ) : (
         <p className="quiet">Record important choices before hindsight rewrites your reasoning.</p>
       )}
-      <button type="button" className="action" onClick={() => model.navigate('/p/decisions')}>
-        Open ledger
-      </button>
+      <Action onClick={() => model.navigate('/p/decisions')}>Open decisions</Action>
     </div>
   );
 }
 
-export default function Decisions() {
-  const model = useItems<DecisionEntry>('decisions');
-  const ctx = model.context('decisions');
-  const showReviews = featureEnabled(ctx.settings, 'reviews', true);
-  const showPrinciples = featureEnabled(ctx.settings, 'principles', true);
-  const today = getTodayLocalDate(model.profile.timezone);
-  const [tab, setTab] = useState<'Decisions' | 'Principles'>('Decisions');
-  const [adding, setAdding] = useState(false);
-  const [active, setActive] = useState<Item<DecisionEntry>>();
-  const [outcomeDraft, setOutcomeDraft] = useState('');
-  const [lessonsDraft, setLessonsDraft] = useState('');
-
-  const decisions = model.items
-    .filter((i) => i.payload.kind === 'decision')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const dueReviews = decisions.filter(
-    (i) => i.payload.status === 'Open' && i.payload.reviewDate && i.payload.reviewDate <= today,
+function Review({ model, item }: { model: Model; item: Row }) {
+  const p = item.payload;
+  const reviewed = p.status === 'Reviewed';
+  const [writing, write] = useState(!reviewed);
+  const [opened, hold] = useState(item);
+  const was = opened.payload;
+  const [outcome, setOutcome] = useState(p.outcome ?? '');
+  const [lessons, setLessons] = useState(p.lessons ?? '');
+  const editable = model.canEdit(item);
+  if (reviewed && !writing)
+    return (
+      <section className="leaf" aria-label="Outcome review">
+        <h3 className="eyebrow">With hindsight</h3>
+        <p className="record-text memory">{p.outcome || 'Reviewed without a note.'}</p>
+        {p.lessons && (
+          <>
+            <h3 className="eyebrow">What it taught</h3>
+            <p className="record-text">{p.lessons}</p>
+          </>
+        )}
+        {editable && (
+          <Action
+            onClick={() => {
+              hold(item);
+              setOutcome(p.outcome ?? '');
+              setLessons(p.lessons ?? '');
+              write(true);
+            }}
+          >
+            Edit review
+          </Action>
+        )}
+      </section>
+    );
+  if (!editable) return null;
+  return (
+    <form
+      className="leaf"
+      aria-label="Outcome review"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const facts = {
+          outcome: outcome.trim(),
+          lessons: lessons.trim(),
+          status: 'Reviewed' as const,
+          activity: { ...was.activity, [model.today]: (was.activity[model.today] ?? 0) + 1 },
+        };
+        if (!model.edit(opened, { ...opened, payload: { ...was, ...facts } })) return;
+        write(false);
+        useShellStore
+          .getState()
+          .pushToast({ message: 'Decision outcome review saved', tone: 'positive' });
+      }}
+    >
+      <h3 className="eyebrow">Outcome review</h3>
+      <label className="field">
+        What actually happened?
+        <textarea
+          maxLength={3000}
+          value={outcome}
+          onChange={(e) => setOutcome(e.target.value)}
+          placeholder="Compare expectations against reality…"
+        />
+      </label>
+      <label className="field">
+        Lessons learned
+        <textarea
+          maxLength={3000}
+          value={lessons}
+          onChange={(e) => setLessons(e.target.value)}
+          placeholder="What would you repeat or adjust next time?"
+        />
+      </label>
+      <Action type="submit" tone="primary">
+        Save review
+      </Action>
+    </form>
   );
-  const principles = model.items
-    .filter((i) => i.payload.kind === 'principle')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+function Detail({ model, item }: { model: Model; item: Row }) {
+  const p = item.payload;
+  // A chosen path that was not on the list still belongs in it.
+  const options = p.chosen && !p.options.includes(p.chosen) ? [...p.options, p.chosen] : p.options;
+  if (p.kind === 'principle')
+    return p.context ? (
+      <Prose body={p.context} />
+    ) : (
+      <p className="quiet">No context was written.</p>
+    );
+  return (
+    <>
+      <p className="quiet">
+        Decided {format(model.madeOn(item), undefined, { dateStyle: 'long' })}, feeling{' '}
+        {p.emotionalState.toLowerCase()}.
+        {p.status === 'Open' &&
+          p.reviewDate &&
+          isValidLocalDate(p.reviewDate) &&
+          ` Look back on ${format(p.reviewDate, undefined, { dateStyle: 'long' })}.`}
+      </p>
+      {p.context && <Prose body={p.context} />}
+      {options.length > 0 && (
+        <section className="record-block" aria-label="Options considered">
+          <h3 className="eyebrow">Options considered</h3>
+          <ul className="paths">
+            {options.map((o) => (
+              <li key={o} data-chosen={o === p.chosen}>
+                <span>{o}</span>
+                {o === p.chosen && <span className="pill accent">Chosen</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {p.assumptions && (
+        <section className="record-block" aria-label="Assumptions">
+          <h3 className="eyebrow">What you assumed</h3>
+          <p className="record-text">{p.assumptions}</p>
+        </section>
+      )}
+      <Review key={item.id} model={model} item={item} />
+    </>
+  );
+}
 
-  function openDetail(item: Item<DecisionEntry>) {
-    setActive(item);
-    setOutcomeDraft(item.payload.outcome ?? '');
-    setLessonsDraft(item.payload.lessons ?? '');
+export default function Decisions() {
+  const model = useDecisions();
+  const { today, due } = model;
+  const { settings } = model.context('decisions');
+  const showReviews = featureEnabled(settings, 'reviews', true);
+  const showPrinciples = featureEnabled(settings, 'principles', true);
+  const [chosen, setTab] = useState<'Decisions' | 'Principles'>('Decisions');
+  const tab = showPrinciples ? chosen : 'Decisions';
+  const [adding, setAdding] = useState(false);
+  const [editing, edit] = useState(false);
+  const { active, open } = useOpenRecord(model, 'decisions');
+  const show = (id: string) => {
+    edit(false);
+    open(id);
+  };
+  function review(item: Row) {
+    const { status, reviewDate } = item.payload;
+    if (status === 'Reviewed') return 'Reviewed';
+    if (!reviewDate) return 'No review set';
+    return model.ready(item) ? 'Ready to review' : `Review in ${diff(today, reviewDate)} days`;
   }
 
   return (
-    <div className="page">
-      <span className="eyebrow">
-        {model.space.title} · {model.mine ? 'Private Ledger' : 'Shared Co-Decisions'}
-      </span>
-      <div className="line">
-        <h1 className="grow">Decisions &amp; Life Ledger</h1>
+    <div className="page broad">
+      <Heading title="Decisions" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="decisions" />
         {model.canAdd && (
-          <button type="button" className="action primary" onClick={() => setAdding(true)}>
+          <Action tone="primary" onClick={() => setAdding(true)}>
             Log entry
-          </button>
+          </Action>
         )}
-      </div>
-
-      {showReviews && dueReviews.length > 0 && (
-        <section className="panel stack tight">
-          <span className="eyebrow">Due for honest hindsight review</span>
-          {dueReviews.map((item) => (
-            <div key={item.id} className="line rule">
-              <span className="grow">
-                <strong>{item.payload.title}</strong>
-                <span className="block quiet">
-                  Chose: {item.payload.chosen || 'Recorded'} · Scheduled{' '}
-                  {item.payload.reviewDate ? format(item.payload.reviewDate) : ''}
+      </Heading>
+      {showReviews && due.length > 0 && (
+        <section className="leaf" aria-label="Ready for hindsight">
+          <h2 className="eyebrow">Ready for honest hindsight</h2>
+          <div className="entries">
+            {due.map((item) => (
+              <div key={item.id} className="entry">
+                <span className="entry-name">
+                  <strong>{item.payload.title}</strong>
+                  <small>{item.payload.chosen && `You chose: ${item.payload.chosen}`}</small>
                 </span>
-              </span>
-              <button type="button" className="action tonal" onClick={() => openDetail(item)}>
-                Write review
-              </button>
-            </div>
-          ))}
+                <Action
+                  tone="primary"
+                  aria-label={`Write review: ${item.payload.title}`}
+                  onClick={() => show(item.id)}
+                >
+                  Write review
+                </Action>
+              </div>
+            ))}
+          </div>
         </section>
       )}
-
       {showPrinciples && (
         <Tabs values={['Decisions', 'Principles'] as const} value={tab} set={setTab} />
       )}
 
-      {tab === 'Principles' && showPrinciples ? (
-        principles.length ? (
-          <div className="panel">
-            {principles.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="list-button rule"
-                onClick={() => openDetail(item)}
-              >
-                <span className="grow">
-                  <strong>{item.payload.title}</strong>
-                  {item.payload.context && (
-                    <span className="block quiet">{item.payload.context}</span>
-                  )}
-                </span>
-              </button>
+      {tab === 'Principles' ? (
+        model.principles.length ? (
+          <ol className="principles">
+            {model.principles.map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => show(item.id)}>
+                  {item.payload.title}
+                </button>
+                {item.payload.context && <p className="quiet">{item.payload.context}</p>}
+              </li>
             ))}
-          </div>
+          </ol>
         ) : (
-          <Empty>Distill hard-won lessons into clear operating principles.</Empty>
+          <Empty>
+            <p>Distill hard-won lessons into principles you can read in one breath.</p>
+          </Empty>
         )
-      ) : decisions.length ? (
-        <div className="panel">
-          {decisions.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="list-button rule"
-              onClick={() => openDetail(item)}
-            >
-              <span className="grow">
-                <strong>{item.payload.title}</strong>
-                <span className="block quiet">
-                  {item.payload.chosen || item.payload.emotionalState}
-                  {item.payload.reviewDate ? ` · Review ${format(item.payload.reviewDate)}` : ''}
-                </span>
-              </span>
-              <span
-                className={`pill ${item.payload.status === 'Reviewed' ? 'positive' : 'accent'}`}
-              >
-                {item.payload.status}
-              </span>
-            </button>
+      ) : model.decisions.length ? (
+        <div>
+          {model.decisions.map((item) => (
+            <article key={item.id} className="decision">
+              <time dateTime={model.madeOn(item)}>
+                {format(model.madeOn(item), undefined, { dateStyle: 'medium' })}
+              </time>
+              <div>
+                <h2>
+                  <button type="button" className="lead" onClick={() => show(item.id)}>
+                    {item.payload.title}
+                  </button>
+                </h2>
+                <p>{item.payload.chosen || item.payload.emotionalState}</p>
+              </div>
+              <span className={`pill ${model.ready(item) ? 'accent' : ''}`}>{review(item)}</span>
+            </article>
           ))}
         </div>
       ) : (
         <Empty>
-          Capture major choices, assumptions, and emotional state — then review them calmly months
-          later.
+          <p>
+            Capture a choice, what you assumed and how you felt. Then read it back calmly, months
+            later.
+          </p>
         </Empty>
       )}
-
       <LoadMoreBar pluginId="decisions" />
 
       {adding && (
@@ -332,97 +455,24 @@ export default function Decisions() {
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
-
       {active && (
-        <Sheet title={active.payload.title} close={() => setActive(undefined)}>
-          <p className="quiet">
-            State: {active.payload.emotionalState}
-            {active.payload.reviewDate ? ` · Review ${format(active.payload.reviewDate)}` : ''}
-          </p>
-          {active.payload.context && <Prose body={active.payload.context} />}
-          {active.payload.options.length > 0 && (
-            <div className="stack tight">
-              <span className="eyebrow">Options considered</span>
-              <ul className="list-disc pl-5 text-sm">
-                {active.payload.options.map((opt) => (
-                  <li key={opt}>{opt}</li>
-                ))}
-              </ul>
-            </div>
+        <Sheet title={active.payload.title} close={() => open(undefined)}>
+          {editing ? (
+            <Form model={model} item={active} done={() => edit(false)} />
+          ) : (
+            <>
+              <Detail model={model} item={active} />
+              <RecordFoot
+                model={model}
+                item={active}
+                plugin="decisions"
+                sharing={false}
+                // A decision keeps the words it was made with. Hindsight goes in its review.
+                {...(active.payload.kind === 'principle' ? { edit: () => edit(true) } : {})}
+                close={() => open(undefined)}
+              />
+            </>
           )}
-          {active.payload.chosen && (
-            <p>
-              <strong>Chosen path:</strong> {active.payload.chosen}
-            </p>
-          )}
-          {active.payload.assumptions && (
-            <p className="quiet">
-              <strong>Assumptions at the time:</strong> {active.payload.assumptions}
-            </p>
-          )}
-
-          {active.payload.kind === 'decision' && model.canEdit(active) && (
-            <form
-              className="panel stack tight"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const next: Item<DecisionEntry> = {
-                  ...active,
-                  payload: {
-                    ...active.payload,
-                    outcome: outcomeDraft.trim(),
-                    lessons: lessonsDraft.trim(),
-                    status: 'Reviewed',
-                    activity: {
-                      ...active.payload.activity,
-                      [today]: (active.payload.activity[today] ?? 0) + 1,
-                    },
-                  },
-                };
-                setActive(next);
-                void model.save(next);
-                useShellStore
-                  .getState()
-                  .pushToast({ message: 'Decision outcome review saved', tone: 'positive' });
-              }}
-            >
-              <span className="eyebrow">Outcome Review</span>
-              <label className="field">
-                What actually happened?
-                <textarea
-                  value={outcomeDraft}
-                  onChange={(e) => setOutcomeDraft(e.target.value)}
-                  placeholder="Compare expectations against reality…"
-                />
-              </label>
-              <label className="field">
-                Lessons learned
-                <textarea
-                  value={lessonsDraft}
-                  onChange={(e) => setLessonsDraft(e.target.value)}
-                  placeholder="What would you repeat or adjust next time?"
-                />
-              </label>
-              <button type="submit" className="action primary">
-                Save review
-              </button>
-            </form>
-          )}
-
-          <Related id={active.id} pluginId="decisions" />
-          {model.canEdit(active) && (
-            <button
-              type="button"
-              className="action ghost"
-              onClick={() => {
-                model.trash(active);
-                setActive(undefined);
-              }}
-            >
-              Move to Trash
-            </button>
-          )}
-          {model.space.circle && <Comments item={active} plugin="decisions" />}
         </Sheet>
       )}
     </div>

@@ -202,7 +202,7 @@ export default function Editor({
                 <button
                   className="action"
                   type="button"
-                  key={i.id}
+                  key={`${i.pluginId}:${i.id}`}
                   onClick={() => insert(at - query.length - 2, `[[${i.title}]]`)}
                 >
                   {i.title}

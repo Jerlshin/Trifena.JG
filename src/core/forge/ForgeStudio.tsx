@@ -1,12 +1,18 @@
 import { useSpace } from '@core/connections/Spaces';
+import type { PluginIconName } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
 import { PluginIcon } from '@core/ui/Icon';
-import { Empty } from '@core/ui/Surface';
+import { ISO_4217_CURRENCIES } from '@shared/money/minorUnits';
 import type { CustomField, CustomModuleDefinition, UserPreferences } from '@shared/schemas/base';
-import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { SettledInput } from '../../design-system/Fields';
+import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { Empty, Sheet } from '../../design-system/Surface';
+import { EntryFields } from './CustomModuleView';
 import { FORGE_TEMPLATES, type ForgeTemplate, sanitizeForgeId } from './runtime';
+import { keyed, type Values } from './values';
 
 interface ForgeStudioProps {
   preferences: UserPreferences;
@@ -14,29 +20,31 @@ interface ForgeStudioProps {
   onEnableCustomModule: (def: CustomModuleDefinition) => Promise<void>;
   onNavigate: (to: string) => void;
 }
-
-const FIELD_KINDS: CustomField['kind'][] = [
-  'text',
-  'number',
-  'scale',
-  'boolean',
-  'select',
-  'date',
-  'markdown',
-  'currency',
+const kinds: Record<CustomField['kind'], string> = {
+  text: 'A few words',
+  markdown: 'Longer writing',
+  number: 'Number',
+  scale: 'From 1 to 5',
+  boolean: 'Yes or no',
+  select: 'One of a list',
+  date: 'Date',
+  currency: 'Amount of money',
+};
+const icons: [PluginIconName, string][] = [
+  ['layers', 'Layers'],
+  ['sparkles', 'Sparkles'],
+  ['flame', 'Flame'],
+  ['activity', 'Pulse'],
+  ['home', 'House'],
+  ['utensils', 'Cutlery'],
+  ['target', 'Target'],
+  ['book-open', 'Book'],
+  ['plane', 'Plane'],
 ];
-
-const ICONS = [
-  'layers',
-  'sparkles',
-  'flame',
-  'activity',
-  'home',
-  'utensils',
-  'target',
-  'book-open',
-  'plane',
-] as const;
+const start: CustomField[] = [
+  { key: 'summary', label: 'Summary', kind: 'text', required: true },
+  { key: 'rating', label: 'Rating', kind: 'scale' },
+];
 
 export default function ForgeStudio({
   preferences,
@@ -44,350 +52,379 @@ export default function ForgeStudio({
   onEnableCustomModule,
   onNavigate,
 }: ForgeStudioProps) {
-  const { registry } = useSpace();
+  const { registry, profile } = useSpace();
   const pushToast = useShellStore((s) => s.pushToast);
   const existing = preferences.customModules ?? [];
   const areas = resolveLifeAreas(preferences.lifeAreas);
+  const [name, rename] = useState('');
+  const [about, describe] = useState('');
+  const [icon, draw] = useState<PluginIconName>('layers');
+  const [areaId, place] = useState<string>(areas[0]?.id ?? 'growth');
+  const [cadence, pace] = useState<CustomModuleDefinition['cadence']>('daily_log');
+  const [sharingTier, allow] = useState<CustomModuleDefinition['sharingTier']>('personal_only');
+  const [fields, setFields] = useState<CustomField[]>(start);
+  const [sample, tryOut] = useState<Values>({});
+  const [leaving, leave] = useState<CustomModuleDefinition>();
+  const [error, fail] = useState('');
+  const [busy, wait] = useState(false);
+  const change = (at: number, patch: Partial<CustomField>) =>
+    setFields(fields.map((f, i) => (i === at ? { ...f, ...patch } : f)));
+  const built = keyed(fields);
 
-  const [displayName, setDisplayName] = useState('');
-  const [shortDescription, setShortDescription] = useState('');
-  const [icon, setIcon] = useState<string>('layers');
-  const [areaId, setAreaId] = useState<string>(areas[0]?.id ?? 'growth');
-  const [cadence, setCadence] = useState<CustomModuleDefinition['cadence']>('daily_log');
-  const [sharingTier, setSharingTier] =
-    useState<CustomModuleDefinition['sharingTier']>('personal_only');
-  const [fields, setFields] = useState<CustomField[]>([
-    { key: 'title_detail', label: 'Summary', kind: 'text', required: true },
-    { key: 'score', label: 'Rating', kind: 'scale' },
-  ]);
-
-  async function installTemplate(tpl: ForgeTemplate) {
-    const already = existing.find((m) => m.id === tpl.id);
-    if (already) {
-      onNavigate(`/p/${already.id}`);
-      return;
+  async function install(def: CustomModuleDefinition) {
+    wait(true);
+    fail('');
+    try {
+      await onSavePreferences({ customModules: [...existing, def] });
+      await onEnableCustomModule(def);
+      pushToast({ message: `${def.displayName} is ready`, tone: 'positive' });
+      onNavigate(`/p/${def.id}`);
+    } catch {
+      fail('This module could not be saved. Check your connection and try again.');
+    } finally {
+      wait(false);
     }
+  }
+  function fromTemplate({ id, ...tpl }: ForgeTemplate) {
     const now = new Date().toISOString();
-    const def: CustomModuleDefinition = {
-      id: tpl.id,
-      displayName: tpl.displayName,
-      shortDescription: tpl.shortDescription,
-      icon: tpl.icon,
-      areaId: tpl.areaId,
-      cadence: tpl.cadence,
-      widgetStyle: tpl.widgetStyle,
-      primaryMetricField: tpl.primaryMetricField,
-      fields: tpl.fields,
-      sharingTier: tpl.sharingTier,
+    return install({
+      id,
+      ...tpl,
+      fields: tpl.fields.map((f) =>
+        f.kind === 'currency' ? { ...f, unit: profile.displayCurrency } : f,
+      ),
       createdAt: now,
       updatedAt: now,
-    };
-    await onSavePreferences({ customModules: [...existing, def] });
-    await onEnableCustomModule(def);
-    pushToast({ message: `Created "${def.displayName}" — ready to log!`, tone: 'positive' });
-    onNavigate(`/p/${def.id}`);
+    });
   }
-
-  async function createCustom(e: React.FormEvent) {
+  function create(e: FormEvent) {
     e.preventDefault();
-    if (!displayName.trim() || fields.length === 0) return;
-    let id = sanitizeForgeId(displayName);
-    if (existing.some((m) => m.id === id) || registry.getById(id)) {
+    if (!name.trim() || !fields.length) return;
+    let id = sanitizeForgeId(name);
+    if (existing.some((m) => m.id === id) || registry.getById(id))
       id = `${id.slice(0, 18)}_${Math.random().toString(36).slice(2, 5)}`;
-    }
-    const numeric = fields.find((f) => f.kind === 'number' || f.kind === 'scale');
+    const numeric = built.find((f) => f.kind === 'number' || f.kind === 'scale');
     const now = new Date().toISOString();
-    const def: CustomModuleDefinition = {
+    void install({
       id,
-      displayName: displayName.trim(),
-      shortDescription: shortDescription.trim(),
+      displayName: name.trim(),
+      shortDescription: about.trim(),
       icon,
       areaId,
       cadence,
       widgetStyle: numeric ? 'sparkline' : 'counter',
       primaryMetricField: numeric?.key,
-      fields: fields.map((f, idx) => ({
-        ...f,
-        key:
-          f.key
-            .toLowerCase()
-            .replace(/[^a-z0-9_]/g, '_')
-            .replace(/^[^a-z]+/, 'f_')
-            .slice(0, 22) || `field_${idx + 1}`,
-      })),
+      fields: built.map((f) => ({ ...f, label: f.label.trim() || 'Untitled field' })),
       sharingTier,
       createdAt: now,
       updatedAt: now,
-    };
-    await onSavePreferences({ customModules: [...existing, def] });
-    await onEnableCustomModule(def);
-    pushToast({ message: `Forged "${def.displayName}" module`, tone: 'positive' });
-    setDisplayName('');
-    setShortDescription('');
-    onNavigate(`/p/${def.id}`);
+    });
   }
-
-  async function removeCustom(id: string) {
-    await onSavePreferences({ customModules: existing.filter((m) => m.id !== id) });
-    pushToast({ message: 'Removed custom module definition (stored entries remain in backups)' });
+  async function remove(def: CustomModuleDefinition) {
+    leave(undefined);
+    try {
+      await onSavePreferences({ customModules: existing.filter((m) => m.id !== def.id) });
+      pushToast({
+        message: `${def.displayName} was removed. Its entries are still stored.`,
+        undoLabel: 'Bring it back',
+        onUndo: () => void onSavePreferences({ customModules: existing }),
+      });
+    } catch {
+      fail(`${def.displayName} could not be removed. Check your connection and try again.`);
+    }
   }
-
   return (
-    <div className="page">
-      <span className="eyebrow">Trifena Forge · No-Code Micro-Module Studio</span>
-      <div className="line">
-        <h1 className="grow">Craft your own modules</h1>
-        <button type="button" className="action" onClick={() => onNavigate('/plugins')}>
-          Back to Plugins
-        </button>
-      </div>
-      <p className="quiet">
-        Every custom module speaks the exact same Trifena platform contract — automatic Bento
-        widgets, Insights correlations, Goals metrics, The River timeline, [[links]], Backups, and
-        Spark-safe RBAC.
-      </p>
-
-      {/* Active Custom Modules */}
-      <section className="stack">
-        <h2>Your Forged Modules ({existing.length})</h2>
+    <div className="page broad">
+      <Heading title="Craft your own modules" kicker="The Forge">
+        <Action onClick={() => onNavigate('/plugins')}>Manage modules</Action>
+      </Heading>
+      {error && <Problem>{error}</Problem>}
+      <section className="chapter">
+        <h2>{existing.length ? 'Yours' : 'Nothing forged yet'}</h2>
         {existing.length ? (
-          <div className="split">
+          <div className="entries">
             {existing.map((mod) => (
-              <div key={mod.id} className="panel stack tight">
-                <div className="line">
-                  <PluginIcon
-                    name={
-                      (ICONS.includes(mod.icon as (typeof ICONS)[number])
-                        ? mod.icon
-                        : 'layers') as 'layers'
-                    }
-                    className="h-4 w-4"
-                  />
-                  <strong className="grow">{mod.displayName}</strong>
-                  <span className="pill">{mod.fields.length} fields</span>
+              <div key={mod.id} className="entry">
+                <PluginIcon name={mod.icon as PluginIconName} />
+                <div className="entry-name">
+                  <strong>{mod.displayName}</strong>
+                  <small>{mod.shortDescription || `${mod.fields.length} fields`}</small>
                 </div>
-                {mod.shortDescription && <p className="quiet">{mod.shortDescription}</p>}
-                <div className="line">
-                  <button
-                    type="button"
-                    className="action tonal"
-                    onClick={() => onNavigate(`/p/${mod.id}`)}
-                  >
-                    Open module
-                  </button>
-                  <button
-                    type="button"
-                    className="action ghost"
-                    onClick={() => void removeCustom(mod.id)}
-                  >
-                    <Trash2 size={14} aria-hidden="true" /> Remove
-                  </button>
-                </div>
+                <Action
+                  tone="tonal"
+                  aria-label={`Open module ${mod.displayName}`}
+                  onClick={() => onNavigate(`/p/${mod.id}`)}
+                >
+                  Open module
+                </Action>
+                <Action
+                  tone="ghost"
+                  aria-label={`Remove ${mod.displayName}`}
+                  onClick={() => leave(mod)}
+                >
+                  Remove
+                </Action>
               </div>
             ))}
           </div>
         ) : (
-          <Empty>Pick a 1-tap blueprint below or design a custom tracker from scratch.</Empty>
+          <Empty>
+            <p>
+              Start from a blueprint or build your own below. It gets a page, a dashboard widget and
+              a place in The River, Insights, Goals and your backups.
+            </p>
+          </Empty>
         )}
       </section>
-
-      {/* 1-Tap Blueprints */}
-      <section className="stack">
-        <h2>Curated 1-Tap Blueprints</h2>
-        <div className="split">
+      <section className="chapter">
+        <h2>Blueprints</h2>
+        <div className="blueprints">
           {FORGE_TEMPLATES.map((tpl) => {
             const installed = existing.some((m) => m.id === tpl.id);
             return (
-              <div key={tpl.id} className="panel stack tight">
-                <div className="line">
-                  <PluginIcon name={tpl.icon} className="h-4 w-4" />
-                  <strong className="grow">{tpl.displayName}</strong>
-                  <span className="pill">{tpl.fields.length} fields</span>
-                </div>
+              <article key={tpl.id}>
+                <h3>
+                  <PluginIcon name={tpl.icon} />
+                  {tpl.displayName}
+                </h3>
                 <p className="quiet">{tpl.shortDescription}</p>
-                <button
-                  type="button"
-                  className={`action ${installed ? 'tonal' : 'primary'}`}
-                  onClick={() => void installTemplate(tpl)}
+                <ul>
+                  {tpl.fields.map((f) => (
+                    <li key={f.key}>{f.label.replace(/ \(1-5\)$/, '')}</li>
+                  ))}
+                </ul>
+                <Action
+                  tone={installed ? '' : 'tonal'}
+                  className="start"
+                  disabled={busy}
+                  aria-label={`${installed ? 'Open module' : 'Install blueprint'} ${tpl.displayName}`}
+                  onClick={() => (installed ? onNavigate(`/p/${tpl.id}`) : void fromTemplate(tpl))}
                 >
                   {installed ? 'Open module' : 'Install blueprint'}
-                </button>
-              </div>
+                </Action>
+              </article>
             );
           })}
         </div>
       </section>
-
-      {/* Custom Builder */}
-      <form className="panel stack" onSubmit={(e) => void createCustom(e)}>
-        <h2>Design from Scratch</h2>
-        <div className="split">
-          <label className="field">
-            Module name
-            <input
-              required
-              maxLength={48}
-              placeholder="e.g., Sourdough Bakes, Guitar Practice, Allergy Log"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Icon
-            <select value={icon} onChange={(e) => setIcon(e.target.value)}>
-              {ICONS.map((ic) => (
-                <option key={ic} value={ic}>
-                  {ic}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <label className="field">
-          Short description
-          <input
-            maxLength={160}
-            placeholder="What does this tracker help you notice or care for?"
-            value={shortDescription}
-            onChange={(e) => setShortDescription(e.target.value)}
-          />
-        </label>
-
-        <div className="split">
-          <label className="field">
-            Life Area
-            <select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Cadence
-            <select
-              value={cadence}
-              onChange={(e) => setCadence(e.target.value as CustomModuleDefinition['cadence'])}
-            >
-              <option value="daily_log">Daily log (timeline &amp; correlations)</option>
-              <option value="collection">Structured collection</option>
-            </select>
-          </label>
-          <label className="field">
-            Privacy boundary
-            <select
-              value={sharingTier}
-              onChange={(e) =>
-                setSharingTier(e.target.value as CustomModuleDefinition['sharingTier'])
-              }
-            >
-              <option value="personal_only">Personal only (private wall)</option>
-              <option value="circle_and_grant">Circle shareable</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="stack tight">
-          <div className="line">
-            <span className="eyebrow grow">Fields ({fields.length}/12)</span>
+      <section className="chapter">
+        <h2>Build your own</h2>
+        <div className="spread">
+          <form className="stack" onSubmit={create}>
+            <label className="field">
+              Module name
+              <input
+                required
+                maxLength={48}
+                placeholder="Sourdough, guitar practice, allergies…"
+                value={name}
+                onChange={(e) => rename(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Short description
+              <input
+                maxLength={160}
+                placeholder="What would you like to notice?"
+                value={about}
+                onChange={(e) => describe(e.target.value)}
+              />
+            </label>
+            <fieldset className="field">
+              <legend>Icon</legend>
+              <div className="filters">
+                {icons.map(([id, label]) => (
+                  <Action
+                    key={id}
+                    aria-label={label}
+                    aria-pressed={icon === id}
+                    onClick={() => draw(id)}
+                  >
+                    <PluginIcon name={id} />
+                  </Action>
+                ))}
+              </div>
+            </fieldset>
+            <div className="controls">
+              <label className="field">
+                Shown as
+                <select
+                  value={cadence}
+                  onChange={(e) => pace(e.target.value as CustomModuleDefinition['cadence'])}
+                >
+                  <option value="daily_log">A log by day</option>
+                  <option value="collection">A collection by name</option>
+                </select>
+              </label>
+              <label className="field">
+                Life Area
+                <select value={areaId} onChange={(e) => place(e.target.value)}>
+                  {areas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Who it is for
+                <select
+                  value={sharingTier}
+                  onChange={(e) => allow(e.target.value as CustomModuleDefinition['sharingTier'])}
+                >
+                  <option value="personal_only">Only me, always</option>
+                  <option value="circle_and_grant">Me, and circles I choose</option>
+                </select>
+              </label>
+            </div>
+            <h3 className="eyebrow">Fields, {fields.length} of 12</h3>
+            {fields.map((f, i) => (
+              <div key={f.key} className="field-row">
+                <label className="field">
+                  Name
+                  <input
+                    required
+                    maxLength={40}
+                    aria-label={`Field ${i + 1} name`}
+                    value={f.label}
+                    onChange={(e) => change(i, { label: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Kind
+                  <select
+                    aria-label={`Field ${i + 1} kind`}
+                    value={f.kind}
+                    onChange={(e) => {
+                      const kind = e.target.value as CustomField['kind'];
+                      change(i, {
+                        kind,
+                        unit: kind === 'currency' ? profile.displayCurrency : undefined,
+                        options: kind === 'select' ? ['First', 'Second'] : undefined,
+                      });
+                    }}
+                  >
+                    {Object.entries(kinds).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {f.kind === 'number' && (
+                  <label className="field">
+                    Unit
+                    <input
+                      maxLength={16}
+                      placeholder="km, min…"
+                      aria-label={`Field ${i + 1} unit`}
+                      value={f.unit ?? ''}
+                      onChange={(e) => change(i, { unit: e.target.value || undefined })}
+                    />
+                  </label>
+                )}
+                {f.kind === 'currency' && (
+                  <label className="field">
+                    Currency
+                    <select
+                      aria-label={`Field ${i + 1} currency`}
+                      value={f.unit ?? profile.displayCurrency}
+                      onChange={(e) => change(i, { unit: e.target.value })}
+                    >
+                      {Object.keys(ISO_4217_CURRENCIES).map((code) => (
+                        <option key={code}>{code}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {f.kind === 'select' && (
+                  <label className="field">
+                    Choices, separated by commas
+                    <SettledInput
+                      maxLength={400}
+                      value={(f.options ?? []).join(', ')}
+                      commit={(text) =>
+                        change(i, {
+                          options: [
+                            ...new Set(
+                              text
+                                .split(',')
+                                .map((o) => o.trim().slice(0, 32))
+                                .filter(Boolean),
+                            ),
+                          ].slice(0, 16),
+                        })
+                      }
+                    />
+                  </label>
+                )}
+                {fields.length > 1 && (
+                  <Action
+                    tone="ghost"
+                    aria-label={`Remove field ${i + 1}`}
+                    onClick={() => setFields(fields.filter((_, at) => at !== i))}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </Action>
+                )}
+              </div>
+            ))}
             {fields.length < 12 && (
-              <button
-                type="button"
-                className="action tonal"
+              <Action
+                className="start"
                 onClick={() =>
-                  setFields((prev) => [
-                    ...prev,
-                    {
-                      key: `field_${prev.length + 1}`,
-                      label: `Field ${prev.length + 1}`,
-                      kind: 'number',
-                    },
+                  setFields([
+                    ...fields,
+                    { key: `new_${crypto.randomUUID().slice(0, 8)}`, label: '', kind: 'number' },
                   ])
                 }
               >
-                <Plus size={14} aria-hidden="true" /> Add field
-              </button>
+                <Plus size={16} aria-hidden="true" /> Add field
+              </Action>
             )}
-          </div>
-          {fields.map((f, idx) => (
-            <div key={idx} className="line rule">
-              <input
-                aria-label={`Field ${idx + 1} label`}
-                className="grow"
-                value={f.label}
-                onChange={(e) => {
-                  const nextLabel = e.target.value;
-                  const nextKey =
-                    nextLabel
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '_')
-                      .replace(/^[^a-z]+/, 'f_')
-                      .slice(0, 22) || `field_${idx + 1}`;
-                  setFields((prev) =>
-                    prev.map((row, i) =>
-                      i === idx ? { ...row, label: nextLabel, key: nextKey } : row,
-                    ),
-                  );
-                }}
-              />
-              <select
-                aria-label={`Field ${idx + 1} type`}
-                value={f.kind}
-                onChange={(e) =>
-                  setFields((prev) =>
-                    prev.map((row, i) =>
-                      i === idx
-                        ? {
-                            ...row,
-                            kind: e.target.value as CustomField['kind'],
-                            ...(e.target.value === 'select' && !row.options
-                              ? { options: ['Option A', 'Option B'] }
-                              : {}),
-                          }
-                        : row,
-                    ),
-                  )
-                }
-              >
-                {FIELD_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
-              {f.kind === 'number' && (
-                <input
-                  aria-label={`Field ${idx + 1} unit`}
-                  className="w-20"
-                  placeholder="unit"
-                  value={f.unit ?? ''}
-                  onChange={(e) =>
-                    setFields((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row)),
-                    )
-                  }
-                />
-              )}
-              {fields.length > 1 && (
-                <button
-                  type="button"
-                  className="action ghost"
-                  aria-label={`Remove field ${idx + 1}`}
-                  onClick={() => setFields((prev) => prev.filter((_, i) => i !== idx))}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
-              )}
+            <div className="sheet-actions">
+              <Action type="submit" tone="primary" disabled={busy || !name.trim()}>
+                Forge and open
+              </Action>
             </div>
-          ))}
+          </form>
+          <aside className="leaf live-sample" aria-label="Live sample">
+            <p className="eyebrow">Try it here first</p>
+            <h3>
+              <PluginIcon name={icon} />
+              {name.trim() || 'Your module'}
+            </h3>
+            {about.trim() && <p className="quiet">{about}</p>}
+            <EntryFields
+              fields={built.map((f) => ({ ...f, label: f.label || 'Untitled field' }))}
+              values={sample}
+              set={tryOut}
+              currency={profile.displayCurrency}
+            />
+            <p className="quiet">Nothing typed here is saved.</p>
+          </aside>
         </div>
-
-        <button type="submit" className="action primary" disabled={!displayName.trim()}>
-          Forge &amp; open module
-        </button>
-      </form>
+      </section>
+      {leaving && (
+        <Sheet title={`Remove ${leaving.displayName}?`} close={() => leave(undefined)}>
+          <p>
+            Its page, widget and numbers disappear. The entries stay stored but hidden, and new
+            backups leave them out, so export one first if you may want them.
+          </p>
+          {sanitizeForgeId(leaving.displayName) === leaving.id ||
+          FORGE_TEMPLATES.some((t) => t.id === leaving.id) ? (
+            <p className="quiet">
+              Making a module called {leaving.displayName} again brings the entries back.
+            </p>
+          ) : null}
+          <div className="sheet-actions">
+            <Action tone="danger" onClick={() => void remove(leaving)}>
+              Remove module
+            </Action>
+            <Action onClick={() => leave(undefined)}>Keep it</Action>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

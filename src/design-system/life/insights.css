@@ -1,0 +1,39 @@
+/* Insights */
+.observation {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-top: var(--rule);
+}
+.period {
+  max-width: 26rem;
+}
+.weekly-letter {
+  display: grid;
+  gap: var(--inset);
+  max-width: 44rem;
+  width: 100%;
+  margin-inline: auto;
+  padding: var(--margin);
+  background: var(--bg-surface);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+}
+.weekly-letter > header h2 {
+  text-align: center;
+}
+.digest-headline {
+  font: 440 1.3rem / 1.35 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.digest-line > p {
+  color: var(--text-secondary);
+}
+.widget .digest-line {
+  border-top: var(--rule);
+  padding-top: var(--space-3);
+}
+.widget .digest-headline {
+  font: 620 var(--body) / 1.4 var(--font-sans);
+  letter-spacing: normal;
+}

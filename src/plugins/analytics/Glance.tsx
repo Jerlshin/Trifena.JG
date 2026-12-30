@@ -3,7 +3,6 @@ import { base, change } from '@core/data/documents';
 import type { Item } from '@core/data/items';
 import { weeklyDigest } from '@core/insights/digest';
 import { useShellStore } from '@core/state/shellStore';
-import { Stat } from '@core/ui/Figures';
 import {
   addDaysLocalDate as addDays,
   formatLocalDate as format,
@@ -11,6 +10,8 @@ import {
   type LocalDateString,
 } from '@shared/dates/localDate';
 import { useEffect, useRef, useState } from 'react';
+import { Stat } from '../../design-system/Figures';
+import { Action } from '../../design-system/Primitives';
 import { digestText, digestWeek, rangeFor, type Snapshot } from './engine';
 import { gather, providers } from './useSeries';
 
@@ -106,12 +107,10 @@ export function Numbers() {
     <div className="widget stack">
       <div className="line">
         <h2 className="grow">Last seven days</h2>
-        <button type="button" className="action" disabled={busy} onClick={() => void refresh()}>
+        <Action disabled={busy} onClick={() => void refresh()}>
           {busy ? 'Adding up…' : snapshot ? 'Refresh' : 'Show numbers'}
-        </button>
-        <button type="button" className="action" onClick={() => session.navigate('/p/analytics')}>
-          Open insights
-        </button>
+        </Action>
+        <Action onClick={() => session.navigate('/p/analytics')}>Open insights</Action>
       </div>
       {shown.length ? (
         <div className="stats">
@@ -153,12 +152,10 @@ export function DigestLines({ snapshot }: { snapshot: Snapshot }) {
   if (!lines.length)
     return <p className="quiet">A quiet week. Nothing to report is a fine report.</p>;
   return lines.map((l) => (
-    <div key={l.pluginId} className="rule">
-      <strong>{l.headline}</strong>
+    <div key={l.pluginId} className="digest-line">
+      <strong className="digest-headline">{l.headline}</strong>
       {l.highlights.map((h) => (
-        <span className="block quiet" key={h}>
-          {h}
-        </span>
+        <p key={h}>{h}</p>
       ))}
     </div>
   ));
@@ -167,53 +164,55 @@ export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
   const { repo, space, profile, configs } = useSpace();
   const text = digestText(snapshot.lines, snapshot.day, snapshot.title);
   const notesEnabled = configs.some((c) => c.enabled && c.pluginId === 'notes');
-  const saveToNotes = async () => {
+  const say = (message: string, tone?: 'positive') =>
+    useShellStore.getState().pushToast({ message, ...(tone ? { tone } : {}) });
+  async function saveToNotes() {
     const id = `digest-${snapshot.day}`;
-    const noteItem = {
-      ...base(id),
-      author: profile.uid,
-      shared: false,
-      cap: 'full_edit' as const,
-      payload: {
-        title: `Weekly Digest · ${snapshot.title}`,
-        body: text,
-        folder: 'Digests',
-        tags: ['digest', 'weekly'],
-        pinned: false,
-        links: [],
-        activity: { [snapshot.day]: 1 },
-      },
-    };
+    const path = `${space.root}/modules/notes/items`;
     try {
-      await repo.write([change(`${space.root}/modules/notes/items`, noteItem)]);
-      useShellStore
-        .getState()
-        .pushToast({ message: 'Weekly digest saved to Notes', tone: 'positive' });
+      const old = await repo.read<Item<unknown>>(`${path}/${id}`);
+      // A saved digest may have been written in since, so it is never replaced.
+      if (old && !old.deletedAt) return say('This digest is already in Notes');
+      const fresh = base(id);
+      await repo.write([
+        change(path, {
+          ...fresh,
+          ...(old ? { createdAt: old.createdAt, revision: old.revision + 1 } : {}),
+          author: profile.uid,
+          shared: false,
+          cap: 'full_edit' as const,
+          payload: {
+            title: `Weekly Digest · ${snapshot.title}`,
+            body: text,
+            folder: 'Digests',
+            tags: ['digest', 'weekly'],
+            pinned: false,
+            links: [],
+            activity: { [snapshot.day]: 1 },
+          },
+        }),
+      ]);
+      say('Weekly digest saved to Notes', 'positive');
     } catch {
-      useShellStore.getState().pushToast({ message: 'Could not save digest to Notes.' });
+      say('Could not save digest to Notes.');
     }
-  };
+  }
   return (
-    <div className="line">
-      <button
-        type="button"
-        className="action"
+    <div className="filters">
+      <Action
         onClick={() =>
           void navigator.clipboard.writeText(text).then(
-            () => useShellStore.getState().pushToast({ message: 'Digest copied' }),
-            () =>
-              useShellStore
-                .getState()
-                .pushToast({ message: 'This browser did not allow copying.' }),
+            () => say('Digest copied'),
+            () => say('This browser did not allow copying.'),
           )
         }
       >
         Copy as text
-      </button>
+      </Action>
       {notesEnabled && space.role === 'owner' && (
-        <button type="button" className="action tonal" onClick={() => void saveToNotes()}>
+        <Action tone="tonal" onClick={() => void saveToNotes()}>
           Save to Notes
-        </button>
+        </Action>
       )}
     </div>
   );
@@ -236,9 +235,9 @@ export function Digest() {
           <CopyDigest snapshot={snapshot} />
         </>
       ) : (
-        <button type="button" className="action" disabled={busy} onClick={() => void refresh()}>
+        <Action disabled={busy} onClick={() => void refresh()}>
           {busy || snapshot === undefined ? 'Writing your digest…' : 'Write this week’s digest'}
-        </button>
+        </Action>
       )}
     </div>
   );

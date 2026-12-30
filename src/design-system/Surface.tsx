@@ -71,7 +71,7 @@ export function Sheet({
               onPointerCancel={() => set(0)}
             />
             <div className="line sheet-heading">
-              <Dialog.Title className="grow text-2xl">{title}</Dialog.Title>
+              <Dialog.Title className="grow">{title}</Dialog.Title>
               <Dialog.Close className="action ghost" aria-label={`Close ${title.toLowerCase()}`}>
                 <X size={18} />
               </Dialog.Close>
@@ -99,29 +99,9 @@ export function Tabs<T extends string>({
       {values.map((tab) => (
         <button key={tab} type="button" aria-pressed={tab === value} onClick={() => set(tab)}>
           {tab === value && <span className="ink" aria-hidden="true" />}
-          <span className="relative">{tab}</span>
+          <span>{tab}</span>
         </button>
       ))}
-    </div>
-  );
-}
-
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={Math.min(value, max)}
-      className="h-1.5 w-full overflow-hidden rounded-full"
-      style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-    >
-      <div
-        className="h-full rounded-full transition-[width]"
-        style={{ width: `${pct}%`, backgroundColor: 'var(--accent)' }}
-      />
     </div>
   );
 }

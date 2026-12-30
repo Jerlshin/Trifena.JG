@@ -1,0 +1,21 @@
+/* Goals */
+.goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--inset) var(--margin);
+  align-items: start;
+  padding-block: var(--inset) var(--margin);
+}
+.goal + .goal {
+  border-top: var(--rule);
+}
+.goal h2 {
+  font: 430 clamp(1.9rem, 3.4vw, 3rem) / 1.05 var(--font-display);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+  .goal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { overlaps, scan } from './look';
 import { company, life, offlineRates, settle, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB' });
@@ -22,40 +22,6 @@ async function picture(page: Page, name: string) {
   if (process.env.SHOTS)
     await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 }
-async function scan(page: Page) {
-  const result = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  return result.violations.map((v) => [v.id, v.nodes.map((n) => [n.html, n.failureSummary])]);
-}
-// Two halves per device, so the sweep spreads evenly over the workers.
-/** Rows and cards that cover each other pass every accessibility rule, so look for them directly. */
-function overlaps(page: Page) {
-  return page.evaluate(() => {
-    const found: string[] = [];
-    for (const parent of document.querySelectorAll(
-      'main .stack, main .page, main .panel, main .line',
-    )) {
-      const boxes = [...parent.children]
-        .filter((c) => !['absolute', 'fixed'].includes(getComputedStyle(c).position))
-        .map((c) => [c, c.getBoundingClientRect()] as const)
-        .filter(([, r]) => r.width > 1 && r.height > 1);
-      boxes.forEach(([a, r], i) => {
-        for (const [b, s] of boxes.slice(i + 1))
-          if (
-            Math.min(r.right, s.right) - Math.max(r.left, s.left) > 2 &&
-            Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 2
-          )
-            found.push(`${a.textContent?.slice(0, 40)} / ${b.textContent?.slice(0, 40)}`);
-      });
-    }
-    // Nothing inside a page may leave the normal flow and float over its neighbours.
-    for (const e of document.querySelectorAll('main .line, main .panel'))
-      if (getComputedStyle(e).position === 'fixed')
-        found.push(`fixed: ${e.textContent?.slice(0, 40)}`);
-    return found;
-  });
-}
 async function inspect(page: Page, name: string) {
   await picture(page, name);
   const found: unknown[] = [...(await scan(page)), ...(await overlaps(page))];
@@ -63,6 +29,7 @@ async function inspect(page: Page, name: string) {
     found.push('wider than the screen');
   return found.map((f) => [name, f]);
 }
+// Two halves per device, so the sweep spreads evenly over the workers.
 for (const [device, width, height, theme] of [
   ['desktop', 1440, 900, 'light'],
   ['desktop', 1440, 900, 'dark'],

@@ -134,7 +134,3 @@ export function getDataRuntime(): Promise<DataRuntime> {
 
   return cachedRuntimePromise;
 }
-
-export function resetDataRuntimeForTests(runtime: DataRuntime | null): void {
-  cachedRuntimePromise = runtime ? Promise.resolve(runtime) : null;
-}

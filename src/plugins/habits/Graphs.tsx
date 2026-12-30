@@ -99,7 +99,7 @@ function Bars({ rows }: { rows: [string, number | null][] }) {
     <div className="stack">
       {rows.map(([title, v]) => (
         <div key={title} className="line quiet">
-          <span className="w-24">{title}</span>
+          <span className="narrow">{title}</span>
           <svg width="120" height="10" className="grow" aria-hidden="true">
             <rect width="100%" height="10" rx="5" fill="var(--bg-surface-subtle)" />
             <rect width={percent(v ?? 0)} height="10" rx="5" fill="var(--accent)" />

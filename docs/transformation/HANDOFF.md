@@ -1,5 +1,7 @@
 # Phase A handoff to Claude Code Opus 5.6 xhigh
 
+> **Closed on 30 December 2026.** Every row in the Phase B ledgers below is delivered, the three forwarding files and `tests/design-debt.json` are gone, and the retirement list is empty. This document stays as the record of what was asked. For the result, the numbers and the open items read [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md). For the rules in force read section 7 of [AGENTS.md](../../AGENTS.md).
+
 Work on `feat/platform-design-transformation` from the Phase A commit. Base before the transformation is `40fa37e`. No merge, push, production deployment, database migration or Firebase rule change was performed in this stage. Start with `git status --short --branch` and `arei-memory brief`. Keep the local environment file out of the index.
 
 Read [the navigation audit](01-ia-audit-and-architecture.md) and [identity decisions](02-visual-identity-and-design-system.md), then exercise the code. The old project docs still govern the domain. The new visual direction and navigation refine docs/05. Recheck docs/00 through docs/07 before changing architecture. This ledger covers the React surfaces at handoff. Files named below are relative to the indicated directory.

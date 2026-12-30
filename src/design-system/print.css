@@ -34,25 +34,10 @@ output,
 table {
   font-variant-numeric: tabular-nums;
 }
-body {
-  line-height: 1.5;
-}
 h1,
 h2,
 h3 {
   text-wrap: balance;
-}
-.page h1,
-.chapter-head h1 {
-  font-size: var(--headline);
-  letter-spacing: -0.055em;
-  line-height: 1.03;
-  font-weight: 430;
-}
-.page h2,
-.widget h2 {
-  font-weight: 480;
-  letter-spacing: -0.035em;
 }
 .chapter-head {
   padding-block: var(--breath) var(--inset);
@@ -62,61 +47,16 @@ h3 {
 .chapter-head h1 {
   margin-top: var(--space-2);
 }
-.action,
-.tabs button {
-  font-size: var(--small);
-  min-height: var(--touch);
-  min-width: var(--touch);
-}
-.action {
-  border-radius: var(--radius-pill);
-  padding-inline: var(--space-4);
-}
 .action:has(> svg:only-child):is([aria-label]) {
   padding-inline: var(--space-2);
 }
-.action.tonal:hover {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.action.primary:hover {
-  background: var(--accent-hover);
-}
-.tabs {
-  gap: var(--space-2);
-  padding-bottom: 0;
-  align-items: stretch;
-}
-.tabs button {
-  font-weight: 540;
-  color: var(--text-secondary);
-  padding-inline: var(--breath);
-}
 .tabs button:hover {
   background: var(--bg-surface-subtle);
-}
-.tabs .ink {
-  inset: auto 0 -1px;
-  height: 3px;
-  background: var(--accent);
-  animation: mark var(--reveal) var(--ease-calm);
 }
 @keyframes mark {
   from {
     transform: scaleX(0.2);
   }
-}
-.empty {
-  background: transparent;
-  border: var(--rule);
-  border-style: dashed;
-  padding: var(--space-8);
-  text-wrap: balance;
-}
-.sheet {
-  gap: var(--space-5);
-  box-shadow: var(--shadow-float);
-  border: var(--rule);
 }
 .sheet-heading {
   border-bottom: var(--rule);
@@ -126,6 +66,7 @@ h3 {
 }
 .sheet-heading h2 {
   font-size: var(--subtitle);
+  line-height: 1.333;
   max-width: calc(100% - 4rem);
 }
 .skeleton {

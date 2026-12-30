@@ -23,13 +23,14 @@ const MIME_TYPES: Record<string, string> = {
 
 /**
  * CSP tailored for live Firebase Google Sign-In (signInWithPopup + redirect fallback),
- * Cloud Firestore WebChannel/REST, Google Fonts (Linen & Ink), and zero-key FX APIs.
+ * Cloud Firestore WebChannel/REST, optional reflection with a person's own key (including Ollama on
+ * this computer), and zero-key FX APIs. Type is self-hosted, so no font service is allowed.
  */
 export const CSP_HEADER = [
   "default-src 'self'",
   "script-src 'self' https://apis.google.com https://accounts.google.com https://www.gstatic.com https://*.firebaseapp.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data: https://lh3.googleusercontent.com https://*.googleusercontent.com",
   "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://api.frankfurter.dev https://cdn.jsdelivr.net https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com http://127.0.0.1:* http://localhost:*",
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",

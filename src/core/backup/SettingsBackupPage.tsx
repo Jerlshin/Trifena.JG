@@ -1,5 +1,6 @@
 import { clearByokConfig } from '@core/ai/byok';
 import { AutomationsPanel } from '@core/automations/AutomationsPanel';
+import { useSpace } from '@core/connections/Spaces';
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
@@ -8,8 +9,12 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { Download, LogOut, Palette, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { Check, LogOut } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useEffect, useRef } from 'react';
+import { token } from '../../design-system/contract';
+import { Meter } from '../../design-system/Figures';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
+import { useMedia } from '../../design-system/useMedia';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
 
@@ -26,435 +31,298 @@ interface SettingsBackupPageProps {
   onSavePreferences: (patch: Partial<UserPreferences>) => Promise<unknown>;
   onWorkspaceRestored: () => Promise<void>;
 }
+const sections = [
+  ['appearance', 'Appearance & Locale'],
+  ['automations', 'Rhythms & Areas'],
+  ['backup', 'Backup & Restore'],
+  ['trash', 'Trash'],
+  ['account', 'Account & Privacy'],
+] as const;
+const accents = [
+  ['sage', 'Forest Sage'],
+  ['clay', 'Warm Clay'],
+  ['slate', 'Dusk Slate'],
+  ['plum', 'Muted Plum'],
+  ['ochre', 'Warm Ochre'],
+  ['pine', 'Deep Pine'],
+] as const;
 
-const ACCENTS: Array<{ id: UserPreferences['accent']; label: string; swatch: string }> = [
-  { id: 'sage', label: 'Forest Sage', swatch: 'var(--swatch-sage)' },
-  { id: 'clay', label: 'Warm Clay', swatch: 'var(--swatch-clay)' },
-  { id: 'slate', label: 'Dusk Slate', swatch: 'var(--swatch-slate)' },
-  { id: 'plum', label: 'Muted Plum', swatch: 'var(--swatch-plum)' },
-  { id: 'ochre', label: 'Warm Ochre', swatch: 'var(--swatch-ochre)' },
-  { id: 'pine', label: 'Deep Pine', swatch: 'var(--swatch-pine)' },
-];
+function Choice<T extends string | number>({
+  title,
+  note,
+  options,
+  value,
+  set,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  options: readonly (readonly [T, string])[];
+  value: T;
+  set: (next: T) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <fieldset className="choice">
+      <legend>{title}</legend>
+      <div className="stack">
+        <div className="filters">
+          {options.map(([id, label]) => (
+            <Action key={id} aria-pressed={value === id} onClick={() => set(id)}>
+              {label}
+            </Action>
+          ))}
+        </div>
+        {children}
+        {note && <p className="quiet">{note}</p>}
+      </div>
+    </fieldset>
+  );
+}
 
-export function SettingsBackupPage({
+function Appearance({
+  profile,
+  preferences,
+  onSaveProfile,
+  onSavePreferences,
+}: Pick<
+  SettingsBackupPageProps,
+  'profile' | 'preferences' | 'onSaveProfile' | 'onSavePreferences'
+>) {
+  const here = getUserTimezone();
+  const save = (patch: Partial<UserPreferences>) => void onSavePreferences(patch);
+  const common: readonly string[] = PRIMARY_DEFAULT_CURRENCIES;
+  return (
+    <div className="spread">
+      <div>
+        <Choice
+          title="Theme"
+          options={[
+            ['light', 'light'],
+            ['dark', 'dark'],
+            ['system', 'system'],
+          ]}
+          value={preferences.themeMode}
+          set={(themeMode) => save({ themeMode })}
+        />
+        <Choice
+          title="Surface"
+          options={[
+            ['linen', 'Linen & Ink'],
+            ['studio', 'Studio Glass'],
+          ]}
+          value={preferences.surfaceStyle ?? 'linen'}
+          set={(surfaceStyle) => save({ surfaceStyle })}
+        />
+        <fieldset className="choice">
+          <legend>Accent</legend>
+          <div className="filters">
+            {accents.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className="swatch"
+                aria-label={label}
+                title={label}
+                aria-pressed={preferences.accent === id}
+                style={{ backgroundColor: token(`swatch-${id}`) }}
+                onClick={() => save({ accent: id })}
+              >
+                {preferences.accent === id && <Check size={17} aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <Choice
+          title="Spacing"
+          options={[
+            ['spacious', 'spacious'],
+            ['balanced', 'balanced'],
+            ['compact', 'compact'],
+          ]}
+          value={preferences.density ?? 'balanced'}
+          set={(density) => save({ density })}
+        />
+        <Choice
+          title="Text size"
+          options={[
+            [95, '95%'],
+            [100, '100%'],
+            [108, '108%'],
+          ]}
+          value={preferences.fontScale ?? 100}
+          set={(fontScale) => save({ fontScale })}
+        />
+        <Choice
+          title="Headings"
+          options={[
+            ['serif', 'Serif'],
+            ['sans', 'Sans'],
+          ]}
+          value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
+          set={(style) => save({ serifHeadings: style === 'serif' })}
+        />
+        <Choice
+          title="Week starts on"
+          options={[
+            ['monday', 'monday'],
+            ['sunday', 'sunday'],
+          ]}
+          value={preferences.weekStart}
+          set={(weekStart) => save({ weekStart })}
+        />
+        <div className="choice">
+          <label htmlFor="settings-currency">Currency</label>
+          <select
+            id="settings-currency"
+            className="input"
+            value={profile.displayCurrency}
+            onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
+          >
+            {[true, false].map((usual) => (
+              <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
+                {Object.values(ISO_4217_CURRENCIES)
+                  .filter((c) => common.includes(c.code) === usual)
+                  .map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} · {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <div className="choice">
+          <span>Timezone</span>
+          <div className="stack">
+            <p>
+              Your day follows <strong>{profile.timezone}</strong>
+            </p>
+            {here !== profile.timezone && (
+              <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
+                Follow this device instead ({here})
+              </Action>
+            )}
+          </div>
+        </div>
+      </div>
+      <aside className="leaf plain live-sample" aria-label="Sample">
+        <p className="eyebrow">How it looks</p>
+        <h3>A slow start, then the light came in.</h3>
+        <p>
+          Changes apply everywhere straight away, on every device you sign in to. This is the text
+          you will read most.
+        </p>
+        <Meter label="Morning walk" ratio={0.6} detail="3 of 5" />
+        <div className="filters">
+          <Action tone="primary">Save</Action>
+          <Action>Not now</Action>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Account({
   auth,
   store,
   user,
   profile,
-  preferences,
-  initialTab = 'appearance',
-  onSaveProfile,
-  onSavePreferences,
-  onWorkspaceRestored,
-}: SettingsBackupPageProps) {
+}: Pick<SettingsBackupPageProps, 'auth' | 'store' | 'user' | 'profile'>) {
   const pushToast = useShellStore((s) => s.pushToast);
-  const here = getUserTimezone();
-  const validTabs = ['appearance', 'automations', 'backup', 'trash', 'account'];
-  const defaultTab = validTabs.includes(initialTab) ? initialTab : 'appearance';
-
+  async function leave() {
+    try {
+      await syncDrafts(store.documents, user.uid, true);
+      clearByokConfig();
+      await localIndex.clear(user.uid);
+      await auth.signOut();
+    } catch (reason) {
+      pushToast({
+        message:
+          reason instanceof Error
+            ? reason.message
+            : 'Reconnect and save pending drafts before signing out.',
+        tone: 'warning',
+      });
+    }
+  }
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <header>
-        <p
-          className="text-xs font-medium uppercase tracking-wider"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Yours to keep
+    <div className="stack">
+      <section className="chapter">
+        <h2>{user.displayName}</h2>
+        <dl className="facts">
+          <dt>Email</dt>
+          <dd>{user.email ?? 'Local Sandbox'}</dd>
+          <dt>Account ID</dt>
+          <dd>{user.uid}</dd>
+          <dt>Timezone</dt>
+          <dd>{profile.timezone}</dd>
+          <dt>Stored in</dt>
+          <dd>{store.backendName === 'firestore' ? 'Your synced account' : 'This browser only'}</dd>
+          <dt>Who can see it</dt>
+          <dd>Only you, until you share something</dd>
+        </dl>
+        <p className="quiet">
+          Someone who invited you to a circle may ask for your account ID, to be sure it is you.
         </p>
-        <h1 className="mt-1 text-2xl font-medium sm:text-3xl">Settings</h1>
-      </header>
+        <Action tone="danger" className="start" onClick={() => void leave()}>
+          <LogOut size={16} aria-hidden="true" />
+          Sign out &amp; clear local cache
+        </Action>
+      </section>
+      <section className="chapter">
+        <Suspense fallback={<Skeleton label="Opening…" />}>
+          <LazyByokPanel />
+        </Suspense>
+      </section>
+    </div>
+  );
+}
 
-      <Tabs.Root defaultValue={defaultTab} className="space-y-5">
-        <Tabs.List
-          className="inline-flex flex-wrap gap-1 rounded-[var(--radius-md)] border p-1"
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-        >
-          <Tabs.Trigger
-            value="appearance"
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
-          >
-            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-            Appearance &amp; Locale
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="automations"
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Rhythms &amp; Areas
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="backup"
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Backup &amp; Restore
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="trash"
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Trash
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="account"
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Account &amp; Privacy
-          </Tabs.Trigger>
+export function SettingsBackupPage(props: SettingsBackupPageProps) {
+  const { navigate } = useSpace();
+  const wide = useMedia('(min-width: 1024px)');
+  const tab = sections.some(([id]) => id === props.initialTab) ? props.initialTab : 'appearance';
+  const index = useRef<HTMLDivElement>(null);
+  // On a phone the sections scroll sideways, so the chosen one is brought into view.
+  useEffect(() => {
+    index.current
+      ?.querySelector(`[aria-controls$="-${tab}"]`)
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab]);
+  return (
+    <div className="page broad">
+      <Heading title="Settings" kicker="Yours to keep" />
+      <Tabs.Root
+        className="settings"
+        orientation={wide ? 'vertical' : 'horizontal'}
+        value={tab}
+        onValueChange={(id) => navigate(`/settings/${id}`)}
+      >
+        <Tabs.List ref={index} className="section-index" aria-label="Settings sections">
+          {sections.map(([id, label]) => (
+            <Tabs.Trigger key={id} value={id}>
+              {label}
+            </Tabs.Trigger>
+          ))}
         </Tabs.List>
-
-        <Tabs.Content value="appearance" className="surface-card space-y-6 p-6">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <h2 className="font-sans text-base font-semibold">Theme</h2>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {(['light', 'dark', 'system'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => void onSavePreferences({ themeMode: mode })}
-                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
-                    style={{
-                      backgroundColor:
-                        preferences.themeMode === mode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor:
-                        preferences.themeMode === mode ? 'var(--accent)' : 'var(--border-subtle)',
-                      color:
-                        preferences.themeMode === mode ? 'var(--accent)' : 'var(--text-primary)',
-                    }}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h2 className="font-sans text-base font-semibold">Surface Style</h2>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {(
-                  [
-                    ['linen', 'Linen & Ink'],
-                    ['studio', 'Studio Glass'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => void onSavePreferences({ surfaceStyle: id })}
-                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold"
-                    style={{
-                      backgroundColor:
-                        (preferences.surfaceStyle ?? 'linen') === id
-                          ? 'var(--accent-soft)'
-                          : 'var(--bg-canvas)',
-                      borderColor:
-                        (preferences.surfaceStyle ?? 'linen') === id
-                          ? 'var(--accent)'
-                          : 'var(--border-subtle)',
-                      color:
-                        (preferences.surfaceStyle ?? 'linen') === id
-                          ? 'var(--accent)'
-                          : 'var(--text-primary)',
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="font-sans text-base font-semibold">Accent</h2>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {ACCENTS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => void onSavePreferences({ accent: item.id })}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-3.5 text-xs font-medium"
-                  style={{
-                    backgroundColor:
-                      preferences.accent === item.id ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor:
-                      preferences.accent === item.id ? 'var(--accent)' : 'var(--border-subtle)',
-                  }}
-                >
-                  <span
-                    className="h-3.5 w-3.5 rounded-full"
-                    style={{ backgroundColor: item.swatch }}
-                    aria-hidden="true"
-                  />
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <h2 className="font-sans text-base font-semibold">Layout Density</h2>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {(['spacious', 'balanced', 'compact'] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => void onSavePreferences({ density: d })}
-                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
-                    style={{
-                      backgroundColor:
-                        (preferences.density ?? 'balanced') === d
-                          ? 'var(--accent-soft)'
-                          : 'var(--bg-canvas)',
-                      borderColor:
-                        (preferences.density ?? 'balanced') === d
-                          ? 'var(--accent)'
-                          : 'var(--border-subtle)',
-                      color:
-                        (preferences.density ?? 'balanced') === d
-                          ? 'var(--accent)'
-                          : 'var(--text-primary)',
-                    }}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h2 className="font-sans text-base font-semibold">Reading Comfort</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {([95, 100, 108] as const).map((scale) => (
-                  <button
-                    key={scale}
-                    type="button"
-                    onClick={() => void onSavePreferences({ fontScale: scale })}
-                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-semibold tabular-nums"
-                    style={{
-                      backgroundColor:
-                        (preferences.fontScale ?? 100) === scale
-                          ? 'var(--accent-soft)'
-                          : 'var(--bg-canvas)',
-                      borderColor:
-                        (preferences.fontScale ?? 100) === scale
-                          ? 'var(--accent)'
-                          : 'var(--border-subtle)',
-                      color:
-                        (preferences.fontScale ?? 100) === scale
-                          ? 'var(--accent)'
-                          : 'var(--text-primary)',
-                    }}
-                  >
-                    {scale}%
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() =>
-                    void onSavePreferences({ serifHeadings: !(preferences.serifHeadings ?? true) })
-                  }
-                  className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-semibold"
-                  style={{
-                    backgroundColor:
-                      (preferences.serifHeadings ?? true)
-                        ? 'var(--accent-soft)'
-                        : 'var(--bg-canvas)',
-                    borderColor:
-                      (preferences.serifHeadings ?? true)
-                        ? 'var(--accent)'
-                        : 'var(--border-subtle)',
-                    color:
-                      (preferences.serifHeadings ?? true) ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
-                >
-                  {(preferences.serifHeadings ?? true) ? 'Serif headings' : 'Sans headings'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="settings-currency"
-                className="block text-xs font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Display Currency
-              </label>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {PRIMARY_DEFAULT_CURRENCIES.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => void onSaveProfile({ displayCurrency: code })}
-                    className="min-h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold tabular-nums"
-                    style={{
-                      backgroundColor:
-                        profile.displayCurrency === code
-                          ? 'var(--accent)'
-                          : 'var(--bg-surface-subtle)',
-                      borderColor:
-                        profile.displayCurrency === code ? 'var(--accent)' : 'var(--border-subtle)',
-                      color:
-                        profile.displayCurrency === code
-                          ? 'var(--text-on-accent)'
-                          : 'var(--text-primary)',
-                    }}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-              <select
-                id="settings-currency"
-                value={profile.displayCurrency}
-                onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-md)] border px-3 text-xs"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {Object.values(ISO_4217_CURRENCIES).map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} · {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <span
-                className="block text-xs font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Week Start &amp; Local Timezone
-              </span>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {(['monday', 'sunday'] as const).map((day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => void onSavePreferences({ weekStart: day })}
-                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
-                    style={{
-                      backgroundColor:
-                        preferences.weekStart === day ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor:
-                        preferences.weekStart === day ? 'var(--accent)' : 'var(--border-subtle)',
-                      color:
-                        preferences.weekStart === day ? 'var(--accent)' : 'var(--text-primary)',
-                    }}
-                  >
-                    {day}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                Your day follows <strong>{profile.timezone}</strong>
-              </p>
-              {here !== profile.timezone && (
-                <button
-                  type="button"
-                  className="action mt-2"
-                  onClick={() => void onSaveProfile({ timezone: here })}
-                >
-                  Follow this device instead ({here})
-                </button>
-              )}
-            </div>
-          </div>
+        <Tabs.Content value="appearance">
+          <Appearance {...props} />
         </Tabs.Content>
-
-        <Tabs.Content value="automations" className="surface-card p-6">
-          <AutomationsPanel preferences={preferences} onSavePreferences={onSavePreferences} />
-        </Tabs.Content>
-
-        <Tabs.Content value="backup" className="surface-card p-6">
-          <BackupPanel
-            store={store}
-            user={user}
-            profile={profile}
-            preferences={preferences}
-            onSavePreferences={onSavePreferences}
-            onWorkspaceRestored={onWorkspaceRestored}
+        <Tabs.Content value="automations">
+          <AutomationsPanel
+            preferences={props.preferences}
+            onSavePreferences={props.onSavePreferences}
           />
         </Tabs.Content>
-
-        <Tabs.Content value="trash" className="surface-card p-6">
+        <Tabs.Content value="backup">
+          <BackupPanel {...props} />
+        </Tabs.Content>
+        <Tabs.Content value="trash">
           <TrashPanel />
         </Tabs.Content>
-
-        <Tabs.Content value="account" className="surface-card space-y-5 p-6">
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Signed-in Identity
-              </dt>
-              <dd className="mt-0.5 font-medium">{user.displayName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Email
-              </dt>
-              <dd className="mt-0.5 font-medium">{user.email ?? 'Local Sandbox'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Storage Backend
-              </dt>
-              <dd className="mt-0.5 font-medium capitalize">{store.backendName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Default Privacy Scope
-              </dt>
-              <dd className="mt-0.5 font-medium">Private until you share</dd>
-            </div>
-          </dl>
-
-          <Suspense fallback={null}>
-            <LazyByokPanel />
-          </Suspense>
-
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() =>
-                void syncDrafts(store.documents, user.uid, true)
-                  .then(() => {
-                    clearByokConfig();
-                    return localIndex.clear(user.uid);
-                  })
-                  .then(() => auth.signOut())
-                  .catch((reason) =>
-                    pushToast({
-                      message:
-                        reason instanceof Error
-                          ? reason.message
-                          : 'Reconnect and save pending drafts before signing out.',
-                      tone: 'warning',
-                    }),
-                  )
-              }
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-4 text-xs font-semibold"
-              style={{
-                borderColor: 'var(--status-danger)',
-                color: 'var(--status-danger)',
-                backgroundColor: 'var(--status-danger-bg)',
-              }}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sign out &amp; clear local cache
-            </button>
-          </div>
+        <Tabs.Content value="account">
+          <Account {...props} />
         </Tabs.Content>
       </Tabs.Root>
     </div>

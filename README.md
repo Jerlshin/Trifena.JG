@@ -6,11 +6,18 @@
 
 ---
 
-## Phase A design preview
+## One visual system
 
-The transformation branch contains the new public cover, onboarding, workspace, Habits, Money and Notes. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
+Every screen, from the public cover to the Trash, runs on one design system: *The River at Dawn*, set in self-hosted Fraunces and DM Sans, in light and dark, with six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
 
-Read the [navigation audit](docs/transformation/01-ia-audit-and-architecture.md), [visual system](docs/transformation/02-visual-identity-and-design-system.md) and [migration ledger](docs/transformation/HANDOFF.md). The ledger includes the verification commands and remaining work before production.
+| Command | What it proves |
+|---|---|
+| `npm run check:design` | Tokens in sync, no raw colours, no classes or utilities outside the system, no selector with two homes |
+| `npm run check:deps` | No cross-plugin imports, Firebase only in its adapter, primitives only from the design system |
+| `npm run test:design` | 228 reviewed screenshots at three sizes in light and dark, each with WCAG 2.1 AA checks |
+| `npm run verify:release` | Everything above plus types, unit tests, bundle budget, 27 Firestore rules tests and the browser suite |
+
+Read the [final verification](docs/transformation/FINAL-VERIFICATION.md), [navigation audit](docs/transformation/01-ia-audit-and-architecture.md) and [visual system](docs/transformation/02-visual-identity-and-design-system.md).
 
 ## Opt-In Module Universe (16 Built-In + Trifena Forge)
 
@@ -54,6 +61,7 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 
 | Document | Focus |
 |---|---|
+| [Design migration verification](docs/transformation/FINAL-VERIFICATION.md) | Migrated surfaces, retired files, enforcement, test counts, bundle sizes, Spark numbers and live checks |
 | [v2.0 Verification & Measurements](docs/v2/06-v2-release-verification.md) | Automated gates, exact bundle sizes, Spark read/write budgets, shipped features & known limits |
 | [v2.0 Blueprint (`docs/v2/01`–`05`)](docs/v2/03-bold-life-os-vision-and-feature-catalog.md) | v1.0 audit, competitor teardown, Life-OS vision, Core Integration Fabric & Spark feasibility |
 | [v1.0 Architecture & ADRs (`docs/00`–`10`)](docs/10-v1-verification.md) | Foundational principles, plugin contracts, RBAC model, design tokens & v1.0 measurements |

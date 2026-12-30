@@ -67,8 +67,8 @@ Use MotionConfig with user preference and LazyMotion with domAnimation. Reduced 
 | Lucide and custom vectors | Keep a common 1.75 stroke and plain silhouettes. Reserve original symbols for the mark and empty illustration. Icons with no visible text require an accessible name. |
 | Vite workbench, Playwright, axe and Vitest | The exact same components, fonts and CSS render in the sample and product. Store deterministic browser proofs in the repository. A separate Storybook build would duplicate context and token loading here. |
 | Figma and MCP | The plugin directory offered Figma for installation. No connected Figma tools or source file were available. This phase needed executable states, scope changes, offline behaviour and responsive comparisons. The dev-only Field guide is the working reference. No external design account or sync pipeline was added. |
-| Biome, dependency-cruiser and a design check | Formatting, graph boundaries, allowed CSS sources, semantic names and a shrinking inventory of utility exceptions run locally. The reviewer still decides whether a composition serves its task. |
+| Biome, dependency-cruiser and a design check | Formatting, graph boundaries, allowed CSS sources, semantic names and a class check without exceptions run locally. The reviewer still decides whether a composition serves its task. |
 
 No runtime package was added. The art and fonts are same-origin, cached by the PWA and covered by existing policy in the repository’s root `firebase.json` and `server/app.ts`. Hono serves WebP explicitly. Google authentication retains its popup policy. There is no new network font dependency, tracker, scheduled service, schema or server-side feature.
 
-See [the execution specification](HANDOFF.md) for the import map, remaining views and release checks.
+See [the final verification](FINAL-VERIFICATION.md) for the migrated views, the enforcement and the release checks.

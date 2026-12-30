@@ -414,8 +414,6 @@ const wire: Record<string, (outline: TrifenaPluginManifest) => TrifenaPluginMani
   hearth,
 };
 
-export const BUILTIN_PLUGIN_IDS: readonly string[] = SPECS.map((s) => s.id);
-
 export function createDefaultPluginRegistry(): PluginRegistry {
   const registry = new PluginRegistry();
   for (const spec of SPECS) {

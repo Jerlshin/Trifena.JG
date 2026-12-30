@@ -12,18 +12,18 @@ export function Cashflow() {
   const { spent, earned } = flow(model.live, model.home, model.table);
   if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
   return (
-    <div className="widget stack cash-widget">
+    <div className="widget stack">
       <span className="eyebrow">Money</span>
       <h2>{model.space.circle ? 'Shared this month' : 'This month'}</h2>
       {model.wallets.length || model.entries.length ? (
         <>
           <div className="line">
             <span className="grow">
-              <span className="block quiet">Spent</span>
+              <span className="under quiet">Spent</span>
               <strong className="amount">{cash(spent, model.home)}</strong>
             </span>
             <span>
-              <span className="block quiet">Came in</span>
+              <span className="under quiet">Came in</span>
               <strong>{cash(earned, model.home)}</strong>
             </span>
           </div>
@@ -73,7 +73,7 @@ export function Plans() {
     .sort((a, b) => a.payload.due.localeCompare(b.payload.due));
   if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
   return (
-    <div className="widget stack cash-widget">
+    <div className="widget stack">
       <span className="eyebrow">Money</span>
       <h2>Budgets &amp; Bills</h2>
       {budgets.slice(0, 3).map((b) => (

@@ -209,7 +209,7 @@ export function CommandPalette({
             </Dialog.Description>
             <Command label="Command Menu">
               <div className="prompt-bar">
-                <Search className="h-4 w-4 shrink-0" />
+                <Search />
                 <Command.Input
                   value={query}
                   onValueChange={type}
@@ -281,7 +281,7 @@ export function CommandPalette({
                       }
                     >
                       <span className="line">
-                        <Sparkles className="h-4 w-4" />
+                        <Sparkles />
                         Scene: All widgets
                       </span>
                     </Command.Item>
@@ -296,7 +296,7 @@ export function CommandPalette({
                         }
                       >
                         <span className="line">
-                          <Sparkles className="h-4 w-4" />
+                          <Sparkles />
                           Scene: {sc.name}
                         </span>
                       </Command.Item>
@@ -343,25 +343,25 @@ export function CommandPalette({
                   )}
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/'))}>
                     <span className="line">
-                      <Home className="h-4 w-4" />
+                      <Home />
                       Dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/river'))}>
                     <span className="line">
-                      <Compass className="h-4 w-4" />
+                      <Compass />
                       The River
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/plugins'))}>
                     <span className="line">
-                      <Puzzle className="h-4 w-4" />
+                      <Puzzle />
                       Manage modules
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
                     <span className="line">
-                      <Settings className="h-4 w-4" />
+                      <Settings />
                       Settings, backup and trash
                     </span>
                   </Command.Item>
@@ -376,7 +376,7 @@ export function CommandPalette({
                         onSelect={() => runAndClose(() => onNavigate(`/p/${manifest.id}`))}
                       >
                         <span className="line">
-                          <PluginIcon name={manifest.icon} className="h-4 w-4" />
+                          <PluginIcon name={manifest.icon} />
                           {manifest.displayName}
                         </span>
                       </Command.Item>
@@ -387,17 +387,13 @@ export function CommandPalette({
                 <Command.Group heading="Workspace settings">
                   <Command.Item onSelect={() => runAndClose(onToggleTheme)}>
                     <span className="line">
-                      {preferences.themeMode === 'dark' ? (
-                        <Sun className="h-4 w-4" />
-                      ) : (
-                        <Moon className="h-4 w-4" />
-                      )}
+                      {preferences.themeMode === 'dark' ? <Sun /> : <Moon />}
                       Switch to {preferences.themeMode === 'dark' ? 'Light' : 'Dark'} mode
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => setLowBattery(!lowBattery))}>
                     <span className="line">
-                      <BatteryLow className="h-4 w-4" />
+                      <BatteryLow />
                       {lowBattery ? 'Turn off Low-Battery Mode' : 'Turn on Low-Battery Mode'}
                     </span>
                   </Command.Item>
@@ -410,13 +406,13 @@ export function CommandPalette({
                     }
                   >
                     <span className="line">
-                      <SlidersHorizontal className="h-4 w-4" />
+                      <SlidersHorizontal />
                       Customize dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
                     <span className="line">
-                      <Download className="h-4 w-4" />
+                      <Download />
                       Back up everything
                     </span>
                   </Command.Item>
@@ -481,7 +477,7 @@ export function CommandPalette({
                         </button>
                       ))}
                       {winning.previewChips.map((chip) => (
-                        <span key={chip.label} className={`pill ${chip.tone ?? 'neutral'}`}>
+                        <span key={chip.label} className={`pill ${chip.tone ?? ''}`}>
                           {chip.label}
                         </span>
                       ))}

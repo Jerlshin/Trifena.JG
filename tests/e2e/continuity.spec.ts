@@ -93,6 +93,7 @@ test('two sandbox accounts use a fragment, wait for approval, share and disconne
   await button(guest, 'Add task').click();
   await expect(guest.getByText('Get seeds')).toBeVisible();
   await button(page, 'Disconnect').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect(guest.getByText('Get seeds')).toHaveCount(0);
   await expect(button(guest, /Switch space, Mine/)).toBeVisible();
 });

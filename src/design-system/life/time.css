@@ -1,0 +1,84 @@
+/* Time */
+.slot {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+.slot + .slot {
+  margin-top: var(--space-2);
+}
+.slot[data-kind="timeblock"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.slot:where(:hover) strong {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+.slot-time,
+.slot-name {
+  display: grid;
+  gap: var(--micro);
+  overflow-wrap: anywhere;
+}
+.slot-time {
+  font-weight: 640;
+}
+.slot small {
+  font-size: var(--small);
+  font-weight: 450;
+  color: var(--text-secondary);
+}
+.interval {
+  font-size: var(--small);
+  color: var(--text-secondary);
+}
+.interval > strong {
+  font: 420 2.4rem / 1.05 var(--font-display);
+  letter-spacing: -0.05em;
+  color: var(--accent);
+  margin-inline-end: var(--unit);
+}
+.countdown-lead {
+  text-align: left;
+}
+.countdown-lead .interval {
+  font-size: var(--body);
+}
+.countdown-lead .interval > strong {
+  font-size: clamp(3.6rem, 8vw, 6.5rem);
+}
+.countdown-lead .interval > strong[data-word="true"] {
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+}
+.countdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  column-gap: var(--margin);
+}
+.countdown {
+  display: grid;
+  align-content: start;
+  gap: var(--unit);
+  padding-block: var(--space-5);
+  border-top: var(--rule);
+  text-align: left;
+}
+.countdown > small {
+  font-size: var(--small);
+  color: var(--text-secondary);
+}
+.file:focus-within {
+  outline: var(--focus-ring);
+}
+@media (max-width: 767px) {
+  .slot {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    padding-inline: var(--space-3);
+  }
+}

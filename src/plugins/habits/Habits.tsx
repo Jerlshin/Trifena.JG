@@ -1,5 +1,5 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
-import { change, revise } from '@core/data/documents';
+import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
@@ -51,6 +51,7 @@ function Editor({
     },
   );
   const patch = (v: Partial<Habit>) => set({ ...h, ...v });
+  const [opened] = useState(entry);
   const [cap, limit] = useState(entry?.cap ?? 'full_edit');
   const [circle, select] = useState('');
   const choices = model.members.filter(
@@ -60,16 +61,19 @@ function Editor({
   const [error, fail] = useState('');
   const canSave = h.title.trim() && h.days.length && (h.mode !== 'Routine' || h.steps.length);
   const save = async () => {
-    const next = entry
-      ? revise(entry, { payload: h, cap })
-      : makeItem(model.uid, h, !!model.space.circle);
     try {
       if (circle) {
         // A shared copy carries the definition only. Existing personal logs stay under the author.
         const copy = makeItem(model.uid, { ...h, summary: false }, true);
         await model.repo.write([change(`circles/${circle}/modules/habits/items`, copy)]);
         model.select(`circles/${circle}`);
-      } else await model.save(next);
+      } else {
+        const saved = opened
+          ? model.edit(opened, { ...opened, payload: h, cap })
+          : model.save(makeItem(model.uid, h, !!model.space.circle));
+        if (!saved) return;
+        await saved;
+      }
       close();
     } catch {
       fail('Could not save. Check your access and try again.');
@@ -77,12 +81,11 @@ function Editor({
   };
   function changeState(state: Habit['state']) {
     if (!entry) return;
-    const next = revise(entry, { payload: { ...entry.payload, state } });
-    void model.save(next);
+    void model.update(entry, { state });
     useShellStore.getState().pushToast({
       message: `Habit ${state.toLowerCase()}`,
       undoLabel: 'Undo',
-      onUndo: () => void model.save(revise(next, { payload: entry.payload })),
+      onUndo: () => void model.update(entry, { state: entry.payload.state }),
     });
     close();
   }

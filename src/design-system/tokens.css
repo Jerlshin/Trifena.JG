@@ -60,7 +60,7 @@
   --bg-surface: #12282a;
   --bg-surface-subtle: #1e3536;
   --bg-surface-hover: #264343;
-  --bg-elevated: #22201c;
+  --bg-elevated: #17302f;
 
   --text-primary: #faf6e6;
   --text-secondary: #c3d5cd;
@@ -242,6 +242,7 @@
   --chapter: clamp(3rem, 8vw, 8rem);
   --tick: 3px;
   --touch: 2.75rem;
+  --control: 3.125rem;
   --rule: 1px solid var(--border-subtle);
   --strong-rule: 2px solid var(--text-primary);
   --layer-art: -1;
@@ -308,8 +309,14 @@
   --hairline: 1px;
   --micro: 0.125rem;
   --compact-inset: 0.625rem;
+  --toolbar: 4.3125rem;
   --safe-dock: calc(6rem + env(safe-area-inset-bottom));
   --opening-space: clamp(2rem, 7svh, 6rem);
   --opening-foot: 14rem;
   --opening-phone: max(23rem, 42svh);
+}
+@media (max-width: 767px) {
+  :root {
+    --toolbar: 3.8125rem;
+  }
 }

@@ -1,0 +1,57 @@
+/* Upkeep and Hearth */
+.room > h2 {
+  font: 440 var(--subtitle) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.freshness {
+  flex: 0 1 9rem;
+  min-width: 5rem;
+}
+.qr {
+  flex: none;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--print-paper);
+}
+.print-label p {
+  display: grid;
+}
+.aisles {
+  columns: 21rem 2;
+  column-gap: var(--margin);
+}
+.aisles > section {
+  break-inside: avoid;
+  padding-bottom: var(--inset);
+}
+.meal {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4) var(--margin);
+  align-items: start;
+  padding-block: var(--inset);
+  border-top: var(--rule);
+}
+.meal .lead {
+  text-align: left;
+}
+.meal .action {
+  align-self: start;
+}
+.ingredients {
+  display: grid;
+  gap: var(--unit);
+}
+.ingredients li {
+  padding-block: var(--unit);
+  border-bottom: var(--rule);
+}
+@media (max-width: 767px) {
+  .meal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chore .freshness {
+    order: 3;
+    flex-basis: 100%;
+  }
+}

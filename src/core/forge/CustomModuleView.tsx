@@ -1,382 +1,475 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { references } from '@core/links/graph';
-import { Related } from '@core/links/Related';
 import { Prose } from '@core/ui/Prose';
-import { Comments, Sharing } from '@core/ui/Sharing';
-import { Empty, Sheet } from '@core/ui/Surface';
+import { RecordFoot, useOpenRecord } from '@core/ui/Record';
 import { TagInput } from '@core/ui/TagInput';
 import {
+  addDaysLocalDate as addDays,
+  type LocalDateString as Day,
   formatLocalDate as format,
   getTodayLocalDate,
   isValidLocalDate,
+  listDaysLocalDate as listDays,
 } from '@shared/dates/localDate';
 import type { CustomField, CustomModuleDefinition } from '@shared/schemas/base';
-import { useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
+import { Columns, Trend } from '../../design-system/Charts';
+import { Dated } from '../../design-system/Dated';
+import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { Empty, Sheet } from '../../design-system/Surface';
+import {
+  currencyOf,
+  gather,
+  gatherByDay,
+  labelOf,
+  measured,
+  settled,
+  shown,
+  type Values,
+  written,
+} from './values';
 
 export interface ForgeRecordPayload {
   title: string;
   date: string;
-  values: Record<string, string | number | boolean>;
+  values: Values;
   notes: string;
   areaId?: string;
   tags: string[];
   links: import('@core/links/types').Reference[];
   activity: Record<string, number>;
 }
+type Entry = Item<ForgeRecordPayload>;
+type Model = ReturnType<typeof useItems<ForgeRecordPayload>>;
 
-function defaultFieldValue(f: CustomField, today: string): string | number | boolean {
-  if (f.kind === 'boolean') return false;
-  if (f.kind === 'scale') return 3;
-  if (f.kind === 'number' || f.kind === 'currency') return 0;
-  if (f.kind === 'date') return today;
-  if (f.kind === 'select') return f.options?.[0] ?? '';
-  return '';
+/** The inputs for a definition, in its own order. The builder shows the same ones as a live sample. */
+export function EntryFields({
+  fields,
+  values,
+  set,
+  currency,
+}: {
+  fields: CustomField[];
+  values: Values;
+  set: (next: Values) => void;
+  currency: string;
+}) {
+  const id = useId();
+  const put = (key: string, value: Values[string]) => set({ ...values, [key]: value });
+  return fields.map((f) => {
+    const label = labelOf(f);
+    const text = String(values[f.key] ?? '');
+    if (f.kind === 'boolean')
+      return (
+        <label key={f.key} className="check-line">
+          <input
+            type="checkbox"
+            checked={values[f.key] === true}
+            onChange={(e) => put(f.key, e.target.checked)}
+          />
+          {label}
+        </label>
+      );
+    if (f.kind === 'scale')
+      return (
+        <fieldset key={f.key} className="field">
+          <legend>{label}, from 1 to 5</legend>
+          <div className="filters">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Action
+                key={n}
+                aria-pressed={values[f.key] === n}
+                onClick={() => put(f.key, values[f.key] === n ? '' : n)}
+              >
+                {n}
+              </Action>
+            ))}
+          </div>
+        </fieldset>
+      );
+    const money = f.kind === 'currency';
+    const unit = money ? currencyOf(f, currency) : f.unit;
+    const at = `${id}-${f.key}`;
+    const caption = unit ? `${label} (${unit})` : label;
+    return (
+      <div key={f.key} className="field">
+        <label htmlFor={at}>{caption}</label>
+        {f.kind === 'select' ? (
+          <select
+            id={at}
+            required={f.required}
+            value={text}
+            onChange={(e) => put(f.key, e.target.value)}
+          >
+            <option value="">Not set</option>
+            {(f.options ?? []).map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        ) : f.kind === 'markdown' ? (
+          <textarea
+            id={at}
+            required={f.required}
+            rows={3}
+            maxLength={4000}
+            value={text}
+            onChange={(e) => put(f.key, e.target.value)}
+          />
+        ) : f.kind === 'number' ? (
+          <input
+            id={at}
+            type="number"
+            step="any"
+            required={f.required}
+            value={text}
+            onChange={(e) => put(f.key, e.target.value === '' ? '' : Number(e.target.value))}
+          />
+        ) : (
+          <input
+            id={at}
+            type={f.kind === 'date' ? 'date' : 'text'}
+            required={f.required}
+            {...(money
+              ? {
+                  inputMode: 'decimal' as const,
+                  maxLength: 40,
+                  placeholder: '0.00',
+                }
+              : { maxLength: 140 })}
+            value={money ? written(f, values[f.key], currency) : text}
+            onChange={(e) => put(f.key, e.target.value)}
+          />
+        )}
+      </div>
+    );
+  });
 }
 
-function ForgeEntryForm({
+function EntryForm({
   def,
   model,
+  item,
   done,
 }: {
   def: CustomModuleDefinition;
-  model: ReturnType<typeof useItems<ForgeRecordPayload>>;
+  model: Model;
+  item?: Entry;
   done: () => void;
 }) {
   const today = getTodayLocalDate(model.profile.timezone);
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState<string>(today);
-  const [notes, setNotes] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
-  const [values, setValues] = useState<Record<string, string | number | boolean>>(() =>
-    Object.fromEntries(def.fields.map((f) => [f.key, defaultFieldValue(f, today)])),
-  );
-
+  const [opened] = useState(item);
+  const old = opened?.payload;
+  const [title, name] = useState(old?.title ?? '');
+  const [date, on] = useState<string>(old?.date ?? today);
+  const [notes, write] = useState(old?.notes ?? '');
+  const [tags, tag] = useState<string[]>(old?.tags ?? []);
+  const [values, set] = useState<Values>(() => old?.values ?? {});
+  const [error, fail] = useState('');
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (!isValidLocalDate(date)) return;
+    const first = def.fields[0];
+    // Only what was entered is kept, so a skipped field never turns into a zero in a total.
+    const { displayCurrency } = model.profile;
+    const typed = { ...values };
+    for (const f of def.fields) {
+      const text = typed[f.key];
+      if (f.kind !== 'currency' || typeof text !== 'string' || !text.trim()) continue;
+      const exact = settled(f, text, displayCurrency);
+      if (exact === null) return fail(`${labelOf(f)}: “${text}” does not read as an amount.`);
+      typed[f.key] = exact;
+    }
+    const kept = Object.fromEntries(
+      Object.entries(typed)
+        .map(([key, v]) => [key, typeof v === 'string' ? v.trim() : v] as const)
+        .filter(([, v]) => v !== ''),
+    );
+    const patch = {
+      title:
+        title.trim() ||
+        (first && shown(first, kept[first.key], displayCurrency)) ||
+        def.displayName,
+      date,
+      values: kept,
+      notes: notes.trim(),
+      tags,
+      links: references(notes, model.index, old?.links ?? [], model.space.root),
+    };
+    if (opened && old) {
+      const { [old.date]: count = 1, ...others } = old.activity ?? {};
+      const activity = old.date === date ? old.activity : { ...others, [date]: count };
+      if (!model.edit(opened, { ...opened, payload: { ...old, ...patch, activity } })) return;
+    } else
+      void model.save(
+        makeItem(model.uid, { ...patch, areaId: def.areaId, activity: { [date]: 1 } }, !model.mine),
+      );
+    done();
+  }
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const label =
-          title.trim() ||
-          String(values[def.fields[0]?.key ?? ''] ?? '').trim() ||
-          `${def.displayName} · ${date}`;
-        const payload: ForgeRecordPayload = {
-          title: label,
-          date,
-          values,
-          notes: notes.trim(),
-          areaId: def.areaId,
-          tags,
-          links: references(notes, model.index, [], model.space.root),
-          activity: { [date]: 1 },
-        };
-        void model.save(makeItem(model.uid, payload, !model.mine));
-        done();
-      }}
-    >
-      <div className="split">
+    <form className="stack" onSubmit={save}>
+      <div className="controls">
         <label className="field">
           Entry title
           <input
             maxLength={120}
-            placeholder={`${def.displayName} entry…`}
+            placeholder="Optional"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => name(e.target.value)}
           />
         </label>
         <label className="field">
           Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" required value={date} onChange={(e) => on(e.target.value)} />
         </label>
       </div>
-
-      {def.fields.map((f) => (
-        <div key={f.key}>
-          {f.kind === 'boolean' ? (
-            <label className="line cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(values[f.key])}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.checked }))}
-              />
-              {f.label}
-            </label>
-          ) : f.kind === 'scale' ? (
-            <div className="field">
-              <span>{f.label} (1–5)</span>
-              <div className="chips">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`action tabular-nums ${Number(values[f.key]) === n ? 'primary' : ''}`}
-                    onClick={() => setValues((v) => ({ ...v, [f.key]: n }))}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : f.kind === 'select' ? (
-            <label className="field">
-              {f.label}
-              <select
-                value={String(values[f.key] ?? '')}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              >
-                {(f.options ?? []).map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : f.kind === 'markdown' ? (
-            <label className="field">
-              {f.label}
-              <textarea
-                value={String(values[f.key] ?? '')}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              />
-            </label>
-          ) : f.kind === 'number' || f.kind === 'currency' ? (
-            <label className="field">
-              {f.label}
-              {f.unit ? ` (${f.unit})` : ''}
-              <input
-                type="number"
-                step="any"
-                value={Number(values[f.key] ?? 0)}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: Number(e.target.value) || 0 }))}
-              />
-            </label>
-          ) : f.kind === 'date' ? (
-            <label className="field">
-              {f.label}
-              <input
-                type="date"
-                value={String(values[f.key] ?? today)}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              />
-            </label>
-          ) : (
-            <label className="field">
-              {f.label}
-              <input
-                required={f.required}
-                maxLength={140}
-                value={String(values[f.key] ?? '')}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              />
-            </label>
-          )}
-        </div>
-      ))}
-
+      <EntryFields
+        fields={def.fields}
+        values={values}
+        set={set}
+        currency={model.profile.displayCurrency}
+      />
       <label className="field">
-        Notes (supports [[links]])
-        <textarea maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        Notes
+        <textarea
+          rows={3}
+          maxLength={2000}
+          placeholder="Use [[double brackets]] to link something"
+          value={notes}
+          onChange={(e) => write(e.target.value)}
+        />
       </label>
-      <TagInput value={tags} onChange={setTags} />
-      <button type="submit" className="action primary">
-        Save entry
-      </button>
+      <TagInput value={tags} onChange={tag} />
+      {error && <Problem>{error}</Problem>}
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary">
+          Save entry
+        </Action>
+      </div>
     </form>
   );
 }
 
+const dayOf = (item: Entry): Day => {
+  const day = item.payload.date || item.createdAt.slice(0, 10);
+  return isValidLocalDate(day) ? day : (item.createdAt.slice(0, 10) as Day);
+};
+const newest = (items: Entry[]) =>
+  items.toSorted(
+    (a, b) => dayOf(b).localeCompare(dayOf(a)) || b.createdAt.localeCompare(a.createdAt),
+  );
+const gist = (def: CustomModuleDefinition, item: Entry, currency: string) =>
+  def.fields
+    .flatMap((f) => {
+      const value = shown(f, item.payload.values?.[f.key], currency);
+      return value && value !== item.payload.title ? `${labelOf(f)}: ${value}` : [];
+    })
+    .slice(0, 3)
+    .join(' · ');
+
 export function createCustomCapture(def: CustomModuleDefinition) {
   return function CustomCapture({ onComplete }: { onComplete: () => void }) {
     const model = useItems<ForgeRecordPayload>(def.id);
-    return <ForgeEntryForm def={def} model={model} done={onComplete} />;
+    return <EntryForm def={def} model={model} done={onComplete} />;
   };
 }
 
 export function createCustomWidget(def: CustomModuleDefinition) {
   return function CustomWidget() {
     const model = useItems<ForgeRecordPayload>(def.id);
-    const metricField = def.fields.find((f) => f.key === def.primaryMetricField);
-    const recent = [...model.items]
-      .sort((a, b) => (b.payload.date ?? '').localeCompare(a.payload.date ?? ''))
-      .slice(0, 3);
-    const metricSum = metricField
-      ? model.items.reduce((acc, i) => acc + (Number(i.payload.values?.[metricField.key]) || 0), 0)
-      : model.items.length;
-
+    // The dashboard loads only the latest few entries, so this never claims to be a total.
+    const recent = newest(model.items).slice(0, 3);
     return (
       <div className="widget stack">
-        <div className="line">
-          <span className="eyebrow grow">Forge · {def.displayName}</span>
-          <span className="pill tabular-nums">
-            {metricField
-              ? `${Math.round(metricSum * 10) / 10} ${metricField.unit ?? ''}`
-              : `${model.items.length} entries`}
-          </span>
-        </div>
-        <h2>{def.displayName}</h2>
+        <span className="eyebrow">{def.displayName}</span>
+        <h2>{recent.length ? 'Latest entries' : 'Nothing logged yet'}</h2>
         {recent.length ? (
-          recent.map((item) => (
-            <div key={item.id} className="line rule">
-              <span className="grow">
-                <strong>{item.payload.title}</strong>
-                <span className="block quiet tabular-nums">
-                  {item.payload.date && isValidLocalDate(item.payload.date)
-                    ? format(item.payload.date)
-                    : (item.payload.date ?? '')}
-                </span>
-              </span>
-              {metricField && item.payload.values?.[metricField.key] !== undefined && (
-                <span className="pill accent tabular-nums">
-                  {String(item.payload.values[metricField.key])}
-                  {metricField.unit ? ` ${metricField.unit}` : ''}
-                </span>
-              )}
-            </div>
-          ))
+          <div className="entries">
+            {recent.map((item) => (
+              <div key={item.id} className="entry">
+                <div className="entry-name">
+                  <strong>{item.payload.title}</strong>
+                  <small>
+                    {[format(dayOf(item)), gist(def, item, model.profile.displayCurrency)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
-          <p className="quiet">{def.shortDescription || 'Start logging in your custom tracker.'}</p>
+          def.shortDescription && <p className="quiet">{def.shortDescription}</p>
         )}
-        <button type="button" className="action" onClick={() => model.navigate(`/p/${def.id}`)}>
+        <Action className="start" onClick={() => model.navigate(`/p/${def.id}`)}>
           Open {def.displayName}
-        </button>
+        </Action>
       </div>
     );
   };
 }
 
+function Measure({
+  def,
+  items,
+  today,
+}: {
+  def: CustomModuleDefinition;
+  items: Entry[];
+  today: Day;
+}) {
+  const field = measured(def);
+  const latest = newest(items)[0];
+  const days = listDays(addDays(today, -29), today);
+  const byDay = field ? gatherByDay(field, items) : undefined;
+  const values = days.map((d) => byDay?.get(d) ?? null);
+  const Chart = field?.kind === 'scale' ? Trend : Columns;
+  const all =
+    field &&
+    gather(
+      field,
+      items.map((i) => i.payload.values?.[field.key]),
+    );
+  const say = (n: number) => `${n}${field?.unit ? ` ${field.unit}` : ''}`;
+  return (
+    <aside className="leaf">
+      <dl className="facts">
+        <dt>Entries</dt>
+        <dd>{items.length}</dd>
+        {latest && (
+          <>
+            <dt>Latest</dt>
+            <dd>{format(dayOf(latest))}</dd>
+          </>
+        )}
+        {field && all !== null && all !== undefined && (
+          <>
+            <dt>
+              {field.kind === 'scale' ? 'Average' : 'Total'} {labelOf(field).toLowerCase()}
+            </dt>
+            <dd>{field.kind === 'scale' ? `${all} of 5` : say(all)}</dd>
+          </>
+        )}
+      </dl>
+      {field && values.filter((v) => v !== null).length > 1 && (
+        <Chart
+          label={`${labelOf(field)}, last 30 days`}
+          labels={days.map((d) => format(d, undefined, { day: 'numeric', month: 'short' }))}
+          series={[{ id: field.key, label: labelOf(field), values, slot: 1 }]}
+          format={say}
+          axis={String}
+          height={132}
+        />
+      )}
+    </aside>
+  );
+}
+
 export function createCustomRoute(def: CustomModuleDefinition) {
   return function CustomRoute() {
     const model = useItems<ForgeRecordPayload>(def.id);
-    const [adding, setAdding] = useState(false);
-    const [active, setActive] = useState<Item<ForgeRecordPayload>>();
-
-    const sorted = [...model.items].sort((a, b) =>
-      (b.payload.date ?? b.createdAt).localeCompare(a.payload.date ?? a.createdAt),
+    const today = getTodayLocalDate(model.profile.timezone);
+    const currency = model.profile.displayCurrency;
+    const { active, open } = useOpenRecord(model, def.id);
+    const [adding, add] = useState(false);
+    const [editing, edit] = useState(false);
+    const items = newest(model.items);
+    const days = [...new Set(items.map(dayOf))];
+    const close = () => {
+      open(undefined);
+      edit(false);
+    };
+    const row = (item: Entry) => (
+      <div key={item.id} className="entry">
+        <button type="button" className="entry-name" onClick={() => open(item.id)}>
+          <strong>{item.payload.title}</strong>
+          <small>
+            {gist(def, item, currency) || item.payload.notes.slice(0, 80) || 'No details'}
+          </small>
+        </button>
+      </div>
     );
-    const metricField = def.fields.find((f) => f.key === def.primaryMetricField);
-    const metricTotal = metricField
-      ? sorted.reduce((acc, i) => acc + (Number(i.payload.values?.[metricField.key]) || 0), 0)
-      : 0;
-
     return (
-      <div className="page">
-        <span className="eyebrow">Trifena Forge · Custom Module</span>
-        <div className="line">
-          <h1 className="grow">{def.displayName}</h1>
-          <button type="button" className="action ghost" onClick={() => model.navigate('/forge')}>
-            Edit schema
-          </button>
+      <div className="page broad">
+        <Heading title={def.displayName} kicker={`${model.space.title} · Made in the Forge`}>
+          {model.mine && (
+            <Action tone="ghost" onClick={() => model.navigate('/forge')}>
+              Forge
+            </Action>
+          )}
           {model.canAdd && (
-            <button type="button" className="action primary" onClick={() => setAdding(true)}>
+            <Action tone="primary" onClick={() => add(true)}>
               Log entry
-            </button>
+            </Action>
           )}
-        </div>
+        </Heading>
         {def.shortDescription && <p className="quiet">{def.shortDescription}</p>}
-
-        <div className="stats">
-          <div className="stat">
-            <span>Total entries</span>
-            <strong>{sorted.length}</strong>
-          </div>
-          {metricField && (
-            <div className="stat">
-              <span>{metricField.label}</span>
-              <strong>
-                {Math.round(metricTotal * 10) / 10}
-                {metricField.unit ? ` ${metricField.unit}` : ''}
-              </strong>
+        {items.length ? (
+          <div className="spread">
+            <div>
+              {def.cadence === 'collection' ? (
+                <div className="entries">
+                  {items
+                    .toSorted((a, b) => a.payload.title.localeCompare(b.payload.title))
+                    .map(row)}
+                </div>
+              ) : (
+                days.map((day) => (
+                  <Dated key={day} day={day} today={today}>
+                    {items.filter((i) => dayOf(i) === day).map(row)}
+                  </Dated>
+                ))
+              )}
+              <LoadMoreBar pluginId={def.id} />
             </div>
-          )}
-        </div>
-
-        {sorted.length ? (
-          <div className="panel">
-            {sorted.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="list-button rule"
-                onClick={() => setActive(item)}
-              >
-                <span className="grow">
-                  <strong>{item.payload.title}</strong>
-                  <span className="block quiet tabular-nums">
-                    {item.payload.date && isValidLocalDate(item.payload.date)
-                      ? format(item.payload.date)
-                      : (item.payload.date ?? '')}
-                    {' · '}
-                    {def.fields
-                      .slice(0, 3)
-                      .map((f) => {
-                        const v = item.payload.values?.[f.key];
-                        if (v === undefined || v === '') return null;
-                        return `${f.label}: ${typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v}${f.unit ? ` ${f.unit}` : ''}`;
-                      })
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </button>
-            ))}
+            <Measure def={def} items={items} today={today} />
           </div>
         ) : (
           <Empty>
-            Log your first entry — it automatically syncs to Insights, Goals, and Backups.
+            <p>
+              Log the first one. Entries also appear in The River, Insights, Goals and your backups.
+            </p>
           </Empty>
         )}
-
-        <LoadMoreBar pluginId={def.id} />
-
         {adding && (
-          <Sheet title={`Log ${def.displayName}`} close={() => setAdding(false)}>
-            <ForgeEntryForm def={def} model={model} done={() => setAdding(false)} />
+          <Sheet title={`Log ${def.displayName}`} close={() => add(false)}>
+            <EntryForm def={def} model={model} done={() => add(false)} />
           </Sheet>
         )}
-
         {active && (
-          <Sheet title={active.payload.title} close={() => setActive(undefined)}>
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              {def.fields.map((f) => (
-                <div key={f.key} className="panel stack tight">
-                  <dt className="eyebrow">{f.label}</dt>
-                  <dd className="tabular-nums font-medium">
-                    {typeof active.payload.values?.[f.key] === 'boolean'
-                      ? active.payload.values[f.key]
-                        ? 'Yes'
-                        : 'No'
-                      : `${String(active.payload.values?.[f.key] ?? '—')}${f.unit ? ` ${f.unit}` : ''}`}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {active.payload.notes && <Prose body={active.payload.notes} />}
-            <Related id={active.id} pluginId={def.id} />
-            {model.canEdit(active) && (
+          <Sheet title={active.payload.title} close={close}>
+            {editing ? (
+              <EntryForm def={def} model={model} item={active} done={() => edit(false)} />
+            ) : (
               <>
-                {def.sharingTier === 'circle_and_grant' && (
-                  <Sharing
-                    item={active}
-                    edit={(next) => {
-                      setActive(next);
-                      void model.save(next);
-                    }}
-                  />
+                <dl className="facts">
+                  <dt>Date</dt>
+                  <dd>{format(dayOf(active))}</dd>
+                  {def.fields.map((f) => (
+                    <div key={f.key} className="contents">
+                      <dt>{labelOf(f)}</dt>
+                      <dd className="record-text">
+                        {shown(f, active.payload.values?.[f.key], currency) ?? (
+                          <span className="quiet">Not entered</span>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {active.payload.notes && <Prose body={active.payload.notes} />}
+                {active.payload.tags.length > 0 && (
+                  <p className="quiet">{active.payload.tags.map((t) => `#${t}`).join(' ')}</p>
                 )}
-                <button
-                  type="button"
-                  className="action ghost"
-                  onClick={() => {
-                    model.trash(active);
-                    setActive(undefined);
-                  }}
-                >
-                  Move to Trash
-                </button>
+                <RecordFoot
+                  model={model}
+                  item={active}
+                  plugin={def.id}
+                  sharing={def.sharingTier === 'circle_and_grant'}
+                  edit={() => edit(true)}
+                  close={close}
+                />
               </>
             )}
-            {(model.space.circle || active.shared) && <Comments item={active} plugin={def.id} />}
           </Sheet>
         )}
       </div>

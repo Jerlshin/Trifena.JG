@@ -170,6 +170,10 @@ kbd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--unit);
 }
+.directory > .action {
+  grid-column: 1 / -1;
+  justify-content: start;
+}
 .mobile-destinations,
 .dock {
   display: none;
@@ -202,10 +206,27 @@ kbd {
 }
 [cmdk-list] {
   max-height: min(60dvh, 31rem);
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+[cmdk-group-heading] {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: var(--space-4) var(--space-3) var(--unit);
 }
 [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-height: var(--touch);
-  justify-content: start;
+  padding: var(--compact-inset) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
 [cmdk-item][data-selected="true"] {
@@ -409,6 +430,15 @@ kbd {
   border: var(--rule);
   border-radius: var(--radius-lg);
 }
+.tile:is(.tile-2x1, .tile-2x2) {
+  grid-column: span 2;
+}
+.tile:is(.tile-4x1, .tile-4x2) {
+  grid-column: span 4;
+}
+.tile:is(.tile-2x2, .tile-4x2) {
+  grid-row: span 2;
+}
 .tile .empty {
   border: 0;
   padding: var(--space-4) 0;
@@ -448,7 +478,7 @@ kbd {
   .tiles .tile {
     grid-column: span 1;
   }
-  .tiles .tile.lg\:col-span-4 {
+  .tiles .tile:is(.tile-4x1, .tile-4x2) {
     grid-column: span 2;
   }
 }
@@ -490,12 +520,6 @@ kbd {
 }
 .prompt-input::placeholder {
   color: var(--text-muted);
-}
-[cmdk-list] {
-  padding: var(--space-2);
-}
-[cmdk-group-heading] {
-  padding-top: var(--space-4);
 }
 .command-window [cmdk-item][data-selected="true"] {
   box-shadow: inset 3px 0 var(--accent);

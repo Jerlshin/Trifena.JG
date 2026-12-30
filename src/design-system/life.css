@@ -1,0 +1,13 @@
+/* One composition per part of life. Shared rows, dates and controls live in records.css. */
+@import "./life/tasks.css";
+@import "./life/time.css";
+@import "./life/body.css";
+@import "./life/house.css";
+@import "./life/people.css";
+@import "./life/travel.css";
+@import "./life/library.css";
+@import "./life/decisions.css";
+@import "./life/goals.css";
+@import "./life/insights.css";
+@import "./life/journal.css";
+@import "./life/scripture.css";

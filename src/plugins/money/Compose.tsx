@@ -570,7 +570,7 @@ export function Compose({
                 </label>
                 {on && method !== 'Equal' && (
                   <input
-                    className="input w-24"
+                    className="input narrow"
                     inputMode="decimal"
                     aria-label={`${method} for ${p.label}`}
                     value={weights[p.uid] ?? ''}

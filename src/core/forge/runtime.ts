@@ -4,6 +4,7 @@ import {
   activityPoints,
   adapters,
   everyItem,
+  overall,
   readable,
   rootOf,
   sum,
@@ -11,10 +12,16 @@ import {
   widgetSizes,
   within,
 } from '@core/plugins/live';
-import type { PluginIconName, TimelineEvent, TrifenaPluginManifest } from '@core/plugins/types';
+import type {
+  NormalizedTimeSeries,
+  PluginIconName,
+  TimelineEvent,
+  TrifenaPluginManifest,
+} from '@core/plugins/types';
 import { CURRENT_SCHEMA_VERSION, type CustomModuleDefinition } from '@shared/schemas/base';
 import { z } from 'zod';
 import type { ForgeRecordPayload } from './CustomModuleView';
+import { gather, gatherByDay, labelOf, measured } from './values';
 
 export type { ForgeRecordPayload } from './CustomModuleView';
 
@@ -84,7 +91,7 @@ export const FORGE_TEMPLATES: readonly ForgeTemplate[] = [
     fields: [
       { key: 'odometer', label: 'Odometer', kind: 'number', unit: 'km' },
       { key: 'liters', label: 'Fuel', kind: 'number', unit: 'L' },
-      { key: 'cost', label: 'Cost (minor units)', kind: 'currency' },
+      { key: 'cost', label: 'Cost', kind: 'currency' },
       {
         key: 'kind',
         label: 'Type',
@@ -180,9 +187,7 @@ export function createCustomPluginManifest(def: CustomModuleDefinition): Trifena
   const icon: PluginIconName = VALID_ICONS.has(def.icon as PluginIconName)
     ? (def.icon as PluginIconName)
     : 'layers';
-  const metricField =
-    def.fields.find((f) => f.key === def.primaryMetricField) ??
-    def.fields.find((f) => f.kind === 'number' || f.kind === 'scale');
+  const metricField = measured(def);
 
   return {
     id: def.id,
@@ -249,41 +254,33 @@ export function createCustomPluginManifest(def: CustomModuleDefinition): Trifena
       async getTimeSeries(c, r) {
         if (!readable(c)) return [];
         const rows = await everyItem<Item<ForgeRecordPayload>>(c, def.id);
-        const seriesList = [
+        const seriesList: NormalizedTimeSeries[] = [
           {
             seriesId: `${def.id}.entries`,
             pluginId: def.id,
             label: `${def.displayName} entries`,
             unit: 'entries',
-            aggregation: 'sum' as const,
+            aggregation: 'sum',
             points: await activityPoints(c, def.id, r),
             correlatable: true,
           },
         ];
-        if (metricField) {
-          const byDay = new Map<string, number>();
-          for (const row of rows) {
-            const val = Number(row.payload.values?.[metricField.key]);
-            if (!Number.isFinite(val)) continue;
-            const d = row.payload.date || row.createdAt.slice(0, 10);
-            byDay.set(d, (byDay.get(d) ?? 0) + val);
-          }
+        if (metricField)
           seriesList.push({
             seriesId: `${def.id}.${metricField.key}`,
             pluginId: def.id,
-            label: `${def.displayName} · ${metricField.label}`,
+            label: `${def.displayName} · ${labelOf(metricField)}`,
             unit: metricField.unit ?? (metricField.kind === 'scale' ? 'score' : 'units'),
-            aggregation: 'sum' as const,
-            points: within(byDay, r),
+            aggregation: metricField.kind === 'scale' ? 'avg' : 'sum',
+            points: within(gatherByDay(metricField, rows), r),
             correlatable: true,
           });
-        }
         return seriesList;
       },
       async getKPIs(c, r) {
         const series = await this.getTimeSeries(c, r);
         return series.map((s) => {
-          const value = sum(s);
+          const value = overall(s);
           return {
             id: s.seriesId,
             pluginId: def.id,
@@ -297,7 +294,7 @@ export function createCustomPluginManifest(def: CustomModuleDefinition): Trifena
         const r = weekRange(week);
         const series = await this.getTimeSeries(c, r);
         const total = Math.round(sum(series[0]));
-        return { headline: total ? `${def.displayName} · ${total} logged` : '', highlights: [] };
+        return { headline: total ? `${def.displayName}: ${total} logged` : '', highlights: [] };
       },
     },
     goalMetricProvider: {
@@ -309,7 +306,7 @@ export function createCustomPluginManifest(def: CustomModuleDefinition): Trifena
             ? [
                 {
                   id: `${def.id}.${metricField.key}`,
-                  label: `${def.displayName} (${metricField.label})`,
+                  label: `${def.displayName} (${labelOf(metricField)})`,
                   unit: metricField.unit ?? 'units',
                 },
               ]
@@ -325,11 +322,11 @@ export function createCustomPluginManifest(def: CustomModuleDefinition): Trifena
         });
         if (metricId === `${def.id}.count`) return { value: inRange.length, asOf: r.endDate };
         if (metricField && metricId === `${def.id}.${metricField.key}`) {
-          const total = inRange.reduce(
-            (acc, row) => acc + (Number(row.payload.values?.[metricField.key]) || 0),
-            0,
+          const value = gather(
+            metricField,
+            inRange.map((row) => row.payload.values?.[metricField.key]),
           );
-          return { value: Math.round(total), asOf: r.endDate };
+          return value === null ? null : { value, asOf: r.endDate };
         }
         return null;
       },

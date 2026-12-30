@@ -72,7 +72,7 @@ for (const [width, height] of [
           const overview = page.getByRole('button', { name: 'Overview', exact: true });
           expect(
             await overview.evaluate((button) => {
-              const label = button.querySelector('span.relative');
+              const label = button.querySelector('span:not(.ink)');
               return label?.getClientRects().length;
             }),
           ).toBe(1);

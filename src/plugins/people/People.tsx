@@ -1,20 +1,24 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
-import { Related } from '@core/links/Related';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
-import { Meter } from '@core/ui/Figures';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
-import { Comments, Sharing } from '@core/ui/Sharing';
-import { Empty, Sheet } from '@core/ui/Surface';
+import { RecordFoot, useOpenRecord } from '@core/ui/Record';
 import { TagInput } from '@core/ui/TagInput';
 import {
   diffDaysLocalDate as diff,
   formatLocalDate as format,
   getTodayLocalDate,
+  isValidLocalDate,
   type LocalDateString,
 } from '@shared/dates/localDate';
-import { useState } from 'react';
+import { nextYearly } from '@shared/dates/yearly';
+import { X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { QuickAdd } from '../../design-system/Fields';
+import { Action, Heading } from '../../design-system/Primitives';
+import { Empty, Sheet, Tabs } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
 
 export interface Person {
   title: string;
@@ -37,20 +41,47 @@ export function warmthRatio(person: Person, today: LocalDateString): number {
   return Math.max(0, Math.min(1, 1 - elapsed / Math.max(1, person.cadenceDays)));
 }
 
-function PersonForm({
-  model,
-  done,
-}: {
-  model: ReturnType<typeof useItems<Person>>;
-  done: () => void;
-}) {
+type Row = Item<Person>;
+const circles = ['Family', 'Close Friend', 'Partner', 'Mentor', 'Community'] as const;
+const ago = (n: number) =>
+  n === 0 ? 'Connected today' : n === 1 ? 'Spoke yesterday' : `Last spoke ${n} days ago`;
+
+function usePeople() {
+  const model = useItems<Person>('people');
   const today = getTodayLocalDate(model.profile.timezone);
-  const [title, setTitle] = useState('');
-  const [relationship, setRelationship] = useState<Person['relationship']>('Close Friend');
-  const [birthday, setBirthday] = useState('');
-  const [cadence, setCadence] = useState(30);
-  const [favorites, setFavorites] = useState('');
-  const [body, setBody] = useState('');
+  const rows = model.items.map((item) => {
+    const elapsed = Math.max(0, diff(item.payload.lastConnected, today));
+    const birthday = nextYearly(item.payload.birthday, today);
+    return {
+      item,
+      elapsed,
+      left: item.payload.cadenceDays - elapsed,
+      warmth: warmthRatio(item.payload, today),
+      birthday,
+      soon: birthday !== undefined && diff(today, birthday) <= 21,
+    };
+  });
+  const caughtUp = (item: Row) =>
+    void model.update(item, {
+      lastConnected: today,
+      activity: { ...item.payload.activity, [today]: 1 },
+    });
+  return { ...model, today, rows, caughtUp };
+}
+type Model = ReturnType<typeof usePeople>;
+type Friend = Model['rows'][number];
+
+function PersonForm({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
+  const [opened] = useState(item);
+  const old = opened?.payload;
+  const [title, setTitle] = useState(old?.title ?? '');
+  const [relationship, setRelationship] = useState<Person['relationship']>(
+    old?.relationship ?? 'Close Friend',
+  );
+  const [birthday, setBirthday] = useState(old?.birthday ?? '');
+  const [cadence, setCadence] = useState(String(old?.cadenceDays ?? 30));
+  const [favorites, setFavorites] = useState(old?.favorites ?? '');
+  const [body, setBody] = useState(old?.body ?? '');
 
   return (
     <form
@@ -58,26 +89,24 @@ function PersonForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;
-        void model.save(
-          makeItem(
-            model.uid,
-            {
-              title: title.trim(),
-              relationship,
-              ...(birthday ? { birthday } : {}),
-              cadenceDays: Math.max(1, cadence),
-              lastConnected: today,
-              favorites: favorites.trim(),
-              giftIdeas: [],
-              body: body.trim(),
-              tags: [],
-              links: [],
-              activity: { [today]: 1 },
-            },
-            !model.mine,
-          ),
-        );
-        done();
+        const person: Person = {
+          title: title.trim(),
+          relationship,
+          ...(birthday ? { birthday } : {}),
+          cadenceDays: Math.max(1, Math.min(365, Math.round(Number(cadence)) || 30)),
+          lastConnected: old?.lastConnected ?? model.today,
+          favorites: favorites.trim(),
+          giftIdeas: old?.giftIdeas ?? [],
+          body: body.trim(),
+          ...(old?.areaId ? { areaId: old.areaId } : {}),
+          tags: old?.tags ?? [],
+          links: old?.links ?? [],
+          activity: old?.activity ?? { [model.today]: 1 },
+        };
+        const saved = opened
+          ? model.edit(opened, { ...opened, payload: person })
+          : model.save(makeItem(model.uid, person, !model.mine));
+        if (saved) done();
       }}
     >
       <label className="field">
@@ -90,14 +119,14 @@ function PersonForm({
           onChange={(e) => setTitle(e.target.value)}
         />
       </label>
-      <div className="split">
+      <div className="controls">
         <label className="field">
           Circle
           <select
             value={relationship}
             onChange={(e) => setRelationship(e.target.value as Person['relationship'])}
           >
-            {(['Family', 'Close Friend', 'Partner', 'Mentor', 'Community'] as const).map((r) => (
+            {circles.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
@@ -109,7 +138,7 @@ function PersonForm({
             min={3}
             max={365}
             value={cadence}
-            onChange={(e) => setCadence(Number(e.target.value) || 30)}
+            onChange={(e) => setCadence(e.target.value)}
           />
         </label>
         <label className="field">
@@ -125,159 +154,275 @@ function PersonForm({
         Notes &amp; shared memories
         <textarea maxLength={3000} value={body} onChange={(e) => setBody(e.target.value)} />
       </label>
-      <button type="submit" className="action primary" disabled={!title.trim()}>
-        Save person
-      </button>
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary" disabled={!title.trim()}>
+          Save person
+        </Action>
+      </div>
     </form>
   );
 }
 
 export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <PersonForm model={useItems<Person>('people')} done={onComplete} />;
+  return <PersonForm model={usePeople()} done={onComplete} />;
 }
 
 export function Widget() {
-  const model = useItems<Person>('people');
-  const today = getTodayLocalDate(model.profile.timezone);
-  const nudges = [...model.items]
-    .sort((a, b) => warmthRatio(a.payload, today) - warmthRatio(b.payload, today))
-    .slice(0, 3);
+  const model = usePeople();
+  const nudges = [...model.rows].sort((a, b) => a.warmth - b.warmth).slice(0, 3);
   return (
     <div className="widget stack">
-      <span className="eyebrow">People &amp; Memory</span>
+      <span className="eyebrow">People</span>
       <h2>Reach Out Gently</h2>
       {nudges.length ? (
-        nudges.map((item) => {
-          const daysAgo = Math.max(0, diff(item.payload.lastConnected, today));
-          return (
-            <div key={item.id} className="line rule">
-              <span className="grow">
+        <div className="entries">
+          {nudges.map(({ item, elapsed }) => (
+            <div key={item.id} className="entry">
+              <span className="entry-name">
                 <strong>{item.payload.title}</strong>
-                <span className="block quiet">
-                  {daysAgo === 0 ? 'Connected today' : `${daysAgo}d since last catch-up`}
-                </span>
+                <small>{ago(elapsed)}</small>
               </span>
-              {model.canEdit(item) && (
-                <button
-                  type="button"
-                  className="action tonal"
-                  onClick={() =>
-                    void model.update(item, {
-                      lastConnected: today,
-                      activity: { ...item.payload.activity, [today]: 1 },
-                    })
-                  }
+              {model.canEdit(item) && elapsed > 0 && (
+                <Action
+                  tone="tonal"
+                  aria-label={`Caught up with ${item.payload.title}`}
+                  onClick={() => model.caughtUp(item)}
                 >
                   Caught up
-                </button>
+                </Action>
               )}
             </div>
-          );
-        })
+          ))}
+        </div>
       ) : (
-        <p className="quiet">Keep the people you love close — birthdays, notes, and gift ideas.</p>
+        <p className="quiet">Keep the people you love close: birthdays, notes and gift ideas.</p>
       )}
-      <button type="button" className="action" onClick={() => model.navigate('/p/people')}>
-        Open people
-      </button>
+      <Action onClick={() => model.navigate('/p/people')}>Open people</Action>
     </div>
   );
 }
 
-export default function People() {
-  const model = useItems<Person>('people');
-  const ctx = model.context('people');
-  const showWarmth = featureEnabled(ctx.settings, 'warmth', true);
-  const showGifts = featureEnabled(ctx.settings, 'gifts', true);
-  const today = getTodayLocalDate(model.profile.timezone);
-  const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState('');
-  const [active, setActive] = useState<Item<Person>>();
-  const [giftDraft, setGiftDraft] = useState('');
-
-  const visible = [...model.items]
-    .filter(
-      (i) => !query.trim() || i.payload.title.toLowerCase().includes(query.trim().toLowerCase()),
-    )
-    .sort((a, b) => warmthRatio(a.payload, today) - warmthRatio(b.payload, today));
-
+/** Two letters at most, from the first and last word of a name. */
+function Portrait({ friend, large = false }: { friend: Friend; large?: boolean }) {
+  const words = friend.item.payload.title.split(/\s+/).filter(Boolean);
+  const letters = [words[0], words.length > 1 ? words.at(-1) : '']
+    .map((w) => Array.from(w ?? '')[0] ?? '')
+    .join('');
   return (
-    <div className="page">
-      <span className="eyebrow">{model.space.title} · Personal Relationship Memory</span>
-      <div className="line">
-        <h1 className="grow">People</h1>
-        <ModuleMenu pluginId="people" />
-        {model.canAdd && (
-          <button type="button" className="action primary" onClick={() => setAdding(true)}>
-            Add person
-          </button>
-        )}
-      </div>
-
-      {model.items.length > 3 && (
-        <input
-          className="input"
-          type="search"
-          aria-label="Search people"
-          placeholder="Search by name…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+    <span
+      className="portrait"
+      data-large={large}
+      data-warm={friend.warmth > 0.66 ? 'high' : friend.warmth > 0.2 ? 'mid' : 'low'}
+      aria-hidden="true"
+    >
+      {letters.toLocaleUpperCase()}
+    </span>
+  );
+}
+function Detail({ model, friend, close }: { model: Model; friend: Friend; close: () => void }) {
+  const [editing, edit] = useState(false);
+  const { settings } = model.context('people');
+  const { item } = friend;
+  const p = item.payload;
+  const editable = model.canEdit(item);
+  if (editing) return <PersonForm model={model} item={item} done={() => edit(false)} />;
+  return (
+    <>
+      <p className="quiet">
+        {p.relationship} · {ago(friend.elapsed)}
+        {featureEnabled(settings, 'warmth', true) &&
+          ` · you like to talk every ${p.cadenceDays} days`}
+      </p>
+      {editable && (
+        <Action
+          tone={friend.elapsed ? 'primary' : 'tonal'}
+          disabled={!friend.elapsed}
+          onClick={() => model.caughtUp(item)}
+        >
+          {friend.elapsed ? 'Caught up today' : 'You spoke today'}
+        </Action>
       )}
-
-      {visible.length ? (
-        <div className="split">
-          {visible.map((item) => {
-            const p = item.payload;
-            const daysAgo = Math.max(0, diff(p.lastConnected, today));
-            const ratio = warmthRatio(p, today);
-            return (
-              <section key={item.id} className="panel stack tight">
-                <div className="line">
-                  <h2 className="grow">{p.title}</h2>
-                  <span className="pill">{p.relationship}</span>
-                </div>
-                {showWarmth && (
-                  <Meter
-                    label={
-                      daysAgo === 0 ? 'Connected today' : `${daysAgo} days since last catch-up`
-                    }
-                    ratio={ratio}
-                    tone={ratio < 0.2 ? 'warning' : 'accent'}
-                    detail={`every ${p.cadenceDays}d`}
-                  />
-                )}
-                {p.birthday && <span className="quiet">Birthday: {p.birthday}</span>}
-                {p.favorites && <p className="quiet">Loves: {p.favorites}</p>}
-                {showGifts && p.giftIdeas.length > 0 && (
-                  <span className="quiet">Gift ideas: {p.giftIdeas.join(' · ')}</span>
-                )}
-                <div className="line">
-                  {model.canEdit(item) && (
-                    <button
-                      type="button"
-                      className="action tonal"
+      {(friend.birthday || p.favorites) && (
+        <dl className="facts">
+          {friend.birthday && (
+            <>
+              <dt>Birthday</dt>
+              <dd>
+                {p.birthday &&
+                  isValidLocalDate(p.birthday) &&
+                  format(p.birthday, undefined, { dateStyle: 'long' })}
+                {friend.soon && ` · in ${diff(model.today, friend.birthday)} days`}
+              </dd>
+            </>
+          )}
+          {p.favorites && (
+            <>
+              <dt>Loves</dt>
+              <dd>{p.favorites}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      {p.body && <p className="record-text memory">{p.body}</p>}
+      {featureEnabled(settings, 'gifts', true) && (editable || p.giftIdeas.length > 0) && (
+        <section className="record-block" aria-label="Gift ideas">
+          <h3 className="eyebrow">Gift ideas</h3>
+          {p.giftIdeas.length > 0 && (
+            <div className="entries">
+              {p.giftIdeas.map((g) => (
+                <div key={g} className="entry">
+                  <span className="grow">{g}</span>
+                  {editable && (
+                    <Action
+                      tone="ghost"
+                      aria-label={`Remove gift idea ${g}`}
                       onClick={() =>
-                        void model.update(item, {
-                          lastConnected: today,
-                          activity: { ...p.activity, [today]: 1 },
-                        })
+                        void model.update(item, { giftIdeas: p.giftIdeas.filter((x) => x !== g) })
                       }
                     >
-                      Caught up today
-                    </button>
+                      <X size={16} aria-hidden="true" />
+                    </Action>
                   )}
-                  <button type="button" className="action ghost" onClick={() => setActive(item)}>
-                    Open
-                  </button>
                 </div>
-              </section>
-            );
-          })}
+              ))}
+            </div>
+          )}
+          {editable && (
+            <QuickAdd
+              label="New gift idea"
+              placeholder="Ceramic pour-over, vinyl…"
+              add={(g) => void model.update(item, { giftIdeas: [...new Set([...p.giftIdeas, g])] })}
+            />
+          )}
+        </section>
+      )}
+      {editable && (
+        <TagInput value={p.tags} onChange={(tags) => void model.update(item, { tags })} />
+      )}
+      <RecordFoot model={model} item={item} plugin="people" edit={() => edit(true)} close={close} />
+    </>
+  );
+}
+
+export default function People() {
+  const model = usePeople();
+  const { settings } = model.context('people');
+  const showWarmth = featureEnabled(settings, 'warmth', true);
+  const wide = useMedia('(min-width: 1024px)');
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
+  const [chosen, setOrder] = useState<'By name' | 'Due a hello'>('By name');
+  const order = showWarmth ? chosen : 'By name';
+  const { active, open } = useOpenRecord(model, 'people');
+  // The person beside the list stays put while the list is searched or sorts itself again.
+  const beside = useRef<string>(undefined);
+
+  const wanted = query.trim().toLocaleLowerCase();
+  const rows = model.rows
+    .filter(({ item }) => item.payload.title.toLocaleLowerCase().includes(wanted))
+    .sort((a, b) =>
+      order === 'By name'
+        ? a.item.payload.title.localeCompare(b.item.payload.title)
+        : a.left - b.left,
+    );
+  // Beside the list there is always someone to read about. On a phone a name opens a sheet.
+  const find = (id?: string) => model.rows.find((r) => r.item.id === id);
+  const friend = find(active?.id) ?? (wide ? (find(beside.current) ?? rows[0]) : undefined);
+  beside.current = friend?.item.id;
+  const birthdays = model.rows
+    .filter((r) => r.soon)
+    .sort((a, b) => (a.birthday ?? '').localeCompare(b.birthday ?? ''));
+
+  return (
+    <div className="page broad">
+      <Heading title="People" kicker={`${model.space.title} · ${format(model.today)}`}>
+        <ModuleMenu pluginId="people" />
+        {model.canAdd && (
+          <Action tone="primary" onClick={() => setAdding(true)}>
+            Add person
+          </Action>
+        )}
+      </Heading>
+
+      {model.rows.length ? (
+        <div className="spread people">
+          <div className="stack">
+            {birthdays.length > 0 && (
+              <p className="lead">
+                {birthdays
+                  .map(({ item, birthday }) => {
+                    const gap = birthday ? diff(model.today, birthday) : 0;
+                    return `${item.payload.title}’s birthday is ${gap === 0 ? 'today' : gap === 1 ? 'tomorrow' : `in ${gap} days`}.`;
+                  })
+                  .join(' ')}
+              </p>
+            )}
+            {showWarmth && (
+              <Tabs
+                values={['By name', 'Due a hello'] as const}
+                value={chosen}
+                set={(next) => {
+                  beside.current = undefined;
+                  setOrder(next);
+                }}
+              />
+            )}
+            {model.rows.length > 3 && (
+              <input
+                className="input"
+                type="search"
+                aria-label="Search people"
+                placeholder="Search by name…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            {rows.length ? (
+              <div className="entries">
+                {rows.map((row) => (
+                  <div
+                    key={row.item.id}
+                    className="entry"
+                    data-current={wide && row.item.id === friend?.item.id}
+                  >
+                    <Portrait friend={row} />
+                    <button
+                      type="button"
+                      className="entry-name"
+                      aria-current={wide && row.item.id === friend?.item.id ? 'true' : undefined}
+                      onClick={() => open(row.item.id)}
+                    >
+                      <strong>{row.item.payload.title}</strong>
+                      <small>
+                        {row.item.payload.relationship} · {ago(row.elapsed)}
+                      </small>
+                    </button>
+                    {showWarmth && row.left <= 0 && <span className="pill accent">Say hello</span>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="quiet">Nobody here by that name.</p>
+            )}
+          </div>
+          {wide && friend && (
+            <section className="leaf plain" aria-label={friend.item.payload.title}>
+              <div className="line">
+                <Portrait friend={friend} large />
+                <h2 className="grow person-name">{friend.item.payload.title}</h2>
+              </div>
+              <Detail
+                key={friend.item.id}
+                model={model}
+                friend={friend}
+                close={() => open(undefined)}
+              />
+            </section>
+          )}
         </div>
       ) : (
         <Empty>
-          Remember the small details that show you care — no feeds, no corporate CRM noise.
+          <p>Remember the small details that show you care. No feeds, no scores.</p>
         </Empty>
       )}
       <LoadMoreBar pluginId="people" />
@@ -287,91 +432,9 @@ export default function People() {
           <PersonForm model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
-
-      {active && (
-        <Sheet title={active.payload.title} close={() => setActive(undefined)}>
-          <span className="quiet">
-            {active.payload.relationship} · Last connected {format(active.payload.lastConnected)}
-          </span>
-          {active.payload.favorites && <p>Favorites: {active.payload.favorites}</p>}
-          {active.payload.body && <p className="whitespace-pre-wrap">{active.payload.body}</p>}
-          {showGifts && (
-            <div className="stack tight">
-              <strong>Gift ideas</strong>
-              {active.payload.giftIdeas.map((g) => (
-                <div key={g} className="line">
-                  <span className="grow">{g}</span>
-                  {model.canEdit(active) && (
-                    <button
-                      type="button"
-                      className="action ghost"
-                      onClick={() => {
-                        const giftIdeas = active.payload.giftIdeas.filter((x) => x !== g);
-                        setActive({ ...active, payload: { ...active.payload, giftIdeas } });
-                        void model.update(active, { giftIdeas });
-                      }}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              ))}
-              {model.canEdit(active) && (
-                <form
-                  className="line"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!giftDraft.trim()) return;
-                    const giftIdeas = [...active.payload.giftIdeas, giftDraft.trim()];
-                    setActive({ ...active, payload: { ...active.payload, giftIdeas } });
-                    void model.update(active, { giftIdeas });
-                    setGiftDraft('');
-                  }}
-                >
-                  <input
-                    className="input grow"
-                    aria-label="New gift idea"
-                    placeholder="Ceramic pour-over, vinyl…"
-                    value={giftDraft}
-                    onChange={(e) => setGiftDraft(e.target.value)}
-                  />
-                  <button type="submit" className="action">
-                    Add
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-          <Related id={active.id} pluginId="people" />
-          {model.canEdit(active) && (
-            <>
-              <TagInput
-                value={active.payload.tags}
-                onChange={(tags) => {
-                  setActive({ ...active, payload: { ...active.payload, tags } });
-                  void model.update(active, { tags });
-                }}
-              />
-              <Sharing
-                item={active}
-                edit={(next) => {
-                  setActive(next);
-                  void model.save(next);
-                }}
-              />
-              <button
-                type="button"
-                className="action danger"
-                onClick={() => {
-                  model.trash(active);
-                  setActive(undefined);
-                }}
-              >
-                Move to Trash
-              </button>
-            </>
-          )}
-          {(model.space.circle || active.shared) && <Comments item={active} plugin="people" />}
+      {!wide && friend && (
+        <Sheet title={friend.item.payload.title} close={() => open(undefined)}>
+          <Detail model={model} friend={friend} close={() => open(undefined)} />
         </Sheet>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { compile } from 'tailwindcss';
 
 const read = (path) => readFileSync(path, 'utf8');
 const report = [];
@@ -15,10 +16,63 @@ export const token = (name: Token) => \`var(--\${name})\` as const;
 `;
 if (process.argv.includes('--write')) writeFileSync(contract, generated);
 if (read(contract) !== generated) report.push('Token contract drift. Run npm run tokens.');
-// Only the exact old utilities can remain, and only in their existing files.
-// Removing old styles also requires shrinking this inventory.
-const debt = JSON.parse(read('tests/design-debt.json'));
-const found = {};
+const sheets = readdirSync(root, { recursive: true })
+  .filter((name) => name.endsWith('.css'))
+  .map((name) => root + name);
+// Every class a view names has to be drawn by the system. Utilities are not generated at all, so a
+// leftover one would silently do nothing. This reports it instead.
+const drawn = new Set(
+  sheets.flatMap((file) => [...read(file).matchAll(/\.(-?[a-z_][\w-]*)/gi)].map((m) => m[1])),
+);
+const words = (text) => text.split(/\s+/).filter((word) => /^[a-z][\w:[\]./%-]*$/i.test(word));
+/** Class names in `className="…"`, `className={`…`}` and the string branches of `className={…}`. */
+function classesIn(content) {
+  const names = [];
+  for (const start of content.matchAll(/\bclassName=/g)) {
+    let i = start.index + start[0].length;
+    if (content[i] === '"') {
+      names.push(...words(content.slice(i + 1, content.indexOf('"', i + 1))));
+      continue;
+    }
+    const from = i;
+    let depth = 0;
+    do {
+      if (content[i] === '{') depth++;
+      if (content[i] === '}') depth--;
+      i++;
+    } while (depth && i < content.length);
+    // A string that is only compared with something is a value, not a class.
+    const code = content.slice(from, i).replace(/[=!]==?\s*'[^']*'/g, '');
+    for (const [, text] of code.matchAll(/'([^']*)'/g)) names.push(...words(text));
+    for (const [, text] of code.matchAll(/`([^`]*)`/g))
+      names.push(...words(text.replace(/[\w-]*\$\{[^}]*\}[\w-]*/g, ' ')));
+  }
+  return names;
+}
+// One composition has one home. The same selector in two files is how screens used to drift apart.
+const homes = new Map();
+const spoken = new Map();
+for (const file of sheets.filter((name) => !name.endsWith('/life-book.css'))) {
+  let scope = '';
+  let text = '';
+  const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+  const outer = [];
+  for (const char of css) {
+    if (char === '{') {
+      outer.push(text.trim());
+      text = '';
+    } else if (char === '}') {
+      const selector = outer.pop() ?? '';
+      scope = outer.join(' ');
+      if (/^\.[\w-]+$/.test(selector) && !scope) {
+        const before = homes.get(selector);
+        if (before) report.push(`${file} ${selector} is already defined in ${before}`);
+        homes.set(selector, file);
+      }
+      text = '';
+    } else text = char === ';' && !outer.length ? '' : text + char;
+  }
+}
 for (const name of readdirSync('src', { recursive: true })) {
   const file = `src/${name}`;
   if (!/\.(?:css|tsx?)$/.test(file)) continue;
@@ -30,7 +84,12 @@ for (const name of readdirSync('src', { recursive: true })) {
     css &&
     !design &&
     (file !== 'src/styles/index.css' ||
-      content.replace(/^@import "(?:tailwindcss|\.\.\/design-system\/[\w-]+\.css)";$/gm, '').trim())
+      content
+        .replace(
+          /^@layer theme, base;$|^@import "(?:tailwindcss\/(?:theme|preflight)\.css" layer\((?:theme|base)\)|\.\.\/design-system\/[\w-]+\.css");$/gm,
+          '',
+        )
+        .trim())
   )
     report.push(`${file} CSS belongs in the design system`);
   {
@@ -73,32 +132,31 @@ for (const name of readdirSync('src', { recursive: true })) {
         /<style[ >]|\b(?:styled|css)`|\b(?:boxShadow|fontFamily|borderRadius|transitionDuration)\s*:\s*(?!\s*['"]var\()/,
         'Move presentation into system CSS',
       );
-      const utilities = [
-        ...content.matchAll(
-          /(?:^|[\s"'`:])((?:rounded|shadow)(?:-[^\s"'`}]*)?|(?:p[xytrlb]?|m[xytrlb]?|gap(?:-[xy])?|space-[xy])-\d+(?:\.\d+)?|(?:text|bg|w|h|border|ring|fill|stroke)-\[[^\]]+\])(?=[\s"'`}])/gm,
-        ),
-      ]
-        .map((m) => m[1])
-        .sort();
-      if (utilities.length) found[file] = utilities;
+      for (const word of content.split(/[\s"'`{}()<>;,]+/))
+        if (/[-:[]/.test(word) && word.length < 60) spoken.set(word, file);
+      for (const name of new Set(classesIn(content)))
+        if (!drawn.has(name)) report.push(`${file} The design system has no class "${name}"`);
     }
     for (const hit of content.matchAll(/var\(--([\w-]+)\)/g))
       if (!names.includes(hit[1]) && hit[1] !== 'rail')
         report.push(`${file} Unknown token ${hit[1]}`);
   }
 }
-for (const file of new Set([...Object.keys(found), ...Object.keys(debt)])) {
-  if (JSON.stringify(found[file]) !== JSON.stringify(debt[file]))
-    report.push(
-      file +
-        ' remove legacy utility or reduce tests/design-debt.json: ' +
-        JSON.stringify(found[file] ?? []),
-    );
+// Class names also travel through variables and helper functions. The utility compiler recognises any
+// word it could have styled, so none can hide there.
+const utilities = await compile(
+  '@import "tailwindcss/theme.css" theme(reference);\n@tailwind utilities;',
+  {
+    loadStylesheet: async (id, base) => ({ base, path: id, content: read(`node_modules/${id}`) }),
+  },
+);
+let built = utilities.build([]);
+for (const [word, file] of [...spoken].sort()) {
+  const next = utilities.build([word]);
+  if (next !== built && !drawn.has(word)) report.push(`${file} Utility class "${word}"`);
+  built = next;
 }
 if (report.length) {
   console.error(report.join('\n'));
   process.exitCode = 1;
-} else
-  console.log(
-    `Design contract OK · ${names.length} tokens · ${Object.keys(debt).length} legacy files`,
-  );
+} else console.log(`Design contract OK · ${names.length} tokens · ${drawn.size} classes`);
