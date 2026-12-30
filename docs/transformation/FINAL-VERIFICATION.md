@@ -80,7 +80,18 @@ Firestore rules and indexes are unchanged. The content policy in `firebase.json`
 
 ## Live
 
-Filled in after the release below.
+Released from `main` at `0ac4187` to <https://trifena-life.web.app> on 30 December 2026 and checked there:
+
+| Check | Observed |
+| --- | --- |
+| `/`, `/river`, `/forge`, `/rituals`, `/manifest.webmanifest`, `/sw.js` | HTTP/2 200 |
+| Served files | `index.html` and `sw.js` are byte for byte the verified build |
+| `/assets/*` | `public, max-age=31536000, immutable`. The page and `sw.js` are revalidated every time |
+| Headers | `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, and the content policy from `firebase.json` unchanged |
+| Firestore REST without signing in | 403 `PERMISSION_DENIED` for user, circle, invite and list requests |
+| Chromium at 1440×900 light and 390×844 dark | Homepage, Fraunces, DM Sans, artwork and Continue with Google present. No console error, page error, failed request, policy or WCAG 2.1 AA violation. Only the site's own host is contacted |
+| Continue with Google | Opens Google's own sign-in window. No account was used |
+| `/design` | Shows the homepage. The workbench is not in production |
 
 ## Not verified here
 
