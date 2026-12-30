@@ -59,6 +59,31 @@
       "indexes": []
     },
     {
+      "collectionGroup": "bodyRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "peopleRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "homeRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "customRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "netWorthRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
       "collectionGroup": "ledgerMonths",
       "fieldPath": "marks",
       "indexes": []

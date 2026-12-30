@@ -1,13 +1,19 @@
+import { clearByokConfig } from '@core/ai/byok';
+import { AutomationsPanel } from '@core/automations/AutomationsPanel';
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
+import { localIndex } from '@core/index/localIndex';
 import { useShellStore } from '@core/state/shellStore';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { Download, LogOut, Palette, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, LogOut, Palette, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
+
+const LazyByokPanel = lazy(() => import('@core/ai/ByokPanel'));
 
 interface SettingsBackupPageProps {
   auth: AuthAdapter;
@@ -15,6 +21,7 @@ interface SettingsBackupPageProps {
   user: AuthUser;
   profile: UserProfile;
   preferences: UserPreferences;
+  initialTab?: string;
   onSaveProfile: (patch: Partial<UserProfile>) => Promise<unknown>;
   onSavePreferences: (patch: Partial<UserPreferences>) => Promise<unknown>;
   onWorkspaceRestored: () => Promise<void>;
@@ -25,6 +32,8 @@ const ACCENTS: Array<{ id: UserPreferences['accent']; label: string; swatch: str
   { id: 'clay', label: 'Warm Clay', swatch: '#a64d33' },
   { id: 'slate', label: 'Dusk Slate', swatch: '#3d5786' },
   { id: 'plum', label: 'Muted Plum', swatch: '#6e4567' },
+  { id: 'ochre', label: 'Warm Ochre', swatch: '#945d14' },
+  { id: 'pine', label: 'Deep Pine', swatch: '#1f6466' },
 ];
 
 export function SettingsBackupPage({
@@ -33,12 +42,16 @@ export function SettingsBackupPage({
   user,
   profile,
   preferences,
+  initialTab = 'appearance',
   onSaveProfile,
   onSavePreferences,
   onWorkspaceRestored,
 }: SettingsBackupPageProps) {
   const pushToast = useShellStore((s) => s.pushToast);
   const here = getUserTimezone();
+  const validTabs = ['appearance', 'automations', 'backup', 'trash', 'account'];
+  const defaultTab = validTabs.includes(initialTab) ? initialTab : 'appearance';
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
@@ -51,7 +64,7 @@ export function SettingsBackupPage({
         <h1 className="mt-1 text-2xl font-medium sm:text-3xl">Settings</h1>
       </header>
 
-      <Tabs.Root defaultValue="appearance" className="space-y-5">
+      <Tabs.Root defaultValue={defaultTab} className="space-y-5">
         <Tabs.List
           className="inline-flex flex-wrap gap-1 rounded-[var(--radius-md)] border p-1"
           style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
@@ -62,6 +75,13 @@ export function SettingsBackupPage({
           >
             <Palette className="h-3.5 w-3.5" aria-hidden="true" />
             Appearance &amp; Locale
+          </Tabs.Trigger>
+          <Tabs.Trigger
+            value="automations"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Rhythms &amp; Areas
           </Tabs.Trigger>
           <Tabs.Trigger
             value="backup"
@@ -87,26 +107,64 @@ export function SettingsBackupPage({
         </Tabs.List>
 
         <Tabs.Content value="appearance" className="surface-card space-y-6 p-6">
-          <div>
-            <h2 className="font-sans text-base font-semibold">Theme</h2>
-            <div className="mt-3 grid max-w-md grid-cols-3 gap-2">
-              {(['light', 'dark', 'system'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => void onSavePreferences({ themeMode: mode })}
-                  className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
-                  style={{
-                    backgroundColor:
-                      preferences.themeMode === mode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor:
-                      preferences.themeMode === mode ? 'var(--accent)' : 'var(--border-subtle)',
-                    color: preferences.themeMode === mode ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
-                >
-                  {mode}
-                </button>
-              ))}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <h2 className="font-sans text-base font-semibold">Theme</h2>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {(['light', 'dark', 'system'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => void onSavePreferences({ themeMode: mode })}
+                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
+                    style={{
+                      backgroundColor:
+                        preferences.themeMode === mode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                      borderColor:
+                        preferences.themeMode === mode ? 'var(--accent)' : 'var(--border-subtle)',
+                      color:
+                        preferences.themeMode === mode ? 'var(--accent)' : 'var(--text-primary)',
+                    }}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="font-sans text-base font-semibold">Surface Style</h2>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['linen', 'Linen & Ink'],
+                    ['studio', 'Studio Glass'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => void onSavePreferences({ surfaceStyle: id })}
+                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold"
+                    style={{
+                      backgroundColor:
+                        (preferences.surfaceStyle ?? 'linen') === id
+                          ? 'var(--accent-soft)'
+                          : 'var(--bg-canvas)',
+                      borderColor:
+                        (preferences.surfaceStyle ?? 'linen') === id
+                          ? 'var(--accent)'
+                          : 'var(--border-subtle)',
+                      color:
+                        (preferences.surfaceStyle ?? 'linen') === id
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -134,6 +192,89 @@ export function SettingsBackupPage({
                   {item.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <h2 className="font-sans text-base font-semibold">Layout Density</h2>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {(['spacious', 'balanced', 'compact'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => void onSavePreferences({ density: d })}
+                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border text-xs font-semibold capitalize"
+                    style={{
+                      backgroundColor:
+                        (preferences.density ?? 'balanced') === d
+                          ? 'var(--accent-soft)'
+                          : 'var(--bg-canvas)',
+                      borderColor:
+                        (preferences.density ?? 'balanced') === d
+                          ? 'var(--accent)'
+                          : 'var(--border-subtle)',
+                      color:
+                        (preferences.density ?? 'balanced') === d
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
+                    }}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="font-sans text-base font-semibold">Reading Comfort</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {([95, 100, 108] as const).map((scale) => (
+                  <button
+                    key={scale}
+                    type="button"
+                    onClick={() => void onSavePreferences({ fontScale: scale })}
+                    className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-semibold tabular-nums"
+                    style={{
+                      backgroundColor:
+                        (preferences.fontScale ?? 100) === scale
+                          ? 'var(--accent-soft)'
+                          : 'var(--bg-canvas)',
+                      borderColor:
+                        (preferences.fontScale ?? 100) === scale
+                          ? 'var(--accent)'
+                          : 'var(--border-subtle)',
+                      color:
+                        (preferences.fontScale ?? 100) === scale
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
+                    }}
+                  >
+                    {scale}%
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onSavePreferences({ serifHeadings: !(preferences.serifHeadings ?? true) })
+                  }
+                  className="min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-semibold"
+                  style={{
+                    backgroundColor:
+                      (preferences.serifHeadings ?? true)
+                        ? 'var(--accent-soft)'
+                        : 'var(--bg-canvas)',
+                    borderColor:
+                      (preferences.serifHeadings ?? true)
+                        ? 'var(--accent)'
+                        : 'var(--border-subtle)',
+                    color:
+                      (preferences.serifHeadings ?? true) ? 'var(--accent)' : 'var(--text-primary)',
+                  }}
+                >
+                  {(preferences.serifHeadings ?? true) ? 'Serif headings' : 'Sans headings'}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -232,6 +373,10 @@ export function SettingsBackupPage({
           </div>
         </Tabs.Content>
 
+        <Tabs.Content value="automations" className="surface-card p-6">
+          <AutomationsPanel preferences={preferences} onSavePreferences={onSavePreferences} />
+        </Tabs.Content>
+
         <Tabs.Content value="backup" className="surface-card p-6">
           <BackupPanel
             store={store}
@@ -242,6 +387,7 @@ export function SettingsBackupPage({
             onWorkspaceRestored={onWorkspaceRestored}
           />
         </Tabs.Content>
+
         <Tabs.Content value="trash" className="surface-card p-6">
           <TrashPanel />
         </Tabs.Content>
@@ -274,11 +420,19 @@ export function SettingsBackupPage({
             </div>
           </dl>
 
+          <Suspense fallback={null}>
+            <LazyByokPanel />
+          </Suspense>
+
           <div className="pt-2">
             <button
               type="button"
               onClick={() =>
                 void syncDrafts(store.documents, user.uid, true)
+                  .then(() => {
+                    clearByokConfig();
+                    return localIndex.clear(user.uid);
+                  })
                   .then(() => auth.signOut())
                   .catch((reason) =>
                     pushToast({

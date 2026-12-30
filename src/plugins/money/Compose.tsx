@@ -1,5 +1,6 @@
 import { cash } from '@core/ui/cash';
 import { Sheet, Tabs } from '@core/ui/Surface';
+import { TagInput } from '@core/ui/TagInput';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import {
   applyFx,
@@ -202,6 +203,8 @@ export function Compose({
     shown ? formatMinorToPlainDecimal(createMoney(Math.abs(shown.amount), shown.currency)) : '',
   );
   const [title, name] = useState(prior?.title ?? start?.title ?? '');
+  const [noteText, setNoteText] = useState(prior?.note ?? '');
+  const [tags, setTags] = useState<string[]>(prior?.tags ?? []);
   const [category, file] = useState(from?.category ?? '');
   const [day, date] = useState<string>(prior?.day ?? today);
   const [toId, pickTarget] = useState(prior?.toWallet ?? '');
@@ -316,6 +319,8 @@ export function Compose({
           }
         : {}),
       ...(personal && shares ? { split: { paidBy: payer, shares } } : {}),
+      ...(noteText.trim() ? { note: noteText.trim().slice(0, 400) } : {}),
+      ...(tags.length ? { tags } : {}),
     };
     wait(true);
     fail('');
@@ -448,6 +453,35 @@ export function Compose({
               onChange={(e) => name(e.target.value)}
             />
           </label>
+          {/* Recent merchant quick-fill learned locally from your last entries */}
+          {!prior && kind === 'Expense' && model.live.length > 0 && (
+            <div className="chips">
+              {[
+                ...new Map(
+                  model.live
+                    .filter((e) => e.kind === 'expense' && e.title)
+                    .map((e) => [e.title, e] as const),
+                ).values(),
+              ]
+                .slice(0, 4)
+                .map((recent) => (
+                  <button
+                    key={recent.id}
+                    type="button"
+                    className="action ghost"
+                    onClick={() => {
+                      name(recent.title);
+                      file(recent.category);
+                      if (recent.wallet && wallets.some((w) => w.id === recent.wallet)) {
+                        pickWallet(recent.wallet);
+                      }
+                    }}
+                  >
+                    {recent.title}
+                  </button>
+                ))}
+            </div>
+          )}
           <fieldset className="stack tight">
             <legend className="quiet">Category</legend>
             <div className="chips">
@@ -464,6 +498,26 @@ export function Compose({
               ))}
             </div>
           </fieldset>
+          <details>
+            <summary className="quiet">Memo &amp; trip/envelope tags (optional)</summary>
+            <div className="stack tight">
+              <label className="field">
+                Memo
+                <input
+                  maxLength={400}
+                  placeholder="Receipt note or context…"
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                />
+              </label>
+              <TagInput
+                label="Envelope tags"
+                placeholder="lisbon-2026, reimbursable…"
+                value={tags}
+                onChange={setTags}
+              />
+            </div>
+          </details>
         </>
       )}
       {personal && (

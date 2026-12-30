@@ -3,10 +3,67 @@ import type { ComponentType } from 'react';
 import type { z } from 'zod';
 
 export type PluginCategory =
-  'productivity' | 'wellbeing' | 'finance' | 'reflection' | 'analytics' | 'social_shared';
+  | 'productivity'
+  | 'wellbeing'
+  | 'finance'
+  | 'reflection'
+  | 'analytics'
+  | 'social_shared'
+  | 'life'
+  | 'custom';
 
 export type PermissionScope =
   'private' | 'summary_only' | 'view_only' | 'comment' | 'contribute' | 'full_edit';
+
+export type SharingTier = 'personal_only' | 'circle_and_grant' | 'circle_only' | 'derived';
+
+export interface SubFeatureFlag {
+  key: string;
+  label: string;
+  description: string;
+  defaultEnabled: boolean;
+}
+
+export interface TimelineEvent {
+  id: string;
+  uri: string;
+  pluginId: string;
+  date: string;
+  endDate?: string;
+  timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'all_day';
+  kind: 'log' | 'milestone' | 'schedule' | 'memory' | 'finance' | 'reflection';
+  title: string;
+  subtitle?: string;
+  areaId?: string;
+  tags?: string[];
+  tone?: 'accent' | 'positive' | 'warning' | 'shared' | 'neutral';
+  routePath: string;
+}
+
+export interface PluginTimelineProvider {
+  projectTimeline(context: SpaceContext, range: DateRange): Promise<TimelineEvent[]>;
+}
+
+export interface CaptureCandidate {
+  pluginId: string;
+  actionId: string;
+  confidence: number;
+  previewTitle: string;
+  previewChips: Array<{ label: string; tone?: 'accent' | 'shared' | 'warning' | 'positive' }>;
+  parsedPayload: Record<string, unknown>;
+}
+
+export interface PluginCaptureMatcher {
+  scoreInput(
+    raw: string,
+    ctx: {
+      today: import('@shared/dates/localDate').LocalDateString;
+      currency: string;
+      spaceType: 'personal' | 'circle';
+    },
+  ): CaptureCandidate | null;
+  lazyCommit: () => Promise<(ctx: SpaceContext, parsed: Record<string, unknown>) => Promise<void>>;
+}
 
 export interface SpaceContext {
   repo?: import('@core/data/documents').Documents;
@@ -16,6 +73,12 @@ export interface SpaceContext {
   records?: Record<string, import('@shared/schemas/base').BaseDocument[]>;
   /** True when every record of that plugin is loaded, so totals need no further reads. */
   complete?: Record<string, boolean>;
+  /** Module-specific settings (including `features` sub-feature toggles). */
+  settings?: Record<string, unknown>;
+  /** True when Energy-Adaptive Low-Battery Mode is active. */
+  lowBattery?: boolean;
+  /** User-configured Life Areas. */
+  lifeAreas?: import('@shared/schemas/base').LifeArea[];
   timezone?: string;
   currency?: string;
   spaceType: 'personal' | 'circle';
@@ -142,6 +205,7 @@ export interface SearchableItem {
   title: string;
   subtitle?: string;
   tags: string[];
+  areaId?: string;
   routePath: string;
   updatedAt: string;
 }
@@ -197,7 +261,16 @@ export type PluginIconName =
   | 'sparkles'
   | 'bar-chart-3'
   | 'target'
-  | 'heart-handshake';
+  | 'heart-handshake'
+  | 'calendar'
+  | 'activity'
+  | 'users'
+  | 'plane'
+  | 'home'
+  | 'library'
+  | 'scale'
+  | 'utensils'
+  | 'layers';
 
 export interface FeedQuery {
   filter: import('@core/data/documents').Filter;
@@ -228,6 +301,21 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   standalone?: boolean;
   /** Has no records of its own to share. Visible wherever another module is. */
   derived?: boolean;
+  /** Granular sub-features toggleable inside this module without turning the whole module off. */
+  subFeatures?: readonly SubFeatureFlag[];
+  /** Default Life Area affinity for balance radar & area lenses. */
+  defaultAreaId?: string;
+  /** Capability tier enforced in generalized Firestore rules. */
+  sharingTier?: SharingTier;
+  /** Lightweight synchronous Omnibox intent scorer + lazy commit handler. */
+  captureMatcher?: PluginCaptureMatcher;
+  /** Projects dated events onto The River & Rhythm calendar without cross-plugin imports. */
+  timelineProvider?: PluginTimelineProvider;
+  /** Optional redacted slice for opt-in client BYOK reflection. */
+  redactedContextProvider?: (
+    context: SpaceContext,
+    range: DateRange,
+  ) => Promise<Record<string, unknown>>;
   commands?: () => Promise<{ default: ComponentType<{ close: () => void; query: string }> }>;
   quickCaptureAction?: QuickCaptureAction;
   analyticsProvider?: PluginAnalyticsProvider;

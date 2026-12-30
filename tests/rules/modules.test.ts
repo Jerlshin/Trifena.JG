@@ -30,7 +30,7 @@ import {
   reversal,
   reversalId,
 } from '@plugins/money/engine';
-import { type FxTable, sameCurrency } from '@shared/money/fx';
+import { type FxTable, REFERENCE_EUR_RATES_MICROS, sameCurrency } from '@shared/money/fx';
 import { ISO_4217_CURRENCIES } from '@shared/money/minorUnits';
 import type { BaseDocument } from '@shared/schemas/base';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -310,9 +310,11 @@ it('lets contributors split costs in a circle and nobody else', async () => {
   );
   await owner.write(posting(circle, 'r_s1', reversal({ ...theirs.entry, id: 's1' }, 'O', now)));
 });
-it('shares one well-formed rate table per day and never rewrites it', async () => {
+it('shares one well-formed rate table per day (bounded across 32 currencies) and never rewrites it', async () => {
   const today = new Date().toISOString().slice(0, 10);
-  const rates = Object.fromEntries(Object.keys(ISO_4217_CURRENCIES).map((c) => [c, 1_100_000]));
+  const rates = Object.fromEntries(
+    Object.keys(ISO_4217_CURRENCIES).map((c) => [c, REFERENCE_EUR_RATES_MICROS[c] ?? 1_100_000]),
+  );
   const table: FxTable = {
     date: today,
     asOf: today,
@@ -327,6 +329,8 @@ it('shares one well-formed rate table per day and never rewrites it', async () =
   await assertFails(put(owner, today, { source: 'me' }));
   await assertFails(put(owner, today, { note: 'extra' }));
   await assertFails(put(owner, today, { rates: { ...table.rates, USD: 1 } }));
+  await assertFails(put(owner, today, { rates: { ...table.rates, JPY: 100 } }));
+  await assertFails(put(owner, today, { rates: { ...table.rates, GBP: 999_000_000 } }));
   await assertFails(put(owner, today, { rates: { EUR: 1_000_000 } }));
   await put(owner, today, {});
   await assertFails(put(owner, today, { revision: 2 }));
@@ -372,7 +376,7 @@ it('keeps a sealed letter closed to everyone but its author until the moment it 
     await ctx
       .firestore()
       .doc(`${circle}/capsules/${id}`)
-      .update({ unlockAt: Date.now() - 1000 });
+      .update({ unlockAt: Date.now() - 60_000 });
   });
   expect(await viewer.read(`${circle}/capsules/${id}`)).toMatchObject({ body: 'Secret words' });
   for (const repo of [counter, removed, stranger, nobody])
@@ -488,5 +492,157 @@ it('measures the reads and writes of the busiest pages', async () => {
   expect(moodIndex(`${root}/modules/journal/items`, page)).toHaveLength(1);
   expect(await journal.read(`${root}/journalRollups/2026-12`)).toMatchObject({
     marks: { [day]: { mood: 4, energy: 3 } },
+  });
+});
+
+it('enforces v2 capability walls (body, personal decisions, custom_* Forge) and zero-cron Trash purge', async () => {
+  // Hard personal_only walls: body cannot exist in circles or be read via personal grant;
+  // personal decisions cannot be opened via personal grant (only Circle Co-Decisions!).
+  await owner.write([
+    change('users/O/bodyRollups', {
+      ...base('2026-12'),
+      marks: { [day]: { sleepHours: 8 } },
+    } as BaseDocument),
+    change('users/O/modules/decisions/items', {
+      ...makeItem('O', { title: 'Private choice' }, true),
+      id: 'd1',
+    }),
+    change('users/O/modules/custom_espresso/items', {
+      ...makeItem('O', { title: 'Ethiopia' }, false),
+      id: 'e1',
+    }),
+    change(`${circle}/modules/decisions/items`, {
+      ...makeItem('O', { title: 'Move house' }, true),
+      id: 'cd1',
+    }),
+  ]);
+  await assertFails(
+    owner.write([change(`${circle}/modules/body/items`, makeItem('O', { title: 'No' }, true))]),
+  );
+  await assertFails(
+    owner.write([
+      change('users/O/modules/custom_BAD!/items', makeItem('O', { title: 'No' }, false)),
+    ]),
+  );
+  for (const repo of [editor, viewer, stranger, nobody]) {
+    await assertFails(repo.read('users/O/bodyRollups/2026-12'));
+    await assertFails(repo.read('users/O/modules/decisions/items/d1'));
+    await assertFails(repo.read('users/O/modules/custom_espresso/items/e1'));
+  }
+  expect(await viewer.read(`${circle}/modules/decisions/items/cd1`)).toBeTruthy();
+
+  // Zero-cron Trash permanent purge: forbidden on live items, allowed ONLY for owner on soft-deleted items.
+  await assertFails(owner.remove(['users/O/modules/custom_espresso/items/e1']));
+  const liveItem = await owner.read<BaseDocument>('users/O/modules/custom_espresso/items/e1');
+  if (!liveItem) throw Error('Missing Forge item');
+  await owner.write([
+    change(
+      'users/O/modules/custom_espresso/items',
+      revise(liveItem, { deletedAt: new Date().toISOString(), deletedBy: 'O' }),
+    ),
+  ]);
+  await assertFails(editor.remove(['users/O/modules/custom_espresso/items/e1']));
+  await owner.remove(['users/O/modules/custom_espresso/items/e1']);
+  expect(await owner.read('users/O/modules/custom_espresso/items/e1')).toBeNull();
+});
+
+it('enforces Secret Wishlist anti-peek, Appreciation Jar clock lock, and monthly State of Us blind reveal', async () => {
+  // 1. Secret Wishlist Claim: E claims gift for O; O cannot read claim before revealAt, V can!
+  const futureReveal = Date.now() + 86_400_000;
+  const claim = {
+    ...base('wish1'),
+    itemId: 'wish1',
+    recipientUid: 'O',
+    author: 'E',
+    claimerLabel: 'Editor',
+    revealAt: futureReveal,
+  };
+  await assertFails(owner.write([change(`${circle}/wishlistClaims`, { ...claim, author: 'O' })]));
+  await editor.write([change(`${circle}/wishlistClaims`, claim)]);
+  expect(await viewer.read(`${circle}/wishlistClaims/wish1`)).toMatchObject({
+    claimerLabel: 'Editor',
+  });
+  for (const repo of [owner, counter, removed, stranger, nobody]) {
+    await assertFails(repo.read(`${circle}/wishlistClaims/wish1`));
+  }
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx
+      .firestore()
+      .doc(`${circle}/wishlistClaims/wish1`)
+      .update({ revealAt: Date.now() - 60_000 });
+  });
+  expect(await owner.read(`${circle}/wishlistClaims/wish1`)).toMatchObject({
+    claimerLabel: 'Editor',
+  });
+
+  // 2. Appreciation Jar: server-clock-locked body + safe metadata receipt
+  const unlockAt = Date.now() + 86_400_000;
+  const jarMeta = {
+    ...base('jar1'),
+    author: 'E',
+    authorLabel: 'Editor',
+    unlockAt,
+    unlockDate: '2027-12-31',
+  };
+  const jarNote = { ...jarMeta, body: 'Thank you for making coffee!' };
+  await editor.write([
+    change(`${circle}/jarReceipts`, jarMeta),
+    change(`${circle}/jarNotes`, jarNote),
+  ]);
+  expect(await owner.read(`${circle}/jarReceipts/jar1`)).toMatchObject({
+    unlockDate: '2027-12-31',
+  });
+  expect(await editor.read(`${circle}/jarNotes/jar1`)).toMatchObject({
+    body: 'Thank you for making coffee!',
+  });
+  for (const repo of [owner, viewer, stranger, nobody]) {
+    await assertFails(repo.read(`${circle}/jarNotes/jar1`));
+  }
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx
+      .firestore()
+      .doc(`${circle}/jarNotes/jar1`)
+      .update({ unlockAt: Date.now() - 60_000 });
+  });
+  expect(await owner.read(`${circle}/jarNotes/jar1`)).toMatchObject({
+    body: 'Thank you for making coffee!',
+  });
+
+  // 3. Monthly State of Us blind reveal (m_YYYY-MM prompt key)
+  const monthPrompt = 'm_2026-12';
+  const q = 'Monthly State of Us';
+  await owner.write([
+    change(`${circle}/receipts`, {
+      ...base(`${monthPrompt}_O`),
+      author: 'O',
+      question: q,
+      prompt: monthPrompt,
+    } as BaseDocument),
+    change(`${circle}/answers`, {
+      ...base(`${monthPrompt}_O`),
+      author: 'O',
+      question: q,
+      prompt: monthPrompt,
+      body: 'So grateful',
+    } as BaseDocument),
+  ]);
+  await assertFails(editor.read(`${circle}/answers/${monthPrompt}_O`));
+  await editor.write([
+    change(`${circle}/receipts`, {
+      ...base(`${monthPrompt}_E`),
+      author: 'E',
+      question: q,
+      prompt: monthPrompt,
+    } as BaseDocument),
+    change(`${circle}/answers`, {
+      ...base(`${monthPrompt}_E`),
+      author: 'E',
+      question: q,
+      prompt: monthPrompt,
+      body: 'Me too',
+    } as BaseDocument),
+  ]);
+  expect(await editor.read(`${circle}/answers/${monthPrompt}_O`)).toMatchObject({
+    body: 'So grateful',
   });
 });

@@ -84,7 +84,7 @@ for (const [width, height] of [
       const backup = JSON.parse(
         await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'),
       );
-      expect(backup.format).toBe('trifena-backup-v3');
+      expect(backup.format).toBe('trifena-backup-v4');
       expect(backup.data.plugins.notes.records.items[0].payload.payload.body).toBe(
         'Today [[Walk]]',
       );

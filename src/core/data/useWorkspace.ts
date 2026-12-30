@@ -1,9 +1,10 @@
-import { defaultPluginRegistry } from '@core/plugins/catalog';
+import { defaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import {
   CURRENT_SCHEMA_VERSION,
+  type CustomModuleDefinition,
   type ModuleConfig,
   type UserPreferences,
   type UserProfile,
@@ -27,13 +28,31 @@ function guessDefaultCurrency(): string {
   return PRIMARY_DEFAULT_CURRENCIES[0];
 }
 
+function normalizePreferences(uid: string, raw: UserPreferences): UserPreferences {
+  return {
+    ...raw,
+    uid: raw.uid || uid,
+    surfaceStyle: raw.surfaceStyle ?? 'linen',
+    density: raw.density ?? 'balanced',
+    fontScale: raw.fontScale ?? 100,
+    serifHeadings: raw.serifHeadings ?? true,
+    activeSceneId: raw.activeSceneId ?? 'default',
+    scenes: raw.scenes ?? [],
+    lifeAreas: raw.lifeAreas ?? [],
+    automations: raw.automations ?? [],
+    customModules: raw.customModules ?? [],
+    autoPurgeExpiredTrash: raw.autoPurgeExpiredTrash ?? false,
+  };
+}
+
 export async function loadOrBootstrapWorkspace(
   store: DataStore,
   user: AuthUser,
 ): Promise<WorkspaceBootstrapData> {
   const now = new Date().toISOString();
   let profile = await store.getUserProfile(user.uid);
-  let preferences = await store.getUserPreferences(user.uid);
+  const loadedPrefs = await store.getUserPreferences(user.uid);
+  let preferences = loadedPrefs ? normalizePreferences(user.uid, loadedPrefs) : null;
   let moduleConfigs = await store.listModuleConfigs(user.uid);
 
   if (!profile) {
@@ -65,11 +84,21 @@ export async function loadOrBootstrapWorkspace(
       uid: user.uid,
       themeMode: 'light',
       accent: 'sage',
+      surfaceStyle: 'linen',
+      density: 'balanced',
+      fontScale: 100,
+      serifHeadings: true,
       weekStart: 'monday',
       backupReminderDays: 30,
       lastBackupExportedAt: null,
       mobilePinnedTabs: ['dashboard'],
       bentoLayouts: { desktop: [], tablet: [], mobile: [] },
+      activeSceneId: 'default',
+      scenes: [],
+      lifeAreas: [],
+      automations: [],
+      customModules: [],
+      autoPurgeExpiredTrash: false,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       createdAt: now,
       updatedAt: now,
@@ -81,9 +110,34 @@ export async function loadOrBootstrapWorkspace(
     await store.saveUserPreferences(preferences);
   }
 
+  syncCustomModules(defaultPluginRegistry, preferences.customModules ?? []);
+  const allManifests = defaultPluginRegistry.getAll();
   if (moduleConfigs.length === 0) {
     moduleConfigs = defaultPluginRegistry.buildModuleConfigsForPreset([], now);
     await store.saveModuleConfigsBatch(user.uid, moduleConfigs);
+  } else {
+    // Non-destructively append any newly introduced v2 modules as disabled (`enabled: false`).
+    const knownIds = new Set(moduleConfigs.map((c) => c.pluginId));
+    const missing = allManifests
+      .filter((m) => !knownIds.has(m.id))
+      .map((manifest, offset) => ({
+        id: manifest.id,
+        pluginId: manifest.id,
+        enabled: false,
+        navOrder: moduleConfigs.length + offset,
+        settings: { ...manifest.defaultSettings },
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+        deletedAt: null,
+        deletedBy: null,
+        purgeAfter: null,
+      }));
+    if (missing.length > 0) {
+      moduleConfigs = [...moduleConfigs, ...missing];
+      await store.saveModuleConfigsBatch(user.uid, missing);
+    }
   }
 
   return { profile, preferences, moduleConfigs };
@@ -322,6 +376,107 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
     },
   });
 
+  const updateModuleSettingsMutation = useMutation({
+    mutationFn: async ({
+      pluginId,
+      settings,
+    }: {
+      pluginId: string;
+      settings: Record<string, unknown>;
+    }) => {
+      if (!store || !user || !query.data) return null;
+      const existing = query.data.moduleConfigs.find((c) => c.pluginId === pluginId);
+      const now = new Date().toISOString();
+      const next: ModuleConfig = existing
+        ? { ...existing, settings, updatedAt: now, revision: existing.revision + 1 }
+        : {
+            id: pluginId,
+            pluginId,
+            enabled: true,
+            navOrder: query.data.moduleConfigs.length,
+            settings,
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+            createdAt: now,
+            updatedAt: now,
+            revision: 1,
+            deletedAt: null,
+            deletedBy: null,
+            purgeAfter: null,
+          };
+      await withSync(() => store.saveModuleConfig(user.uid, next));
+      return next;
+    },
+    onSuccess: (next) => {
+      if (!user || !next) return;
+      queryClient.setQueryData<WorkspaceBootstrapData>(workspaceQueryKey(user.uid), (prev) => {
+        if (!prev) return prev;
+        const exists = prev.moduleConfigs.some((c) => c.pluginId === next.pluginId);
+        return {
+          ...prev,
+          moduleConfigs: exists
+            ? prev.moduleConfigs.map((c) => (c.pluginId === next.pluginId ? next : c))
+            : [...prev.moduleConfigs, next],
+        };
+      });
+    },
+  });
+
+  const enableCustomModuleMutation = useMutation({
+    mutationFn: async (def: CustomModuleDefinition) => {
+      if (!store || !user || !query.data) return null;
+      const defs = [
+        ...(query.data.preferences.customModules ?? []).filter((m) => m.id !== def.id),
+        def,
+      ];
+      syncCustomModules(defaultPluginRegistry, defs);
+      const now = new Date().toISOString();
+      const existing = query.data.moduleConfigs.find((c) => c.pluginId === def.id);
+      const nextConfig: ModuleConfig = existing
+        ? { ...existing, enabled: true, updatedAt: now, revision: existing.revision + 1 }
+        : {
+            id: def.id,
+            pluginId: def.id,
+            enabled: true,
+            navOrder: query.data.moduleConfigs.length,
+            settings: {},
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+            createdAt: now,
+            updatedAt: now,
+            revision: 1,
+            deletedAt: null,
+            deletedBy: null,
+            purgeAfter: null,
+          };
+      const placed = defaultPluginRegistry.placeWidget(query.data.preferences.bentoLayouts, def.id);
+      const nextPrefs: UserPreferences = {
+        ...query.data.preferences,
+        customModules: defs,
+        ...(placed ? { bentoLayouts: placed } : {}),
+        updatedAt: now,
+        revision: query.data.preferences.revision + 1,
+      };
+      await withSync(async () => {
+        await store.saveModuleConfig(user.uid, nextConfig);
+        await store.saveUserPreferences(nextPrefs);
+      });
+      return { config: nextConfig, preferences: nextPrefs };
+    },
+    onSuccess: (res) => {
+      if (!user || !res) return;
+      queryClient.setQueryData<WorkspaceBootstrapData>(workspaceQueryKey(user.uid), (prev) => {
+        if (!prev) return prev;
+        const exists = prev.moduleConfigs.some((c) => c.pluginId === res.config.pluginId);
+        return {
+          ...prev,
+          preferences: res.preferences,
+          moduleConfigs: exists
+            ? prev.moduleConfigs.map((c) => (c.pluginId === res.config.pluginId ? res.config : c))
+            : [...prev.moduleConfigs, res.config],
+        };
+      });
+    },
+  });
+
   return {
     ...query,
     invalidate,
@@ -331,5 +486,8 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
     reorderPlugins: reorderPluginsMutation.mutateAsync,
     completeOnboarding: completeOnboardingMutation.mutateAsync,
     updateBentoLayouts: updateBentoLayoutsMutation.mutateAsync,
+    updateModuleSettings: (pluginId: string, settings: Record<string, unknown>) =>
+      updateModuleSettingsMutation.mutateAsync({ pluginId, settings }),
+    enableCustomModule: enableCustomModuleMutation.mutateAsync,
   };
 }

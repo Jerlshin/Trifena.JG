@@ -18,7 +18,9 @@ export const CurrencyCodeSchema = z
   .refine((v) => v in ISO_4217_CURRENCIES, { message: 'Unsupported ISO-4217 currency code' });
 
 export const ThemeModeSchema = z.enum(['light', 'dark', 'system']);
-export const AccentTokenSchema = z.enum(['sage', 'clay', 'slate', 'plum']);
+export const AccentTokenSchema = z.enum(['sage', 'clay', 'slate', 'plum', 'ochre', 'pine']);
+export const SurfaceStyleSchema = z.enum(['linen', 'studio']);
+export const DensityModeSchema = z.enum(['spacious', 'balanced', 'compact']);
 export const WeekStartSchema = z.enum(['monday', 'sunday']);
 export const WidgetSizeSchema = z.enum(['1x1', '2x1', '2x2', '4x1', '4x2']);
 export type WidgetSize = z.infer<typeof WidgetSizeSchema>;
@@ -43,6 +45,7 @@ export const BentoWidgetPlacementSchema = z.object({
   widgetId: z.string().min(1),
   size: WidgetSizeSchema,
   order: z.number().int().min(0),
+  config: z.record(z.unknown()).optional(),
 });
 
 export type BentoWidgetPlacement = z.infer<typeof BentoWidgetPlacementSchema>;
@@ -54,6 +57,104 @@ export const ViewportLayoutsSchema = z.object({
 });
 
 export type ViewportLayouts = z.infer<typeof ViewportLayoutsSchema>;
+
+export const LifeAreaSchema = z.object({
+  id: z.string().min(1).max(32),
+  label: z.string().min(1).max(40),
+  tone: z.enum(['accent', 'positive', 'warning', 'shared', 'neutral']).default('accent'),
+});
+export type LifeArea = z.infer<typeof LifeAreaSchema>;
+
+export const SceneDefinitionSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().min(1).max(48),
+  description: z.string().max(140).default(''),
+  density: DensityModeSchema.optional(),
+  accent: AccentTokenSchema.optional(),
+  quickCaptureDefault: z.string().max(40).optional(),
+  lowBattery: z.boolean().optional(),
+  layouts: ViewportLayoutsSchema,
+});
+export type SceneDefinition = z.infer<typeof SceneDefinitionSchema>;
+
+export const AutomationRuleSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(100),
+  enabled: z.boolean().default(true),
+  trigger: z.object({
+    event: z.enum([
+      'record.created',
+      'record.completed',
+      'habit.routine_finished',
+      'goal.reached',
+      'journal.checkin_saved',
+      'trip.phase_changed',
+      'capsule.unlocked',
+      'scene.changed',
+      'session.first_open_today',
+    ]),
+    pluginId: z.string().max(40).optional(),
+  }),
+  conditions: z
+    .array(
+      z.object({
+        field: z.string().max(60),
+        op: z.enum(['eq', 'lte', 'gte', 'contains']),
+        value: z.union([z.string(), z.number(), z.boolean()]),
+      }),
+    )
+    .default([]),
+  action: z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('prompt_capture'),
+      targetPlugin: z.string().max(40),
+      message: z.string().max(180),
+    }),
+    z.object({
+      type: z.literal('suggest_scene'),
+      sceneId: z.string().max(40),
+      message: z.string().max(180),
+    }),
+    z.object({
+      type: z.literal('suggest_low_battery'),
+      message: z.string().max(180),
+    }),
+    z.object({
+      type: z.literal('show_calm_card'),
+      title: z.string().max(80),
+      body: z.string().max(220),
+      ctaRoute: z.string().max(120).optional(),
+    }),
+  ]),
+  cooldown: z.enum(['once_per_day', 'once_per_item', 'always']).default('once_per_day'),
+});
+export type AutomationRule = z.infer<typeof AutomationRuleSchema>;
+
+export const CustomFieldSchema = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/),
+  label: z.string().min(1).max(40),
+  kind: z.enum(['boolean', 'number', 'scale', 'select', 'date', 'text', 'markdown', 'currency']),
+  unit: z.string().max(16).optional(),
+  options: z.array(z.string().max(32)).max(16).optional(),
+  required: z.boolean().optional(),
+});
+export type CustomField = z.infer<typeof CustomFieldSchema>;
+
+export const CustomModuleDefinitionSchema = z.object({
+  id: z.string().regex(/^custom_[a-z0-9_]{2,24}$/),
+  displayName: z.string().min(1).max(48),
+  shortDescription: z.string().max(160).default(''),
+  icon: z.string().max(32).default('sparkles'),
+  areaId: z.string().max(32).default('growth'),
+  cadence: z.enum(['daily_log', 'collection']).default('daily_log'),
+  widgetStyle: z.enum(['counter', 'latest', 'sparkline']).default('counter'),
+  primaryMetricField: z.string().max(24).optional(),
+  fields: z.array(CustomFieldSchema).min(1).max(12),
+  sharingTier: z.enum(['personal_only', 'circle_and_grant']).default('personal_only'),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type CustomModuleDefinition = z.infer<typeof CustomModuleDefinitionSchema>;
 
 export const UserProfileSchema = BaseDocumentSchema.extend({
   uid: z.string().min(1),
@@ -73,11 +174,21 @@ export const UserPreferencesSchema = BaseDocumentSchema.extend({
   uid: z.string().min(1),
   themeMode: ThemeModeSchema.default('system'),
   accent: AccentTokenSchema.default('sage'),
+  surfaceStyle: SurfaceStyleSchema.default('linen'),
+  density: DensityModeSchema.default('balanced'),
+  fontScale: z.number().min(90).max(115).default(100),
+  serifHeadings: z.boolean().default(true),
   weekStart: WeekStartSchema.default('monday'),
   backupReminderDays: z.number().int().min(0).max(365).default(30),
   lastBackupExportedAt: z.string().datetime().nullable().default(null),
   mobilePinnedTabs: z.array(z.string()).max(4).default(['dashboard']),
   bentoLayouts: ViewportLayoutsSchema.default({ desktop: [], tablet: [], mobile: [] }),
+  activeSceneId: z.string().max(40).default('default'),
+  scenes: z.array(SceneDefinitionSchema).default([]),
+  lifeAreas: z.array(LifeAreaSchema).default([]),
+  automations: z.array(AutomationRuleSchema).default([]),
+  customModules: z.array(CustomModuleDefinitionSchema).default([]),
+  autoPurgeExpiredTrash: z.boolean().default(false),
 });
 
 export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
@@ -149,3 +260,13 @@ export const BackupArchiveV3Schema = BackupArchiveV2Schema.extend({
   schemaVersion: z.literal(3),
 });
 export type BackupArchiveV3 = z.infer<typeof BackupArchiveV3Schema>;
+
+/** Version 4 covers all 16 built-in modules, Trifena Forge custom modules, Scenes, Areas & Automations. */
+export const BackupArchiveV4Schema = BackupArchiveV2Schema.extend({
+  format: z.literal('trifena-backup-v4'),
+  schemaVersion: z.literal(4),
+  data: BackupArchiveV2Schema.shape.data.extend({
+    customPlugins: z.record(BackupPluginPayloadSchema).default({}),
+  }),
+});
+export type BackupArchiveV4 = z.infer<typeof BackupArchiveV4Schema>;

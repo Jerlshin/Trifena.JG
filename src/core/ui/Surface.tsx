@@ -1,7 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { domMax, LazyMotion, m } from 'motion/react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { m } from 'motion/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+
 export function Sheet({
   title,
   close,
@@ -45,9 +46,9 @@ export function Sheet({
         >
           <m.div
             className="surface-float sheet stack"
-            initial={{ y: 40 }}
-            animate={{ y: offset }}
-            transition={{ type: 'spring', damping: 30, stiffness: 410 }}
+            initial={{ y: 28, opacity: 0.92 }}
+            animate={{ y: offset, opacity: 1 }}
+            transition={{ type: 'spring', damping: 32, stiffness: 420 }}
           >
             <button
               type="button"
@@ -70,7 +71,7 @@ export function Sheet({
             />
             <div className="line">
               <Dialog.Title className="grow text-2xl">{title}</Dialog.Title>
-              <Dialog.Close className="action" aria-label={`Close ${title.toLowerCase()}`}>
+              <Dialog.Close className="action ghost" aria-label={`Close ${title.toLowerCase()}`}>
                 <X size={18} />
               </Dialog.Close>
             </div>
@@ -81,6 +82,8 @@ export function Sheet({
     </Dialog.Root>
   );
 }
+
+/** Lightweight segmented tabs running purely on CSS + Workspace's domAnimation (zero domMax!). */
 export function Tabs<T extends string>({
   values,
   value,
@@ -90,26 +93,38 @@ export function Tabs<T extends string>({
   value: T;
   set: (v: T) => void;
 }) {
-  const id = useId();
   return (
-    <LazyMotion features={domMax}>
-      <div className="line tabs">
-        {values.map((tab) => (
-          <button key={tab} type="button" aria-pressed={tab === value} onClick={() => set(tab)}>
-            {tab === value && (
-              <m.span
-                className="ink"
-                layoutId={id}
-                transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-              />
-            )}
-            <span className="relative">{tab}</span>
-          </button>
-        ))}
-      </div>
-    </LazyMotion>
+    <div className="line tabs">
+      {values.map((tab) => (
+        <button key={tab} type="button" aria-pressed={tab === value} onClick={() => set(tab)}>
+          {tab === value && <span className="ink" aria-hidden="true" />}
+          <span className="relative">{tab}</span>
+        </button>
+      ))}
+    </div>
   );
 }
+
+export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+  const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={Math.min(value, max)}
+      className="h-1.5 w-full overflow-hidden rounded-full"
+      style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
+    >
+      <div
+        className="h-full rounded-full transition-[width]"
+        style={{ width: `${pct}%`, backgroundColor: 'var(--accent)' }}
+      />
+    </div>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="empty">

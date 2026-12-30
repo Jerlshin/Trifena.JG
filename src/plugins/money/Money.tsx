@@ -1,8 +1,10 @@
 import { Bars, Columns, Trend } from '@core/charts/Charts';
 import type { Item } from '@core/data/items';
+import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { cash, cashShort } from '@core/ui/cash';
 import { Meter, Stat } from '@core/ui/Figures';
+import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import {
   addDaysLocalDate as addDays,
@@ -15,14 +17,16 @@ import {
 } from '@shared/dates/localDate';
 import { applyFx, describeRate, sameCurrency, snapshotRate } from '@shared/money/fx';
 import { createMoney } from '@shared/money/minorUnits';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Compose, ComposeSheet, CurrencySelect, NewWallet, readAmount } from './Compose';
 import {
   type Audit,
+  annualBillCost,
   audit,
   type Bill,
   type Budget,
   byCategory,
+  byTag,
   expenseCategories,
   flow,
   likelyBills,
@@ -43,7 +47,9 @@ const monthName = (month: string, options: Intl.DateTimeFormatOptions = { month:
 
 function useWorth(model: Model) {
   const { open, balances, table, home } = model;
-  let total = 0;
+  let assets = 0;
+  let liabilities = 0;
+  let liquid = 0;
   let missing = 0;
   for (const w of open) {
     const amount = createMoney(balances[w.id] ?? 0, w.payload.currency);
@@ -51,10 +57,16 @@ function useWorth(model: Model) {
       w.payload.currency === home
         ? undefined
         : table && snapshotRate(table, w.payload.currency, home);
-    if (rate === null) missing++;
-    else total += rate ? applyFx(amount, home, rate).minorUnits : amount.minorUnits;
+    if (rate === null) {
+      missing++;
+      continue;
+    }
+    const homeVal = rate ? applyFx(amount, home, rate).minorUnits : amount.minorUnits;
+    if (w.payload.type === 'Liability') liabilities += Math.abs(homeVal);
+    else assets += homeVal;
+    if (w.payload.type === 'Bank' || w.payload.type === 'Cash') liquid += homeVal;
   }
-  return { total, missing };
+  return { total: assets - liabilities, assets, liabilities, liquid, missing };
 }
 function Overview({ model }: { model: Model }) {
   const { home, month, today, table, live } = model;
@@ -79,13 +91,30 @@ function Overview({ model }: { model: Model }) {
   const soFar = running(at, at === month ? Number(today.slice(8)) : daysInMonth(at));
   const saved = chosen.earned - chosen.spent;
   const approximate = chosen.estimated || flows.some((f) => f.estimated);
+  const ctx = model.context('money');
+  const showRunway = featureEnabled(ctx.settings, 'runway', true);
+  const showEnvelopes = featureEnabled(ctx.settings, 'envelopes', true);
+  const upcoming30d = model.bills
+    .filter((b) => b.payload.active && b.payload.due <= addDays(today, 30))
+    .reduce((sum, b) => {
+      const amt = createMoney(b.payload.amount, b.payload.currency);
+      if (b.payload.currency === home) return sum + amt.minorUnits;
+      const r = table && snapshotRate(table, b.payload.currency, home);
+      return r ? sum + applyFx(amt, home, r).minorUnits : sum;
+    }, 0);
+  const envelopes = byTag(live, home, table);
   return (
     <>
       <section className="panel">
         {model.open.length > 0 && (
           <>
-            <span className="quiet">Everything you hold, at today’s rates</span>
+            <span className="quiet">Net worth across active wallets, at today’s rates</span>
             <strong className="hero">{cash(worth.total, home)}</strong>
+            {worth.liabilities > 0 && (
+              <span className="quiet">
+                Assets {cash(worth.assets, home)} · Liabilities {cash(worth.liabilities, home)}
+              </span>
+            )}
           </>
         )}
         {worth.missing > 0 && (
@@ -105,8 +134,34 @@ function Overview({ model }: { model: Model }) {
                 : undefined
             }
           />
+          {showRunway && worth.liquid > 0 && (
+            <Stat
+              label="Safe liquid runway (30d)"
+              value={cash(Math.max(0, worth.liquid - upcoming30d), home)}
+              note={
+                upcoming30d > 0
+                  ? `After ${cash(upcoming30d, home)} in upcoming bills`
+                  : 'No bills due in the next 30 days'
+              }
+            />
+          )}
         </div>
       </section>
+      {showEnvelopes && envelopes.length > 0 && (
+        <section className="panel">
+          <h2>Trip &amp; Event Envelopes</h2>
+          <p className="quiet">Tagged spending grouped across the last 12 months.</p>
+          <Bars
+            rows={envelopes.slice(0, 6).map(([tag, info]) => ({
+              id: tag,
+              label: `#${tag}`,
+              value: info.spent,
+              note: `${info.count} ${info.count === 1 ? 'entry' : 'entries'}`,
+            }))}
+            format={(v) => cash(v, home)}
+          />
+        </section>
+      )}
       <section className="panel">
         <div className="line">
           <h2 className="grow">In and out</h2>
@@ -231,6 +286,16 @@ function Detail({ model, entry, close }: { model: Model; entry: Posted; close: (
           {describeRate(entry.fx, entry.currency, entry.home)} · {entry.fx.fxSource},{' '}
           {entry.fx.fxDate}
         </p>
+      )}
+      {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
+      {entry.tags && entry.tags.length > 0 && (
+        <div className="chips">
+          {entry.tags.map((t) => (
+            <span key={t} className="pill">
+              #{t}
+            </span>
+          ))}
+        </div>
       )}
       <p className="quiet">
         Recorded by {person(entry.by)}
@@ -738,8 +803,19 @@ function Bills({ model }: { model: Model }) {
     model.entries,
     model.bills.map((b) => b.payload),
   );
+  const annual = annualBillCost(
+    model.bills.map((b) => b.payload),
+    model.home,
+    model.table,
+  );
   return (
     <>
+      {model.bills.length > 0 && annual > 0 && (
+        <div className="stats">
+          <Stat label="Estimated monthly fixed" value={cash(Math.round(annual / 12), model.home)} />
+          <Stat label="Annualized bills & subscriptions" value={cash(annual, model.home)} />
+        </div>
+      )}
       {model.bills.length ? (
         <div className="panel">
           {model.bills.map((b) => (
@@ -830,34 +906,33 @@ function Bills({ model }: { model: Model }) {
   );
 }
 function Splits({ model }: { model: Model }) {
-  const [older, load] = useState<MonthDoc[]>();
+  const [older, load] = useState<MonthDoc[] | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [problem, fail] = useState('');
   const { history, months, people, uid, home, table } = model;
-  // One full read when the tab opens. After that the live months keep it current.
-  useEffect(() => {
-    let live = true;
-    void history().then(
-      (docs) => {
-        if (live) load(docs);
-      },
-      () => {
-        if (live) fail('Reconnect to work out who owes what.');
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (problem) return <p role="alert">{problem}</p>;
-  if (!older) return <p className="quiet">Adding up every shared expense…</p>;
+  // O(1) extra reads by default: computes immediately from live 12 months; older years load lazily on tap!
   const fresh = new Set(months.map((m) => m.id));
-  const all = [...older.filter((m) => !fresh.has(m.id)), ...months];
+  const all = [...(older ?? []).filter((m) => !fresh.has(m.id)), ...months];
   const ledger = nets(all.flatMap((m) => Object.entries(m.marks).map(([id, e]) => ({ ...e, id }))));
   const person = (id: string) =>
     id === uid ? 'You' : (people.find((p) => p.uid === id)?.label ?? 'Former member');
   const currencies = Object.keys(ledger)
     .map((currency) => ({ currency, payments: simplify(ledger[currency] ?? {}) }))
     .filter((c) => c.payments.length);
+  const loadArchive = () => {
+    setLoadingOlder(true);
+    fail('');
+    void history().then(
+      (docs) => {
+        load(docs);
+        setLoadingOlder(false);
+      },
+      () => {
+        fail('Reconnect to load earlier years.');
+        setLoadingOlder(false);
+      },
+    );
+  };
   async function settle(p: Payment, currency: string, clears?: Record<string, number>) {
     const fx = currency === home ? null : table && snapshotRate(table, currency, home);
     if (!fx && currency !== home) {
@@ -910,52 +985,77 @@ function Splits({ model }: { model: Model }) {
   const canSettle = model.canAdd;
   const sentence = (p: Payment, currency: string) =>
     `${person(p.from)} ${p.from === uid ? 'owe' : 'owes'} ${p.to === uid ? 'you' : person(p.to)} ${cash(p.amount, currency)}`;
-  return currencies.length ? (
-    <section className="panel">
-      <h2>To settle up</h2>
-      <p className="quiet">The fewest payments that bring everyone back to even.</p>
-      {currencies.flatMap(({ currency, payments }) =>
-        payments.map((p) => (
-          <div className="line rule" key={`${currency}${p.from}${p.to}`}>
-            <span className="grow">{sentence(p, currency)}</span>
-            {canSettle && (
+  return (
+    <div className="stack">
+      {problem && <p role="alert">{problem}</p>}
+      {currencies.length ? (
+        <section className="panel">
+          <h2>To settle up</h2>
+          <p className="quiet">The fewest payments that bring everyone back to even.</p>
+          {currencies.flatMap(({ currency, payments }) =>
+            payments.map((p) => (
+              <div className="line rule" key={`${currency}${p.from}${p.to}`}>
+                <span className="grow">{sentence(p, currency)}</span>
+                {canSettle && (
+                  <button
+                    type="button"
+                    className="action"
+                    aria-label={`Mark paid: ${sentence(p, currency)}`}
+                    onClick={() => void settle(p, currency)}
+                  >
+                    Mark paid
+                  </button>
+                )}
+              </div>
+            )),
+          )}
+          {combined && canSettle && (
+            <div className="line scope">
+              <span className="grow">
+                Or settle everything at once, at today’s rates. {sentence(combined.payment, home)}
+              </span>
               <button
                 type="button"
                 className="action"
-                aria-label={`Mark paid: ${sentence(p, currency)}`}
-                onClick={() => void settle(p, currency)}
+                onClick={() => void (combined && settle(combined.payment, home, combined.clears))}
               >
-                Mark paid
+                Settle in {home}
               </button>
-            )}
-          </div>
-        )),
+            </div>
+          )}
+        </section>
+      ) : (
+        <Empty>All settled. Nobody owes anybody.</Empty>
       )}
-      {combined && canSettle && (
-        <div className="line scope">
-          <span className="grow">
-            Or settle everything at once, at today’s rates. {sentence(combined.payment, home)}
-          </span>
-          <button
-            type="button"
-            className="action"
-            onClick={() => void (combined && settle(combined.payment, home, combined.clears))}
-          >
-            Settle in {home}
-          </button>
-        </div>
+      {older === null && (
+        <button
+          type="button"
+          className="action ghost"
+          disabled={loadingOlder}
+          onClick={loadArchive}
+        >
+          {loadingOlder ? 'Checking earlier years…' : 'Include splits older than 12 months'}
+        </button>
       )}
-    </section>
-  ) : (
-    <Empty>All settled. Nobody owes anybody.</Empty>
+    </div>
   );
 }
-const personalTabs = ['Overview', 'Activity', 'Wallets', 'Budgets', 'Bills'] as const;
-const circleTabs = ['Splits', 'Overview', 'Activity', 'Wallets', 'Budgets', 'Bills'] as const;
 export default function Money() {
   const model = useMoney(12);
   const circle = !!model.space.circle;
-  const [tab, view] = useState<(typeof circleTabs)[number]>(circle ? 'Splits' : 'Overview');
+  const ctx = model.context('money');
+  const showBudgets = featureEnabled(ctx.settings, 'budgets', true);
+  const showBills = featureEnabled(ctx.settings, 'bills', true);
+  const tabs = [
+    ...(circle ? (['Splits'] as const) : []),
+    'Overview',
+    'Activity',
+    'Wallets',
+    ...(showBudgets ? (['Budgets'] as const) : []),
+    ...(showBills ? (['Bills'] as const) : []),
+  ] as const;
+  type MoneyTab = (typeof tabs)[number];
+  const [tab, view] = useState<MoneyTab>(circle ? 'Splits' : 'Overview');
   const [current, open] = useState<Posted>();
   const [adding, add] = useState(false);
   const empty = model.ready && !model.wallets.length && !model.entries.length;
@@ -966,6 +1066,7 @@ export default function Money() {
       </p>
       <div className="line">
         <h1 className="grow">Money</h1>
+        <ModuleMenu pluginId="money" />
         {model.canAdd && (circle || model.open.length > 0) && (
           <button type="button" className="action primary" onClick={() => add(true)}>
             New entry
@@ -983,7 +1084,7 @@ export default function Money() {
         </section>
       ) : (
         <>
-          <Tabs values={circle ? circleTabs : personalTabs} value={tab} set={view} />
+          <Tabs values={tabs} value={tab} set={view} />
           {tab === 'Overview' && <Overview model={model} />}
           {tab === 'Splits' && <Splits model={model} />}
           {tab === 'Activity' && <Activity model={model} open={open} />}

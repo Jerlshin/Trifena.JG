@@ -39,10 +39,14 @@ const presets: { title: string; books: string[] | null; days: number }[] = [
 ];
 export function finish(model: Model, item: Item<Plan>) {
   const { payload } = item;
+  const membersDone = model.space.circle
+    ? { ...(payload.membersDone ?? {}), [model.uid]: payload.done + 1 }
+    : payload.membersDone;
   return model.update(
     item as Item<Entry>,
     {
       done: payload.done + 1,
+      ...(membersDone ? { membersDone } : {}),
       activity: { ...payload.activity, [model.today]: (payload.activity[model.today] ?? 0) + 1 },
     } as Partial<Entry>,
   );
@@ -62,6 +66,21 @@ function PlanCard({ item, model }: { item: Item<Plan>; model: Model }) {
         ratio={plan.done / Math.max(1, parts.length)}
         detail={`${plan.done} of ${parts.length}`}
       />
+      {model.space.circle && plan.membersDone && Object.keys(plan.membersDone).length > 0 && (
+        <div className="chips">
+          {Object.entries(plan.membersDone).map(([uid, count]) => {
+            const label =
+              uid === model.uid
+                ? 'You'
+                : (model.people.find((m) => m.uid === uid)?.label ?? 'Member');
+            return (
+              <span key={uid} className="pill shared">
+                {label}: {count}/{parts.length}
+              </span>
+            );
+          })}
+        </div>
+      )}
       {next ? (
         <>
           <span className="quiet">{already ? 'Next, when you are ready' : 'Today’s reading'}</span>

@@ -140,9 +140,74 @@
   --accent-ring: rgba(200, 154, 192, 0.4);
 }
 
+:root[data-theme="light"][data-accent="ochre"] {
+  --accent: #945d14;
+  --accent-hover: #7a4b0f;
+  --accent-soft: #fbf2e3;
+  --accent-ring: rgba(148, 93, 20, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="ochre"] {
+  --accent: #e4b163;
+  --accent-hover: #efc37d;
+  --accent-soft: #2e2314;
+  --accent-ring: rgba(228, 177, 99, 0.4);
+}
+
+:root[data-theme="light"][data-accent="pine"] {
+  --accent: #1f6466;
+  --accent-hover: #174f51;
+  --accent-soft: #e6f2f2;
+  --accent-ring: rgba(31, 100, 102, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="pine"] {
+  --accent: #6ab9bc;
+  --accent-hover: #82cacd;
+  --accent-soft: #16292a;
+  --accent-ring: rgba(106, 185, 188, 0.4);
+}
+
+/* ── Optional Direction B: "Studio Glass" Architectural Surface ─────────────── */
+:root[data-surface="studio"][data-theme="light"] {
+  --bg-canvas: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #ebeff6;
+  --bg-surface-hover: #e1e7f0;
+  --bg-elevated: rgba(255, 255, 255, 0.94);
+  --border-subtle: #dfe5ef;
+  --border-strong: #c5cfde;
+}
+
+:root[data-surface="studio"][data-theme="dark"] {
+  --bg-canvas: #0c0e14;
+  --bg-surface: #131722;
+  --bg-surface-subtle: #1b2130;
+  --bg-surface-hover: #242c3f;
+  --bg-elevated: rgba(19, 23, 34, 0.95);
+  --border-subtle: #232b3e;
+  --border-strong: #35415c;
+}
+
 :root {
   --breath: 0.75rem;
   --inset: clamp(1rem, 2vw, 1.65rem);
   --fine: 0.45rem;
   --veil: color-mix(in srgb, var(--text-primary) 20%, transparent);
+}
+
+:root[data-density="spacious"] {
+  --breath: 0.95rem;
+  --inset: clamp(1.2rem, 2.5vw, 2rem);
+  --fine: 0.55rem;
+}
+
+:root[data-density="compact"] {
+  --breath: 0.5rem;
+  --inset: clamp(0.75rem, 1.5vw, 1.15rem);
+  --fine: 0.35rem;
+}
+
+:root[data-serif="false"] {
+  --font-display: var(--font-sans);
 }

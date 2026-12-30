@@ -18,17 +18,22 @@ export interface Habit {
   title: string;
   mode: (typeof modes)[number];
   goal: number;
+  /** Minimum Viable Habit goal used when Energy-Adaptive Low-Battery Mode is active. */
+  minGoal?: number;
   unit: string;
   steps: string[];
   start: Day;
   anchor: string;
   area: string;
+  areaId?: string;
   cue: string;
   schedule: (typeof schedules)[number];
   days: number[];
   interval: number;
   state: 'Active' | 'Paused' | 'Archived';
   summary: boolean;
+  /** Optional pause/vacation end date (rest days without consistency penalty). */
+  vacationUntil?: Day;
 }
 export type Entry = Item<Habit>;
 export interface Check {
@@ -61,30 +66,41 @@ export function weekday(d: Day) {
   return diff(monday(d), d);
 }
 export function scheduled(h: Habit, d: Day) {
-  if (d < h.start || !h.days.includes(weekday(d))) return false;
+  if (d < h.start) return false;
+  if (h.vacationUntil && d <= h.vacationUntil) return false;
+  const wd = weekday(d);
+  // Fixed v1 bug: `Weekdays` schedule enforces Mon-Fri regardless of manual day toggles.
+  if (h.schedule === 'Weekdays' && wd >= 5) return false;
+  if (!h.days.includes(wd)) return false;
   return h.schedule !== 'Every N days' || diff(h.start, d) % h.interval === 0;
 }
-export function credit(h: Habit, c: Check) {
+export function effectiveGoal(h: Habit, lowBattery = false): number {
+  if (!lowBattery || h.mode !== 'Target') return h.goal;
+  return h.minGoal && h.minGoal > 0
+    ? Math.min(h.minGoal, h.goal)
+    : Math.max(1, Math.ceil(h.goal / 3));
+}
+export function credit(h: Habit, c: Check, lowBattery = false) {
   if (c.skip) return null;
   if (!c.recorded) return 0;
   switch (h.mode) {
     case 'Binary':
       return Number(c.value > 0);
     case 'Target':
-      return Math.min(1, c.value / Math.max(1, h.goal));
+      return Math.min(1, c.value / Math.max(1, effectiveGoal(h, lowBattery)));
     case 'Limit':
       return Number(c.value <= h.goal);
     case 'Routine':
       return c.steps.length / Math.max(1, h.steps.length);
   }
 }
-export function toggle(h: Habit, c: Check): Check {
-  const done = credit(h, c) === 1;
+export function toggle(h: Habit, c: Check, lowBattery = false): Check {
+  const done = credit(h, c, lowBattery) === 1;
   return {
     ...c,
     skip: false,
     recorded: !done,
-    value: done || h.mode === 'Limit' ? 0 : h.mode === 'Target' ? h.goal : 1,
+    value: done || h.mode === 'Limit' ? 0 : h.mode === 'Target' ? effectiveGoal(h, lowBattery) : 1,
     steps: done ? [] : h.steps.map((_, i) => i),
   };
 }

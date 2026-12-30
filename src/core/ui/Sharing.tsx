@@ -165,16 +165,16 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
   }
   return (
     <details className="quiet">
-      <summary>Share daily counts</summary>
+      <summary>Daily totals sharing · automatic</summary>
       <p>
-        Only people granted access to {plugin} can see these totals.{' '}
+        Daily totals update automatically whenever you save a counted record in {plugin}.{' '}
         {mine
-          ? 'Select items to count in their sharing settings.'
+          ? 'Mark individual items to include in their sharing settings.'
           : 'Counts include all circle items.'}{' '}
-        Titles and text stay out of the summary.
+        Titles and text never appear in summaries.
       </p>
-      <button type="button" className="action" onClick={() => void publish()}>
-        Publish today’s counts
+      <button type="button" className="action ghost" onClick={() => void publish()}>
+        Refresh counts now
       </button>{' '}
       <span role="status">{status}</span>
     </details>

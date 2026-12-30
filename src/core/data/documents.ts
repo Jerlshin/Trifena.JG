@@ -31,6 +31,8 @@ export interface Documents {
   trash<T extends BaseDocument>(path: string, size?: number): Promise<T[]>;
   /** Resolves once the server accepts, or once the change is queued on this device when offline. */
   write(changes: Change[]): Promise<void>;
+  /** Permanently purges soft-deleted documents (rules reject unless `deletedAt != null`). */
+  remove?(paths: string[]): Promise<void>;
 }
 export class RevisionConflict extends Error {}
 export async function collect<T extends BaseDocument>(

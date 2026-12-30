@@ -18,8 +18,18 @@ import type {
 export const contentFields = {
   title: z.string(),
   tags: z.array(z.string()),
-  links: z.array(z.object({ targetId: z.string(), targetPlugin: z.string(), label: z.string() })),
+  links: z.array(
+    z.object({
+      targetId: z.string(),
+      targetPlugin: z.string(),
+      label: z.string(),
+      uri: z.string().optional(),
+      relation: z.string().optional(),
+      snippet: z.string().optional(),
+    }),
+  ),
   activity: z.record(z.number().finite()),
+  areaId: z.string().optional(),
 };
 export function rootOf(c: SpaceContext) {
   return (c.spaceType === 'circle' ? 'circles/' : 'users/') + c.spaceId;
@@ -30,7 +40,23 @@ export const extraCollections: Record<string, string[]> = {
   habits: ['habitLogs', 'habitRollups'],
   notes: ['capsules'],
   journal: ['journalRollups'],
+  body: ['bodyRollups'],
+  people: ['peopleRollups'],
+  home: ['homeRollups'],
 };
+
+/** Helper to read a module's sub-feature flag cleanly from SpaceContext.settings. */
+export function featureEnabled(
+  settings: Record<string, unknown> | undefined,
+  key: string,
+  defaultValue = true,
+): boolean {
+  const features = settings?.features;
+  if (features && typeof features === 'object' && key in features) {
+    return Boolean((features as Record<string, unknown>)[key]);
+  }
+  return defaultValue;
+}
 /** Collections whose documents are written once. A restore adds missing ones and changes none. */
 const written = new Set(['capsules']);
 export function buckets(c: SpaceContext, p: string): Collections {
@@ -217,6 +243,7 @@ export interface Insights {
   ): Promise<{ headline: string; highlights: string[] }>;
   metrics?(c: SpaceContext): Promise<GoalMetricOption[]>;
   readMetric?(c: SpaceContext, id: string, r: DateRange): Promise<GoalMetricReading | null>;
+  timeline?(c: SpaceContext, r: DateRange): Promise<import('./types').TimelineEvent[]>;
   exportCsv?: PluginExportAdapter['exportCsv'];
 }
 type Loader<T> = () => Promise<T>;
@@ -269,6 +296,13 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
       lazySheetComponent: views.capture,
     },
     goalMetricProvider,
+    timelineProvider: insights && {
+      async projectTimeline(c, r) {
+        if (!readable(c)) return [];
+        const source = await insights();
+        return (await source.timeline?.(c, r)) ?? [];
+      },
+    },
     analyticsProvider: insights && {
       async getTimeSeries(c, r) {
         return readable(c) ? (await insights()).series(c, r) : [];
@@ -323,6 +357,7 @@ export const widgetSizes: DashboardWidgetDefinition['supportedSizes'] = [
   '2x1',
   '2x2',
   '4x1',
+  '4x2',
 ];
 export function weekRange(week: string): DateRange {
   return { startDate: week, endDate: addDaysLocalDate(assertLocalDate(week), 6) };

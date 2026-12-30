@@ -1,6 +1,7 @@
-import { Columns, Spark, Trend } from '@core/charts/Charts';
+import { Bars, Columns, Spark, Trend } from '@core/charts/Charts';
 import { useSpace } from '@core/connections/Spaces';
 import type { NormalizedTimeSeries } from '@core/plugins/types';
+import { resolveLifeAreas } from '@core/taxonomy/areas';
 import { cash, cashShort } from '@core/ui/cash';
 import { Stat } from '@core/ui/Figures';
 import { Empty, Tabs } from '@core/ui/Surface';
@@ -73,14 +74,37 @@ function sentence({ a, b, lag, r, more, less, days }: Link) {
 }
 function Links({ report, days }: { report: Report; days: ReturnType<typeof daysOf> }) {
   const found = useMemo(() => compare(report.series, days), [report, days]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const activeLink = found.links.find((l) => `${l.a.seriesId}:${l.b.seriesId}` === selected);
+
+  function normalizeForOverlay(values: (number | null)[]) {
+    const nums = values.filter((v): v is number => v !== null);
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    const span = max - min || 1;
+    return values.map((v) => (v === null ? null : Math.round(((v - min) / span) * 100)));
+  }
+
   return (
     <section className="panel">
       <h2>What moves together</h2>
       {found.links.map((link) => {
         const { title, detail } = sentence(link);
+        const key = `${link.a.seriesId}:${link.b.seriesId}`;
+        const isOpen = selected === key;
         return (
           <div className="rule stack tight" key={title}>
-            <strong>{title}</strong>
+            <div className="line">
+              <strong className="grow">{title}</strong>
+              <button
+                type="button"
+                className="action tonal"
+                aria-pressed={isOpen}
+                onClick={() => setSelected(isOpen ? null : key)}
+              >
+                {isOpen ? 'Hide visual proof' : 'See visual proof'}
+              </button>
+            </div>
             <span className="quiet">
               {detail} A {link.strength} link, between {link.low.toFixed(2)} and{' '}
               {link.high.toFixed(2)} on a scale from −1 to 1.
@@ -88,6 +112,35 @@ function Links({ report, days }: { report: Report; days: ReturnType<typeof daysO
           </div>
         );
       })}
+      {activeLink && (
+        <div className="stack tight">
+          <span className="eyebrow">
+            Normalized overlay (0–100 scale): {activeLink.a.label} vs. {activeLink.b.label}
+          </span>
+          <Trend
+            label={`${activeLink.a.label} vs ${activeLink.b.label}`}
+            labels={buckets(activeLink.a, days).labels.map((d) =>
+              format(d, undefined, { month: 'short', day: 'numeric' }),
+            )}
+            series={[
+              {
+                id: activeLink.a.seriesId,
+                label: activeLink.a.label,
+                values: normalizeForOverlay(buckets(activeLink.a, days).values),
+                slot: 1,
+              },
+              {
+                id: activeLink.b.seriesId,
+                label: activeLink.b.label,
+                values: normalizeForOverlay(buckets(activeLink.b, days).values),
+                slot: 2,
+              },
+            ]}
+            format={(v) => `${Math.round(v)}/100`}
+            axis={(v) => `${Math.round(v)}`}
+          />
+        </div>
+      )}
       <p className="quiet">
         {found.links.length
           ? 'These moved together. That does not show that one causes the other.'
@@ -169,11 +222,33 @@ export default function Insights() {
     [range.startDate, range.endDate],
   );
   const [chosen, pick] = useState('');
+  const [compareId, setCompareId] = useState('');
   const series = report?.series.find((s) => s.seriesId === chosen) ?? report?.series[0];
+  const secondSeries = report?.series.find((s) => s.seriesId === compareId && s !== series);
   const chart = series && buckets(series, days);
+  const secondChart = secondSeries && buckets(secondSeries, days);
   const weekly = days.length > 31;
-  const Plot = series?.aggregation === 'sum' ? Columns : Trend;
+  const Plot = secondSeries ? Trend : series?.aggregation === 'sum' ? Columns : Trend;
   const modules = providers(session);
+  const lifeAreas = resolveLifeAreas(session.preferences.lifeAreas);
+  const areaRows = useMemo(() => {
+    if (!report) return [];
+    const scores = new Map<string, number>();
+    for (const s of report.series) {
+      const manifest = session.registry.getById(s.pluginId);
+      const areaId = manifest?.defaultAreaId ?? 'growth';
+      const activeDays = s.points.filter((p) => p.value > 0).length;
+      scores.set(areaId, (scores.get(areaId) ?? 0) + activeDays);
+    }
+    return lifeAreas
+      .map((area) => ({
+        id: area.id,
+        label: area.label,
+        value: scores.get(area.id) ?? 0,
+      }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [report, lifeAreas, session.registry]);
   return (
     <div className="page">
       <span className="eyebrow">{session.space.title}</span>
@@ -239,9 +314,28 @@ export default function Insights() {
                       </button>
                     ))}
                   </div>
-                  <h2>
-                    {series.label} {weekly ? 'by week' : 'by day'}
-                  </h2>
+                  <div className="line">
+                    <h2 className="grow">
+                      {series.label} {weekly ? 'by week' : 'by day'}
+                    </h2>
+                    {report.series.length > 1 && (
+                      <select
+                        className="input"
+                        aria-label="Compare with another metric"
+                        value={compareId}
+                        onChange={(e) => setCompareId(e.target.value)}
+                      >
+                        <option value="">Overlay comparison…</option>
+                        {report.series
+                          .filter((s) => s.seriesId !== series.seriesId)
+                          .map((s) => (
+                            <option key={s.seriesId} value={s.seriesId}>
+                              vs. {s.label}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
                   <Plot
                     label={series.label}
                     labels={chart.labels.map((d) =>
@@ -249,9 +343,32 @@ export default function Insights() {
                     )}
                     series={[
                       { id: series.seriesId, label: series.label, values: chart.values, slot: 1 },
+                      ...(secondSeries && secondChart
+                        ? [
+                            {
+                              id: secondSeries.seriesId,
+                              label: secondSeries.label,
+                              values: secondChart.values,
+                              slot: 2 as const,
+                            },
+                          ]
+                        : []),
                     ]}
                     format={(v) => show(series, v)}
                     axis={(v) => show(series, v, true)}
+                  />
+                </section>
+              )}
+              {areaRows.length > 0 && (
+                <section className="panel">
+                  <h2>Life-Area Balance</h2>
+                  <p className="quiet">Active days logged across your life areas in this window.</p>
+                  <Bars
+                    rows={areaRows.map((r) => ({
+                      ...r,
+                      note: `${r.value} active ${r.value === 1 ? 'signal' : 'signals'}`,
+                    }))}
+                    format={(v) => `${v}d`}
                   />
                 </section>
               )}

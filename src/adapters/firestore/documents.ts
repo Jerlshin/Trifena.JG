@@ -145,4 +145,12 @@ export class FirestoreDocuments implements Documents {
     }
     this.operations.writes += changes.length;
   }
+  async remove(paths: string[]) {
+    if (!paths.length) return;
+    const db = this.database();
+    const batch = writeBatch(db);
+    for (const path of paths) batch.delete(doc(db, path));
+    await settle(batch.commit());
+    this.operations.writes += paths.length;
+  }
 }

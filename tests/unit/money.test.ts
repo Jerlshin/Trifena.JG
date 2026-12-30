@@ -32,10 +32,12 @@ import {
   impliedRate,
   manualRate,
   plausible,
+  REFERENCE_EUR_RATES_MICROS,
   readCurrencyApi,
   readFrankfurter,
   sameCurrency,
   snapshotRate,
+  withinReferenceBands,
 } from '@shared/money/fx';
 import {
   createMoney,
@@ -56,7 +58,12 @@ const rates: Record<string, number> = {
 const table = readFrankfurter(
   Object.keys(ISO_4217_CURRENCIES)
     .filter((c) => c !== 'EUR')
-    .map((quote) => ({ date: day, base: 'EUR', quote, rate: rates[quote] ?? 1.5 })),
+    .map((quote) => ({
+      date: day,
+      base: 'EUR',
+      quote,
+      rate: rates[quote] ?? (REFERENCE_EUR_RATES_MICROS[quote] ?? 1_500_000) / 1_000_000,
+    })),
   day,
 );
 const entry = (patch: Partial<Entry> = {}): Entry => ({
@@ -111,6 +118,10 @@ describe('exchange rates', () => {
     expect(() => readFrankfurter([], day)).toThrow();
     expect(() => readCurrencyApi({ date: day, eur: { usd: 0 } }, day)).toThrow();
     expect(plausible(table, null)).toBe(true);
+    expect(withinReferenceBands(table)).toBe(true);
+    // Rejects poisoned non-default currencies even on a brand-new device with empty localStorage!
+    expect(plausible({ ...table, rates: { ...table.rates, JPY: 100 } }, null)).toBe(false);
+    expect(plausible({ ...table, rates: { ...table.rates, GBP: 999_000_000 } }, null)).toBe(false);
     const odd: FxTable = { ...table, rates: { ...table.rates, USD: (table.rates.USD ?? 0) * 3 } };
     expect(plausible(odd, table)).toBe(false);
     expect(manualRate('0', false, day)).toBeNull();

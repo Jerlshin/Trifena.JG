@@ -8,9 +8,26 @@ export function goals(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
     {
       ...spec,
+      defaultAreaId: 'growth',
+      sharingTier: 'circle_and_grant',
+      subFeatures: [
+        {
+          key: 'horizons',
+          label: 'Horizon filters',
+          description: 'Group active goals by Quarter, Year, or Life Chapter.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'milestones',
+          label: 'Inline milestones',
+          description: 'Show step-by-step milestone checklists inside goal cards.',
+          defaultEnabled: true,
+        },
+      ],
       payloadSchema: z.object({
         ...contentFields,
         body: z.string(),
+        horizon: z.enum(['Quarter', 'Year', 'Life']).optional(),
         start: day,
         due: day.nullable(),
         target: z.number().int().nonnegative(),

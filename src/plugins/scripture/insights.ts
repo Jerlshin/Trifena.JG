@@ -1,6 +1,35 @@
 import type { Item } from '@core/data/items';
-import { activityPoints, everyItem, type Insights, sum } from '@core/plugins/live';
-import { type Entry, isPlan } from './engine';
+import { activityPoints, everyItem, type Insights, rootOf, sum } from '@core/plugins/live';
+import { type Entry, isPlan, isPrayer, isVerse } from './engine';
+
+export const timeline: Insights['timeline'] = async (c, r) => {
+  const items = await everyItem<Item<Entry>>(c, 'scripture');
+  const out = [];
+  for (const item of items) {
+    const day = Object.keys(item.payload.activity).sort().at(-1);
+    if (!day || day < r.startDate || day > r.endDate) continue;
+    out.push({
+      id: item.id,
+      uri: `trifena://${rootOf(c)}/scripture/items/${item.id}`,
+      pluginId: 'scripture',
+      date: day,
+      kind: 'reflection' as const,
+      title: isPrayer(item) ? `Prayer: ${item.payload.title}` : item.payload.title,
+      subtitle: isPrayer(item)
+        ? item.payload.status
+        : isPlan(item)
+          ? `${item.payload.done} of ${item.payload.days} readings`
+          : isVerse(item)
+            ? item.payload.translation || 'Kept passage'
+            : 'Scripture',
+      areaId: 'faith',
+      tags: item.payload.tags,
+      tone: 'accent' as const,
+      routePath: `/p/scripture/item/${item.id}`,
+    });
+  }
+  return out;
+};
 
 export const series: Insights['series'] = async (c, r) => [
   {

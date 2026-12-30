@@ -62,6 +62,14 @@ export class PluginRegistry {
     this.manifests.set(manifest.id, manifest);
   }
 
+  upsert(manifest: TrifenaPluginManifest): void {
+    this.manifests.set(manifest.id, manifest);
+  }
+
+  unregister(id: string): void {
+    this.manifests.delete(id);
+  }
+
   getAll(): TrifenaPluginManifest[] {
     return Array.from(this.manifests.values());
   }

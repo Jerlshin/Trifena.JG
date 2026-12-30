@@ -126,8 +126,61 @@ export const FxTableSchema = z.object({
     .record(z.number().int().positive())
     .refine((r) => codes.every((c) => c in r) && r[FX_BASE] === MICROS),
 });
-/** A shared cache is writable by any signed-in person, so distrust a table that jumps. */
+/**
+ * Static sanity anchor rates (units per 1 EUR, in micros) for all 32 supported ISO-4217 currencies.
+ * Used when a brand-new device has no localStorage history so a malicious first-writer cannot poison
+ * non-default currencies in `/fxRates/{day}`. Wide bands (0.25x..4x, or 0.15x..6x for volatile pairs)
+ * absorb years of real FX movement while blocking absurd values like JPY=1 or GBP=999999999.
+ */
+export const REFERENCE_EUR_RATES_MICROS: Record<string, number> = {
+  EUR: 1_000_000,
+  USD: 1_080_000,
+  IDR: 17_500_000_000,
+  INR: 92_000_000,
+  GBP: 850_000,
+  CHF: 950_000,
+  SGD: 1_450_000,
+  AUD: 1_650_000,
+  CAD: 1_500_000,
+  NZD: 1_800_000,
+  MYR: 4_800_000,
+  THB: 37_500_000,
+  PHP: 62_000_000,
+  AED: 3_970_000,
+  SAR: 4_050_000,
+  SEK: 11_400_000,
+  NOK: 11_600_000,
+  DKK: 7_460_000,
+  PLN: 4_300_000,
+  BRL: 6_100_000,
+  MXN: 21_500_000,
+  ZAR: 19_800_000,
+  JPY: 165_000_000,
+  KRW: 1_500_000_000,
+  VND: 27_500_000_000,
+  CLP: 1_020_000_000,
+  ISK: 150_000_000,
+  KWD: 332_000,
+  BHD: 407_000,
+  OMR: 416_000,
+  JOD: 766_000,
+  TND: 3_400_000,
+};
+
+/** Checks every supported currency against wide reference bands even on a brand-new device. */
+export function withinReferenceBands(next: FxTable): boolean {
+  return codes.every((code) => {
+    const val = next.rates[code] ?? 0;
+    const ref = REFERENCE_EUR_RATES_MICROS[code];
+    if (!ref || val <= 0) return false;
+    if (code === FX_BASE) return val === MICROS;
+    return val * 5 >= ref && val <= ref * 5;
+  });
+}
+
+/** A shared cache is writable by any signed-in person, so distrust a table that jumps or fails bands. */
 export function plausible(next: FxTable, known: FxTable | null) {
+  if (!withinReferenceBands(next)) return false;
   if (!known) return true;
   return codes.every((code) => {
     const a = next.rates[code] ?? 0;

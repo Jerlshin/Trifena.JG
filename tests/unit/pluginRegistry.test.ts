@@ -1,9 +1,9 @@
-import { createDefaultPluginRegistry } from '@core/plugins/catalog';
+import { createDefaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
 import { STARTER_PRESETS } from '@core/plugins/registry';
 import { describe, expect, it } from 'vitest';
 
 describe('PluginRegistry zero-bloat isolation', () => {
-  it('registers all 8 core catalog manifests cleanly', () => {
+  it('registers all 16 core Life-OS catalog manifests cleanly', () => {
     const registry = createDefaultPluginRegistry();
     expect(registry.getAll().map((m) => m.id)).toEqual([
       'habits',
@@ -14,6 +14,14 @@ describe('PluginRegistry zero-bloat isolation', () => {
       'analytics',
       'goals',
       'journal',
+      'rhythm',
+      'body',
+      'people',
+      'travel',
+      'home',
+      'library',
+      'decisions',
+      'hearth',
     ]);
   });
 
@@ -33,7 +41,6 @@ describe('PluginRegistry zero-bloat isolation', () => {
     const enabled = registry.getEnabledManifests(configs);
     expect(enabled.map((m) => m.id)).toEqual(['habits', 'tasks', 'notes', 'money', 'scripture']);
 
-    // Reorder scripture ahead of habits
     const reordered = configs.map((c) =>
       c.pluginId === 'scripture' ? { ...c, navOrder: 0 } : { ...c, navOrder: c.navOrder + 1 },
     );
@@ -42,5 +49,29 @@ describe('PluginRegistry zero-bloat isolation', () => {
     const layouts = registry.buildStarterBentoLayouts(['habits', 'money']);
     expect(layouts.desktop).toHaveLength(2);
     expect(layouts.mobile.every((w) => w.size === '2x1')).toBe(true);
+  });
+
+  it('dynamically registers and removes Trifena Forge custom micro-modules', () => {
+    const registry = createDefaultPluginRegistry();
+    const now = new Date().toISOString();
+    syncCustomModules(registry, [
+      {
+        id: 'custom_espresso',
+        displayName: 'Espresso Dial-In',
+        shortDescription: 'Log shots',
+        icon: 'utensils',
+        areaId: 'growth',
+        cadence: 'daily_log',
+        widgetStyle: 'latest',
+        primaryMetricField: 'rating',
+        sharingTier: 'personal_only',
+        fields: [{ key: 'rating', label: 'Taste', kind: 'scale' }],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+    expect(registry.getById('custom_espresso')?.displayName).toBe('Espresso Dial-In');
+    syncCustomModules(registry, []);
+    expect(registry.getById('custom_espresso')).toBeUndefined();
   });
 });

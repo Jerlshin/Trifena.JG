@@ -1,6 +1,8 @@
+import { emitCoreEvent } from '@core/automations/engine';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { useItems } from '@core/data/items';
+import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { Empty, Sheet } from '@core/ui/Surface';
 import {
@@ -13,12 +15,14 @@ import { Command } from 'cmdk';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import {
+  anchors,
   type Check,
   clear,
   consistency,
   credit,
   days,
   type Entry,
+  effectiveGoal,
   type Habit,
   key,
   logBatch,
@@ -70,7 +74,18 @@ export function useHabits(date: Day) {
     status.setSyncStatus('syncing');
     void repo
       .write(batch)
-      .then(() => status.setSyncStatus('synced'))
+      .then(() => {
+        status.setSyncStatus('synced');
+        if (h.payload.mode === 'Routine' && credit(h.payload, c) === 1) {
+          emitCoreEvent({
+            event: 'habit.routine_finished',
+            pluginId: 'habits',
+            itemId: h.id,
+            day: d,
+            data: { title: h.payload.title, anchor: h.payload.anchor },
+          });
+        }
+      })
       .catch(() => {
         status.setSyncStatus('error');
         status.pushToast({ message: 'Check-in could not sync. Please try again.' });
@@ -224,88 +239,199 @@ export function List({
   date,
   finish,
   edit,
+  anchorFilter,
 }: {
   model: Rhythm;
   date: Day;
   finish?: () => void;
   edit?: (h: Entry) => void;
+  anchorFilter?: string;
 }) {
   const [open, set] = useState<Entry>();
+  const [expandedRoutine, setExpandedRoutine] = useState<string | null>(null);
   const { marks, active, log, canLog } = model;
-  return (
-    <div className="stack">
-      {active.map((h) => {
-        const p = h.payload;
-        const c = marks[key(h.id, date)] ?? clear;
-        const amount = credit(p, c);
-        const rest = !scheduled(p, date);
-        return (
-          <m.div
-            key={h.id}
-            initial={{ opacity: 0, y: 3 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="line one-row rule"
-          >
-            {canLog && !rest && (
-              <m.button
-                type="button"
-                whileTap={{ scale: 0.88 }}
-                aria-label={`Check ${p.title}`}
-                aria-pressed={amount === 1}
-                onClick={() => {
-                  log(h, date, toggle(p, c));
-                  finish?.();
-                }}
-              >
-                <Ring value={amount ?? 0} />
-              </m.button>
-            )}
-            <div className="grow min-w-0">
-              <strong>{p.title}</strong>
+  const ctx = model.context('habits');
+  const lowBattery = Boolean(ctx.lowBattery) && featureEnabled(ctx.settings, 'lowBattery', true);
+  const groupByAnchor = featureEnabled(ctx.settings, 'anchors', true) && !anchorFilter;
+  const showCues = featureEnabled(ctx.settings, 'cues', true);
+
+  const visibleHabits = anchorFilter
+    ? active.filter((h) => h.payload.anchor.toLowerCase() === anchorFilter.toLowerCase())
+    : active;
+
+  const renderRow = (h: Entry) => {
+    const p = h.payload;
+    const c = marks[key(h.id, date)] ?? clear;
+    const amount = credit(p, c, lowBattery);
+    const rest = !scheduled(p, date);
+    const targetValue = effectiveGoal(p, lowBattery);
+    const isExpanded = expandedRoutine === h.id;
+    return (
+      <div key={h.id} className="stack tight rule">
+        <m.div
+          initial={{ opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="line one-row"
+        >
+          {canLog && !rest && (
+            <m.button
+              type="button"
+              whileTap={{ scale: 0.88 }}
+              aria-label={`Check ${p.title}`}
+              aria-pressed={amount === 1}
+              onClick={() => {
+                log(h, date, toggle(p, c, lowBattery));
+                finish?.();
+              }}
+            >
+              <Ring value={amount ?? 0} />
+            </m.button>
+          )}
+          <div className="grow min-w-0">
+            <strong>{p.title}</strong>
+            <p className="quiet">
+              {rest
+                ? p.vacationUntil && date <= p.vacationUntil
+                  ? 'Paused'
+                  : 'Rest'
+                : c.skip
+                  ? 'Grace day'
+                  : `${p.anchor} · ${
+                      p.mode === 'Routine'
+                        ? `${c.steps.length} of ${p.steps.length} steps`
+                        : p.mode === 'Binary'
+                          ? p.area || p.mode
+                          : `${c.value} / ${targetValue} ${p.unit}${lowBattery && p.mode === 'Target' && targetValue < p.goal ? ' (gentle)' : ''}`
+                    }`}
+            </p>
+            {showCues && p.cue && (
               <p className="quiet">
-                {rest
-                  ? 'Rest'
-                  : c.skip
-                    ? 'Grace'
-                    : `${p.anchor} · ${p.mode === 'Routine' ? `${c.steps.length} of ${p.steps.length}` : p.mode === 'Binary' ? p.area || p.mode : `${c.value} / ${p.goal} ${p.unit}`}`}
+                After {p.cue}, I will {p.title}
               </p>
-              {p.cue && (
-                <p className="quiet">
-                  After {p.cue}, I will {p.title}
-                </p>
-              )}
-            </div>
-            {canLog && !rest && (
-              <>
-                {p.mode === 'Target' && (
+            )}
+          </div>
+          {canLog && !rest && (
+            <>
+              {(p.mode === 'Target' || p.mode === 'Limit') && (
+                <>
+                  {c.value > 0 && (
+                    <button
+                      type="button"
+                      className="action ghost"
+                      aria-label={`Decrease ${p.title}`}
+                      onClick={() =>
+                        log(h, date, {
+                          ...c,
+                          recorded: true,
+                          skip: false,
+                          value: Math.max(0, c.value - 1),
+                        })
+                      }
+                    >
+                      −1
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="action"
+                    className="action tonal"
                     onClick={() =>
                       log(h, date, { ...c, recorded: true, skip: false, value: c.value + 1 })
                     }
                   >
                     +1
                   </button>
-                )}
+                </>
+              )}
+              {p.mode === 'Routine' && (
                 <button
                   type="button"
-                  className="action"
-                  aria-label={`Log ${p.title}`}
-                  onClick={() => set(h)}
+                  className="action tonal"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedRoutine(isExpanded ? null : h.id)}
                 >
-                  Log
+                  Steps
                 </button>
-              </>
-            )}
-            {edit && model.canEdit(h) && (
-              <button type="button" className="action" onClick={() => edit(h)}>
-                Edit
+              )}
+              {!c.skip && (
+                <button
+                  type="button"
+                  className="action ghost"
+                  aria-label={`Grace day for ${p.title}`}
+                  onClick={() => log(h, date, { ...c, skip: true })}
+                >
+                  Grace
+                </button>
+              )}
+              <button
+                type="button"
+                className="action ghost"
+                aria-label={`Log ${p.title}`}
+                onClick={() => set(h)}
+              >
+                Log
               </button>
-            )}
-          </m.div>
-        );
-      })}
+            </>
+          )}
+          {edit && model.canEdit(h) && (
+            <button type="button" className="action ghost" onClick={() => edit(h)}>
+              Edit
+            </button>
+          )}
+        </m.div>
+        {p.mode === 'Routine' && isExpanded && canLog && !rest && (
+          <div className="chips pl-14 pb-2">
+            {p.steps.map((stepLabel, idx) => {
+              const done = c.steps.includes(idx);
+              return (
+                <button
+                  key={stepLabel}
+                  type="button"
+                  className="action"
+                  aria-pressed={done}
+                  onClick={() => {
+                    const nextSteps = done ? c.steps.filter((x) => x !== idx) : [...c.steps, idx];
+                    log(h, date, { ...c, recorded: true, skip: false, steps: nextSteps });
+                  }}
+                >
+                  {done ? '✓ ' : '○ '}
+                  {stepLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (!groupByAnchor) {
+    return (
+      <div className="stack">
+        {visibleHabits.map(renderRow)}
+        {open && <CheckIn model={model} h={open} d={date} close={() => set(undefined)} />}
+      </div>
+    );
+  }
+
+  const groups = anchors
+    .map((anchor) => ({
+      anchor,
+      rows: visibleHabits.filter((h) => h.payload.anchor === anchor),
+    }))
+    .filter((g) => g.rows.length > 0);
+  const other = visibleHabits.filter(
+    (h) => !anchors.includes(h.payload.anchor as (typeof anchors)[number]),
+  );
+  if (other.length) groups.push({ anchor: 'Anytime', rows: other });
+
+  return (
+    <div className="stack">
+      {groups.map((group) => (
+        <div key={group.anchor} className="stack tight">
+          {groups.length > 1 && <span className="eyebrow">{group.anchor}</span>}
+          {group.rows.map(renderRow)}
+        </div>
+      ))}
       {open && <CheckIn model={model} h={open} d={date} close={() => set(undefined)} />}
     </div>
   );
@@ -337,7 +463,7 @@ export function Pulse({ root, title, date }: { root: string; title: string; date
     </div>
   );
 }
-export function Widget() {
+export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
   const date = useDay();
   const model = useHabits(date);
   const { space, mine, active, marks, navigate, spaces } = model;
@@ -345,9 +471,12 @@ export function Widget() {
     (s) => s.root.startsWith('users/') && s.role !== 'owner' && s.scopes.habits !== 'private',
   );
   const cheers = useList<Summary>(model.repo, mine ? `${space.root}/cheers` : '', { day: date }, 5);
+  const customTitle = typeof config?.label === 'string' && config.label ? config.label : '';
+  const anchorFilter =
+    typeof config?.filter === 'string' && config.filter ? config.filter : undefined;
   return (
     <div className="widget stack">
-      <h2>Today’s Habits &amp; Momentum</h2>
+      <h2>{customTitle || 'Today’s Habits & Momentum'}</h2>
       {model.canLog ? (
         <>
           <div className="line">
@@ -375,7 +504,7 @@ export function Widget() {
             </svg>
           </div>
           {active.length ? (
-            <List model={model} date={date} />
+            <List model={model} date={date} anchorFilter={anchorFilter} />
           ) : (
             <Empty>Give one small ritual a place in your day.</Empty>
           )}

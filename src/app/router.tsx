@@ -54,41 +54,29 @@ const rootRoute = createRootRoute({
   component: RootShell,
 });
 
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  component: () => null,
-});
-
-const pluginsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/plugins',
-  component: () => null,
-});
-
-const settingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/settings',
-  component: () => null,
-});
-
-const pluginDetailRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/p/$pluginId',
-  component: () => null,
-});
-
+const empty = () => null;
 const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: '/connections', component: () => null }),
-  indexRoute,
-  pluginsRoute,
-  settingsRoute,
-  pluginDetailRoute,
+  createRoute({ getParentRoute: () => rootRoute, path: '/', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/river', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/forge', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/rituals', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/scene/$sceneId', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/connections', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/plugins', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings/$tab', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/p/$pluginId', component: empty }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/p/$pluginId/$subView', component: empty }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/p/$pluginId/item/$itemId',
+    component: empty,
+  }),
 ]);
 
 export const appRouter = createRouter({
   routeTree,
-  defaultNotFoundComponent: () => null,
+  defaultNotFoundComponent: empty,
 });
 
 export function AppRouterRoot() {

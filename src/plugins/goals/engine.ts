@@ -14,6 +14,8 @@ export interface Goal {
   title: string;
   /** Why it matters, in Markdown. */
   body: string;
+  horizon?: 'Quarter' | 'Year' | 'Life';
+  areaId?: string;
   tags: string[];
   links: Reference[];
   activity: Record<string, number>;

@@ -1,6 +1,9 @@
+import { LoadMoreBar } from '@core/connections/Spaces';
 import { change, revise } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
+import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
+import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Sharing } from '@core/ui/Sharing';
 import { Movable, Sort } from '@core/ui/Sort';
 import { Empty, Sheet, Tabs } from '@core/ui/Surface';
@@ -111,6 +114,22 @@ function Editor({
             Unit
             <input value={h.unit} onChange={(e) => patch({ unit: e.target.value })} />
           </label>
+          {h.mode === 'Target' && (
+            <label className="field">
+              Low-battery minimum (optional)
+              <input
+                type="number"
+                min={0}
+                placeholder={String(Math.max(1, Math.ceil(h.goal / 3)))}
+                value={h.minGoal ?? ''}
+                onChange={(e) =>
+                  patch({
+                    minGoal: e.target.value ? Math.max(0, Number(e.target.value)) : undefined,
+                  })
+                }
+              />
+            </label>
+          )}
         </div>
       )}
       {h.mode === 'Routine' && (
@@ -158,7 +177,17 @@ function Editor({
           Schedule
           <select
             value={h.schedule}
-            onChange={(e) => patch({ schedule: e.target.value as Habit['schedule'] })}
+            onChange={(e) => {
+              const schedule = e.target.value as Habit['schedule'];
+              patch({
+                schedule,
+                ...(schedule === 'Weekdays'
+                  ? { days: [0, 1, 2, 3, 4] }
+                  : schedule === 'Daily'
+                    ? { days: [0, 1, 2, 3, 4, 5, 6] }
+                    : {}),
+              });
+            }}
           >
             {schedules.map((v) => (
               <option key={v}>{v}</option>
@@ -301,6 +330,7 @@ export default function Habits() {
       </span>
       <div className="line">
         <h1 className="grow">Habits &amp; Routines</h1>
+        <ModuleMenu pluginId="habits" />
         {model.canLog && (
           <button className="action primary" type="button" onClick={() => edit('new')}>
             New habit
@@ -366,7 +396,10 @@ export default function Habits() {
                     <h2>{date === today ? 'Today' : format(date)}</h2>
                     <List model={model} date={date} edit={edit} />
                   </section>
-                  <Matrix model={model} date={date} />
+                  {featureEnabled(model.context('habits').settings, 'matrix', true) && (
+                    <Matrix model={model} date={date} />
+                  )}
+                  <LoadMoreBar pluginId="habits" />
                 </>
               ) : (
                 <Empty>
@@ -396,7 +429,9 @@ export default function Habits() {
           )}
         </>
       )}
-      {model.space.circle && model.active.map((h) => <Discussion key={h.id} item={h} />)}
+      {tab === 'Check in' &&
+        model.space.circle &&
+        model.active.map((h) => <Discussion key={h.id} item={h} />)}
       {editor && (
         <Editor
           day={date}

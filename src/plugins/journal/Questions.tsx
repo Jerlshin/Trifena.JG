@@ -194,7 +194,29 @@ export default function Questions() {
       )}
       {past.length ? (
         <section className="panel">
-          <h2>Answered before</h2>
+          <div className="line">
+            <h2 className="grow">Answered before</h2>
+            <button
+              type="button"
+              className="action tonal"
+              onClick={() => {
+                const md = [
+                  `# ${space.title} — Answered Questions Keepsake`,
+                  '',
+                  ...mine.map((a) => `## ${a.prompt} · ${a.question}\n\n${a.body}\n`),
+                ].join('\n');
+                const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `trifena-questions-${today}.md`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+            >
+              Export keepsake (.md)
+            </button>
+          </div>
           {past.map((a) => (
             <button
               type="button"

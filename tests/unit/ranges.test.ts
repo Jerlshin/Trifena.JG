@@ -36,15 +36,23 @@ const averages = /mood|energy|consistency/i;
 const measured = registry.getAll().filter((p) => p.analyticsProvider);
 
 describe('every number covers exactly the days it names', () => {
-  it('has something to say for all seven modules that record anything', () => {
+  it('has something to say for all fifteen modules that record anything', () => {
     expect(measured.map((p) => p.id).sort()).toEqual([
+      'body',
+      'decisions',
       'goals',
       'habits',
+      'hearth',
+      'home',
       'journal',
+      'library',
       'money',
       'notes',
+      'people',
+      'rhythm',
       'scripture',
       'tasks',
+      'travel',
     ]);
   });
   it.each(measured.map((p) => [p.id, p] as const))(

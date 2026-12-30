@@ -109,6 +109,31 @@ export const readMetric: Insights['readMetric'] = async (c, id, r) => {
       : days.filter((d) => marks[key(habit, d)]?.score === 1).length;
   return { value, asOf: new Date().toISOString() };
 };
+export const timeline: Insights['timeline'] = async (c, r) => {
+  if (!own(c)) return [];
+  const [{ marks }, habits] = await Promise.all([marksIn(c, r), everyItem<Entry>(c, 'habits')]);
+  const names = new Map(habits.map((h) => [h.id, h.payload]));
+  const byDay = new Map<string, string[]>();
+  for (const [id, m] of Object.entries(marks)) {
+    if (m.score !== 1) continue;
+    const day = id.slice(-10);
+    const title = names.get(id.slice(0, -11))?.title ?? 'Habit';
+    byDay.set(day, [...(byDay.get(day) ?? []), title]);
+  }
+  return [...byDay.entries()].map(([date, titles]) => ({
+    id: `habits-${date}`,
+    uri: `trifena://${rootFor(c)}/habits/day/${date}`,
+    pluginId: 'habits',
+    date,
+    kind: 'log',
+    title: `${titles.length} ${titles.length === 1 ? 'habit' : 'habits'} kept`,
+    subtitle: titles.slice(0, 4).join(', '),
+    areaId: 'health',
+    tone: 'positive',
+    routePath: '/p/habits',
+  }));
+};
+
 export const exportCsv: Insights['exportCsv'] = async (c) => {
   if (!own(c)) return [];
   const [months, habits] = await Promise.all([
