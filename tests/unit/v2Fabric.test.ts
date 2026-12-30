@@ -26,7 +26,7 @@ import { effectiveGoal, scheduled } from '@plugins/habits/engine';
 import { freshnessScore } from '@plugins/home/Home';
 import { annualBillCost, byTag } from '@plugins/money/engine';
 import { warmthRatio } from '@plugins/people/People';
-import { exportIcs, parseIcsEvents } from '@plugins/rhythm/Rhythm';
+import { exportIcs, parseIcsEvents } from '@plugins/rhythm/engine';
 import { maskVerseText, scheduleMemory } from '@plugins/scripture/engine';
 import { parse } from '@plugins/tasks/engine';
 import { REFERENCE_EUR_RATES_MICROS, sameCurrency, withinReferenceBands } from '@shared/money/fx';

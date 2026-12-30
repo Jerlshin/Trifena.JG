@@ -7,11 +7,14 @@ import { Related } from '@core/links/Related';
 import { useShellStore } from '@core/state/shellStore';
 import { Prose } from '@core/ui/Prose';
 import { Comments, Sharing } from '@core/ui/Sharing';
-import { Sheet, Tabs } from '@core/ui/Surface';
 import { TagInput } from '@core/ui/TagInput';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import { Command } from 'cmdk';
+import { X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { QuickAdd } from '../../design-system/Fields';
+import { Action } from '../../design-system/Primitives';
+import { Sheet, Tabs } from '../../design-system/Surface';
 import {
   bookOrder,
   type Canon,
@@ -87,7 +90,7 @@ function Picker({ value, set }: { value: Passage; set: (p: Passage) => void }) {
         value={canon === 73 ? '73 books' : '66 books'}
         set={(v) => choose(v === '73 books' ? 73 : 66)}
       />
-      <div className="split">
+      <div className="controls">
         <label className="field">
           Book
           <select
@@ -217,9 +220,11 @@ export function KeepVerse({ model, done }: { model: Model; done: (id: string) =>
         />
       </label>
       <Translation value={translation} set={tag} />
-      <button type="submit" className="action primary" disabled={!!typed.trim() && !read}>
-        Keep {label(current)}
-      </button>
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary" disabled={!!typed.trim() && !read}>
+          Keep {label(current)}
+        </Action>
+      </div>
     </form>
   );
 }
@@ -250,24 +255,20 @@ function ShareCopy({ item, model }: { item: Item<Verse>; model: Model }) {
     }
   }
   return (
-    <div className="stack">
-      <label className="line">
+    <section className="record-block" aria-label="Share a copy">
+      <h3 className="eyebrow">Share a copy</h3>
+      <label className="check-line">
         <input type="checkbox" checked={reflection} onChange={(e) => include(e.target.checked)} />
         Include my reflection
       </label>
-      <div className="chips">
+      <div className="filters">
         {circles.map((m) => (
-          <button
-            type="button"
-            className="action"
-            key={m.id}
-            onClick={() => void send(m.circle, m.name)}
-          >
+          <Action key={m.id} onClick={() => void send(m.circle, m.name)}>
             Share a copy with {m.name}
-          </button>
+          </Action>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) {
@@ -275,7 +276,6 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
     place: 'Scripture',
     derive: (v) => ({ ...v, links: references(v.body, model.index, v.links) }),
   });
-  const [code, type] = useState('');
   const [words, reword] = useState(!item.payload.text);
   const v = row.payload;
   const editable = model.canEdit(item);
@@ -289,17 +289,17 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
         })),
   );
   return (
-    <section className="panel">
-      <div className="line">
-        <h2 className="grow">{v.title}</h2>
-        <span className="quiet">{v.translation}</span>
-      </div>
+    <article className="manuscript stack">
+      <header>
+        <h2 className="reference">{v.title}</h2>
+        {v.translation && <p className="quiet">{v.translation}</p>}
+      </header>
       {editable && words ? (
         <div className="stack">
           <label className="field">
             Passage
             <textarea
-              className="verse"
+              className="passage"
               maxLength={6000}
               placeholder="Type the words from your own Bible, or leave this empty"
               value={v.text}
@@ -309,12 +309,12 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
           <Translation value={v.translation} set={(translation) => patch({ translation })} />
         </div>
       ) : (
-        <blockquote className="verse">{v.text || 'No words saved yet.'}</blockquote>
+        <blockquote className="passage">{v.text || 'No words saved yet.'}</blockquote>
       )}
       {editable && (
-        <button type="button" className="action" onClick={() => reword(!words)}>
+        <Action className="start" onClick={() => reword(!words)}>
           {words ? 'Done with the words' : 'Edit the words'}
-        </button>
+        </Action>
       )}
       {editable ? (
         <label className="field">
@@ -336,70 +336,59 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
           {status}
         </p>
       )}
-      <div className="stack tight">
-        <h3>References</h3>
-        <div className="chips">
-          {v.codes.map((c) => (
-            <button
-              type="button"
-              className="action"
-              key={c}
-              disabled={!editable}
-              aria-label={`Remove reference ${c}`}
-              onClick={() => patch({ codes: v.codes.filter((x) => x !== c) })}
-            >
-              {c}
-              {editable && ' ×'}
-            </button>
-          ))}
-          {!v.codes.length && <span className="quiet">None yet.</span>}
-        </div>
-        {editable && (
-          <form
-            className="line"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const passage = parsePassage(code);
-              const next = passage ? label(passage) : code.trim();
-              if (next && !v.codes.includes(next)) patch({ codes: [...v.codes, next] });
-              type('');
-            }}
-          >
-            <input
-              className="input grow"
-              aria-label="Add a reference"
-              placeholder="Rom 8:28, CCC 1822, G26"
-              maxLength={60}
-              value={code}
-              onChange={(e) => type(e.target.value)}
-            />
-            <button type="submit" className="action" disabled={!code.trim()}>
-              Add
-            </button>
-          </form>
+      <section className="record-block" aria-label="References">
+        <h3 className="eyebrow">References</h3>
+        {v.codes.length > 0 ? (
+          <div className="chips">
+            {v.codes.map((c) => (
+              <Action
+                key={c}
+                className="tag"
+                disabled={!editable}
+                aria-label={editable ? `Remove reference ${c}` : c}
+                onClick={() => patch({ codes: v.codes.filter((x) => x !== c) })}
+              >
+                {c}
+                {editable && <X size={14} aria-hidden="true" />}
+              </Action>
+            ))}
+          </div>
+        ) : (
+          <p className="quiet">None yet.</p>
         )}
-      </div>
-      {near.length > 0 && (
-        <div className="chips">
-          <span className="quiet">You also kept</span>
-          {near.slice(0, 6).map((other) => (
-            <button
-              type="button"
-              className="action"
-              key={other.id}
-              onClick={() => {
-                const target = model.index.find((i) => i.id === other.id);
-                if (target) model.jump(target);
-              }}
-            >
-              {other.payload.title}
-            </button>
-          ))}
-        </div>
-      )}
+        {editable && (
+          <QuickAdd
+            label="Add a reference"
+            placeholder="Rom 8:28, CCC 1822, G26"
+            maxLength={60}
+            add={(typed) => {
+              const passage = parsePassage(typed);
+              const next = passage ? label(passage) : typed;
+              if (!v.codes.includes(next)) patch({ codes: [...v.codes, next] });
+            }}
+          />
+        )}
+        {near.length > 0 && (
+          <div className="filters">
+            <span className="quiet">You also kept</span>
+            {near.slice(0, 6).map((other) => (
+              <Action
+                key={other.id}
+                onClick={() => {
+                  const target = model.index.find((i) => i.id === other.id);
+                  if (target) model.jump(target);
+                }}
+              >
+                {other.payload.title}
+              </Action>
+            ))}
+          </div>
+        )}
+      </section>
       <Related id={item.id} pluginId="scripture" />
       {editable && (
-        <div className="split">
+        <details className="disclosure">
+          <summary>Study chain and tags</summary>
           <label className="field">
             Study chain (optional)
             <input
@@ -410,24 +399,25 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
             />
           </label>
           <TagInput value={v.tags} onChange={(tags) => patch({ tags })} />
-        </div>
+        </details>
       )}
       {editable && <Sharing item={row} edit={edit} />}
       <ShareCopy item={row} model={model} />
       {(model.space.circle || item.shared) && <Comments item={item} plugin="scripture" />}
       {editable && (
-        <button
-          type="button"
-          className="action"
-          onClick={async () => {
-            await flush();
-            if (settled() && current().id === item.id) model.trash(current() as Item<Entry>);
-          }}
-        >
-          Move to Trash
-        </button>
+        <div className="sheet-actions">
+          <Action
+            tone="ghost"
+            onClick={async () => {
+              await flush();
+              if (settled() && current().id === item.id) model.trash(current() as Item<Entry>);
+            }}
+          >
+            Move to Trash
+          </Action>
+        </div>
       )}
-    </section>
+    </article>
   );
 }
 export function Capture({ onComplete }: { onComplete: () => void }) {
@@ -460,7 +450,7 @@ export function DailyVerse() {
       {verse ? (
         <>
           {verse.payload.text && (
-            <blockquote className="verse">
+            <blockquote className="passage">
               {verse.payload.text.slice(0, 420)}
               {verse.payload.text.length > 420 && '…'}
             </blockquote>
@@ -483,9 +473,7 @@ export function DailyVerse() {
         </p>
       )}
       <div className="line">
-        <button
-          type="button"
-          className="action"
+        <Action
           onClick={() =>
             verse
               ? jump({
@@ -501,11 +489,11 @@ export function DailyVerse() {
           }
         >
           {verse ? 'Reflect' : 'Open scripture'}
-        </button>
+        </Action>
         {verse === null && model.canAdd && (
-          <button type="button" className="action primary" onClick={() => add(true)}>
+          <Action tone="primary" onClick={() => add(true)}>
             Keep a verse
-          </button>
+          </Action>
         )}
       </div>
       {adding && (

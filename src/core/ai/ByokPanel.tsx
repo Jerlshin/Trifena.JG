@@ -1,7 +1,8 @@
 import { useSpace } from '@core/connections/Spaces';
 import { addDaysLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
-import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { Action, Problem } from '../../design-system/Primitives';
+import { SwitchRow } from '../../design-system/Switch';
 import {
   type ByokConfig,
   type ByokProvider,
@@ -60,30 +61,18 @@ export default function ByokPanel() {
   }
 
   return (
-    <section className="panel stack tight">
-      <div className="line">
-        <Sparkles size={16} aria-hidden="true" />
-        <h3 className="grow font-sans text-sm font-semibold">
-          Optional Private AI Reflection (BYOK — Off by Default)
-        </h3>
-        <button
-          type="button"
-          className={`action ${cfg.enabled ? 'tonal' : 'ghost'}`}
-          aria-pressed={cfg.enabled}
-          onClick={() => update({ enabled: !cfg.enabled })}
-        >
-          {cfg.enabled ? 'Enabled locally' : 'Disabled'}
-        </button>
-      </div>
-      <p className="quiet">
-        Trifena stays 100% free and AI-free by default. If you ever want an optional seasonal
-        reflection using your own API key (or local Ollama), your key stays solely in this browser’s
-        localStorage — never written to Firestore — and is wiped on sign-out.
-      </p>
-
+    <details className="disclosure reflection-setup">
+      <summary>Optional reflection with your own AI key</summary>
+      <SwitchRow
+        title="Use it on this device"
+        note="Off unless you turn it on. Your key stays in this browser, is never synced, and is wiped when you sign out."
+        label="Reflection with your own key"
+        checked={cfg.enabled}
+        set={(enabled) => update({ enabled })}
+      />
       {cfg.enabled && (
-        <div className="stack tight">
-          <div className="split">
+        <>
+          <div className="controls">
             <label className="field">
               Provider
               <select
@@ -93,10 +82,10 @@ export default function ByokPanel() {
                   update({ provider, model: DEFAULT_BYOK_MODELS[provider] });
                 }}
               >
-                <option value="gemini">Google Gemini (BYOK)</option>
-                <option value="openai">OpenAI (BYOK)</option>
-                <option value="anthropic">Anthropic Claude (BYOK)</option>
-                <option value="ollama">Local Ollama (100% offline)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="ollama">Ollama, on this computer</option>
               </select>
             </label>
             <label className="field">
@@ -104,10 +93,9 @@ export default function ByokPanel() {
               <input value={cfg.model} onChange={(e) => update({ model: e.target.value })} />
             </label>
           </div>
-
           {cfg.provider === 'ollama' ? (
             <label className="field">
-              Local endpoint
+              Local address
               <input
                 value={cfg.endpoint ?? 'http://localhost:11434'}
                 onChange={(e) => update({ endpoint: e.target.value })}
@@ -115,7 +103,7 @@ export default function ByokPanel() {
             </label>
           ) : (
             <label className="field">
-              API key (browser localStorage only)
+              API key, kept in this browser
               <input
                 type="password"
                 autoComplete="off"
@@ -125,27 +113,31 @@ export default function ByokPanel() {
               />
             </label>
           )}
-
           <label className="field">
-            Reflection question
+            What to ask
             <input value={prompt} onChange={(e) => setPrompt(e.target.value)} />
           </label>
-
-          <div className="line">
-            <button type="button" className="action tonal" onClick={() => void generatePreview()}>
-              1. Inspect redacted payload
-            </button>
-            <button
-              type="button"
-              className="action primary"
-              disabled={!previewJson || busy}
-              onClick={() => void runReflection()}
-            >
-              {busy ? 'Reflecting…' : '2. Run reflection'}
-            </button>
-            <button
-              type="button"
-              className="action ghost"
+          <p>
+            Look at exactly what would be sent before you send it. It holds counts and averages from
+            the last 14 days, with no writing and no amounts of money.
+          </p>
+          {previewJson && (
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs keyboard focus
+            <section className="payload" tabIndex={0} aria-label="What would be sent">
+              <pre>{JSON.stringify(previewJson, null, 2)}</pre>
+            </section>
+          )}
+          <div className="filters">
+            <Action tone={previewJson ? '' : 'primary'} onClick={() => void generatePreview()}>
+              {previewJson ? 'Refresh the preview' : 'Show what would be sent'}
+            </Action>
+            {previewJson && (
+              <Action tone="primary" disabled={busy} onClick={() => void runReflection()}>
+                {busy ? 'Waiting for an answer…' : 'Send it'}
+              </Action>
+            )}
+            <Action
+              tone="ghost"
               onClick={() => {
                 clearByokConfig();
                 setCfg(loadByokConfig());
@@ -154,41 +146,12 @@ export default function ByokPanel() {
               }}
             >
               Clear local key
-            </button>
+            </Action>
           </div>
-
-          {previewJson && (
-            <details open>
-              <summary className="text-xs font-semibold">
-                Exact anonymized payload (zero diary text, zero currency amounts)
-              </summary>
-              <pre
-                className="mt-2 max-h-40 overflow-auto rounded-[var(--radius-sm)] p-2 text-[11px]"
-                style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-              >
-                {JSON.stringify(previewJson, null, 2)}
-              </pre>
-            </details>
-          )}
-
-          {error && (
-            <p role="alert" className="text-xs" style={{ color: 'var(--status-danger)' }}>
-              {error}
-            </p>
-          )}
-          {output && (
-            <article
-              className="rounded-[var(--radius-md)] border p-3 text-sm whitespace-pre-wrap"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              {output}
-            </article>
-          )}
-        </div>
+          {error && <Problem>{error}</Problem>}
+          {output && <p className="leaf record-text memory">{output}</p>}
+        </>
       )}
-    </section>
+    </details>
   );
 }

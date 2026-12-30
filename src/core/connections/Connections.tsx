@@ -1,8 +1,10 @@
 import { type AuditRecord, audited } from '@core/data/audit';
 import { base, change, revise } from '@core/data/documents';
-import { Empty, Sheet } from '@core/ui/Surface';
+import { useShellStore } from '@core/state/shellStore';
 import { QRCodeSVG } from 'qrcode.react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { Empty, Sheet } from '../../design-system/Surface';
 import {
   approve,
   createCircle,
@@ -52,7 +54,67 @@ function limit(scopes: Scopes, viewer: boolean): Scopes {
   );
 }
 type Review =
-  { kind: 'invite' | 'member' | 'grant'; member: Member } | { kind: 'join'; join: Join };
+  { kind: 'invite' | 'member' | 'grant' | 'remove'; member: Member } | { kind: 'join'; join: Join };
+const recipes: [string, Scopes][] = [
+  [
+    'Partner / Spouse',
+    {
+      habits: 'contribute',
+      tasks: 'full_edit',
+      notes: 'full_edit',
+      money: 'contribute',
+      goals: 'full_edit',
+      scripture: 'contribute',
+      journal: 'contribute',
+      rhythm: 'full_edit',
+      travel: 'full_edit',
+      home: 'full_edit',
+      hearth: 'full_edit',
+      decisions: 'contribute',
+    },
+  ],
+  ['Accountability Buddy', { habits: 'summary_only', goals: 'view_only', journal: 'contribute' }],
+  [
+    'Travel Group',
+    {
+      money: 'contribute',
+      tasks: 'contribute',
+      notes: 'contribute',
+      travel: 'full_edit',
+      rhythm: 'contribute',
+    },
+  ],
+];
+const until = (at: number) =>
+  new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+function Allowed({ scopes, name }: { scopes: Scopes; name: (id: string) => string }) {
+  const open = modules.filter((id) => (scopes[id] ?? 'private') !== 'private');
+  if (!open.length) return <p className="quiet">Nothing is shared yet.</p>;
+  return (
+    <dl className="facts">
+      {open.map((id) => (
+        <div key={id} className="contents">
+          <dt>{name(id)}</dt>
+          <dd>{words[scopes[id] ?? 'private']}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+function Person({ label, note, children }: { label: string; note: string; children?: ReactNode }) {
+  return (
+    <div className="entry">
+      <span className="portrait" aria-hidden="true">
+        {[...label][0]?.toUpperCase()}
+      </span>
+      <div className="entry-name">
+        <strong>{label}</strong>
+        <small>{note}</small>
+      </div>
+      {children}
+    </div>
+  );
+}
 export default function Connections() {
   const { profile, repo, members, select, registry } = useSpace();
   const nameOf = (id: string) =>
@@ -67,7 +129,7 @@ export default function Connections() {
     () => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '',
   );
   const [preview, show] = useState<Invite>();
-  const [generated, share] = useState('');
+  const [generated, share] = useState<{ code: string; invite: Invite }>();
   const [review, set] = useState<Review>();
   const [role, setRole] = useState<Role>('viewer');
   const [scopes, edit] = useState<Scopes>(privateScopes);
@@ -106,7 +168,8 @@ export default function Connections() {
     fail('');
   }
   const personal = review?.kind === 'grant';
-  const url = `${location.origin}/#invite=${generated}`;
+  const url = `${location.origin}/#invite=${generated?.code}`;
+  const pushToast = useShellStore((x) => x.pushToast);
   async function save() {
     if (!review) return;
     if (review.kind === 'join') {
@@ -126,7 +189,17 @@ export default function Connections() {
     }
     const m = review.member;
     if (review.kind === 'invite') {
-      share((await issue(repo, m, role, scopes, max, hours)).code);
+      share(await issue(repo, m, role, scopes, max, hours));
+      return;
+    }
+    if (review.kind === 'remove') {
+      await repo.write([
+        change('memberships', revise(m, { active: false })),
+        // Someone who leaves loses access in this same commit, so only an owner records it.
+        ...(m.uid === uid
+          ? []
+          : [audited(`circles/${m.circle}`, uid, 'access.remove', m.uid, m.label)]),
+      ]);
       return;
     }
     if (review.kind === 'member') {
@@ -168,128 +241,32 @@ export default function Connections() {
       ),
     ]);
   }
+  const waiting = sent.filter((j) => j.status === 'pending');
+  const recent = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const declined = sent.filter(
+    (j) =>
+      j.status === 'declined' &&
+      j.updatedAt > recent &&
+      ![...members, ...waiting].some((x) => x.circle === j.circle),
+  );
+  const [live, closed] = [invites.filter((i) => usable(i)), invites.filter((i) => !usable(i))];
   return (
-    <div className="page">
-      <span className="eyebrow">People you choose</span>
-      <h1>Connections</h1>
-      <p className="quiet">
-        Personal items stay yours. Contributions to a circle stay with that circle when someone
-        leaves.
-      </p>
-      {error && !review && <p role="alert">{error}</p>}
-      <div className="split">
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              await createCircle(repo, uid, displayName, name.trim());
-              setName('');
-            });
-          }}
-        >
-          <h2>Start a circle</h2>
-          <label className="field">
-            Circle name
-            <input
-              required
-              maxLength={60}
-              placeholder="Our home"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="action primary" disabled={busy || !name.trim()}>
-            Create circle
-          </button>
-        </form>
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              if (attempts.filter((t) => Date.now() - t < 900000).length >= 5) throw Error();
-              attempts.push(Date.now());
-              const i = await repo.read<Invite>(`invites/${await digestCode(code)}`);
-              if (!i || i.creator === uid || !usable(i)) throw Error();
-              show(i);
-            });
-          }}
-        >
-          <h2>Join by invitation</h2>
-          <label className="field">
-            Invite code
-            <input
-              placeholder="XXXX-XXXX-XXXX"
-              value={code}
-              onChange={(e) => {
-                show(undefined);
-                setCode(e.target.value);
-              }}
-            />
-          </label>
-          <button className="action" type="submit" disabled={busy || !code}>
-            Review invitation
-          </button>
-        </form>
-      </div>
-      {preview && (
-        <Sheet title={`Join ${preview.name}`} close={() => show(undefined)}>
-          <p>You would join as {preview.role}.</p>
-          <ul className="stack tight">
-            {modules
-              .filter((k) => (preview.scopes[k] ?? 'private') !== 'private')
-              .map((k) => (
-                <li key={k} className="line">
-                  <span className="grow">{nameOf(k)}</span>
-                  <span className="quiet">{words[preview.scopes[k] ?? 'private']}</span>
-                </li>
-              ))}
-          </ul>
-          <p className="quiet">
-            The inviter will review your name and can adjust your circle access. None of your
-            personal items will be shared.
-          </p>
-          <button
-            type="button"
-            className="action primary"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await requestJoin(repo, preview, uid, displayName);
-                show(undefined);
-                setCode('');
-                history.replaceState(history.state, '', location.pathname);
-              })
-            }
-          >
-            Request to join
-          </button>
-          {error}
-        </Sheet>
-      )}
-      {sent.map((j) => (
-        <p className="quiet" key={j.id}>
-          {j.name} · Request {j.status}
-        </p>
-      ))}
+    <div className="page broad">
+      <Heading title="Connections" kicker="People you choose" />
+      {error && !review && !preview && <Problem>{error}</Problem>}
       {requests.map((join) => (
-        <div className="panel" key={join.id}>
+        <section className="leaf shared" key={join.id}>
           <h2>
             {join.label} wants to join {join.name}
           </h2>
-          <p className="quiet">Confirm their account ID out of band · {join.uid}</p>
-          <div className="line">
-            <button
-              type="button"
-              className="action primary"
-              onClick={() => open({ kind: 'join', join })}
-            >
+          <p className="quiet">
+            Check with them, in person or by phone, that this is their account ID: {join.uid}
+          </p>
+          <div className="filters">
+            <Action tone="primary" onClick={() => open({ kind: 'join', join })}>
               Review access
-            </button>
-            <button
-              type="button"
-              className="action"
+            </Action>
+            <Action
               onClick={() =>
                 void run(() =>
                   repo.write([change('connectionRequests', revise(join, { status: 'declined' }))]),
@@ -297,41 +274,195 @@ export default function Connections() {
               }
             >
               Decline
-            </button>
+            </Action>
           </div>
-        </div>
+        </section>
       ))}
-      {!members.length && (
-        <Empty>Your space is private. Start a circle for two or invite a small group.</Empty>
-      )}
+      {waiting.map((j) => (
+        <p className="leaf plain" key={j.id}>
+          Your request to join {j.name} is waiting for their approval.
+        </p>
+      ))}
+      {declined.map((j) => (
+        <p className="leaf plain" key={j.id}>
+          Your request to join {j.name} was declined. You can ask them for a new invitation.
+        </p>
+      ))}
       {members.map((member) => (
-        <CircleCard
+        <CircleSection
           key={member.id}
           me={member}
+          name={nameOf}
           open={open}
           enter={() => select(`circles/${member.circle}`)}
         />
       ))}
-      {invites.map((i) => (
-        <div key={i.id} className="line panel">
-          <span>
-            {i.name} · {i.uses} of {i.maxUses} uses ·{' '}
-            {usable(i) ? `Expires ${new Date(i.expires).toLocaleString()}` : 'Closed'}
-          </span>
-          {usable(i) && (
-            <button
-              type="button"
-              className="action"
+      {!members.length && (
+        <Empty>
+          <h2>Your space is private</h2>
+          <p>Start a circle for two, or invite a small group.</p>
+        </Empty>
+      )}
+      {invites.length > 0 && (
+        <section className="chapter">
+          <h2>Invitations</h2>
+          {live.length > 0 && (
+            <div className="entries">
+              {live.map((i) => (
+                <div key={i.id} className="entry">
+                  <div className="entry-name">
+                    <strong>{i.name}</strong>
+                    <small>
+                      Used {i.uses} of {i.maxUses} · open until {until(i.expires)}
+                    </small>
+                  </div>
+                  <Action
+                    aria-label={`Revoke invite to ${i.name}`}
+                    onClick={() =>
+                      void run(() => repo.write([change('invites', revise(i, { revoked: true }))]))
+                    }
+                  >
+                    Revoke invite
+                  </Action>
+                </div>
+              ))}
+            </div>
+          )}
+          {closed.length > 0 && (
+            <details className="disclosure">
+              <summary>Closed invitations ({closed.length})</summary>
+              {closed.map((i) => (
+                <p key={i.id}>
+                  {i.name}, used {i.uses} of {i.maxUses},{' '}
+                  {i.revoked ? 'revoked' : i.uses >= i.maxUses ? 'fully used' : 'expired'}
+                </p>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+      <section className="chapter">
+        <div className="pair">
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                await createCircle(repo, uid, displayName, name.trim());
+                setName('');
+              });
+            }}
+          >
+            <h2>Start a circle</h2>
+            <p className="quiet">You decide who joins and what each person can see.</p>
+            <label className="field">
+              Circle name
+              <input
+                required
+                maxLength={60}
+                placeholder="Our home"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <Action
+              type="submit"
+              tone={members.length ? 'tonal' : 'primary'}
+              className="start"
+              disabled={busy || !name.trim()}
+            >
+              Create circle
+            </Action>
+          </form>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                if (attempts.filter((t) => Date.now() - t < 900000).length >= 5) throw Error();
+                attempts.push(Date.now());
+                const i = await repo.read<Invite>(`invites/${await digestCode(code)}`);
+                if (!i || i.creator === uid || !usable(i)) throw Error();
+                show(i);
+              });
+            }}
+          >
+            <h2>Join by invitation</h2>
+            <p className="quiet">You see what it offers before you ask to join.</p>
+            <label className="field">
+              Invite code
+              <input
+                placeholder="XXXX-XXXX-XXXX"
+                autoComplete="off"
+                value={code}
+                onChange={(e) => {
+                  show(undefined);
+                  setCode(e.target.value);
+                }}
+              />
+            </label>
+            <Action type="submit" tone="tonal" className="start" disabled={busy || !code}>
+              Review invitation
+            </Action>
+          </form>
+        </div>
+        <p className="quiet">
+          Your personal items stay yours. What you add to a circle stays with the circle if you
+          leave it.
+        </p>
+      </section>
+      {preview && (
+        <Sheet title={`Join ${preview.name}`} close={() => show(undefined)}>
+          <p>You would join as {preview.role}, with this access.</p>
+          <Allowed scopes={preview.scopes} name={nameOf} />
+          <p className="quiet">
+            The person who invited you sees your name and can adjust this access. None of your
+            personal items will be shared.
+          </p>
+          {error && <Problem>{error}</Problem>}
+          <div className="sheet-actions">
+            <Action
+              tone="primary"
+              disabled={busy}
               onClick={() =>
-                void run(() => repo.write([change('invites', revise(i, { revoked: true }))]))
+                void run(async () => {
+                  await requestJoin(repo, preview, uid, displayName);
+                  show(undefined);
+                  setCode('');
+                  history.replaceState(history.state, '', location.pathname);
+                })
               }
             >
-              Revoke invite
-            </button>
-          )}
-        </div>
-      ))}
-      {review && (
+              Request to join
+            </Action>
+            <Action onClick={() => show(undefined)}>Not now</Action>
+          </div>
+        </Sheet>
+      )}
+      {review?.kind === 'remove' && (
+        <Sheet
+          title={
+            review.member.uid === uid
+              ? `Leave ${review.member.name}?`
+              : `Disconnect ${review.member.label}?`
+          }
+          close={() => set(undefined)}
+        >
+          <p>
+            {review.member.uid === uid
+              ? 'You lose access straight away. What you added stays with the circle, and coming back needs a new invitation.'
+              : `${review.member.label} loses access to ${review.member.name} straight away. What they added stays with the circle, and coming back needs a new invitation.`}
+          </p>
+          {error && <Problem>{error}</Problem>}
+          <div className="sheet-actions">
+            <Action tone="danger" disabled={busy} onClick={() => void run(save)}>
+              {review.member.uid === uid ? 'Leave circle' : 'Disconnect'}
+            </Action>
+            <Action onClick={() => set(undefined)}>Cancel</Action>
+          </div>
+        </Sheet>
+      )}
+      {review && review.kind !== 'remove' && (
         <Sheet
           title={
             review.kind === 'grant'
@@ -340,12 +471,16 @@ export default function Connections() {
           }
           close={() => set(undefined)}
         >
-          {review.kind === 'grant' ? (
-            <p>
-              Only items you mark for sharing are included. Saving replaces any previous grant for
-              this person.
-            </p>
-          ) : (
+          <p className="quiet">
+            {review.kind === 'grant'
+              ? 'This is about your own space. Only items you mark for sharing are included, and saving replaces what this person had before.'
+              : review.kind === 'join'
+                ? `What ${review.join.label} can do in ${review.join.name}.`
+                : review.kind === 'member'
+                  ? `What ${review.member.label} can do in ${review.member.name}.`
+                  : `What whoever uses this code can do in ${review.member.name}. You approve each person first.`}
+          </p>
+          {!personal && (
             <label className="field">
               Role
               <select
@@ -366,9 +501,9 @@ export default function Connections() {
               </select>
             </label>
           )}
-          <fieldset className="stack tight">
-            <legend className="quiet">Start from a relationship recipe</legend>
-            <div className="chips">
+          <fieldset className="stack">
+            <legend className="eyebrow spaced">Start from</legend>
+            <div className="filters">
               {(
                 [
                   ['Nothing yet', 'private'],
@@ -379,242 +514,206 @@ export default function Connections() {
               )
                 .filter(([, level]) => personal || role !== 'viewer' || level !== 'contribute')
                 .map(([label, level]) => (
-                  <button
-                    type="button"
-                    className="action"
+                  <Action
                     key={level}
                     onClick={() => edit(preset(level, personal, role === 'viewer'))}
                   >
                     {label}
-                  </button>
+                  </Action>
                 ))}
-              {!personal && role !== 'viewer' && (
-                <>
-                  <button
-                    type="button"
-                    className="action tonal"
-                    onClick={() =>
-                      edit({
-                        ...privateScopes,
-                        habits: 'contribute',
-                        tasks: 'full_edit',
-                        notes: 'full_edit',
-                        money: 'contribute',
-                        goals: 'full_edit',
-                        scripture: 'contribute',
-                        journal: 'contribute',
-                        rhythm: 'full_edit',
-                        travel: 'full_edit',
-                        home: 'full_edit',
-                        hearth: 'full_edit',
-                        decisions: 'contribute',
-                      })
-                    }
+              {!personal &&
+                role !== 'viewer' &&
+                recipes.map(([label, given]) => (
+                  <Action
+                    key={label}
+                    tone="tonal"
+                    onClick={() => edit({ ...privateScopes, ...given })}
                   >
-                    Partner / Spouse
-                  </button>
-                  <button
-                    type="button"
-                    className="action tonal"
-                    onClick={() =>
-                      edit({
-                        ...privateScopes,
-                        habits: 'summary_only',
-                        goals: 'view_only',
-                        journal: 'contribute',
-                      })
-                    }
-                  >
-                    Accountability Buddy
-                  </button>
-                  <button
-                    type="button"
-                    className="action tonal"
-                    onClick={() =>
-                      edit({
-                        ...privateScopes,
-                        money: 'contribute',
-                        tasks: 'contribute',
-                        notes: 'contribute',
-                        travel: 'full_edit',
-                        rhythm: 'contribute',
-                      })
-                    }
-                  >
-                    Travel Group
-                  </button>
-                </>
-              )}
+                    {label}
+                  </Action>
+                ))}
             </div>
           </fieldset>
-          {modules
-            .filter((p) => offered(p, personal).length > 1)
-            .map((p) => (
-              <label className="field" key={p}>
-                {nameOf(p)}
-                <select
-                  value={scopes[p] ?? 'private'}
-                  onChange={(e) => edit({ ...scopes, [p]: e.target.value as Scopes[string] })}
-                >
-                  {offered(p, personal, role === 'viewer').map((s) => (
-                    <option key={s} value={s}>
-                      {words[s]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
+          <div className="access-list">
+            {modules
+              .filter((p) => offered(p, personal).length > 1)
+              .map((p) => (
+                <label key={p} data-open={(scopes[p] ?? 'private') !== 'private'}>
+                  <span>{nameOf(p)}</span>
+                  <select
+                    value={scopes[p] ?? 'private'}
+                    onChange={(e) => edit({ ...scopes, [p]: e.target.value as Scopes[string] })}
+                  >
+                    {offered(p, personal, role === 'viewer').map((s) => (
+                      <option key={s} value={s}>
+                        {words[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+          </div>
           {personal && (
             <p className="quiet">
-              Your personal money, journal, body/health logs, and personal decisions are not listed,
+              Your personal money, journal, body and health logs, and decisions are not listed,
               because they can never be shared.
             </p>
           )}
           {review.kind === 'invite' && (
-            <div className="line">
+            <div className="controls">
               <label className="field">
                 Maximum uses
                 <input
                   type="number"
                   min={1}
                   max={10}
-                  value={max}
-                  onChange={(e) => uses(Number(e.target.value))}
+                  value={max || ''}
+                  onChange={(e) => uses(Math.floor(Number(e.target.value)))}
                 />
               </label>
               <label className="field">
-                Hours
+                Open for
                 <select value={hours} onChange={(e) => ttl(Number(e.target.value))}>
                   {[24, 48, 72, 168].map((t) => (
-                    <option key={t}>{t}</option>
+                    <option key={t} value={t}>
+                      {t < 168 ? `${t} hours` : '7 days'}
+                    </option>
                   ))}
                 </select>
               </label>
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
-          <button
-            type="button"
-            className="action primary"
-            disabled={busy || max < 1 || max > 10}
-            onClick={() => void run(save)}
-          >
-            {review.kind === 'invite'
-              ? 'Generate code'
-              : review.kind === 'join'
-                ? 'Approve'
-                : 'Save access'}
-          </button>
+          {error && <Problem>{error}</Problem>}
+          <div className="sheet-actions">
+            <Action
+              tone="primary"
+              disabled={busy || max < 1 || max > 10}
+              onClick={() => void run(save)}
+            >
+              {review.kind === 'invite'
+                ? 'Generate code'
+                : review.kind === 'join'
+                  ? 'Approve'
+                  : 'Save access'}
+            </Action>
+            <Action onClick={() => set(undefined)}>Cancel</Action>
+          </div>
         </Sheet>
       )}
       {generated && (
-        <Sheet title="Your invitation" close={() => share('')}>
-          <QRCodeSVG value={url} marginSize={4} className="mx-auto" size={200} />
-          <strong className="text-center text-2xl">{generated}</strong>
-          <p className="quiet">{url}</p>
-          <button
-            type="button"
-            className="action primary"
-            onClick={() => void navigator.clipboard.writeText(url)}
-          >
-            Copy invite link
-          </button>
+        <Sheet title="Your invitation" close={() => share(undefined)}>
+          <div className="invitation">
+            <QRCodeSVG value={url} marginSize={4} size={200} title="Invitation QR code" />
+            <strong>{generated.code}</strong>
+            <p className="quiet">{url}</p>
+            <p>
+              Works {generated.invite.maxUses === 1 ? 'once' : `${generated.invite.maxUses} times`},
+              until {until(generated.invite.expires)}. This code is shown only now, and you approve
+              each person before they get in.
+            </p>
+          </div>
+          <div className="sheet-actions">
+            <Action
+              tone="primary"
+              onClick={() =>
+                void navigator.clipboard.writeText(url).then(
+                  () => pushToast({ message: 'Invite link copied', tone: 'positive' }),
+                  () => pushToast({ message: 'Copying was blocked. Select the link to copy it.' }),
+                )
+              }
+            >
+              Copy invite link
+            </Action>
+            <Action onClick={() => share(undefined)}>Done</Action>
+          </div>
         </Sheet>
       )}
     </div>
   );
 }
-function CircleCard({
+function CircleSection({
   me,
+  name,
   open,
   enter,
 }: {
   me: Member;
+  name: (id: string) => string;
   open: (r: Review) => void;
   enter: () => void;
 }) {
   const { repo, navigate } = useSpace();
   const group = useList<Member>(repo, 'memberships', { circle: me.circle }).filter((m) => m.active);
+  const manages = ['admin', 'owner'].includes(me.role);
   return (
-    <section className="panel">
-      <div className="line">
-        <h2 className="grow">
-          {me.name} · {me.role}
-        </h2>
-        <button className="action" type="button" onClick={enter}>
-          Open circle
-        </button>
-        <button
-          className="action tonal"
-          type="button"
-          onClick={() => {
-            enter();
-            navigate('/rituals');
-          }}
-        >
-          Us · Rituals
-        </button>
-        {['admin', 'owner'].includes(me.role) && (
-          <button
-            className="action primary"
-            type="button"
-            onClick={() => open({ kind: 'invite', member: me })}
+    <section className="chapter">
+      <div className="chapter-line">
+        <h2 className="circle-name">{me.name}</h2>
+        <div className="filters">
+          <Action tone="tonal" onClick={enter}>
+            Open circle
+          </Action>
+          <Action
+            onClick={() => {
+              enter();
+              navigate('/rituals');
+            }}
           >
-            Invite someone
-          </button>
-        )}
-      </div>
-      {group.map((member) => (
-        <div className="line" key={member.id}>
-          <span className="grow">
-            {member.label} · {member.role}
-          </span>
-          {member.uid !== me.uid && (
-            <button
-              type="button"
-              className="action"
-              onClick={() => open({ kind: 'grant', member })}
-            >
-              Personal sharing
-            </button>
-          )}
-          {me.role === 'owner' && member.uid !== me.uid && (
-            <button
-              type="button"
-              className="action"
-              onClick={() => open({ kind: 'member', member })}
-            >
-              Edit permissions
-            </button>
-          )}
-          {member.role !== 'owner' && (me.role === 'owner' || member.uid === me.uid) && (
-            <button
-              className="action"
-              type="button"
-              onClick={() =>
-                void repo.write([
-                  change('memberships', revise(member, { active: false })),
-                  // Someone who leaves loses access in this same commit, so only an owner records it.
-                  ...(member.uid === me.uid
-                    ? []
-                    : [
-                        audited(
-                          `circles/${me.circle}`,
-                          me.uid,
-                          'access.remove',
-                          member.uid,
-                          member.label,
-                        ),
-                      ]),
-                ])
-              }
-            >
-              {member.uid === me.uid ? 'Leave circle' : 'Disconnect'}
-            </button>
+            Rituals
+          </Action>
+          {manages && (
+            <Action tone="primary" onClick={() => open({ kind: 'invite', member: me })}>
+              Invite someone
+            </Action>
           )}
         </div>
-      ))}
-      {['admin', 'owner'].includes(me.role) && <History circle={me.circle} people={group} />}
+      </div>
+      <div className="spread">
+        <div className="entries">
+          {group.map((member) => (
+            <Person
+              key={member.id}
+              label={member.label}
+              note={member.uid === me.uid ? `You, ${member.role}` : member.role}
+            >
+              <div className="filters">
+                {member.uid !== me.uid && (
+                  <Action
+                    aria-label={`Personal sharing with ${member.label}`}
+                    onClick={() => open({ kind: 'grant', member })}
+                  >
+                    Sharing
+                  </Action>
+                )}
+                {me.role === 'owner' && member.uid !== me.uid && (
+                  <Action
+                    aria-label={`Edit permissions for ${member.label}`}
+                    onClick={() => open({ kind: 'member', member })}
+                  >
+                    Permissions
+                  </Action>
+                )}
+                {member.role !== 'owner' && (me.role === 'owner' || member.uid === me.uid) && (
+                  <Action tone="ghost" onClick={() => open({ kind: 'remove', member })}>
+                    {member.uid === me.uid ? 'Leave circle' : 'Disconnect'}
+                  </Action>
+                )}
+              </div>
+            </Person>
+          ))}
+        </div>
+        <aside className="leaf shared">
+          <h3 className="eyebrow">What you can do here</h3>
+          {me.role === 'owner' ? (
+            <p>
+              You started this circle, so you can edit everything in it and decide what others see.
+            </p>
+          ) : (
+            <Allowed scopes={me.scopes} name={name} />
+          )}
+        </aside>
+      </div>
+      {manages && <History circle={me.circle} people={group} />}
     </section>
   );
 }
@@ -630,6 +729,7 @@ function History({ circle, people }: { circle: string; people: Member[] }) {
   const [rows, set] = useState<AuditRecord[]>();
   return (
     <details
+      className="disclosure"
       onToggle={(e) => {
         if (e.currentTarget.open)
           void repo
@@ -638,10 +738,10 @@ function History({ circle, people }: { circle: string; people: Member[] }) {
       }}
     >
       <summary>Access history</summary>
-      {rows?.length === 0 && <p className="quiet">No changes recorded yet.</p>}
+      {rows?.length === 0 && <p>No changes recorded yet.</p>}
       {rows?.map((r) => (
-        <p className="quiet" key={r.id}>
-          {new Date(r.createdAt).toLocaleString()} ·{' '}
+        <p key={r.id}>
+          {until(Date.parse(r.createdAt))} ·{' '}
           {people.find((p) => p.uid === r.actor)?.label ?? 'Former member'}{' '}
           {actions[r.action] ?? r.action} {r.detail}
         </p>

@@ -1,5 +1,5 @@
-import { type Insights, monthsIn, readOnce, within } from '@core/plugins/live';
-import type { DateRange, SpaceContext } from '@core/plugins/types';
+import { type Insights, monthsIn, overall, readOnce, within } from '@core/plugins/live';
+import type { DateRange, NormalizedTimeSeries, SpaceContext } from '@core/plugins/types';
 import type { BodyDay, BodyMonth } from './Body';
 
 async function loadMarks(c: SpaceContext, r: DateRange): Promise<[string, BodyDay][]> {
@@ -41,6 +41,26 @@ export const series: Insights['series'] = async (c, r) => {
       points: move,
     },
   ];
+};
+
+const amount = (s: NormalizedTimeSeries) =>
+  s.seriesId === 'body.sleep'
+    ? `${overall(s).toLocaleString(undefined, { maximumFractionDigits: 1 })} h a night`
+    : `${Math.round(overall(s)).toLocaleString()} min`;
+export const kpis: Insights['kpis'] = async (_c, _r, rows) =>
+  rows.map((s) => ({
+    id: s.seriesId,
+    pluginId: 'body',
+    label: s.label,
+    value: overall(s),
+    formattedValue: amount(s),
+  }));
+export const digest: Insights['digest'] = async (_c, _r, rows) => {
+  const [first, ...rest] = rows.filter((s) => s.points.length);
+  return {
+    headline: first ? `${first.label}: ${amount(first)}` : '',
+    highlights: rest.map((s) => `${s.label}: ${amount(s)}`),
+  };
 };
 
 export const metrics: Insights['metrics'] = async (c) =>

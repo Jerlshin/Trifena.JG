@@ -1,4 +1,4 @@
-import { collect } from '@core/data/documents';
+import { collect, tidy } from '@core/data/documents';
 import type {
   AuthAdapter,
   AuthUser,
@@ -207,7 +207,7 @@ class FirestoreDataStore implements DataStore {
 
   async saveUserProfile(profile: UserProfile): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', profile.uid), profile, { merge: true });
+    await setDoc(doc(db, 'users', profile.uid), tidy(profile), { merge: true });
   }
 
   async getUserPreferences(uid: string): Promise<UserPreferences | null> {
@@ -219,7 +219,7 @@ class FirestoreDataStore implements DataStore {
 
   async saveUserPreferences(prefs: UserPreferences): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), prefs, { merge: true });
+    await setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), tidy(prefs), { merge: true });
   }
 
   async listModuleConfigs(uid: string): Promise<ModuleConfig[]> {
@@ -228,14 +228,18 @@ class FirestoreDataStore implements DataStore {
   }
   async saveModuleConfig(uid: string, config: ModuleConfig): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), config, { merge: true });
+    await setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
+      merge: true,
+    });
   }
 
   async saveModuleConfigsBatch(uid: string, configs: ModuleConfig[]): Promise<void> {
     const { db } = getFirebaseServices();
     const batch = writeBatch(db);
     for (const config of configs) {
-      batch.set(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), config, { merge: true });
+      batch.set(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
+        merge: true,
+      });
     }
     await batch.commit();
   }

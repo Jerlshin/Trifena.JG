@@ -1,0 +1,44 @@
+/* Body */
+.choices legend {
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-bottom: var(--space-2);
+}
+.choices .action {
+  text-transform: capitalize;
+}
+.check-in {
+  gap: var(--space-6);
+}
+.hydration {
+  border-block: var(--rule);
+  padding-block: var(--space-3);
+}
+.hydration .grow {
+  display: grid;
+}
+.vitals {
+  gap: var(--space-5);
+}
+.vital {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+.vital p {
+  display: grid;
+}
+.vital-now {
+  font: 440 var(--subtitle) / 1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+@media (max-width: 1023px) {
+  .vitals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+  .vitals > h2 {
+    grid-column: 1 / -1;
+  }
+}

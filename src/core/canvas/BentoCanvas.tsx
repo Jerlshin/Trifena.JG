@@ -9,8 +9,6 @@ import {
 } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { Movable, Sort } from '@core/ui/Sort';
-import { Sheet } from '@core/ui/Surface';
-import * as Dialog from '@radix-ui/react-dialog';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import type {
   BentoWidgetPlacement,
@@ -26,7 +24,6 @@ import {
   ArrowUp,
   BatteryLow,
   Check,
-  LayoutGrid,
   Mail,
   Plus,
   Settings2,
@@ -36,6 +33,8 @@ import {
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Action, Skeleton, ViewBoundary } from '../../design-system/Primitives';
+import { Empty, Sheet } from '../../design-system/Surface';
 
 interface BentoCanvasProps {
   profile: UserProfile;
@@ -60,21 +59,6 @@ function getLazyWidget(pluginId: string, widgetId: string) {
   const Component = lazy(def.lazyComponent);
   widgetLazyCache.set(key, Component);
   return Component;
-}
-
-function spanClasses(size: WidgetSize): string {
-  switch (size) {
-    case '1x1':
-      return 'col-span-1';
-    case '2x1':
-      return 'col-span-1 sm:col-span-2';
-    case '2x2':
-      return 'col-span-1 sm:col-span-2 row-span-2';
-    case '4x1':
-      return 'col-span-1 sm:col-span-2 lg:col-span-4';
-    case '4x2':
-      return 'col-span-1 sm:col-span-2 lg:col-span-4 row-span-2';
-  }
 }
 
 export function BentoCanvas({
@@ -237,7 +221,7 @@ export function BentoCanvas({
     };
     await commitDevicePlacements([...placements, instance]);
     setAddWidgetOpen(false);
-    pushToast({ message: 'Widget added to Bento canvas' });
+    pushToast({ message: 'Widget added' });
   };
 
   const switchScene = async (sceneId: string) => {
@@ -286,114 +270,45 @@ export function BentoCanvas({
   const scenes = preferences.scenes ?? [];
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p
-            className="text-xs font-medium uppercase tracking-wider tabular-nums"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {formattedToday} · {profile.timezone}
-            {activeScene ? ` · ${activeScene.name}` : ''}
-          </p>
-          <h1
-            className="mt-1 text-2xl font-medium sm:text-3xl"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {session.mine ? `Welcome back, ${profile.displayName}` : session.space.title}
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {session.mine && (scenes.length > 0 || customizeCanvas) && (
-            <button type="button" onClick={() => setSceneSheetOpen(true)} className="action tonal">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {activeScene ? activeScene.name : 'Scenes'}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setCustomizeCanvas(!customizeCanvas)}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-3.5 text-xs font-semibold transition-colors"
-            style={{
-              backgroundColor: customizeCanvas ? 'var(--accent)' : 'var(--bg-surface)',
-              borderColor: customizeCanvas ? 'var(--accent)' : 'var(--border-subtle)',
-              color: customizeCanvas ? 'var(--text-on-accent)' : 'var(--text-primary)',
-            }}
-          >
-            {customizeCanvas ? (
-              <>
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Done customizing
-              </>
-            ) : (
-              <>
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                Customize canvas
-              </>
-            )}
-          </button>
-
-          {customizeCanvas && (
-            <button
-              type="button"
-              onClick={() => setAddWidgetOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border px-3.5 text-xs font-semibold"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add widget
-            </button>
-          )}
-        </div>
+    <div className="daily">
+      <header className="panorama" data-evening={activeSceneId === 'evening'}>
+        <p className="eyebrow">{formattedToday}</p>
+        <h1>{session.mine ? `Welcome back, ${profile.displayName}` : session.space.title}</h1>
       </header>
-
-      {/* Scene switcher pills when the user has crafted scenes */}
-      {session.mine && scenes.length > 0 && (
-        <fieldset className="chips m-0 border-0 p-0">
-          <legend className="sr-only">Context scenes</legend>
-          <button
-            type="button"
-            className="action"
-            aria-pressed={activeSceneId === 'default'}
-            onClick={() => void switchScene('default')}
-          >
-            All widgets
-          </button>
-          {scenes.map((sc) => (
-            <button
-              key={sc.id}
-              type="button"
-              className="action"
-              aria-pressed={activeSceneId === sc.id}
-              onClick={() => void switchScene(sc.id)}
-            >
-              {sc.name}
-            </button>
-          ))}
-        </fieldset>
-      )}
-
+      <div className="line">
+        {session.mine && (
+          <Action tone="primary" onClick={() => setSceneSheetOpen(true)}>
+            <Sparkles size={16} />
+            {activeScene?.name ?? 'Scenes'}
+          </Action>
+        )}
+        <span className="grow" />
+        <Action aria-pressed={customizeCanvas} onClick={() => setCustomizeCanvas(!customizeCanvas)}>
+          {customizeCanvas ? (
+            <>
+              <Check size={16} />
+              Done
+            </>
+          ) : (
+            <>
+              <SlidersHorizontal size={16} />
+              Customize
+            </>
+          )}
+        </Action>
+        {customizeCanvas && (
+          <Action onClick={() => setAddWidgetOpen(true)}>
+            <Plus size={16} />
+            Add widget
+          </Action>
+        )}
+      </div>
       {/* Energy-Adaptive Low-Battery Mode banner */}
       {lowBattery && (
-        <section
-          aria-label="Low-Battery Mode"
-          className="line rounded-[var(--radius-md)] border px-4 py-3 text-xs"
-          style={{
-            backgroundColor: 'var(--status-warning-bg)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--status-warning)',
-          }}
-        >
+        <section aria-label="Low-Battery Mode" className="line notice">
           <BatteryLow size={16} aria-hidden="true" />
           <span className="grow">
-            <strong>Low-Battery Mode is active.</strong> Habits show gentle minimum-viable targets
-            and non-urgent noise steps back.
+            <strong>Low-Battery Mode is active.</strong> Today’s list is lighter.
           </span>
           <button type="button" className="action" onClick={() => setLowBattery(false)}>
             Restore full day
@@ -430,7 +345,7 @@ export function BentoCanvas({
               : 'You have not made a backup yet.'}{' '}
             It takes one tap.
           </span>
-          <button type="button" className="action" onClick={() => onNavigate('/settings')}>
+          <button type="button" className="action" onClick={() => onNavigate('/settings/backup')}>
             Back up
           </button>
           <button
@@ -446,89 +361,33 @@ export function BentoCanvas({
         </section>
       )}
 
-      {session.mine && !profile.onboardingChecklistDismissed && (
-        <section
-          aria-label="Getting started guide"
-          className="surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5"
-        >
-          <div className="space-y-1">
-            <h2 className="text-base font-medium" style={{ color: 'var(--text-primary)' }}>
-              Your space is ready
-            </h2>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Turn modules on or off in <strong>Plugins</strong>, press{' '}
-              <kbd
-                className="rounded border px-1.5 py-0.5 text-[11px]"
-                style={{ borderColor: 'var(--border-strong)' }}
-              >
-                ⌘K
-              </kbd>{' '}
-              to capture or jump anywhere, and craft <strong>Scenes</strong> when you customize.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('/plugins')}
-              className="min-h-10 cursor-pointer rounded-[var(--radius-md)] px-3.5 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              Manage plugins
-            </button>
-            <button
-              type="button"
-              onClick={() => void onDismissChecklist()}
-              aria-label="Dismiss getting started guide"
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-md)]"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+      {session.mine && !profile.onboardingChecklistDismissed && enabledPluginIds.size > 0 && (
+        <section className="line quiet guide" aria-label="Getting started guide">
+          <span className="grow">Scenes change the layout without moving your records.</span>
+          <Action
+            tone="ghost"
+            aria-label="Dismiss getting started guide"
+            onClick={() => void onDismissChecklist()}
+          >
+            <X size={16} />
+          </Action>
         </section>
       )}
-
       {visiblePlacements.length === 0 ? (
-        <section className="surface-card flex flex-col items-center justify-center px-6 py-16 text-center">
-          <span
-            className="flex h-12 w-12 items-center justify-center rounded-full"
-            style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--text-muted)' }}
-          >
-            <LayoutGrid className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 text-xl font-medium">A quiet, open canvas</h2>
-          <p className="mt-2 max-w-md text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {enabledPluginIds.size === 0
-              ? 'No modules are enabled yet. Enable only the plugins that serve your daily rhythm.'
-              : 'Your enabled plugins are ready—add their widgets to build your Bento view.'}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            {enabledPluginIds.size === 0 ? (
-              <button
-                type="button"
-                onClick={() => onNavigate('/plugins')}
-                className="min-h-11 cursor-pointer rounded-[var(--radius-md)] px-4 text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-              >
-                Enable plugins
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddWidgetOpen(true)}
-                className="min-h-11 cursor-pointer rounded-[var(--radius-md)] px-4 text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-              >
-                Add your first widget
-              </button>
-            )}
-          </div>
-        </section>
+        <Empty>
+          <h2>A quiet, open canvas</h2>
+          {enabledPluginIds.size === 0 ? (
+            <Action tone="primary" onClick={() => onNavigate('/plugins')}>
+              Choose modules
+            </Action>
+          ) : (
+            <Action tone="primary" onClick={() => setAddWidgetOpen(true)}>
+              Add your first widget
+            </Action>
+          )}
+        </Empty>
       ) : (
-        <section
-          aria-label="Bento dashboard widgets"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
+        <section className="tiles" aria-label="Dashboard widgets">
           <Sort
             ids={visiblePlacements.map((p) => p.instanceId)}
             drop={(from, to) => void handleMove(from, to - from)}
@@ -547,95 +406,61 @@ export function BentoCanvas({
                   id={placement.instanceId}
                   label={widgetDef.title}
                   key={placement.instanceId}
-                  className={`surface-card flex flex-col justify-between p-5 ${spanClasses(placement.size)}`}
+                  className={`tile tile-${placement.size}`}
                 >
                   {customizeCanvas && (
-                    <div
-                      className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
-                      style={{ borderColor: 'var(--border-subtle)' }}
-                    >
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => void handleMove(index, -1)}
-                          disabled={index === 0}
-                          aria-label={`Move ${widgetDef.title} earlier`}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
-                          style={{ borderColor: 'var(--border-subtle)' }}
+                    <div className="line widget-controls">
+                      <Action
+                        disabled={index === 0}
+                        aria-label={`Move ${widgetDef.title} earlier`}
+                        onClick={() => void handleMove(index, -1)}
+                      >
+                        <ArrowUp size={16} />
+                      </Action>
+                      <Action
+                        disabled={index === visiblePlacements.length - 1}
+                        aria-label={`Move ${widgetDef.title} later`}
+                        onClick={() => void handleMove(index, 1)}
+                      >
+                        <ArrowDown size={16} />
+                      </Action>
+                      {widgetDef.supportedSizes.map((sz) => (
+                        <Action
+                          key={sz}
+                          aria-pressed={placement.size === sz}
+                          onClick={() => void handleResize(placement.instanceId, sz)}
                         >
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleMove(index, 1)}
-                          disabled={index === visiblePlacements.length - 1}
-                          aria-label={`Move ${widgetDef.title} later`}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border disabled:opacity-40"
-                          style={{ borderColor: 'var(--border-subtle)' }}
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        {widgetDef.supportedSizes.map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => void handleResize(placement.instanceId, sz)}
-                            className="h-7 cursor-pointer rounded px-2 text-[11px] font-medium tabular-nums"
-                            style={{
-                              backgroundColor:
-                                placement.size === sz
-                                  ? 'var(--accent-soft)'
-                                  : 'var(--bg-surface-subtle)',
-                              color:
-                                placement.size === sz ? 'var(--accent)' : 'var(--text-secondary)',
-                            }}
-                          >
-                            {sz}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          aria-label={`Configure ${widgetDef.title}`}
-                          onClick={() => {
-                            setConfigTarget(placement);
-                            setWidgetLabel(String(placement.config?.label ?? ''));
-                            setWidgetFilter(String(placement.config?.filter ?? ''));
-                          }}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded"
-                          style={{ color: 'var(--text-secondary)' }}
-                        >
-                          <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleRemove(placement.instanceId)}
-                          aria-label={`Remove ${widgetDef.title}`}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded"
-                          style={{ color: 'var(--status-danger)' }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
+                          {sz}
+                        </Action>
+                      ))}
+                      <Action
+                        aria-label={`Configure ${widgetDef.title}`}
+                        onClick={() => {
+                          setConfigTarget(placement);
+                          setWidgetLabel(String(placement.config?.label ?? ''));
+                          setWidgetFilter(String(placement.config?.filter ?? ''));
+                        }}
+                      >
+                        <Settings2 size={16} />
+                      </Action>
+                      <Action
+                        tone="danger"
+                        aria-label={`Remove ${widgetDef.title}`}
+                        onClick={() => void handleRemove(placement.instanceId)}
+                      >
+                        <Trash2 size={16} />
+                      </Action>
                     </div>
                   )}
-
-                  <Suspense
-                    fallback={
-                      <div
-                        className="h-28 rounded-[var(--radius-md)]"
-                        style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
+                  <ViewBoundary label={widgetDef.title}>
+                    <Suspense fallback={<Skeleton shape="widget" label="Opening widget…" />}>
+                      <LazyWidget
+                        context={session.context(placement.pluginId)}
+                        size={placement.size}
+                        config={placement.config ?? {}}
                       />
-                    }
-                  >
-                    <LazyWidget
-                      context={session.context(placement.pluginId)}
-                      size={placement.size}
-                      config={placement.config ?? {}}
-                    />
-                  </Suspense>
+                    </Suspense>
+                  </ViewBoundary>
                 </Movable>
               );
             })}
@@ -643,85 +468,65 @@ export function BentoCanvas({
         </section>
       )}
 
-      {/* Add Widget Dialog */}
-      <Dialog.Root open={addWidgetOpen} onOpenChange={setAddWidgetOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
-          <Dialog.Content className="surface-float fixed top-1/2 left-1/2 z-50 w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 p-6">
-            <div className="flex items-center justify-between">
-              <Dialog.Title className="text-lg font-medium">Add Bento Widget</Dialog.Title>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  aria-label="Close widget picker"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </Dialog.Close>
-            </div>
-            <Dialog.Description className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Only widgets from currently enabled plugins appear here.
-            </Dialog.Description>
-
-            <div className="mt-4 max-h-72 space-y-2 overflow-y-auto">
-              {availableWidgets.length === 0 ? (
-                <p className="py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                  Enable a plugin first to add its dashboard widgets.
-                </p>
-              ) : (
-                availableWidgets.map(({ plugin, widget }) => (
-                  <button
-                    key={`${plugin.id}:${widget.widgetId}`}
-                    type="button"
-                    onClick={() =>
-                      void handleAddWidget(plugin.id, widget.widgetId, widget.defaultSize)
-                    }
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] border p-3 text-left transition-colors hover:opacity-90"
-                    style={{
-                      borderColor: 'var(--border-subtle)',
-                      backgroundColor: 'var(--bg-canvas)',
-                    }}
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">{widget.title}</p>
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        {plugin.displayName} · {widget.description}
-                      </p>
-                    </div>
-                    <Plus className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
-                  </button>
-                ))
-              )}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {/* Context Modes / Scenes Sheet */}
-      {sceneSheetOpen && (
-        <Sheet title="Context Modes (Scenes)" close={() => setSceneSheetOpen(false)}>
-          <p className="quiet">
-            Switch your dashboard posture in one tap — Morning Sanctuary, Deep Work, Travel Mode, or
-            your own custom layouts.
-          </p>
-          <span className="eyebrow">Ready-made scenes</span>
-          <div className="stack tight">
-            {BUILTIN_SCENE_TEMPLATES.map((tpl) => (
+      {addWidgetOpen && (
+        <Sheet title="Add widget" close={() => setAddWidgetOpen(false)}>
+          {availableWidgets.length === 0 ? (
+            <p>Turn on a module to add its widgets.</p>
+          ) : (
+            availableWidgets.map(({ plugin, widget }) => (
               <button
-                key={tpl.id}
                 type="button"
                 className="list-button rule"
-                onClick={() => void addPresetScene(tpl.id)}
+                key={plugin.id + widget.widgetId}
+                onClick={() => void handleAddWidget(plugin.id, widget.widgetId, widget.defaultSize)}
               >
                 <span className="grow">
-                  <strong>{tpl.name}</strong>
-                  <span className="block quiet">{tpl.description}</span>
+                  <strong>{widget.title}</strong>
+                  <span className="under quiet">
+                    {plugin.displayName} · {widget.description}
+                  </span>
                 </span>
-                <span className="pill accent">Use</span>
+                <Plus size={17} />
               </button>
+            ))
+          )}
+        </Sheet>
+      )}
+      {sceneSheetOpen && (
+        <Sheet title="Scenes" close={() => setSceneSheetOpen(false)}>
+          <p className="quiet">Choose what belongs on your dashboard right now.</p>
+          <div className="chips">
+            {[{ id: 'default', name: 'All widgets' }, ...scenes].map((sc) => (
+              <Action
+                key={sc.id}
+                aria-pressed={activeSceneId === sc.id}
+                onClick={() => {
+                  void switchScene(sc.id);
+                  setSceneSheetOpen(false);
+                }}
+              >
+                {sc.name}
+              </Action>
             ))}
+          </div>
+          <span className="eyebrow">Ready-made scenes</span>
+          <div className="stack tight">
+            {BUILTIN_SCENE_TEMPLATES.filter((tpl) => !scenes.some((s) => s.id === tpl.id)).map(
+              (tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className="list-button rule"
+                  onClick={() => void addPresetScene(tpl.id)}
+                >
+                  <span className="grow">
+                    <strong>{tpl.name}</strong>
+                    <span className="under quiet">{tpl.description}</span>
+                  </span>
+                  <span className="pill accent">Use</span>
+                </button>
+              ),
+            )}
           </div>
           <hr />
           <form
@@ -734,7 +539,7 @@ export function BentoCanvas({
             <input
               className="input grow"
               aria-label="New scene name"
-              placeholder="Save current canvas as…"
+              placeholder="Save this layout as…"
               maxLength={40}
               value={newSceneName}
               onChange={(e) => setNewSceneName(e.target.value)}

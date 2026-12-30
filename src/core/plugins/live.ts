@@ -258,6 +258,11 @@ export interface Views {
 export function sum(series: NormalizedTimeSeries | undefined) {
   return (series?.points ?? []).reduce((total, p) => total + p.value, 0);
 }
+/** One number for a stretch of days: counts add up, while hours of sleep or a mood are averaged. */
+export function overall(series: NormalizedTimeSeries | undefined) {
+  const all = sum(series);
+  return series?.aggregation === 'avg' ? all / Math.max(1, series.points.length) : all;
+}
 export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginManifest {
   const { id } = spec;
   const { insights } = views;
@@ -313,13 +318,13 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
         const series = await source.series(c, r);
         if (source.kpis) return source.kpis(c, r, series);
         return series.map((s) => {
-          const value = sum(s);
+          const value = overall(s);
           return {
             id: s.seriesId,
             pluginId: id,
             label: s.label,
             value,
-            formattedValue: String(Math.round(value)),
+            formattedValue: value.toLocaleString(undefined, { maximumFractionDigits: 1 }),
           };
         });
       },
@@ -329,7 +334,7 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
         const source = await insights();
         const series = await source.series(c, r);
         if (source.digest) return source.digest(c, r, series);
-        const total = Math.round(sum(series[0]));
+        const total = Math.round(overall(series[0]) * 10) / 10;
         return {
           headline: total ? `${series[0]?.label} · ${total}` : '',
           highlights: [],

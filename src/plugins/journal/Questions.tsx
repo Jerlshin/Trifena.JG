@@ -1,7 +1,6 @@
 import { permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
-import { Empty } from '@core/ui/Surface';
 import {
   addDaysLocalDate as addDays,
   formatLocalDate as format,
@@ -10,6 +9,8 @@ import {
   type LocalDateString,
 } from '@shared/dates/localDate';
 import { useEffect, useState } from 'react';
+import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { Empty } from '../../design-system/Surface';
 import { type Answer, answerId, answering, type Prompt, questionFor, type Receipt } from './engine';
 
 /** Answers stay hidden by the server, not by this page, until the reader has written their own. */
@@ -48,17 +49,15 @@ export function Question({ day }: { day: LocalDateString }) {
   const others = receipts.filter((r) => r.author !== uid);
   const can = permits(context('journal').effectiveScope, 'contribute');
   return (
-    <div className="stack">
+    <div className="stack question">
       <h2>{question}</h2>
-      {custom && <span className="quiet">Asked by {name(custom.author)}</span>}
+      {custom && <p className="quiet">Asked by {name(custom.author)}</p>}
       {answered ? (
         <>
           {receipts.map((r) => (
-            <div className="scope" key={r.id}>
-              <span className="quiet">{name(r.author)}</span>
-              <p className="whitespace-pre-wrap">
-                {answers[r.author]?.body ?? 'Waiting for this answer to arrive…'}
-              </p>
+            <div className="remark memory" key={r.id}>
+              <strong>{name(r.author)}</strong>
+              {answers[r.author]?.body ?? 'Waiting for this answer to arrive…'}
             </div>
           ))}
           {others.length === 0 && (
@@ -84,16 +83,16 @@ export function Question({ day }: { day: LocalDateString }) {
               : 'Nobody sees an answer until they have written their own.'}
           </p>
           <textarea
-            className="input"
+            className="paper"
             aria-label="Your answer"
             maxLength={4000}
             value={text}
             onChange={(e) => set(e.target.value)}
           />
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" className="action primary" disabled={!text.trim()}>
+          {error && <Problem>{error}</Problem>}
+          <Action type="submit" tone="primary" disabled={!text.trim()}>
             Answer
-          </button>
+          </Action>
         </form>
       ) : (
         <p className="quiet">Answering needs contribute access to this circle’s questions.</p>
@@ -123,7 +122,7 @@ function Ask() {
     }
   }
   return (
-    <details>
+    <details className="disclosure">
       <summary>Ask your own question</summary>
       <form
         className="stack"
@@ -146,13 +145,13 @@ function Ask() {
             onChange={(e) => on(e.target.value)}
           />
         </label>
-        <button
+        <Action
           type="submit"
-          className="action"
+          tone="tonal"
           disabled={!text.trim() || !isValidLocalDate(day) || day <= today}
         >
           Save question
-        </button>
+        </Action>
         <p className="quiet" role="status">
           {message}
         </p>
@@ -168,77 +167,60 @@ export default function Questions() {
   const past = mine
     .filter((a) => a.prompt !== day && isValidLocalDate(a.prompt))
     .sort((a, b) => b.prompt.localeCompare(a.prompt));
+  function keepsake() {
+    const md = [
+      `# ${space.title}: answered questions`,
+      '',
+      ...mine.map((a) => `## ${a.prompt} · ${a.question}\n\n${a.body}\n`),
+    ].join('\n');
+    const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `trifena-questions-${today}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return (
     <div className="page">
-      <span className="eyebrow">
-        {space.title} · {format(day)}
-      </span>
-      <h1>A question for us</h1>
-      <section className="panel">
+      <Heading title="A question for us" kicker={`${space.title} · ${format(day)}`} />
+      <section className="leaf shared" aria-label="Question of the day">
         <Question key={day} day={day} />
       </section>
-      <div className="line">
-        <button type="button" className="action" onClick={() => view(addDays(day, -1))}>
-          Day before
-        </button>
-        {day < today && (
-          <button type="button" className="action" onClick={() => view(today)}>
-            Today
-          </button>
-        )}
+      <div className="filters">
+        <Action onClick={() => view(addDays(day, -1))}>Day before</Action>
+        {day < today && <Action onClick={() => view(today)}>Today</Action>}
       </div>
-      {permits(context('journal').effectiveScope, 'contribute') && (
-        <section className="panel">
-          <Ask />
-        </section>
-      )}
+      {permits(context('journal').effectiveScope, 'contribute') && <Ask />}
       {past.length ? (
-        <section className="panel">
-          <div className="line">
-            <h2 className="grow">Answered before</h2>
-            <button
-              type="button"
-              className="action tonal"
-              onClick={() => {
-                const md = [
-                  `# ${space.title} — Answered Questions Keepsake`,
-                  '',
-                  ...mine.map((a) => `## ${a.prompt} · ${a.question}\n\n${a.body}\n`),
-                ].join('\n');
-                const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `trifena-questions-${today}.md`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }}
-            >
-              Export keepsake (.md)
-            </button>
+        <section className="chapter">
+          <div className="chapter-line">
+            <h2>Answered before</h2>
+            <Action onClick={keepsake}>Export keepsake (.md)</Action>
           </div>
-          {past.map((a) => (
-            <button
-              type="button"
-              className="list-button rule"
-              key={a.id}
-              onClick={() => {
-                if (isValidLocalDate(a.prompt)) view(a.prompt);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            >
-              <span className="grow">{a.question}</span>
-              <span className="quiet">
-                {isValidLocalDate(a.prompt) &&
-                  format(a.prompt, undefined, { month: 'short', day: 'numeric' })}
-              </span>
-            </button>
-          ))}
+          <div className="entries">
+            {past.map((a) => (
+              <div className="entry" key={a.id}>
+                <button
+                  type="button"
+                  className="entry-name"
+                  onClick={() => {
+                    if (isValidLocalDate(a.prompt)) view(a.prompt);
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  <strong>{a.question}</strong>
+                  <small>{isValidLocalDate(a.prompt) && format(a.prompt)}</small>
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
       ) : (
         <Empty>
-          One question a day, for everyone here. Each answer stays closed until the reader has
-          written their own.
+          <p>
+            One question a day, for everyone here. Each answer stays closed until the reader has
+            written their own.
+          </p>
         </Empty>
       )}
     </div>

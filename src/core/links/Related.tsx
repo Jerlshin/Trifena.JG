@@ -3,6 +3,8 @@ import { localIndex } from '@core/index/localIndex';
 import type { SearchableItem } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
+import { ArrowUpRight } from 'lucide-react';
+import { Action } from '../../design-system/Primitives';
 import { related } from './graph';
 
 export function Related({ id, pluginId }: { id: string; pluginId?: string }) {
@@ -59,29 +61,33 @@ export function Related({ id, pluginId }: { id: string; pluginId?: string }) {
   if (!links.length) return null;
 
   return (
-    <div className="stack tight">
-      <span className="eyebrow">Connected ({links.length})</span>
-      <div className="chips">
+    <section className="record-block" aria-label="Connected records">
+      <h3 className="eyebrow">Connected ({links.length})</h3>
+      <ul className="entries">
         {links.map(({ item, direction, snippet }) => {
           const manifest = registry.getById(item.pluginId);
+          const name = manifest?.displayName ?? item.pluginId;
           return (
-            <button
-              key={`${item.pluginId}:${item.id}`}
-              type="button"
-              className="action tonal"
-              title={snippet ?? item.subtitle}
-              onClick={() => setInspectorItem(item)}
-              onDoubleClick={() => jump(item)}
-            >
-              {manifest && <PluginIcon name={manifest.icon} className="h-3.5 w-3.5" />}
-              <span>
-                {direction === 'in' ? '← ' : '→ '}
-                {item.title}
-              </span>
-            </button>
+            <li key={`${item.pluginId}:${item.id}`} className="entry">
+              {manifest && <PluginIcon name={manifest.icon} className="module-icon" />}
+              <button type="button" className="entry-name" onClick={() => setInspectorItem(item)}>
+                <strong>{item.title}</strong>
+                <small>
+                  {direction === 'in' ? `Linked from ${name}` : `Links to ${name}`}
+                  {snippet && ` · ${snippet}`}
+                </small>
+              </button>
+              <Action
+                tone="ghost"
+                aria-label={`Open ${item.title} in ${name}`}
+                onClick={() => jump(item)}
+              >
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Action>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

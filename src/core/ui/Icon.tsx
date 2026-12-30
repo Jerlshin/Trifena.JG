@@ -10,6 +10,7 @@ import {
   HeartHandshake,
   Home,
   Layers,
+  type LucideIcon,
   Plane,
   Scale,
   Sparkles,
@@ -19,47 +20,33 @@ import {
   Wallet,
 } from 'lucide-react';
 
+const icons: Record<PluginIconName, LucideIcon> = {
+  flame: Flame,
+  'check-square': CheckSquare,
+  'book-open': BookOpen,
+  wallet: Wallet,
+  sparkles: Sparkles,
+  'bar-chart-3': BarChart3,
+  target: Target,
+  'heart-handshake': HeartHandshake,
+  calendar: Calendar,
+  activity: Activity,
+  users: Users,
+  plane: Plane,
+  home: Home,
+  library: BookMarked,
+  scale: Scale,
+  utensils: Utensils,
+  layers: Layers,
+};
+/** Sized by its surroundings through the `module-icon` rule. An unknown saved icon falls back safely. */
 export function PluginIcon({
   name,
-  className = 'h-4 w-4',
+  className = 'module-icon',
 }: {
   name: PluginIconName;
   className?: string;
 }) {
-  switch (name) {
-    case 'flame':
-      return <Flame className={className} aria-hidden="true" />;
-    case 'check-square':
-      return <CheckSquare className={className} aria-hidden="true" />;
-    case 'book-open':
-      return <BookOpen className={className} aria-hidden="true" />;
-    case 'wallet':
-      return <Wallet className={className} aria-hidden="true" />;
-    case 'sparkles':
-      return <Sparkles className={className} aria-hidden="true" />;
-    case 'bar-chart-3':
-      return <BarChart3 className={className} aria-hidden="true" />;
-    case 'target':
-      return <Target className={className} aria-hidden="true" />;
-    case 'heart-handshake':
-      return <HeartHandshake className={className} aria-hidden="true" />;
-    case 'calendar':
-      return <Calendar className={className} aria-hidden="true" />;
-    case 'activity':
-      return <Activity className={className} aria-hidden="true" />;
-    case 'users':
-      return <Users className={className} aria-hidden="true" />;
-    case 'plane':
-      return <Plane className={className} aria-hidden="true" />;
-    case 'home':
-      return <Home className={className} aria-hidden="true" />;
-    case 'library':
-      return <BookMarked className={className} aria-hidden="true" />;
-    case 'scale':
-      return <Scale className={className} aria-hidden="true" />;
-    case 'utensils':
-      return <Utensils className={className} aria-hidden="true" />;
-    case 'layers':
-      return <Layers className={className} aria-hidden="true" />;
-  }
+  const Icon = icons[name] ?? Layers;
+  return <Icon className={className} aria-hidden="true" />;
 }

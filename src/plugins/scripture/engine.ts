@@ -186,12 +186,6 @@ export function overlaps(a: Passage, b: Passage) {
     position(b.chapter, b.verse) <= end(a)
   );
 }
-export function inOrder(a: Passage, b: Passage) {
-  return (
-    bookOrder(a.book) - bookOrder(b.book) ||
-    position(a.chapter, a.verse) - position(b.chapter, b.verse)
-  );
-}
 
 interface Chapter {
   book: string;

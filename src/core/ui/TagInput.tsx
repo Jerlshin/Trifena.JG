@@ -1,7 +1,9 @@
 import { useSpace } from '@core/connections/Spaces';
 import { localIndex } from '@core/index/localIndex';
 import { normalizeTag, normalizeTags } from '@core/taxonomy/areas';
+import { X } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Action } from '../../design-system/Primitives';
 
 export function TagInput({
   value,
@@ -29,11 +31,12 @@ export function TagInput({
     setDraft('');
   }
 
+  const offers = suggestions.filter((t) => !clean.includes(t));
   return (
-    <div className="stack tight">
+    <div className="tagging">
       <label className="field">
         {label}
-        <div className="line">
+        <span className="line one-row">
           <input
             className="input grow"
             list={listId}
@@ -52,35 +55,33 @@ export function TagInput({
             }}
           />
           {!disabled && draft.trim() && (
-            <button type="button" className="action tonal" onClick={() => add(draft)}>
+            <Action tone="tonal" onClick={() => add(draft)}>
               Add #{normalizeTag(draft)}
-            </button>
+            </Action>
           )}
-        </div>
+        </span>
         <datalist id={listId}>
-          {suggestions
-            .filter((t) => !clean.includes(t))
-            .map((t) => (
-              <option key={t} value={t} />
-            ))}
+          {offers.map((t) => (
+            <option key={t} value={t} />
+          ))}
         </datalist>
       </label>
       {clean.length > 0 && (
-        <div className="chips">
+        <ul className="chips" aria-label={`${label} added`}>
           {clean.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className="action ghost"
-              disabled={disabled}
-              aria-label={`Remove tag ${tag}`}
-              onClick={() => onChange(clean.filter((t) => t !== tag))}
-            >
-              #{tag}
-              {!disabled && ' ×'}
-            </button>
+            <li key={tag}>
+              <Action
+                className="tag"
+                disabled={disabled}
+                aria-label={`Remove tag ${tag}`}
+                onClick={() => onChange(clean.filter((t) => t !== tag))}
+              >
+                #{tag}
+                {!disabled && <X size={14} aria-hidden="true" />}
+              </Action>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

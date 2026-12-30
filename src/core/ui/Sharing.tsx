@@ -5,19 +5,29 @@ import type { Item } from '@core/data/items';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { useState } from 'react';
+import { Action, Problem } from '../../design-system/Primitives';
+
 export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) => void }) {
   const { mine, space } = useSpace();
   if (space.role !== 'owner') return <p className="scope">{space.title}</p>;
   return (
-    <div className="stack">
+    <section className="record-block" aria-label="Sharing">
+      <h3 className="eyebrow">Sharing</h3>
+      <p className="quiet">
+        {!mine
+          ? `Everyone in ${space.title.replace(' · Circle', '')} with access to this module sees this record.`
+          : item.shared
+            ? 'People with access will see all text and linked titles in this item. Linked records keep their own permissions.'
+            : 'Only you can open this record.'}
+      </p>
       {mine && (
         <label className="line">
           <input
             type="checkbox"
             checked={!!item.summarized}
             onChange={(e) => edit({ ...item, summarized: e.target.checked })}
-          />{' '}
-          Count this when I share daily totals
+          />
+          <span>Count this when I share daily totals</span>
         </label>
       )}
       {mine && (
@@ -27,14 +37,8 @@ export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) =
             checked={item.shared}
             onChange={(e) => edit({ ...item, shared: e.target.checked })}
           />
-          Show this to people I share this module with
+          <span>Show this to people I share this module with</span>
         </label>
-      )}
-      {mine && item.shared && (
-        <p className="quiet">
-          People with access will see all text and linked titles in this item. Linked records keep
-          their own permissions.
-        </p>
       )}
       {(!mine || item.shared) && (
         <label className="field">
@@ -50,7 +54,7 @@ export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) =
           </select>
         </label>
       )}
-    </div>
+    </section>
   );
 }
 interface Comment extends BaseDocument {
@@ -65,20 +69,25 @@ export function Comments({ plugin, item }: { plugin: string; item: Item<unknown>
   const list = useList<Comment>(repo, path);
   const [error, fail] = useState(false);
   const [body, set] = useState('');
+  const ordered = [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
-    <div className="stack">
-      <h2>Comments</h2>
-      {error && <p role="alert">Comment could not be posted.</p>}
-      {list
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        .map((c) => (
-          <p key={c.id}>
-            {people.find((m) => m.uid === c.author)?.label ?? 'Member'} · {c.body}
-          </p>
-        ))}
+    <section className="record-block" aria-label="Comments">
+      <h3 className="eyebrow">Comments</h3>
+      {ordered.length === 0 && <p className="quiet">Nothing said yet.</p>}
+      {ordered.map((c) => (
+        <p key={c.id} className="remark">
+          <strong>
+            {c.author === profile.uid
+              ? 'You'
+              : (people.find((m) => m.uid === c.author)?.label ?? 'Member')}
+          </strong>
+          {c.body}
+        </p>
+      ))}
+      {error && <Problem>Comment could not be posted. Your words are still here.</Problem>}
       {permits(effective(space.role, scope, item.cap), 'comment') && (
         <form
-          className="line"
+          className="line one-row"
           onSubmit={(e) => {
             e.preventDefault();
             const c: Comment = { ...base(), author: profile.uid, body };
@@ -93,15 +102,16 @@ export function Comments({ plugin, item }: { plugin: string; item: Item<unknown>
             className="input grow"
             maxLength={900}
             aria-label="Comment"
+            placeholder="Add a comment"
             value={body}
             onChange={(e) => set(e.target.value)}
           />
-          <button type="submit" disabled={!body.trim()} className="action">
+          <Action type="submit" tone="tonal" disabled={!body.trim()}>
             Post comment
-          </button>
+          </Action>
         </form>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -128,7 +138,7 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
   const { label, name } = counted[plugin];
   if (only)
     return (
-      <section className="widget stack">
+      <section className="leaf">
         <h2>{name} · Shared totals</h2>
         <p>
           {snapshot
@@ -164,7 +174,7 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
     }
   }
   return (
-    <details className="quiet">
+    <details className="disclosure">
       <summary>Daily totals sharing · automatic</summary>
       <p>
         Daily totals update automatically whenever you save a counted record in {plugin}.{' '}
@@ -173,10 +183,10 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
           : 'Counts include all circle items.'}{' '}
         Titles and text never appear in summaries.
       </p>
-      <button type="button" className="action ghost" onClick={() => void publish()}>
-        Refresh counts now
-      </button>{' '}
-      <span role="status">{status}</span>
+      <div className="line">
+        <Action onClick={() => void publish()}>Refresh counts now</Action>
+        <span role="status">{status}</span>
+      </div>
     </details>
   );
 }

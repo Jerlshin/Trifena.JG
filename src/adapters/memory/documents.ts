@@ -1,6 +1,9 @@
 import { type Change, type Documents, type Filter, RevisionConflict } from '@core/data/documents';
 import type { BaseDocument } from '@shared/schemas/base';
 
+/** The rules let an item move forward one revision at a time. The sandbox holds callers to the same. */
+const advancing = /\/modules\/[^/]+\/items\/[^/]+$/;
+
 export class MemoryDocuments implements Documents {
   private records = new Map<string, BaseDocument>();
   private listeners = new Set<() => void>();
@@ -78,6 +81,17 @@ export class MemoryDocuments implements Documents {
     for (const { path, baseRevision } of changes) {
       if (baseRevision !== undefined && (this.records.get(path)?.revision ?? 0) !== baseRevision)
         throw new RevisionConflict();
+    }
+    for (const { path, data, mergeKey, add } of changes) {
+      const known = this.records.get(path);
+      if (
+        known &&
+        !mergeKey &&
+        !add &&
+        advancing.test(path) &&
+        data.revision !== known.revision + 1
+      )
+        throw Error(`Refused: ${path} must advance from revision ${known.revision}`);
     }
     for (const { path, data, mergeKey, add } of changes) {
       const old = this.records.get(path);

@@ -38,7 +38,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await expect(page.getByText(/Today’s Habits & Momentum/i)).toBeVisible();
 
     // Navigate to Plugins and disable Habits (zero-bloat soft-state toggle)
-    await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+    await page.getByRole('button', { name: 'Manage modules', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Assemble your Trifena/i })).toBeVisible();
     await page.getByRole('switch', { name: /Toggle Habits & Routines/i }).click();
     await expect(page.getByText(/Habits & Routines is off/i)).toBeVisible();

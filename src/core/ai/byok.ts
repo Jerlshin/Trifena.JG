@@ -15,7 +15,7 @@ const STORAGE_KEY = 'trifena.byok.v1';
 export const DEFAULT_BYOK_MODELS: Record<ByokProvider, string> = {
   gemini: 'gemini-2.5-flash',
   openai: 'gpt-4o-mini',
-  anthropic: 'claude-3-5-haiku-latest',
+  anthropic: 'claude-haiku-5-5',
   ollama: 'llama3.2',
 };
 

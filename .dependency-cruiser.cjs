@@ -2,6 +2,30 @@
 module.exports = {
   forbidden: [
     {
+      name: 'design-system-is-independent',
+      severity: 'error',
+      from: { path: '^src/design-system/' },
+      to: { path: '^src/(?!design-system/)' },
+    },
+    {
+      name: 'controls-come-from-the-design-system',
+      comment:
+        'Switches are drawn once. Import Switch or SwitchRow from src/design-system instead of the primitive.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/design-system/' },
+      to: { path: '^node_modules/@radix-ui/react-(?:switch|checkbox|select|dropdown-menu|popover)' },
+    },
+    {
+      name: 'design-system-has-no-other-door',
+      comment: 'The old forwarding files are gone. Import primitives from src/design-system directly.',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: '^src/design-system/',
+      },
+      to: { path: '^src/core/(?:charts/|ui/(?:Surface|Figures|Primitives|Switch)\\.tsx?$)' },
+    },
+    {
       name: 'no-firebase-outside-firestore-adapter',
       comment:
         'Only src/adapters/firestore/ may import firebase/* SDK modules to guarantee database portability.',

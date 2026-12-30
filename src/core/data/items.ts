@@ -6,7 +6,7 @@ import type { PermissionScope } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
-import { base, type Change, change, revise } from './documents';
+import { base, type Change, change, rebase, revise } from './documents';
 
 export interface Item<T> extends BaseDocument {
   author: string;
@@ -23,6 +23,12 @@ export function makeItem<T>(
 ): Item<T> {
   return { ...base(), author, payload, shared, cap };
 }
+/**
+ * What this tab sent last, so a second edit can follow before the first one is read back. After ten
+ * seconds the listener knows better, whether the write arrived, waits offline or was refused.
+ */
+const sent = new Map<string, { item: Item<unknown>; at: number }>();
+const settling = 10_000;
 export function useItems<T>(plugin: string) {
   const session = useSpace();
   const { context, space, repo, profile } = session;
@@ -34,7 +40,16 @@ export function useItems<T>(plugin: string) {
     const allowed = effective(space.role, scope, item.cap);
     return permits(allowed, item.author === uid ? 'contribute' : 'full_edit');
   }
+  /** The newest copy known here: the one handed in, the one last read, or the one just sent. */
+  function newest(item: Item<T>): Item<T> {
+    const own = sent.get(`${path}/${item.id}`);
+    const known = [item, all.find((i) => i.id === item.id)];
+    if (own && Date.now() - own.at < settling) known.push(own.item as Item<T>);
+    return known.reduce<Item<T>>((a, b) => (b && b.revision > a.revision ? b : a), item);
+  }
   const save = (item: Item<T>, guard?: number) => {
+    const key = `${path}/${item.id}`;
+    sent.set(key, { item, at: Date.now() });
     const status = useShellStore.getState();
     status.setSyncStatus('syncing');
     const batch: Change[] = [change(path, item, guard)];
@@ -82,6 +97,7 @@ export function useItems<T>(plugin: string) {
         }
       },
       () => {
+        if (sent.get(key)?.item === item) sent.delete(key);
         status.setSyncStatus('error');
         status.pushToast({
           message: 'Could not save. Check your access or reload the latest version.',
@@ -90,24 +106,45 @@ export function useItems<T>(plugin: string) {
     );
     return saved;
   };
-  function update(item: Item<T>, patch: Partial<T>) {
-    return save(revise(item, { payload: { ...item.payload, ...patch } }));
-  }
-  function trash(item: Item<T>) {
-    const deleted = revise(item, {
-      deletedBy: uid,
-      deletedAt: new Date().toISOString(),
-      purgeAfter: new Date(Date.now() + 30 * 86400000).toISOString(),
-    });
-    void save(deleted, navigator.onLine ? item.revision : undefined);
+  /**
+   * Saves a form that was open for a while. What this person changed goes on top of the newest copy.
+   * If someone else changed the same field meanwhile nothing is saved, and the form can stay open.
+   */
+  function edit(opened: Item<T>, draft: Item<T>) {
+    const { next, clashes } = rebase(opened, draft, newest(opened));
+    if (!clashes.length) return save(next);
     useShellStore.getState().pushToast({
-      message: 'Moved to Trash for 30 days',
+      message: 'This changed while you had it open. Your words are still here to copy.',
+      tone: 'warning',
+    });
+    return undefined;
+  }
+  /** One small change made on the spot, such as a tick. */
+  function update(item: Item<T>, patch: Partial<T>) {
+    const draft = { ...item, payload: { ...item.payload, ...patch } };
+    return save(rebase(item, draft, newest(item)).next);
+  }
+  function trash(...targets: Item<T>[]) {
+    const removed = targets.map((target) => {
+      const item = newest(target);
+      const deleted = revise(item, {
+        deletedBy: uid,
+        deletedAt: new Date().toISOString(),
+        purgeAfter: new Date(Date.now() + 30 * 86400000).toISOString(),
+      });
+      void save(deleted, navigator.onLine ? item.revision : undefined);
+      return deleted;
+    });
+    useShellStore.getState().pushToast({
+      message: `${removed.length > 1 ? `${removed.length} items moved` : 'Moved'} to Trash for 30 days`,
       undoLabel: 'Undo',
-      onUndo: () =>
-        void save(
-          revise(deleted, { deletedAt: null, deletedBy: null, purgeAfter: null }),
-          navigator.onLine ? deleted.revision : undefined,
-        ),
+      onUndo: () => {
+        for (const item of removed)
+          void save(
+            revise(item, { deletedAt: null, deletedBy: null, purgeAfter: null }),
+            navigator.onLine ? item.revision : undefined,
+          );
+      },
     });
   }
   return {
@@ -120,6 +157,7 @@ export function useItems<T>(plugin: string) {
     items: all.filter((i) => !i.deletedAt),
     deleted: all.filter((i) => i.deletedAt),
     save,
+    edit,
     update,
     trash,
   };

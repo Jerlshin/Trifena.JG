@@ -1,0 +1,50 @@
+/* A standalone HTML export, kept legible offline and in forced colours. */
+:root {
+  --chapter: 2.5rem;
+  --inset: 1.25rem;
+  --breath: 0.5rem;
+  --unit: 0.25rem;
+}
+body {
+  font-family: Georgia, serif;
+  max-width: 64ch;
+  margin: var(--chapter) auto;
+  padding: 0 var(--inset);
+  color: CanvasText;
+  background: Canvas;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+h1 {
+  font-size: 2.4rem;
+  margin-bottom: var(--unit);
+}
+h2 {
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: var(--unit);
+  margin-top: var(--chapter);
+}
+.entry {
+  margin: var(--inset) 0;
+  break-inside: avoid;
+}
+.entry h3 {
+  margin: 0 0 var(--unit);
+  font-size: 1.25rem;
+}
+.meta {
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  margin: 0 0 var(--breath);
+}
+.body {
+  margin: 0;
+}
+@media print {
+  body {
+    margin: 0;
+  }
+}

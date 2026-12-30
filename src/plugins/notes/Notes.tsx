@@ -4,10 +4,11 @@ import { useDraft } from '@core/data/useDraft';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Totals } from '@core/ui/Sharing';
-import { Empty } from '@core/ui/Surface';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import { Command } from 'cmdk';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Heading, Skeleton } from '../../design-system/Primitives';
+import { Empty } from '../../design-system/Surface';
 import { Sealed } from './Capsule';
 import { expandTemplate, type Note, note, sealed, templates } from './engine';
 
@@ -96,7 +97,7 @@ function LiveScratchpad({
           <span className="quiet">{status}</span>
         </>
       ) : (
-        <p className="quiet whitespace-pre-wrap">{row.payload.body.slice(0, 500)}</p>
+        <p className="quiet pre">{row.payload.body.slice(0, 500)}</p>
       )}
     </div>
   );
@@ -108,7 +109,7 @@ export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
   const customTitle = typeof config?.label === 'string' && config.label ? config.label : '';
   const pinned = model.items.find((i) => i.payload.pinned);
   return (
-    <div className="widget stack">
+    <div className="widget stack notebook-widget">
       <span className="eyebrow">Notes</span>
       <h2>{customTitle || 'Pinned Scratchpad'}</h2>
       {pinned ? (
@@ -152,18 +153,21 @@ export default function Notes() {
   const [template, select] = useState<keyof typeof templates>('Blank');
   const [folder, filter] = useState('');
   const [query, search] = useState('');
+  const [browsing, browse] = useState(false);
   const [active, open] = useState('');
   const focused = model.focus?.pluginId === 'notes' ? model.focus.id : null;
 
   useEffect(() => {
     if (focused) {
       open(focused);
+      browse(false);
       filter('');
       search('');
     }
   }, [focused]);
 
   if (model.scope === 'summary_only') return <Totals plugin="notes" />;
+  if (!model.ready) return <Skeleton shape="reading" label="Opening notes…" />;
   const q = query.trim().toLowerCase();
   const visible = model.items.filter(
     (i) =>
@@ -187,15 +191,15 @@ export default function Notes() {
     filter('');
     search('');
     open(i.id);
+    browse(false);
   }
 
   return (
-    <div className="page">
-      <span className="eyebrow">
-        {model.space.title} · {model.space.circle ? 'Shared notebooks' : 'Library'}
-      </span>
-      <div className="line">
-        <h1 className="grow">Notes</h1>
+    <div className="page notes codex">
+      <Heading
+        title="Notes"
+        kicker={`${model.space.title} · ${model.space.circle ? 'Shared notebooks' : 'Notebooks'}`}
+      >
         <ModuleMenu pluginId="notes" />
         {model.canAdd && (
           <>
@@ -216,9 +220,16 @@ export default function Notes() {
             </button>
           </>
         )}
-      </div>
-      <Totals plugin="notes" />
-      <div className="notebooks">
+      </Heading>
+      <button
+        className="action mobile-only"
+        type="button"
+        aria-expanded={browsing}
+        onClick={() => browse(!browsing)}
+      >
+        {browsing ? 'Close notebooks' : `Browse notes · ${model.items.length}`}
+      </button>
+      <div className="notebooks" data-browse={browsing || !item}>
         <div className="stack">
           <input
             className="input"
@@ -245,20 +256,33 @@ export default function Notes() {
             {visible.map((i) => (
               <button
                 type="button"
-                className="action"
+                className="note-index"
                 aria-pressed={item?.id === i.id}
                 key={i.id}
-                onClick={() => open(i.id)}
+                onClick={() => {
+                  open(i.id);
+                  browse(false);
+                }}
               >
                 {sealed(i.payload) ? '✉ ' : i.payload.pinned ? '◆ ' : ''}
-                {i.payload.title || 'Untitled'}
+                <strong>{i.payload.title || 'Untitled'}</strong>
+                <span>
+                  {i.payload.folder} ·{' '}
+                  {new Intl.DateTimeFormat(undefined, {
+                    timeZone: model.profile.timezone,
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  }).format(new Date(i.updatedAt))}
+                </span>
               </button>
             ))}
           </div>
           <LoadMoreBar pluginId="notes" />
+          <Totals plugin="notes" />
         </div>
         {item ? (
-          <Suspense fallback={<div className="panel h-96">Opening notebook…</div>}>
+          <Suspense fallback={<Skeleton shape="reading" label="Opening notebook…" />}>
             <div className="stack">
               {sealed(item.payload) ? (
                 <Sealed key={item.id} item={item} model={model} />
@@ -279,7 +303,19 @@ export default function Notes() {
           </Suspense>
         ) : (
           <Empty>
-            A fresh page for your ideas.
+            {model.items.length ? 'No notes match these filters.' : 'A fresh page for your ideas.'}
+            {model.items.length > 0 && (
+              <button
+                type="button"
+                className="action tonal"
+                onClick={() => {
+                  filter('');
+                  search('');
+                }}
+              >
+                Clear filters
+              </button>
+            )}
             {model.canAdd && (
               <button type="button" className="action" onClick={() => create()}>
                 Start writing

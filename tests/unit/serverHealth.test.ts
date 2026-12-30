@@ -21,7 +21,7 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     }
   });
 
-  it('serves GET /healthz with COOP same-origin-allow-popups and live Firebase + Font CSP', async () => {
+  it('serves GET /healthz with COOP same-origin-allow-popups and live Firebase CSP', async () => {
     const app = createServerApp({ clientDistDir: tmpDir, env: {} });
     const res = await app.request('/healthz');
     expect(res.status).toBe(200);
@@ -39,11 +39,14 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
       'https://securetoken.googleapis.com',
       'https://firestore.googleapis.com',
       'https://lh3.googleusercontent.com',
-      'https://fonts.googleapis.com',
-      'https://fonts.gstatic.com',
+      'https://api.frankfurter.dev',
+      'https://cdn.jsdelivr.net',
     ]) {
       expect(csp).toContain(requiredOrigin);
     }
+    // Type is self-hosted and nothing measures people, so neither may be reachable.
+    expect(csp).not.toMatch(/fonts\.(googleapis|gstatic)|analytics|googletagmanager|'unsafe-eval'/);
+    expect(csp).toContain("script-src 'self' https");
 
     const json = (await res.json()) as { status: string; service: string; version: string };
     expect(json.status).toBe('ok');

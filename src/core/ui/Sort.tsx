@@ -56,18 +56,18 @@ export function Movable({
   return (
     <article
       ref={setNodeRef}
+      data-dragging={isDragging}
       className={className}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
         position: 'relative',
-        zIndex: isDragging ? 2 : undefined,
       }}
     >
       {enabled && (
         <button
           type="button"
-          className="action touch-none cursor-grab"
+          className="action drag"
           {...attributes}
           {...listeners}
           aria-label={`Reorder ${label}`}

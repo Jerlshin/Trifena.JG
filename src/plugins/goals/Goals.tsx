@@ -1,22 +1,26 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { LoadMoreBar } from '@core/connections/Spaces';
-import { revise } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { Related } from '@core/links/Related';
 import { featureEnabled } from '@core/plugins/live';
 import type { GoalMetricOption } from '@core/plugins/types';
 import { cash } from '@core/ui/cash';
-import { Meter } from '@core/ui/Figures';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
+import { RecordFoot, useOpenRecord } from '@core/ui/Record';
 import { Comments, Sharing, Totals } from '@core/ui/Sharing';
-import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import {
   formatLocalDate as format,
   getTodayLocalDate,
   isValidLocalDate,
 } from '@shared/dates/localDate';
 import { createMoney, formatMinorToPlainDecimal, parseAmountInput } from '@shared/money/minorUnits';
-import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { QuickAdd } from '../../design-system/Fields';
+import { Meter } from '../../design-system/Figures';
+import { Action, Heading } from '../../design-system/Primitives';
+import { Empty, Sheet, Tabs } from '../../design-system/Surface';
+import { TickRow } from '../../design-system/Tick';
 import { type Goal, pace, quarterEnd, ratio, remaining, yearEnd } from './engine';
 
 type Row = Item<Goal>;
@@ -34,15 +38,13 @@ function sources(model: Model) {
     .map((c) => model.registry.getById(c.pluginId))
     .filter((p) => p?.goalMetricProvider !== undefined);
 }
-/**
- * Reads linked numbers live without triggering silent background Firestore writes on mount!
- * Users can persist the latest snapshot explicitly if desired (fixing v1's write-on-render bug).
- */
+/** Reads a linked number as it stands now. Opening a goal never writes, so keeping it is a choice. */
 function useReading(item: Row, model: Model) {
   const { metric, start, state, progress } = item.payload;
   const { registry, context, today, ready } = model;
   const source = metric && model.configs.find((c) => c.pluginId === metric.plugin)?.enabled;
   const [liveReading, setLiveReading] = useState<{ value: number; asOf: string }>();
+  const [silent, giveUp] = useState(false);
   const key = `${metric?.plugin} ${metric?.id} ${start} ${today} ${state} ${source} ${ready}`;
   useEffect(() => {
     if (!metric || !source || !ready || state !== 'Active') return;
@@ -54,10 +56,11 @@ function useReading(item: Row, model: Model) {
         endDate: today,
       })
       .then((reading) => {
-        if (!live || !reading) return;
-        setLiveReading({ value: Math.round(reading.value), asOf: reading.asOf });
+        if (!live) return;
+        giveUp(!reading);
+        if (reading) setLiveReading({ value: Math.round(reading.value), asOf: reading.asOf });
       })
-      .catch(() => {});
+      .catch(() => live && giveUp(true));
     return () => {
       live = false;
     };
@@ -67,16 +70,28 @@ function useReading(item: Row, model: Model) {
     value,
     asOf: liveReading?.asOf ?? progress.asOf,
     dirty: liveReading !== undefined && liveReading.value !== progress.value,
+    // Zero is a reading. Never having had one is not, and is said in words.
+    known: !metric || !!liveReading || !!progress.asOf,
     linked: !!source,
+    silent,
   };
 }
 const amount = (goal: Goal, value: number) =>
   goal.currency ? cash(value, goal.currency) : `${value.toLocaleString()} ${goal.unit}`.trim();
 function Progress({ item, model, headed }: { item: Row; model: Model; headed?: boolean }) {
   const goal = item.payload;
-  const { value } = useReading(item, model);
+  const { value, known, linked, silent } = useReading(item, model);
   const done = ratio(goal, value);
   const steps = goal.milestones.filter((m) => m.done).length;
+  if (!known)
+    return (
+      <p className="quiet">
+        {!headed && `${goal.title}: `}
+        {linked && !silent
+          ? 'Reading the latest number…'
+          : 'No reading yet from the module it follows.'}
+      </p>
+    );
   return (
     <Meter
       label={headed ? `${Math.round(done * 100)}%` : goal.title}
@@ -138,7 +153,8 @@ function useChoices(model: Model) {
   return choices;
 }
 function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
-  const g = item?.payload;
+  const [opened] = useState(item);
+  const g = opened?.payload;
   const choices = useChoices(model);
   const [title, name] = useState(g?.title ?? '');
   const [body, why] = useState(g?.body ?? '');
@@ -184,8 +200,9 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
       metric,
       progress: g && same ? g.progress : { value: 0, asOf: '' },
     };
-    if (item) void model.update(item, next);
-    else
+    if (opened && g) {
+      if (!model.edit(opened, { ...opened, payload: { ...g, ...next } })) return;
+    } else
       void model.save(
         makeItem<Goal>(
           model.uid,
@@ -213,8 +230,8 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
           onChange={(e) => name(e.target.value)}
         />
       </label>
-      <fieldset className="stack tight">
-        <legend className="quiet">Measured by</legend>
+      <fieldset className="choices">
+        <legend>Measured by</legend>
         <Tabs values={['A module', 'A number', 'Milestones'] as const} value={measure} set={by} />
       </fieldset>
       {measure === 'A module' &&
@@ -246,7 +263,7 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
           </p>
         ))}
       {measure !== 'Milestones' && (
-        <div className="split">
+        <div className="controls">
           <label className="field">
             Target{' '}
             {currency
@@ -271,18 +288,12 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
       )}
       <div className="chips">
         {dates.map(([label, value]) => (
-          <button
-            type="button"
-            className="action"
-            key={label}
-            aria-pressed={due === value}
-            onClick={() => until(value)}
-          >
+          <Action key={label} aria-pressed={due === value} onClick={() => until(value)}>
             {label}
-          </button>
+          </Action>
         ))}
       </div>
-      <div className="split">
+      <div className="controls">
         <label className="field">
           Counting from
           <input type="date" value={start} onChange={(e) => from(e.target.value)} />
@@ -296,220 +307,253 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
         Why it matters
         <textarea maxLength={4000} value={body} onChange={(e) => why(e.target.value)} />
       </label>
-      <button type="submit" className="action primary" disabled={!valid}>
-        {item ? 'Save changes' : 'Set this goal'}
-      </button>
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary" disabled={!valid}>
+          {item ? 'Save changes' : 'Set this goal'}
+        </Action>
+      </div>
     </form>
   );
 }
-function GoalCard({ item, model }: { item: Row; model: Model }) {
+function EditGoal({ item, model, close }: { item: Row; model: Model; close: () => void }) {
+  return (
+    <Sheet title="Edit goal" close={close}>
+      <GoalForm model={model} item={item} done={close} />
+      <Sharing item={item} edit={(next) => void model.edit(item, next)} />
+      <div className="sheet-actions">
+        <Action
+          tone="ghost"
+          onClick={() => {
+            close();
+            model.trash(item);
+          }}
+        >
+          Move to Trash
+        </Action>
+      </div>
+    </Sheet>
+  );
+}
+function Milestones({ item, model }: { item: Row; model: Model }) {
+  const goal = item.payload;
+  const editable = model.canEdit(item);
+  return (
+    <section aria-label={`Milestones for ${goal.title}`}>
+      {goal.milestones.map((m, i) => (
+        <div className="removable" key={`${i}-${m.title}`}>
+          <TickRow
+            label={m.title}
+            on={m.done}
+            disabled={!editable}
+            set={(done) =>
+              void model.update(item, {
+                milestones: goal.milestones.map((x, j) => (i === j ? { ...x, done } : x)),
+                ...(done ? { activity: model.step(goal) } : {}),
+              })
+            }
+          />
+          {editable && (
+            <Action
+              tone="ghost"
+              aria-label={`Remove milestone ${m.title}`}
+              onClick={() =>
+                void model.update(item, { milestones: goal.milestones.filter((_, j) => i !== j) })
+              }
+            >
+              <X size={16} aria-hidden="true" />
+            </Action>
+          )}
+        </div>
+      ))}
+      {editable && goal.state !== 'Reached' && (
+        <QuickAdd
+          label={`New milestone for ${goal.title}`}
+          placeholder="Add a milestone"
+          maxLength={140}
+          add={(title) =>
+            void model.update(item, { milestones: [...goal.milestones, { title, done: false }] })
+          }
+        />
+      )}
+    </section>
+  );
+}
+/** An active goal, open on the page: how far, how long, and the next steps. */
+function GoalChapter({ item, model, current }: { item: Row; model: Model; current: boolean }) {
   const goal = item.payload;
   const editable = model.canEdit(item);
   const reading = useReading(item, model);
   const showMilestones = featureEnabled(model.context('goals').settings, 'milestones', true);
-  const [text, set] = useState('');
   const [value, record] = useState('');
   const [editing, edit] = useState(false);
-  const [talking, talk] = useState(false);
+  const [looking, look] = useState(false);
+  const article = useRef<HTMLElement>(null);
+  // Once for each time it is asked for. After that the page belongs to the reader.
+  useEffect(() => {
+    if (current) article.current?.scrollIntoView({ block: 'center' });
+  }, [current, model.visit]);
   const plugin = goal.metric && model.registry.getById(goal.metric.plugin);
-  const off =
-    goal.metric && !model.configs.some((c) => c.enabled && c.pluginId === goal.metric?.plugin);
-  const reached = goal.state !== 'Reached' && ratio(goal, reading.value) >= 1;
+  const reached = reading.known && ratio(goal, reading.value) >= 1;
   const number = readNumber(value, goal.currency);
   return (
-    <section className="panel">
-      <div className="line">
-        <h2 className="grow">{goal.title}</h2>
-        {goal.horizon && <span className="pill">{goal.horizon}</span>}
-      </div>
-      <Progress item={item} model={model} headed />
-      <span className="quiet">
-        {goal.state === 'Reached' ? 'Reached' : remaining(goal, model.today)}
-        {goal.metric &&
-          ` · follows ${goal.metric.label.toLowerCase()} since ${format(goal.start, undefined, { month: 'short', day: 'numeric' })}`}
-      </span>
-      {reading.dirty && editable && (
-        <button
-          type="button"
-          className="action tonal"
-          onClick={() =>
-            void model.update(item, {
-              progress: { value: reading.value, asOf: reading.asOf },
-              ...(reading.value > goal.progress.value ? { activity: model.step(goal) } : {}),
-            })
-          }
-        >
-          Save synced progress ({amount(goal, reading.value)})
-        </button>
-      )}
-      {off && (
-        <p className="scope">
-          Showing the last known progress. Turn on {plugin?.displayName ?? 'the linked module'} to
-          keep it current.
-        </p>
-      )}
-      {reached && (
-        <div className="line scope">
-          <strong className="grow">You made it.</strong>
-          {editable && (
-            <button
-              type="button"
-              className="action primary"
-              onClick={() => {
-                void model.update(item, { state: 'Reached', activity: model.step(goal) });
-                emitCoreEvent({
-                  event: 'goal.reached',
-                  pluginId: 'goals',
-                  itemId: item.id,
-                  day: model.today,
-                  data: { title: goal.title },
-                });
-              }}
+    <article className="goal" ref={article}>
+      <div className="stack">
+        <div>
+          <p className="eyebrow">
+            {[goal.horizon, remaining(goal, model.today)].filter(Boolean).join(' · ')}
+          </p>
+          <h2>{goal.title}</h2>
+        </div>
+        <Progress item={item} model={model} headed />
+        {goal.metric && (
+          <p className="quiet">
+            Follows {goal.metric.label.toLowerCase()} since{' '}
+            {format(goal.start, undefined, { month: 'short', day: 'numeric' })}.
+            {!reading.linked &&
+              ` Turn on ${plugin?.displayName ?? 'the linked module'} to keep it current.`}
+          </p>
+        )}
+        {reached && (
+          <div className="line leaf">
+            <strong className="lead grow">You made it.</strong>
+            {editable && (
+              <Action
+                tone="primary"
+                onClick={() => {
+                  void model.update(item, { state: 'Reached', activity: model.step(goal) });
+                  emitCoreEvent({
+                    event: 'goal.reached',
+                    pluginId: 'goals',
+                    itemId: item.id,
+                    day: model.today,
+                    data: { title: goal.title },
+                  });
+                }}
+              >
+                Mark as reached
+              </Action>
+            )}
+          </div>
+        )}
+        {goal.body && <p className="record-text">{goal.body}</p>}
+        <div className="filters">
+          {reading.dirty && editable && (
+            <Action
+              tone="tonal"
+              onClick={() =>
+                void model.update(item, {
+                  progress: { value: reading.value, asOf: reading.asOf },
+                  ...(reading.value > goal.progress.value ? { activity: model.step(goal) } : {}),
+                })
+              }
             >
-              Mark as reached
-            </button>
+              Save synced progress ({amount(goal, reading.value)})
+            </Action>
+          )}
+          {editable && <Action onClick={() => edit(true)}>Edit</Action>}
+          {editable && (
+            <Action tone="ghost" onClick={() => void model.update(item, { state: 'Resting' })}>
+              Let it rest
+            </Action>
           )}
         </div>
-      )}
-      {goal.body && <p className="whitespace-pre-wrap">{goal.body}</p>}
-      <Related id={item.id} pluginId="goals" />
-      {showMilestones && goal.milestones.length > 0 && (
-        <ul className="stack tight">
-          {goal.milestones.map((m, i) => (
-            <li className="line" key={`${i}-${m.title}`}>
-              <label className="line grow">
-                <input
-                  type="checkbox"
-                  checked={m.done}
-                  disabled={!editable}
-                  onChange={() =>
-                    void model.update(item, {
-                      milestones: goal.milestones.map((x, j) =>
-                        i === j ? { ...x, done: !x.done } : x,
-                      ),
-                      ...(m.done ? {} : { activity: model.step(goal) }),
-                    })
-                  }
-                />
-                <span className={m.done ? 'struck' : ''}>{m.title}</span>
-              </label>
-              {editable && (
-                <button
-                  type="button"
-                  className="action"
-                  aria-label={`Remove milestone ${m.title}`}
-                  onClick={() =>
-                    void model.update(item, {
-                      milestones: goal.milestones.filter((_, j) => i !== j),
-                    })
-                  }
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {editable && goal.state !== 'Reached' && (
-        <>
+      </div>
+      <div className="stack">
+        {editable && goal.target > 0 && !goal.metric && (
           <form
-            className="line"
+            className="quick-add"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!text.trim()) return;
+              if (number === null) return;
               void model.update(item, {
-                milestones: [...goal.milestones, { title: text.trim(), done: false }],
+                progress: { value: number, asOf: new Date().toISOString() },
+                activity: model.step(goal),
               });
-              set('');
+              record('');
             }}
           >
             <input
-              className="input grow"
-              aria-label={`New milestone for ${goal.title}`}
-              placeholder="Add a milestone"
-              maxLength={140}
-              value={text}
-              onChange={(e) => set(e.target.value)}
+              className="input"
+              inputMode="decimal"
+              aria-label={`Where ${goal.title} stands now`}
+              placeholder="Where it stands now"
+              value={value}
+              onChange={(e) => record(e.target.value)}
             />
-            <button type="submit" className="action" disabled={!text.trim()}>
-              Add
-            </button>
+            <Action type="submit" tone="tonal" disabled={number === null}>
+              Update
+            </Action>
           </form>
-          {goal.target > 0 && !goal.metric && (
-            <form
-              className="line"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (number === null) return;
-                void model.update(item, {
-                  progress: { value: number, asOf: new Date().toISOString() },
-                  activity: model.step(goal),
-                });
-                record('');
-              }}
-            >
-              <input
-                className="input grow"
-                inputMode="decimal"
-                aria-label={`Where ${goal.title} stands now`}
-                placeholder="Where it stands now"
-                value={value}
-                onChange={(e) => record(e.target.value)}
-              />
-              <button type="submit" className="action" disabled={number === null}>
-                Update
-              </button>
-            </form>
+        )}
+        {showMilestones && <Milestones item={item} model={model} />}
+        <details className="disclosure" onToggle={(e) => look(e.currentTarget.open)}>
+          <summary>
+            {model.space.circle || item.shared ? 'Links and comments' : 'Linked records'}
+          </summary>
+          {looking && (
+            <>
+              <Related id={item.id} pluginId="goals" />
+              {(model.space.circle || item.shared) && <Comments item={item} plugin="goals" />}
+            </>
           )}
+        </details>
+      </div>
+      {editing && <EditGoal item={item} model={model} close={() => edit(false)} />}
+    </article>
+  );
+}
+/** A goal set down or finished: one line in a list, with all of it a press away. */
+function GoalRow({ item, model, open }: { item: Row; model: Model; open: () => void }) {
+  const goal = item.payload;
+  const last = Object.keys(goal.activity).filter(isValidLocalDate).sort().at(-1);
+  const steps = goal.milestones.filter((m) => m.done).length;
+  const how = goal.target
+    ? amount(goal, goal.target)
+    : `${steps} of ${goal.milestones.length} milestones`;
+  return (
+    <div className="entry">
+      <button type="button" className="entry-name" onClick={open}>
+        <strong>{goal.title}</strong>
+        <small>
+          {goal.state === 'Reached'
+            ? `Reached ${last ? format(last, undefined, { dateStyle: 'long' }) : ''} · ${how}`
+            : `Resting · ${how}`}
+        </small>
+      </button>
+      {model.canEdit(item) && (
+        <Action
+          aria-label={`Pick it up again: ${goal.title}`}
+          onClick={() => void model.update(item, { state: 'Active' })}
+        >
+          Pick it up again
+        </Action>
+      )}
+    </div>
+  );
+}
+function GoalSheet({ item, model, close }: { item: Row; model: Model; close: () => void }) {
+  const goal = item.payload;
+  const [editing, edit] = useState(false);
+  const milestones = featureEnabled(model.context('goals').settings, 'milestones', true);
+  return (
+    <Sheet title={goal.title} close={close}>
+      {editing ? (
+        <GoalForm model={model} item={item} done={() => edit(false)} />
+      ) : (
+        <>
+          <Progress item={item} model={model} headed />
+          {goal.body && <p className="record-text">{goal.body}</p>}
+          {milestones && <Milestones item={item} model={model} />}
+          <RecordFoot
+            model={model}
+            item={item}
+            plugin="goals"
+            edit={() => edit(true)}
+            close={close}
+          />
         </>
       )}
-      <div className="line">
-        {editable && (
-          <button type="button" className="action" onClick={() => edit(true)}>
-            Edit
-          </button>
-        )}
-        {editable && (
-          <button
-            type="button"
-            className="action"
-            onClick={() =>
-              void model.update(item, { state: goal.state === 'Active' ? 'Resting' : 'Active' })
-            }
-          >
-            {goal.state === 'Active' ? 'Let it rest' : 'Pick it up again'}
-          </button>
-        )}
-        {(model.space.circle || item.shared) && (
-          <button
-            type="button"
-            className="action"
-            aria-expanded={talking}
-            onClick={() => talk(!talking)}
-          >
-            Comments
-          </button>
-        )}
-      </div>
-      {talking && <Comments item={item} plugin="goals" />}
-      {editing && (
-        <Sheet title="Edit goal" close={() => edit(false)}>
-          <GoalForm model={model} item={item} done={() => edit(false)} />
-          <Sharing item={item} edit={(next) => void model.save(revise(item, next))} />
-          <button
-            type="button"
-            className="action"
-            onClick={() => {
-              edit(false);
-              model.trash(item);
-            }}
-          >
-            Move to Trash
-          </button>
-        </Sheet>
-      )}
-    </section>
+    </Sheet>
   );
 }
 export function Capture({ onComplete }: { onComplete: () => void }) {
@@ -528,50 +572,73 @@ export function Widget() {
       ) : (
         <p className="quiet">Name one thing you are moving toward.</p>
       )}
-      <button type="button" className="action" onClick={() => model.navigate('/p/goals')}>
-        Open goals
-      </button>
+      <Action onClick={() => model.navigate('/p/goals')}>Open goals</Action>
     </div>
   );
 }
+const nothing = {
+  Active: 'A goal can follow your habits, savings or finished tasks and keep count for you.',
+  Resting: 'Goals you set down for a while wait here.',
+  Reached: 'What you reach stays here to look back on.',
+};
 export default function Goals() {
   const model = useGoals();
+  const { active, open } = useOpenRecord(model, 'goals');
   const [adding, add] = useState(false);
   const [tab, view] = useState<Goal['state']>('Active');
+  const found = active?.payload.state;
+  useEffect(() => {
+    if (active && found) view(found);
+  }, [active?.id, model.visit]);
   if (model.scope === 'summary_only') return <Totals plugin="goals" />;
+  const latest = (g: Row) => Object.keys(g.payload.activity).sort().at(-1) ?? '';
   const shown = model.items
     .filter((g) => g.payload.state === tab)
-    .sort((a, b) => (a.payload.due ?? '9999').localeCompare(b.payload.due ?? '9999'));
+    .sort((a, b) =>
+      tab === 'Active'
+        ? (a.payload.due ?? '9999').localeCompare(b.payload.due ?? '9999')
+        : latest(b).localeCompare(latest(a)),
+    );
   return (
-    <div className="page">
-      <span className="eyebrow">{model.space.title}</span>
-      <div className="line">
-        <h1 className="grow">Goals</h1>
+    <div className="page broad">
+      <Heading title="Goals" kicker={`${model.space.title} · ${format(model.today)}`}>
         <ModuleMenu pluginId="goals" />
         {model.canAdd && (
-          <button type="button" className="action primary" onClick={() => add(true)}>
+          <Action tone="primary" onClick={() => add(true)}>
             New goal
-          </button>
+          </Action>
         )}
-      </div>
-      <Tabs values={['Active', 'Resting', 'Reached'] as const} value={tab} set={view} />
-      <Totals plugin="goals" />
-      {shown.length ? (
-        <div className="split">
+      </Heading>
+      <Tabs
+        values={['Active', 'Resting', 'Reached'] as const}
+        value={tab}
+        set={(next) => {
+          open(undefined);
+          view(next);
+        }}
+      />
+      {!shown.length ? (
+        <Empty>
+          <p>{nothing[tab]}</p>
+        </Empty>
+      ) : tab === 'Active' ? (
+        <div>
           {shown.map((g) => (
-            <GoalCard key={g.id} item={g} model={model} />
+            <GoalChapter key={g.id} item={g} model={model} current={g.id === active?.id} />
           ))}
         </div>
       ) : (
-        <Empty>
-          {tab === 'Active'
-            ? 'A goal can follow your habits, savings or finished tasks and keep count for you.'
-            : tab === 'Resting'
-              ? 'Goals you set down for a while wait here.'
-              : 'What you reach stays here to look back on.'}
-        </Empty>
+        <div className="entries">
+          {shown.map((g) => (
+            <GoalRow key={g.id} item={g} model={model} open={() => open(g.id)} />
+          ))}
+        </div>
       )}
+      <Totals plugin="goals" />
       <LoadMoreBar pluginId="goals" />
+      {active && tab !== 'Active' && tab === found && (
+        <GoalSheet item={active} model={model} close={() => open(undefined)} />
+      )}
       {adding && (
         <Sheet title="New goal" close={() => add(false)}>
           <GoalForm model={model} done={() => add(false)} />

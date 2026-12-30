@@ -1,0 +1,79 @@
+/* Decisions */
+.decision {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--margin);
+  align-items: baseline;
+  padding-block: var(--space-5);
+  border-top: var(--rule);
+}
+.decision > time {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.decision .lead {
+  text-align: left;
+}
+.decision p {
+  max-width: var(--measure);
+  color: var(--text-secondary);
+}
+.principles {
+  counter-reset: principle;
+  display: grid;
+  gap: var(--inset);
+}
+.principles > li {
+  counter-increment: principle;
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  max-width: 54rem;
+}
+.principles > li::before {
+  content: counter(principle);
+  font: 420 1.6rem / 1 var(--font-display);
+  color: var(--accent);
+}
+.principles > li > button {
+  font: 430 clamp(1.5rem, 2.8vw, 2.2rem) / 1.2 var(--font-display);
+  letter-spacing: -0.035em;
+  text-align: left;
+}
+.principles > :where(li) > p {
+  grid-column: 2;
+}
+.paths li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: var(--rule);
+  color: var(--text-secondary);
+}
+.paths li > :first-child {
+  flex: 1;
+}
+.paths li[data-chosen="true"] {
+  color: var(--text-primary);
+  font-weight: 620;
+}
+@media (max-width: 767px) {
+  .decision {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .decision > time {
+    grid-row: 1;
+  }
+  .decision > div {
+    grid-column: 1 / -1;
+  }
+  .decision > .pill {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .principles > li {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+}

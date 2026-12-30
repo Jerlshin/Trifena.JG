@@ -1,0 +1,143 @@
+/* Journal */
+.scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--fine);
+}
+.scale button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--unit);
+  min-height: 5rem;
+  padding: var(--fine) var(--micro);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.scale :where(button:hover) {
+  background: var(--bg-surface-hover);
+}
+.scale button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.scale-number {
+  font: 460 1.5rem / 1 var(--font-display);
+}
+.compass {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-5) var(--inset);
+}
+.compass > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.gratitude {
+  display: grid;
+  gap: var(--space-2);
+}
+.turn {
+  text-align: center;
+}
+.turn > h2 {
+  font: 440 var(--subtitle) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.turn:where(.leaf *) > h2 {
+  font-size: 1.3rem;
+}
+.month-page {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--unit);
+}
+.month-page > * {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--micro);
+  min-height: 2.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+.month-page > :where(button:hover) {
+  background: var(--bg-surface-hover);
+}
+.month-page > :where(button:disabled) {
+  opacity: 1;
+  background: none;
+  color: var(--text-muted);
+}
+.month-page > button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.mood-ink {
+  background: var(--bg-surface-subtle);
+}
+.mood-ink[data-mood="1"] {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface-subtle));
+}
+.mood-ink[data-mood="2"] {
+  background: color-mix(in srgb, var(--accent) 40%, var(--bg-surface-subtle));
+}
+.mood-ink[data-mood="3"] {
+  background: color-mix(in srgb, var(--accent) 60%, var(--bg-surface-subtle));
+}
+.mood-ink[data-mood="4"] {
+  background: color-mix(in srgb, var(--accent) 80%, var(--bg-surface-subtle));
+}
+.mood-ink[data-mood="5"] {
+  background: var(--accent);
+}
+.month-page .dot:not([data-mood]) {
+  background: none;
+}
+.year-map {
+  display: grid;
+  gap: var(--tick);
+}
+.year-map > div {
+  display: grid;
+  grid-template-columns: 1.2rem repeat(31, minmax(0, 1fr));
+  gap: var(--tick);
+  align-items: center;
+}
+.year-map span {
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+.year-map button {
+  aspect-ratio: 1;
+  border-radius: var(--tick);
+}
+.year-map button:disabled {
+  opacity: 0.45;
+}
+.reflection {
+  font: 440 1.3rem / 1.35 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.reflection > textarea {
+  min-height: 8rem;
+  letter-spacing: normal;
+}
+.kept-page {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 46rem;
+  padding-block: var(--inset);
+  border-top: var(--rule);
+}
+.question h2 {
+  font: 430 clamp(1.7rem, 3.4vw, 2.7rem) / 1.15 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.widget .question h2 {
+  font-size: 1.5rem;
+}

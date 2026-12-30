@@ -1,0 +1,89 @@
+# Final verification of the design migration
+
+Phase B, closed on 30 December 2026. Every screen of Trifena runs on the design system described in [the visual notes](02-visual-identity-and-design-system.md). [HANDOFF.md](HANDOFF.md) holds the original ledger.
+
+## What moved
+
+| Area | Surfaces |
+| --- | --- |
+| Modules | Tasks, Scripture, Goals, Journal, Insights, Time, Body, People, Travel, Upkeep, Library, Decisions and Hearth, each with its pages, record sheets, capture form and dashboard widget |
+| Platform | Connections with invitations and the permission matrix, The River and Story Mode, Rituals, Forge studio and generated modules, Manage modules |
+| Settings | Appearance, Rhythms & Areas, Backup & Restore, Trash, Account & Privacy and the optional AI key panel. Each section has its own address, and Back works between them |
+| Shared | Record sheets, sharing, comments, links, tags, dated lists, rows to tick, switches, text that saves while typing, empty, waiting, denied and error states |
+
+## What was retired
+
+- `src/core/ui/Surface.tsx`, `src/core/ui/Figures.tsx`, `src/core/charts/Charts.tsx` and `tests/design-debt.json`.
+- Tailwind utility classes. The build now takes only Tailwind's theme and reset, so no utility exists to fall back on.
+- The second `Meter`, the second heat map, the duplicated page, button, tab, sheet, empty and command palette rules, `.surface-card`, `.verse`, `.board` and every other selector no view used.
+- Unused exports and the unused `@radix-ui/react-dropdown-menu` package. No package was added.
+
+## What stops it from coming back
+
+| Gate | Fails on |
+| --- | --- |
+| `npm run check:design` | A class the system does not draw, a Tailwind utility anywhere in a string, raw colour, layer, spacing, radius or motion values, inline appearance, unknown tokens, one selector defined in two files |
+| `npm run check:deps` | Cross-plugin imports, Firebase outside its adapter, a new forwarding file, direct use of the Radix switch, checkbox, select, menu or popover, cycles |
+| `npm run lint` | Biome including its accessibility rules |
+
+Each new rule was tried against a deliberate violation and refused it.
+
+## Defects found and fixed on the way
+
+| Where | What was wrong |
+| --- | --- |
+| Saving | A second quick edit could be refused because it carried an old revision. A form now saves only the fields a person changed, on top of the newest copy. If someone else changed the same field, nothing is overwritten and the form stays open |
+| Rituals | Jar notes opened at midnight UTC instead of local midnight, and a list longer than 50 was cut off |
+| Forge | Money was added as decimals, skipped numbers were saved as 0, two fields with one name overwrote each other, ratings were summed, and the widget total covered only the rows on screen |
+| The River | Events with a prefixed id did not open |
+| Trash | A single tap deleted for good. Every permanent deletion now has a second, named step |
+| Connections | Leaving or disconnecting took effect on one tap. It now asks first |
+| Travel | Every new booking was saved as a flight on the first day of the trip. Kind and date are now chosen |
+| Insights, Body, Hearth | Wrong averages and weekly totals, and a page that opened empty in some states |
+| Quick Capture | The action tabs collapsed on phones |
+
+Two independent reviews of the whole change ran before release. They found faults in the migration itself that a green test run had not shown. All were fixed:
+
+| Where | What the review found |
+| --- | --- |
+| Saving | The first repair above lifted any stale copy to the next revision, so a form left open could overwrite someone else's change |
+| Notes, Scripture | Move to Trash straight after typing failed, while the message said it had worked |
+| Forge | Creating a module failed on live Firestore once a field's kind had been changed. A changed entry date left its activity on the old day, and an amount typed as `12,50` was not read |
+| Body | A value typed just before pressing a button could be lost. Days older than two weeks could not be opened |
+| Rituals | An answer could stay on "waiting" until the page was opened again |
+| Hearth | West of UTC, a gift claim could show on the evening before its day |
+| Goals | Resting and reached goals could not be read in full, and the page kept scrolling back to a goal opened from search |
+| Library | Editing an article, podcast or film with an old length changed its progress |
+| Settings, Manage modules | The keyboard lost its place after a change |
+| Trash | Each permanent deletion read every module again |
+
+## Results
+
+| Check | Result |
+| --- | --- |
+| `npm run verify:release` | Passed from start to finish |
+| Unit tests | 204 in 21 files |
+| Firestore rules, emulator | 27, covering private walls, isolated summaries, wishlist surprises, clock locks, exchange-rate bounds and permanent deletion |
+| Browser suite | 74, including 228 reference images |
+| First load, gzip | 137,331 bytes against a budget of 160,000 (137,006 after Phase A) |
+| Largest modules, gzip | Money 21.2 KB, Scripture 15.6 KB, Habits 14.0 KB, Journal 11.7 KB. The others are 4.0 to 8.2 KB |
+| Modules that are off | No byte in `index.html` or the offline precache |
+| Dashboard reads, seeded account | 66 on the first opening of a day (limit 70), 28 on return (limit 30). No page needs more than 34 |
+
+## Reference images
+
+The 54 Phase A images still hold, except `820-light-reading` and `820-dark-reading`. Those two show the sharing controls of a note, which were rebuilt with the other shared record controls. No threshold changed. 174 images were added for 29 further views. All 228 are Darwin Chromium images. Each view is also checked for WCAG 2.1 A and AA violations, overlapping rows and sideways overflow.
+
+## Security policy
+
+Firestore rules and indexes are unchanged. The content policy in `firebase.json` and `server/app.ts` is identical, and a unit test compares them. Google Fonts was removed from both because type is self-hosted. `/design` exists only in development: the bundle check fails if it reaches a production file.
+
+## Live
+
+Filled in after the release below.
+
+## Not verified here
+
+- Signing in with a real Google account, and two real accounts sharing a circle in production. The rules tests cover the access model and the browser suite covers the flow in the local sandbox.
+- Physical phones: installed app safe areas, software keyboard, touch and screen readers were checked only through emulated sizes, axe and keyboard tests.
+- A call to an AI provider with a real key.

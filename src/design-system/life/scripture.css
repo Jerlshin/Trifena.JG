@@ -1,0 +1,45 @@
+/* Scripture */
+.passage {
+  font: 420 clamp(1.35rem, 2.3vw, 1.85rem) / 1.55 var(--font-display);
+  letter-spacing: -0.015em;
+  white-space: pre-wrap;
+  max-width: var(--measure);
+}
+.widget .passage {
+  font-size: 1.3rem;
+}
+.field .passage {
+  font: 420 1.35rem / 1.55 var(--font-display);
+}
+.codex .reference {
+  font: 440 clamp(1.9rem, 3.4vw, 3rem) / 1.1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.codex .library > div > .note-index {
+  width: 100%;
+}
+.book-name {
+  padding: var(--space-4) var(--space-3) var(--unit);
+}
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--inset) var(--margin);
+  align-items: start;
+  padding-block: var(--inset);
+  border-top: var(--rule);
+}
+.portion {
+  font: 430 clamp(1.8rem, 3.4vw, 2.9rem) / 1.1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.recall {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 48rem;
+}
+@media (max-width: 1023px) {
+  .plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

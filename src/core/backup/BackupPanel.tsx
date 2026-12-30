@@ -2,10 +2,11 @@ import { syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataStore } from '@core/data/types';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
-import { Sheet } from '@core/ui/Surface';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BackupArchiveV4, UserPreferences, UserProfile } from '@shared/schemas/base';
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'react';
+import { Action, Problem } from '../../design-system/Primitives';
+import { Sheet } from '../../design-system/Surface';
 import {
   type BackupDryRunSummary,
   commitImportPersonalBackup,
@@ -30,6 +31,19 @@ const modes: { id: ImportMode; label: string; detail: string }[] = [
     detail: 'Matching records take the version in the file.',
   },
 ];
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+function Way({ name, children, note }: { name: string; note: string; children: ReactNode }) {
+  return (
+    <div className="entry way">
+      <div className="entry-name">
+        <strong>{name}</strong>
+        <small>{note}</small>
+      </div>
+      <div className="filters">{children}</div>
+    </div>
+  );
+}
 export function BackupPanel({
   store,
   user,
@@ -188,55 +202,48 @@ export function BackupPanel({
   const records = preview?.summary.pluginRecords;
   return (
     <div className="stack">
-      <section className="stack">
+      <section className="chapter">
         <h2>Take everything with you</h2>
         <p className="quiet">
-          One file with every module, on or off: records, links, layout and settings. Circle history
-          is kept inside it for your own reference. Restoring never gives anyone access.
+          {preferences.lastBackupExportedAt
+            ? `Last backup ${when(preferences.lastBackupExportedAt)}.`
+            : 'You have not made a backup yet.'}
         </p>
-        {preferences.lastBackupExportedAt && (
-          <p className="quiet">
-            Last backup {new Date(preferences.lastBackupExportedAt).toLocaleString()}
-          </p>
-        )}
-        <div className="line">
-          <button
-            type="button"
-            className="action primary"
-            disabled={!!busy}
-            onClick={() => void exportAll()}
+        <div className="entries">
+          <Way
+            name="A complete backup"
+            note="Every module, on or off, with links, layout and settings. This is the file you can bring back. Circle history is inside for your own reference and never gives anyone access."
           >
-            {busy === 'json' ? 'Gathering…' : 'Export JSON Backup'}
-          </button>
-          <button type="button" className="action" disabled={!!busy} onClick={() => protect(true)}>
-            Export with a passphrase
-          </button>
-          <button
-            type="button"
-            className="action"
-            disabled={!!busy}
-            onClick={() => void exportCsv()}
+            <Action tone="primary" disabled={!!busy} onClick={() => void exportAll()}>
+              {busy === 'json' ? 'Gathering…' : 'Export JSON Backup'}
+            </Action>
+            <Action disabled={!!busy} onClick={() => protect(true)}>
+              Export with a passphrase
+            </Action>
+          </Way>
+          <Way
+            name="Notes and records as documents"
+            note="A folder of Markdown files with working links, ready for Obsidian or any text editor."
           >
-            {busy === 'csv' ? 'Gathering…' : 'Money and habits as CSV'}
-          </button>
-          <button
-            type="button"
-            className="action tonal"
-            disabled={!!busy}
-            onClick={() => void exportVault()}
+            <Action tone="tonal" disabled={!!busy} onClick={() => void exportVault()}>
+              {busy === 'vault' ? 'Packing…' : 'Obsidian Markdown Vault (.zip)'}
+            </Action>
+          </Way>
+          <Way
+            name="A book to print"
+            note="Your days and writing set as pages. Open it in a browser and print or save it as a PDF."
           >
-            {busy === 'vault' ? 'Packing…' : 'Obsidian Markdown Vault (.zip)'}
-          </button>
-          <button
-            type="button"
-            className="action tonal"
-            disabled={!!busy}
-            onClick={() => void exportLifeBook()}
-          >
-            {busy === 'book' ? 'Typesetting…' : 'Printable Life Book (.html)'}
-          </button>
+            <Action tone="tonal" disabled={!!busy} onClick={() => void exportLifeBook()}>
+              {busy === 'book' ? 'Typesetting…' : 'Printable Life Book (.html)'}
+            </Action>
+          </Way>
+          <Way name="Spreadsheets" note="Money and habits, one table for each.">
+            <Action tone="tonal" disabled={!!busy} onClick={() => void exportCsv()}>
+              {busy === 'csv' ? 'Gathering…' : 'Money and habits as CSV'}
+            </Action>
+          </Way>
         </div>
-        <label className="field">
+        <label className="field period">
           Remind me to back up
           <select
             value={preferences.backupReminderDays}
@@ -255,16 +262,13 @@ export function BackupPanel({
           </select>
         </label>
       </section>
-      <hr />
-      <section className="stack">
+      <section className="chapter">
         <h2>Bring a backup in</h2>
-        <fieldset className="stack tight">
-          <legend className="quiet">When a record exists in both places</legend>
-          <div className="chips">
+        <fieldset className="stack">
+          <legend className="quiet spaced">When a record exists in both places</legend>
+          <div className="filters">
             {modes.map((m) => (
-              <button
-                type="button"
-                className="action"
+              <Action
                 key={m.id}
                 aria-pressed={mode === m.id}
                 onClick={() => {
@@ -273,10 +277,10 @@ export function BackupPanel({
                 }}
               >
                 {m.label}
-              </button>
+              </Action>
             ))}
           </div>
-          <span className="quiet">{modes.find((m) => m.id === mode)?.detail}</span>
+          <p className="quiet">{modes.find((m) => m.id === mode)?.detail}</p>
         </fieldset>
         <label className="field">
           Backup file
@@ -285,46 +289,43 @@ export function BackupPanel({
             accept=".json,.enc,.trifena.enc,application/json"
             onChange={(e) => void pick(e)}
           />
-          <span className="quiet">
+          <small>
             Checked in full before anything is saved. Posted money entries are only ever added.
-          </span>
+          </small>
         </label>
-        {error && !locked && (
-          <p role="alert" className="scope">
-            {error}
-          </p>
-        )}
+        {error && !locked && <Problem>{error}</Problem>}
         {preview && records && (
-          <div className="panel" role="status">
+          <div className="leaf" role="status">
             <strong>
               {preview.summary.checksumVerified
                 ? 'This file is complete and unchanged'
                 : 'This file was changed after it was made, so it cannot be restored'}
             </strong>
-            <span className="quiet">
-              Made {new Date(preview.archive.exportedAt).toLocaleString()} with version{' '}
-              {preview.archive.appVersion}
-            </span>
-            <span>
-              {records.toInsert} records to add, {records.toUpdate} to update, {records.toSkip} to
-              leave as they are
-            </span>
-            <span>
-              {preview.summary.moduleConfigs.toInsert + preview.summary.moduleConfigs.toUpdate}{' '}
-              module settings to restore
-            </span>
-            <div className="line">
-              <button
-                type="button"
-                className="action primary"
+            <dl className="facts">
+              <dt>Made</dt>
+              <dd>
+                {when(preview.archive.exportedAt)}, version {preview.archive.appVersion}
+              </dd>
+              <dt>To add</dt>
+              <dd>{records.toInsert} records</dd>
+              <dt>To update</dt>
+              <dd>{records.toUpdate} records</dd>
+              <dt>Left as they are</dt>
+              <dd>{records.toSkip} records</dd>
+              <dt>Module settings</dt>
+              <dd>
+                {preview.summary.moduleConfigs.toInsert + preview.summary.moduleConfigs.toUpdate}
+              </dd>
+            </dl>
+            <div className="filters">
+              <Action
+                tone="primary"
                 disabled={!!busy || !preview.summary.valid}
                 onClick={() => void restore()}
               >
                 {busy === 'restore' ? 'Restoring…' : 'Confirm Restore'}
-              </button>
-              <button type="button" className="action" onClick={() => show(undefined)}>
-                Cancel
-              </button>
+              </Action>
+              <Action onClick={() => show(undefined)}>Cancel</Action>
             </div>
           </div>
         )}
@@ -368,13 +369,15 @@ export function BackupPanel({
                   ? 'Both match.'
                   : 'The two do not match yet.'}
             </p>
-            <button
-              type="submit"
-              className="action primary"
-              disabled={!!busy || phrase.length < minimumPassphrase || phrase !== again}
-            >
-              {busy === 'encrypted' ? 'Encrypting…' : 'Export encrypted backup'}
-            </button>
+            <div className="sheet-actions">
+              <Action
+                type="submit"
+                tone="primary"
+                disabled={!!busy || phrase.length < minimumPassphrase || phrase !== again}
+              >
+                {busy === 'encrypted' ? 'Encrypting…' : 'Export encrypted backup'}
+              </Action>
+            </div>
           </form>
         </Sheet>
       )}
@@ -396,10 +399,12 @@ export function BackupPanel({
                 onChange={(e) => open(e.target.value)}
               />
             </label>
-            {error && <p role="alert">{error}</p>}
-            <button type="submit" className="action primary" disabled={!!busy || !opening}>
-              {busy === 'unlock' ? 'Opening…' : 'Open backup'}
-            </button>
+            {error && <Problem>{error}</Problem>}
+            <div className="sheet-actions">
+              <Action type="submit" tone="primary" disabled={!!busy || !opening}>
+                {busy === 'unlock' ? 'Opening…' : 'Open backup'}
+              </Action>
+            </div>
           </form>
         </Sheet>
       )}

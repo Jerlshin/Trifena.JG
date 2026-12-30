@@ -6,7 +6,6 @@ import type { NormalizedTimeSeriesPoint, SearchableItem, SpaceContext } from '@c
 import { resolveActiveLayouts } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
-import { Sheet } from '@core/ui/Surface';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type {
   BaseDocument,
@@ -14,7 +13,9 @@ import type {
   UserPreferences,
   UserProfile,
 } from '@shared/schemas/base';
+import { ChevronDown, Lock, UserRound, Users } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { Sheet } from '../../design-system/Surface';
 import {
   effective,
   fullScopes,
@@ -26,6 +27,7 @@ import {
   summarized,
 } from './model';
 
+const none: never[] = [];
 export function useList<T extends BaseDocument>(
   repo: Documents,
   path: string,
@@ -44,7 +46,7 @@ export function useList<T extends BaseDocument>(
       size,
     );
   }, [repo, path, serialized, size]);
-  return path && result?.key === key ? result.docs : [];
+  return path && result?.key === key ? result.docs : none;
 }
 
 interface Space {
@@ -75,6 +77,8 @@ export interface Session {
   records: Record<string, BaseDocument[]>;
   index: SearchableItem[];
   focus?: SearchableItem;
+  /** Counts jumps, so asking for the same record twice opens it twice. */
+  visit: number;
   jump: (item: SearchableItem) => void;
   repo: Documents;
   profile: UserProfile;
@@ -176,6 +180,7 @@ export function Spaces({
 
   const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
   const [focus, focusOn] = useState<SearchableItem>();
+  const [visit, arrive] = useState(0);
   const [cache, load] = useState<Record<string, Indexed[]>>({});
   const [whole, mark] = useState<Record<string, boolean>>({});
   const [overflow, setOverflow] = useState<Record<string, boolean>>({});
@@ -347,7 +352,9 @@ export function Spaces({
     records,
     index,
     focus: resolvedFocus,
+    visit,
     jump: (item) => {
+      arrive((n) => n + 1);
       focusOn(item);
       navigate(item.routePath);
     },
@@ -469,22 +476,29 @@ export function LoadMoreBar({ pluginId }: { pluginId: string }) {
 export function Switcher() {
   const { space, spaces, select, mine, navigate } = useSpace();
   const [open, set] = useState(false);
+  const Scope = mine ? Lock : space.circle ? Users : UserRound;
   return (
     <>
       <button
         type="button"
-        className={`action truncate max-w-44 ${!mine ? 'scope' : ''}`}
+        className="switch-space"
+        aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label={`Switch space, ${space.title}`}
         onClick={() => set(true)}
       >
-        <span className="truncate">{space.title}</span>⌄
+        <Scope size={16} />
+        <span>{space.title}</span>
+        <ChevronDown size={15} />
       </button>
       {open && (
         <Sheet title="Switch space" close={() => set(false)}>
+          <p className="quiet">Choose where to work. Your private records stay in Mine.</p>
           {spaces.map((s) => (
             <button
               type="button"
-              className="action"
+              className="destination space-row"
+              data-space={s.circle ? 'circle' : s === spaces[0] ? 'private' : 'partner'}
               key={s.root}
               aria-pressed={s === space}
               onClick={() => {
@@ -492,7 +506,17 @@ export function Switcher() {
                 select(s.root);
               }}
             >
-              {s.title}
+              {s.circle ? <Users /> : s === spaces[0] ? <Lock /> : <UserRound />}
+              <span>
+                {s.title}
+                <small>
+                  {s.circle
+                    ? `Us · ${s.role}`
+                    : s === spaces[0]
+                      ? 'Only you'
+                      : 'Shared profile · by permission'}
+                </small>
+              </span>
             </button>
           ))}
           <button
@@ -514,11 +538,11 @@ export function Switcher() {
 export function ScopeBanner({ path }: { path: string }) {
   const { space, mine, select, context } = useSpace();
   if (mine) return null;
-  const p = path.split('/')[2];
+  const p = path.startsWith('/p/') ? path.split('/')[2] : undefined;
   return (
     <div className="line scope">
       <span className="grow">
-        {space.title} ·{' '}
+        {space.circle ? 'Us' : 'Shared profile'} · {space.title} ·{' '}
         {p
           ? context(p).effectiveScope.replaceAll('_', ' ')
           : space.role === 'viewer'

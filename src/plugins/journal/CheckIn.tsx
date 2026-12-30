@@ -9,6 +9,8 @@ import { getTodayLocalDate, type LocalDateString } from '@shared/dates/localDate
 import type { BaseDocument } from '@shared/schemas/base';
 import { Cloud, CloudLightning, CloudRain, CloudSun, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { QuickAdd } from '../../design-system/Fields';
+import { Action, Skeleton } from '../../design-system/Primitives';
 import { blankDay, type DayPage, emotionQuadrants, energies, feelings, moods } from './engine';
 import { Question } from './Questions';
 
@@ -44,9 +46,9 @@ function Scale({
   icons?: boolean;
 }) {
   return (
-    <fieldset className="stack tight">
-      <legend className="quiet">{label}</legend>
-      <div className="moods">
+    <fieldset className="choices">
+      <legend>{label}</legend>
+      <div className="scale">
         {names.map((name, i) => {
           const Icon = weather[i] ?? Sun;
           return (
@@ -59,7 +61,7 @@ function Scale({
               {icons ? (
                 <Icon size={24} aria-hidden="true" />
               ) : (
-                <span aria-hidden="true" className="text-xl">
+                <span aria-hidden="true" className="scale-number">
                   {i + 1}
                 </span>
               )}
@@ -69,6 +71,25 @@ function Scale({
         })}
       </div>
     </fieldset>
+  );
+}
+function Words({
+  words,
+  chosen,
+  toggle,
+}: {
+  words: readonly string[];
+  chosen: string[];
+  toggle: (word: string) => void;
+}) {
+  return (
+    <div className="chips">
+      {words.map((w) => (
+        <Action key={w} aria-pressed={chosen.includes(w)} onClick={() => toggle(w)}>
+          {w}
+        </Action>
+      ))}
+    </div>
   );
 }
 export function Fields({
@@ -85,7 +106,6 @@ export function Fields({
   const showEnergy = featureEnabled(ctx.settings, 'energy', true);
   const showCompass = featureEnabled(ctx.settings, 'compass', true);
   const showGratitude = featureEnabled(ctx.settings, 'gratitude', true);
-  const [customTag, setCustomTag] = useState('');
 
   const { row, status, patch, flush } = useDraft<DayPage>(item, path, {
     place: 'your journal',
@@ -114,9 +134,12 @@ export function Fields({
       tags: p.tags.includes(f) ? p.tags.filter((t) => t !== f) : [...p.tags, f],
     });
 
+  const named = Object.values(emotionQuadrants).flat();
+  const own = p.tags.filter((t) => !named.includes(t));
+
   return (
     <div
-      className="stack"
+      className="stack check-in"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}
@@ -134,71 +157,43 @@ export function Fields({
       </label>
       {!brief && (
         <>
-          <fieldset className="stack tight">
-            <legend className="quiet">Also feeling</legend>
+          <fieldset className="choices">
+            <legend>Also feeling</legend>
             {showCompass ? (
-              <div className="split">
+              <div className="compass">
                 {Object.entries(emotionQuadrants).map(([quadrant, words]) => (
-                  <div key={quadrant} className="stack tight">
-                    <span className="eyebrow">{quadrant}</span>
-                    <div className="chips">
-                      {words.map((f) => (
-                        <button
-                          type="button"
-                          className="action"
-                          key={f}
-                          aria-pressed={p.tags.includes(f)}
-                          onClick={() => toggleTag(f)}
-                        >
-                          {f}
-                        </button>
-                      ))}
-                    </div>
+                  <div key={quadrant}>
+                    <p className="quiet">{quadrant}</p>
+                    <Words words={words} chosen={p.tags} toggle={toggleTag} />
                   </div>
                 ))}
+                {own.length > 0 && (
+                  <div>
+                    <p className="quiet">Your own words</p>
+                    <Words words={own} chosen={p.tags} toggle={toggleTag} />
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="chips">
-                {[...new Set([...feelings, ...p.tags])].map((f) => (
-                  <button
-                    type="button"
-                    className="action"
-                    key={f}
-                    aria-pressed={p.tags.includes(f)}
-                    onClick={() => toggleTag(f)}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            )}
-            <form
-              className="line"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const clean = customTag.trim().toLowerCase();
-                if (clean && !p.tags.includes(clean)) toggleTag(clean);
-                setCustomTag('');
-              }}
-            >
-              <input
-                className="input grow"
-                aria-label="Custom feeling"
-                placeholder="Add your own word…"
-                maxLength={28}
-                value={customTag}
-                onChange={(e) => setCustomTag(e.target.value)}
+              <Words
+                words={[...new Set([...feelings, ...p.tags])]}
+                chosen={p.tags}
+                toggle={toggleTag}
               />
-              {customTag.trim() && (
-                <button type="submit" className="action tonal">
-                  Add
-                </button>
-              )}
-            </form>
+            )}
           </fieldset>
+          <QuickAdd
+            label="Custom feeling"
+            placeholder="Add your own word…"
+            maxLength={28}
+            add={(word) => {
+              const clean = word.toLowerCase();
+              if (!p.tags.includes(clean)) toggleTag(clean);
+            }}
+          />
           {showGratitude && (
-            <fieldset className="stack tight">
-              <legend className="quiet">Grateful for</legend>
+            <fieldset className="choices gratitude">
+              <legend>Grateful for</legend>
               {[0, 1, 2].map((i) => (
                 <input
                   className="input"
@@ -240,7 +235,7 @@ export function CheckIn({ day, brief }: { day: LocalDateString; brief?: boolean 
   return ready ? (
     <Fields key={path + day} item={item} path={path} brief={brief} />
   ) : (
-    <p className="quiet">Opening your page…</p>
+    <Skeleton label="Opening your page…" shape="reading" />
   );
 }
 export function Widget() {
@@ -259,9 +254,7 @@ export function Widget() {
       <span className="eyebrow">Journal</span>
       <h2>10-Second Check-In</h2>
       <CheckIn day={today} brief />
-      <button type="button" className="action" onClick={() => navigate('/p/journal')}>
-        Open journal
-      </button>
+      <Action onClick={() => navigate('/p/journal')}>Open journal</Action>
     </div>
   );
 }
@@ -269,11 +262,11 @@ export function Capture({ onComplete }: { onComplete: () => void }) {
   const { space, profile } = useSpace();
   const today = getTodayLocalDate(profile.timezone);
   return (
-    <>
+    <div className="stack">
       {space.circle ? <Question day={today} /> : <CheckIn day={today} brief />}
-      <button type="button" className="action primary" onClick={onComplete}>
+      <Action tone="primary" onClick={onComplete}>
         Done
-      </button>
-    </>
+      </Action>
+    </div>
   );
 }

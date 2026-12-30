@@ -4,7 +4,6 @@ import { base, change } from '@core/data/documents';
 import { useItems } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
-import { Empty, Sheet } from '@core/ui/Surface';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -14,6 +13,8 @@ import {
 import { Command } from 'cmdk';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { Ring } from '../../design-system/Ring';
+import { Empty, Sheet } from '../../design-system/Surface';
 import {
   anchors,
   type Check,
@@ -103,43 +104,6 @@ export function useHabits(date: Day) {
   return { ...state, scope, canLog, active, marks, log };
 }
 export type Rhythm = ReturnType<typeof useHabits>;
-export function Ring({ value, size = 46 }: { value: number; size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      className="shrink-0"
-      fill="none"
-    >
-      <circle cx="24" cy="24" r="20" stroke="var(--border-subtle)" strokeWidth="4" />
-      <m.circle
-        cx="24"
-        cy="24"
-        r="20"
-        stroke="var(--accent)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        transform="rotate(-90 24 24)"
-        animate={{ pathLength: value }}
-        transition={{ type: 'spring', stiffness: 200, damping: 25 }}
-      />
-      {value === 1 ? (
-        <m.path
-          initial={{ scale: 0.6 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring' }}
-          d="M16 24l6 6 11-12"
-          stroke="var(--accent)"
-          strokeWidth="3"
-        />
-      ) : (
-        <circle cx="24" cy="24" r="13" stroke="var(--border-strong)" strokeDasharray="1 3" />
-      )}
-    </svg>
-  );
-}
 export function CheckIn({
   h,
   d,
@@ -268,11 +232,7 @@ export function List({
     const isExpanded = expandedRoutine === h.id;
     return (
       <div key={h.id} className="stack tight rule">
-        <m.div
-          initial={{ opacity: 0, y: 3 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="line one-row"
-        >
+        <m.div initial={{ y: 3 }} animate={{ opacity: 1, y: 0 }} className="habit-row line">
           {canLog && !rest && (
             <m.button
               type="button"
@@ -287,7 +247,7 @@ export function List({
               <Ring value={amount ?? 0} />
             </m.button>
           )}
-          <div className="grow min-w-0">
+          <div className="habit-name grow">
             <strong>{p.title}</strong>
             <p className="quiet">
               {rest
@@ -300,7 +260,7 @@ export function List({
                       p.mode === 'Routine'
                         ? `${c.steps.length} of ${p.steps.length} steps`
                         : p.mode === 'Binary'
-                          ? p.area || p.mode
+                          ? p.area || 'Check in'
                           : `${c.value} / ${targetValue} ${p.unit}${lowBattery && p.mode === 'Target' && targetValue < p.goal ? ' (gentle)' : ''}`
                     }`}
             </p>
@@ -379,7 +339,7 @@ export function List({
           )}
         </m.div>
         {p.mode === 'Routine' && isExpanded && canLog && !rest && (
-          <div className="chips pl-14 pb-2">
+          <div className="chips routine-steps">
             {p.steps.map((stepLabel, idx) => {
               const done = c.steps.includes(idx);
               return (
@@ -475,33 +435,20 @@ export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
   const anchorFilter =
     typeof config?.filter === 'string' && config.filter ? config.filter : undefined;
   return (
-    <div className="widget stack">
+    <div className="widget stack tracking-widget">
       <h2>{customTitle || 'Today’s Habits & Momentum'}</h2>
       {model.canLog ? (
         <>
           <div className="line">
             <Ring size={62} value={consistency(active, [date], marks) ?? 0} />
-            <svg
-              aria-label="Last fourteen days"
-              role="img"
-              viewBox="0 0 168 14"
-              className="min-w-24 grow max-w-60"
-            >
-              {days(date, 14).map((day, i) => (
-                <rect
-                  key={day}
-                  x={i * 12}
-                  y={1}
-                  width={10}
-                  height={12}
-                  rx={3}
-                  fill="var(--accent)"
-                  opacity={0.12 + 0.88 * (consistency(active, [day], marks) ?? 0)}
-                >
-                  <title>{format(day)}</title>
-                </rect>
-              ))}
-            </svg>
+            <div className="fortnight" role="img" aria-label="Last fourteen days">
+              {days(date, 14).map((day) => {
+                const rate = consistency(active, [day], marks);
+                return (
+                  <i key={day} title={format(day)} style={{ opacity: 0.12 + 0.88 * (rate ?? 0) }} />
+                );
+              })}
+            </div>
           </div>
           {active.length ? (
             <List model={model} date={date} anchorFilter={anchorFilter} />
@@ -542,24 +489,30 @@ export function Matrix({ date, model }: { date: Day; model: Rhythm }) {
   const [count, set] = useState(7);
   const range = days(date, count);
   return (
-    <section className="panel">
+    <section className="matrix stack">
       <div className="line">
         <h2 className="grow">Habit matrix</h2>
         <button type="button" className="action" onClick={() => set(count === 7 ? 14 : 7)}>
           {count} days ⇄
         </button>
       </div>
-      <div className="overflow-x-auto">
+      <div className="matrix-scroll">
+        <div className="matrix-days" aria-hidden="true">
+          <span />
+          {range.map((day) => (
+            <span key={day}>{format(day, undefined, { weekday: 'short' })}</span>
+          ))}
+        </div>
         {model.active.map((h) => (
-          <div key={h.id} className="flex items-center">
-            <strong className="w-28 shrink-0">{h.payload.title}</strong>
+          <div key={h.id} className="matrix-line">
+            <strong>{h.payload.title}</strong>
             {range.map((d) => {
               const v = score(h, d, model.marks);
               return (
                 <button
                   key={d}
                   type="button"
-                  className="shrink-0 size-11"
+                  className="day-cell"
                   aria-label={`${h.payload.title} ${format(d)}`}
                   aria-pressed={v === 1}
                   disabled={!scheduled(h.payload, d)}

@@ -1,0 +1,54 @@
+/* Library */
+.reading-now {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--inset) var(--margin);
+}
+.volume {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 17rem;
+  padding: var(--space-2) 0 var(--space-2) var(--space-5);
+  border-left: 4px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+.volume h2 {
+  font: 440 clamp(1.7rem, 2.6vw, 2.3rem) / 1.08 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.volume h2 > button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+.volume h2 > :where(button:hover) {
+  color: var(--accent);
+}
+.volume-foot {
+  align-self: end;
+  display: grid;
+  gap: var(--space-2);
+}
+.stars {
+  display: block;
+  color: var(--accent);
+}
+.quotation blockquote {
+  font: 420 clamp(1.35rem, 2.4vw, 1.9rem) / 1.4 var(--font-display);
+  letter-spacing: -0.02em;
+  max-width: 46rem;
+}
+.quotation figcaption {
+  color: var(--text-secondary);
+}
+.quotation figcaption > button {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+@media (max-width: 767px) {
+  .volume {
+    min-height: 13rem;
+  }
+}

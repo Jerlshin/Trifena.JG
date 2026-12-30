@@ -1,4 +1,5 @@
 import type { DigestLine } from '@core/insights/digest';
+import { overall } from '@core/plugins/live';
 import type { DateRange, NormalizedKPI, NormalizedTimeSeries } from '@core/plugins/types';
 import {
   addDaysLocalDate as addDays,
@@ -41,10 +42,7 @@ export function daily(series: NormalizedTimeSeries, days: Day[]): (number | null
 }
 export const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-export function total(series: NormalizedTimeSeries) {
-  const values = series.points.map((p) => p.value);
-  return series.aggregation === 'sum' ? values.reduce((a, b) => a + b, 0) : mean(values);
-}
+export const total = overall;
 /** Weeks for long ranges, days for short ones, so a chart never becomes a comb. */
 export function buckets(series: NormalizedTimeSeries, days: Day[]) {
   const values = daily(series, days);

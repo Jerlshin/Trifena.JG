@@ -1,9 +1,10 @@
 import { useSpace } from '@core/connections/Spaces';
 import { featureEnabled } from '@core/plugins/live';
-import * as Switch from '@radix-ui/react-switch';
 import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { Sheet } from './Surface';
+import { Action } from '../../design-system/Primitives';
+import { Sheet } from '../../design-system/Surface';
+import { SwitchRow } from '../../design-system/Switch';
 
 /**
  * Reusable `Customize module` button & Sub-Feature Toggle sheet for any module header.
@@ -25,15 +26,14 @@ export function ModuleMenu({ pluginId }: { pluginId: string }) {
 
   return (
     <>
-      <button
-        type="button"
-        className="action ghost"
+      <Action
+        tone="ghost"
         aria-label="Module options"
         title={`Customize ${manifest?.displayName ?? pluginId}`}
         onClick={() => setOpen(true)}
       >
         <SlidersHorizontal size={16} aria-hidden="true" />
-      </button>
+      </Action>
       {open && (
         <Sheet
           title={`Customize ${manifest?.displayName ?? pluginId}`}
@@ -43,34 +43,22 @@ export function ModuleMenu({ pluginId }: { pluginId: string }) {
             Hide anything you don’t need inside this module. Turning a sub-feature off never deletes
             your records.
           </p>
-          <div className="stack">
-            {flags.map((flag) => {
-              const checked = featureEnabled(settings, flag.key, flag.defaultEnabled);
-              return (
-                <div key={flag.key} className="line rule">
-                  <div className="grow min-w-0">
-                    <strong>{flag.label}</strong>
-                    <span className="block quiet">{flag.description}</span>
-                  </div>
-                  <Switch.Root
-                    checked={checked}
-                    aria-label={flag.label}
-                    onCheckedChange={(next) =>
-                      void updateModuleSettings(pluginId, {
-                        ...settings,
-                        features: { ...features, [flag.key]: next },
-                      })
-                    }
-                    className="relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors"
-                    style={{
-                      backgroundColor: checked ? 'var(--accent)' : 'var(--border-strong)',
-                    }}
-                  >
-                    <Switch.Thumb className="block h-5 w-5 translate-x-1 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-6" />
-                  </Switch.Root>
-                </div>
-              );
-            })}
+          <div>
+            {flags.map((flag) => (
+              <SwitchRow
+                key={flag.key}
+                title={flag.label}
+                note={flag.description}
+                label={flag.label}
+                checked={featureEnabled(settings, flag.key, flag.defaultEnabled)}
+                set={(next) =>
+                  void updateModuleSettings(pluginId, {
+                    ...settings,
+                    features: { ...features, [flag.key]: next },
+                  })
+                }
+              />
+            ))}
           </div>
         </Sheet>
       )}

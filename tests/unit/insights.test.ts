@@ -9,6 +9,7 @@ import {
   enoughDays,
   quantile,
   rangeFor,
+  total,
 } from '@plugins/analytics/engine';
 import type { Goal } from '@plugins/goals/engine';
 import { pace, ratio, remaining } from '@plugins/goals/engine';
@@ -148,4 +149,14 @@ it('measures goals by number, by milestones and against a calm pace', () => {
   expect(pace(goal, '2026-07-02')).toBeCloseTo(0.5, 2);
   expect(pace({ ...goal, due: null }, '2026-07-02')).toBeUndefined();
   expect(remaining(goal, '2027-01-05')).toContain('Move it whenever you like');
+});
+it('averages what is measured and adds up what is counted', () => {
+  const points = [
+    { date: '2026-06-17', value: 6 },
+    { date: '2026-06-18', value: 8 },
+  ];
+  const series = { pluginId: 'body', seriesId: 's', label: 'Sleep', unit: 'hours', points };
+  expect(total({ ...series, aggregation: 'avg', correlatable: true })).toBe(7);
+  expect(total({ ...series, aggregation: 'sum', correlatable: true })).toBe(14);
+  expect(total({ ...series, points: [], aggregation: 'avg', correlatable: true })).toBe(0);
 });

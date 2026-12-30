@@ -1,0 +1,322 @@
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #f8f7ef;
+  --bg-surface: #fffef9;
+  --bg-surface-subtle: #eeefe5;
+  --bg-surface-hover: #e3e7da;
+  --bg-elevated: #fffef9;
+
+  --text-primary: #132f29;
+  --text-secondary: #42544d;
+  --text-muted: #58645c;
+  --text-on-accent: #fffef9;
+
+  --border-subtle: #dce1d5;
+  --border-strong: #87968b;
+
+  /* Calm semantic tokens — never neon red/green */
+  --status-positive: #286445;
+  --status-positive-bg: #e0eee5;
+  --status-warning: #96540a;
+  --status-warning-bg: #fdf3e4;
+  --status-danger: #a63a2c;
+  --status-danger-bg: #fcece9;
+  --status-shared: #3e5285;
+  --status-shared-bg: #edf1fa;
+
+  /* Chart series, in fixed order. Checked for colour-vision separation on --bg-surface. */
+  --series-1: #21665c;
+  --series-2: #b55223;
+  --series-3: #5f4a9a;
+  --series-4: #2a8059;
+
+  --shadow-float: 0 10px 30px -10px rgba(28, 25, 23, 0.12), 0 2px 6px -2px rgba(28, 25, 23, 0.06);
+
+  /* Default accent: Forest Sage */
+  --accent: #145545;
+  --accent-hover: #0c4236;
+  --accent-soft: #e0eee5;
+  --accent-ring: rgba(47, 111, 78, 0.35);
+
+  /* Radii & typography */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b1e21;
+  --bg-surface: #12282a;
+  --bg-surface-subtle: #1e3536;
+  --bg-surface-hover: #264343;
+  --bg-elevated: #17302f;
+
+  --text-primary: #faf6e6;
+  --text-secondary: #c3d5cd;
+  --text-muted: #a4bcb6;
+  --text-on-accent: #0b1e21;
+
+  --border-subtle: #304848;
+  --border-strong: #718b87;
+
+  --status-positive: #93debe;
+  --status-positive-bg: #182a20;
+  --status-warning: #e8aa54;
+  --status-warning-bg: #2c2113;
+  --status-danger: #eb8476;
+  --status-danger-bg: #2f1b18;
+  --status-shared: #96ade8;
+  --status-shared-bg: #1a2234;
+
+  --series-1: #83cfb1;
+  --series-2: #f1a967;
+  --series-3: #9670cf;
+  --series-4: #35a072;
+
+  --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+
+  --accent: #93debe;
+  --accent-hover: #7fd0a3;
+  --accent-soft: #173b31;
+  --accent-ring: rgba(107, 192, 146, 0.4);
+}
+
+/* ── Subtle User-Selectable Accent Themes ─────────────────────────────────── */
+:root[data-theme="light"][data-accent="clay"] {
+  --accent: #a64d33;
+  --accent-hover: #8d3f28;
+  --accent-soft: #f9ece8;
+  --accent-ring: rgba(166, 77, 51, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="clay"] {
+  --accent: #e59378;
+  --accent-hover: #efa58d;
+  --accent-soft: #31201b;
+  --accent-ring: rgba(229, 147, 120, 0.4);
+}
+
+:root[data-theme="light"][data-accent="slate"] {
+  --accent: #3d5786;
+  --accent-hover: #31476e;
+  --accent-soft: #ebf0f8;
+  --accent-ring: rgba(61, 87, 134, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="slate"] {
+  --accent: #8cadec;
+  --accent-hover: #a2bef2;
+  --accent-soft: #1a2335;
+  --accent-ring: rgba(140, 173, 236, 0.4);
+}
+
+:root[data-theme="light"][data-accent="plum"] {
+  --accent: #6e4567;
+  --accent-hover: #5a3754;
+  --accent-soft: #f3ebf2;
+  --accent-ring: rgba(110, 69, 103, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="plum"] {
+  --accent: #c89ac0;
+  --accent-hover: #d7b0d0;
+  --accent-soft: #2b1f2a;
+  --accent-ring: rgba(200, 154, 192, 0.4);
+}
+
+:root[data-theme="light"][data-accent="ochre"] {
+  --accent: #945d14;
+  --accent-hover: #7a4b0f;
+  --accent-soft: #fbf2e3;
+  --accent-ring: rgba(148, 93, 20, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="ochre"] {
+  --accent: #e4b163;
+  --accent-hover: #efc37d;
+  --accent-soft: #2e2314;
+  --accent-ring: rgba(228, 177, 99, 0.4);
+}
+
+:root[data-theme="light"][data-accent="pine"] {
+  --accent: #1f6466;
+  --accent-hover: #174f51;
+  --accent-soft: #e6f2f2;
+  --accent-ring: rgba(31, 100, 102, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="pine"] {
+  --accent: #6ab9bc;
+  --accent-hover: #82cacd;
+  --accent-soft: #16292a;
+  --accent-ring: rgba(106, 185, 188, 0.4);
+}
+
+/* ── Optional Direction B: "Studio Glass" Architectural Surface ─────────────── */
+:root[data-surface="studio"][data-theme="light"] {
+  --bg-canvas: #f4f6fa;
+  --bg-surface: #fffef9;
+  --bg-surface-subtle: #ebeff6;
+  --bg-surface-hover: #e1e7f0;
+  --bg-elevated: rgba(255, 255, 255, 0.94);
+  --border-subtle: #dfe5ef;
+  --border-strong: #c5cfde;
+}
+
+:root[data-surface="studio"][data-theme="dark"] {
+  --bg-canvas: #0c0e14;
+  --bg-surface: #131722;
+  --bg-surface-subtle: #1b2130;
+  --bg-surface-hover: #242c3f;
+  --bg-elevated: rgba(19, 23, 34, 0.95);
+  --border-subtle: #232b3e;
+  --border-strong: #35415c;
+}
+
+:root {
+  --breath: 0.75rem;
+  --inset: clamp(1rem, 2vw, 1.65rem);
+  --fine: 0.45rem;
+  --veil: color-mix(in srgb, var(--text-primary) 20%, transparent);
+}
+
+:root[data-density="spacious"] {
+  --breath: 0.95rem;
+  --inset: clamp(1.2rem, 2.5vw, 2rem);
+  --fine: 0.55rem;
+}
+
+:root[data-density="compact"] {
+  --breath: 0.5rem;
+  --inset: clamp(0.75rem, 1.5vw, 1.15rem);
+  --fine: 0.35rem;
+}
+
+:root[data-serif="false"] {
+  --font-display: var(--font-sans);
+}
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-i.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --unit: 0.25rem;
+  --tight: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --margin: clamp(1rem, 3vw, 3.75rem);
+  --gutter: clamp(1.25rem, 7vw, 9rem);
+  --chapter: clamp(3rem, 8vw, 8rem);
+  --tick: 3px;
+  --touch: 2.75rem;
+  --control: 3.125rem;
+  --rule: 1px solid var(--border-subtle);
+  --strong-rule: 2px solid var(--text-primary);
+  --layer-art: -1;
+  --layer-tip: 2;
+  --layer-nav: 30;
+  --layer-dialog: 60;
+  --layer-toast: 70;
+  --breathe: 1.5s;
+  --tap: 160ms;
+  --reveal: 380ms;
+  --draw: 600ms;
+  --beat: 40ms;
+  --unfold: 850ms;
+  --headline: clamp(2.35rem, 4.3vw, 4.5rem);
+  --chapter-title: clamp(2.5rem, 5.5vw, 5.6rem);
+  --subtitle: clamp(1.45rem, 2vw, 2rem);
+  --body: 1rem;
+  --small: 0.875rem;
+  --label: 0.7rem;
+  --reading: clamp(1.1rem, 1.5vw, 1.3rem);
+  --measure: 64ch;
+  --sky: #ffe7bd;
+  --spruce: #0c3228;
+  --sun: #e86929;
+  --moon: #fff2cd;
+  --night: #021d2a;
+  --ink-sky: var(--spruce);
+  --paper-sky: var(--sky);
+  --plate: url("/art/day.webp");
+  --evening: url("/art/night.webp");
+  --partner: #754b69;
+  --partner-bg: #f7e9f2;
+  --scope: var(--accent);
+  --scope-bg: var(--accent-soft);
+  --focus-ring: 3px solid var(--accent);
+  --shadow-paper: 0 8px 28px -18px rgb(10 38 29 / 0.32);
+  --swatch-sage: #145545;
+  --swatch-clay: #a64d33;
+  --swatch-ochre: #945d14;
+  --swatch-plum: #6e4567;
+  --swatch-pine: #1f6466;
+  --swatch-slate: #3d5786;
+}
+:root[data-theme="dark"] {
+  --plate: var(--evening);
+  --ink-sky: var(--moon);
+  --paper-sky: var(--night);
+  --partner: #efb9dc;
+  --partner-bg: #382439;
+  --sun: #ffac65;
+}
+[data-space="partner"] {
+  --scope: var(--partner);
+  --scope-bg: var(--partner-bg);
+}
+[data-space="circle"] {
+  --scope: var(--status-shared);
+  --scope-bg: var(--status-shared-bg);
+}
+:root {
+  --print-paper: #ffffff;
+  --print-ink: #111111;
+  --print-rule: #d4d0c8;
+  --hairline: 1px;
+  --micro: 0.125rem;
+  --compact-inset: 0.625rem;
+  --toolbar: 4.3125rem;
+  --safe-dock: calc(6rem + env(safe-area-inset-bottom));
+  --opening-space: clamp(2rem, 7svh, 6rem);
+  --opening-foot: 14rem;
+  --opening-phone: max(23rem, 42svh);
+}
+@media (max-width: 767px) {
+  :root {
+    --toolbar: 3.8125rem;
+  }
+}

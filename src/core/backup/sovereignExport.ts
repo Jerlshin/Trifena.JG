@@ -1,4 +1,5 @@
 import type { BackupArchiveV4 } from '@shared/schemas/base';
+import lifeBookStyle from '../../design-system/life-book.css?raw';
 
 /** Pure-JS CRC32 table for zero-dependency store-mode ZIP creation (Obsidian Markdown Vault export). */
 const CRC_TABLE = (() => {
@@ -179,16 +180,7 @@ export function buildPrintableLifeBookHtml(archive: BackupArchiveV4): string {
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(archive.data.profile.displayName)} — Trifena Life Book</title>
-<style>
-  body { font-family: Georgia, serif; max-width: 740px; margin: 2rem auto; padding: 0 1.25rem; color: #1c1917; background: #faf8f4; line-height: 1.65; }
-  h1 { font-size: 2.4rem; margin-bottom: 0.2rem; }
-  h2 { font-family: system-ui, sans-serif; font-size: 0.85rem; letter-spacing: 0.14em; color: #2f6f4e; border-bottom: 1px solid #d6d1c6; padding-bottom: 0.3rem; margin-top: 2.5rem; }
-  .entry { margin: 1.25rem 0; break-inside: avoid; }
-  .entry h3 { margin: 0 0 0.2rem; font-size: 1.25rem; }
-  .meta { font-family: system-ui, sans-serif; font-size: 0.78rem; color: #68625c; margin: 0 0 0.5rem; }
-  .body { margin: 0; }
-  @media print { body { background: #fff; margin: 0; } }
-</style>
+<style>${lifeBookStyle}</style>
 </head>
 <body>
   <h1>${escapeHtml(archive.data.profile.displayName)}’s Life Book</h1>

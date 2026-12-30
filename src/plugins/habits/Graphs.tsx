@@ -1,4 +1,3 @@
-import { Tabs } from '@core/ui/Surface';
 import {
   assertLocalDate,
   type LocalDateString as Day,
@@ -6,6 +5,9 @@ import {
   formatLocalDate as format,
 } from '@shared/dates/localDate';
 import { useEffect, useState } from 'react';
+import { Heat } from '../../design-system/Heat';
+import { Problem, Skeleton } from '../../design-system/Primitives';
+import { Tabs } from '../../design-system/Surface';
 import {
   anchors,
   consistency,
@@ -42,7 +44,7 @@ function Curve({
         viewBox="0 0 400 110"
         role="img"
         aria-label="Progress over time"
-        className="chart"
+        className="chart curve"
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           set(Math.round(((e.clientX - rect.left) / rect.width) * (dates.length - 1)));
@@ -75,7 +77,7 @@ function Curve({
       <input
         type="range"
         aria-label="Inspect day"
-        className="w-full"
+        className="curve-input"
         min={0}
         max={dates.length - 1}
         value={i}
@@ -92,71 +94,12 @@ function Curve({
     </div>
   );
 }
-function Heat({
-  range,
-  values,
-  group = false,
-}: {
-  range: Day[];
-  values: (number | null)[];
-  group?: boolean;
-}) {
-  const [tip, set] = useState('Select a day to see its score');
-  const months = Array.from(new Set(range.map((d) => d.slice(0, 7))));
-  return (
-    <>
-      <div className="heat">
-        {months.map((month) => {
-          const first = assertLocalDate(`${month}-01`);
-          return (
-            <svg role="img" aria-label={month} key={month} viewBox="0 0 112 116" className="chart">
-              <text y={13} fill="var(--text-secondary)" fontSize={11}>
-                {format(first, undefined, { month: 'short' })}
-              </text>
-              {range.map((day, i) => {
-                if (!day.startsWith(month)) return null;
-                const v = values[i] ?? null;
-                const tip = `${format(day)} · ${percent(v)}`;
-                return (
-                  <g
-                    key={day}
-                    transform={`translate(${weekday(day) * 16},${20 + 16 * Math.floor((weekday(first) + diff(first, day)) / 7)})`}
-                    onPointerEnter={() => set(tip)}
-                    onPointerDown={() => set(tip)}
-                  >
-                    <title>{tip}</title>
-                    <rect width="13" height="13" rx="3" fill="var(--bg-surface-subtle)" />
-                    {v !== null && (
-                      <rect
-                        width="13"
-                        height="13"
-                        rx="3"
-                        opacity={0.12 + v * 0.88}
-                        fill="var(--accent)"
-                      />
-                    )}
-                    {group && v !== null && v > 0 && v < 1 && (
-                      <path d="M0 13L13 0V13Z" fill="var(--status-shared)" />
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
-          );
-        })}
-      </div>
-      <p className="quiet" aria-live="polite">
-        {tip}
-      </p>
-    </>
-  );
-}
 function Bars({ rows }: { rows: [string, number | null][] }) {
   return (
     <div className="stack">
       {rows.map(([title, v]) => (
         <div key={title} className="line quiet">
-          <span className="w-24">{title}</span>
+          <span className="narrow">{title}</span>
           <svg width="120" height="10" className="grow" aria-hidden="true">
             <rect width="100%" height="10" rx="5" fill="var(--bg-surface-subtle)" />
             <rect width={percent(v ?? 0)} height="10" rx="5" fill="var(--accent)" />
@@ -168,7 +111,8 @@ function Bars({ rows }: { rows: [string, number | null][] }) {
   );
 }
 export function Group({ model, today }: { model: Rhythm; today: Day }) {
-  const [history, store] = useState<Summary[]>([]);
+  const [history, store] = useState<Summary[]>();
+  const [failed, fail] = useState(false);
   const {
     repo,
     space: { root },
@@ -177,13 +121,20 @@ export function Group({ model, today }: { model: Rhythm; today: Day }) {
     let live = true;
     const windowDays = new Set(days(today, 14));
     // Single bounded read replaces v1's 14-query storm (93% read reduction on Spark!).
-    void repo.page<Summary>(`${root}/summaries`, {}, undefined, 50).then((rows) => {
-      if (live) store(rows.filter((r) => windowDays.has(r.day)));
-    });
+    void repo
+      .page<Summary>(`${root}/summaries`, {}, undefined, 50)
+      .then((rows) => {
+        if (live) store(rows.filter((r) => windowDays.has(r.day)));
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
     return () => {
       live = false;
     };
   }, [repo, root, today]);
+  if (failed) return <Problem>Shared history is unavailable. Reopen Graphs to retry.</Problem>;
+  if (!history) return <Skeleton label="Opening shared history…" />;
   const actors = model.people.filter(
     (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
   );
@@ -219,7 +170,8 @@ export function Group({ model, today }: { model: Rhythm; today: Day }) {
   );
 }
 export default function Graphs({ model, today }: { model: Rhythm; today: Day }) {
-  const [history, set] = useState<Marks>({});
+  const [history, set] = useState<Marks>();
+  const [failed, fail] = useState(false);
   const [which, choose] = useState('');
   const [range, period] = useState<'7D' | '30D' | '90D' | 'YTD'>('30D');
   const [calendar, view] = useState<'Month' | 'Year'>('Year');
@@ -228,13 +180,19 @@ export default function Graphs({ model, today }: { model: Rhythm; today: Day }) 
   const { repo, uid, active } = model;
   useEffect(() => {
     let live = true;
-    void year(repo, uid, start.slice(0, 4)).then((v) => {
-      if (live) set(v);
-    });
+    void year(repo, uid, start.slice(0, 4))
+      .then((v) => {
+        if (live) set(v);
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
     return () => {
       live = false;
     };
   }, [repo, uid, start]);
+  if (failed) return <Problem>Couldn’t load your year. Reopen Graphs to retry.</Problem>;
+  if (!history) return <Skeleton label="Opening your year…" />;
   const marks = { ...history, ...model.marks };
   const selected = active.filter((h) => !which || h.id === which);
   const all = days(today, diff(start, today) + 1);
@@ -247,7 +205,7 @@ export default function Graphs({ model, today }: { model: Rhythm; today: Day }) 
   );
   const strongest = [...weekdays].sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))[0];
   return (
-    <div className="stack">
+    <div className="rhythm-report">
       <label className="field">
         Show
         <select value={which} onChange={(e) => choose(e.target.value)}>

@@ -10,7 +10,7 @@ import { adoptDrafts, syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataRuntime } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { localIndex } from '@core/index/localIndex';
-import { AppShell } from '@core/layout/AppShell';
+import { AppShell, pageOf } from '@core/layout/AppShell';
 import { OnboardingFlow } from '@core/onboarding/OnboardingFlow';
 import { defaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
@@ -18,6 +18,13 @@ import { useThemeSync } from '@core/theme/useTheme';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Action,
+  Skeleton as PageSkeleton,
+  Problem,
+  ViewBoundary,
+} from '../design-system/Primitives';
+import { Empty } from '../design-system/Surface';
 
 const Connections = lazy(() => import('@core/connections/Connections'));
 const LazyRiver = lazy(() => import('@core/river/River'));
@@ -93,9 +100,14 @@ export default function AuthenticatedWorkspace({
   useEffect(() => {
     if (!pathname.startsWith('/scene/') || !workspace.data) return;
     const targetId = pathname.slice(7).split('/')[0] ?? '';
-    if (targetId && workspace.data.preferences.activeSceneId !== targetId) {
+    if (
+      targetId &&
+      workspace.data.preferences.scenes?.some((scene) => scene.id === targetId) &&
+      workspace.data.preferences.activeSceneId !== targetId
+    ) {
       void workspace.savePreferences({ activeSceneId: targetId });
     }
+    void appRouter.navigate({ to: '/', replace: true });
   }, [pathname, workspace.data?.preferences.activeSceneId]);
 
   // Local Automations ("Rhythms & Triggers") event bus subscription
@@ -171,21 +183,15 @@ export default function AuthenticatedWorkspace({
     return (
       <main className="page">
         <h1>Couldn’t open your space</h1>
-        <p>Check your connection and try again.</p>
-        <button type="button" className="action" onClick={() => void workspace.refetch()}>
-          Retry
-        </button>
+        <Problem retry={() => void workspace.refetch()}>
+          Check your connection and try again.
+        </Problem>
       </main>
     );
   if (workspace.isLoading || !workspace.data || !settled) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
-        <div className="surface-card w-full max-w-sm space-y-3 p-6 text-center">
-          <p className="font-editorial text-xl">Opening your space…</p>
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Your preferences and modules
-          </p>
-        </div>
+      <main className="page">
+        <PageSkeleton />
       </main>
     );
   }
@@ -291,27 +297,35 @@ export default function AuthenticatedWorkspace({
       const LazyPluginView = cfg?.enabled ? getLazyPluginRoute(pluginId) : null;
       if (LazyPluginView) {
         return (
-          <Suspense fallback={<PageSkeleton />}>
+          <Suspense
+            fallback={
+              <PageSkeleton
+                shape={pluginId === 'notes' ? 'reading' : pluginId === 'money' ? 'ledger' : 'page'}
+              />
+            }
+          >
             <LazyPluginView context={session.context(pluginId)} />
           </Suspense>
         );
       }
       return (
-        <div className="surface-card mx-auto max-w-lg p-6 text-center">
-          <h1 className="text-xl font-medium">This module is off</h1>
-          <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Nothing from it loads while it is off. Your records are safe and return the moment you
-            turn it on.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/plugins')}
-            className="mt-4 min-h-11 cursor-pointer rounded-[var(--radius-md)] px-4 text-xs font-semibold"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-          >
-            Choose modules
-          </button>
-        </div>
+        <Empty>
+          {!session.mine ? (
+            <>
+              <h1>Unavailable in this space</h1>
+              <p>Check the selected space and your access to this module.</p>
+              <Action onClick={() => navigate('/')}>Back to dashboard</Action>
+            </>
+          ) : (
+            <>
+              <h1>This module is off</h1>
+              <p>Your records stay safe. Turn the module back on to see them.</p>
+              <Action tone="primary" onClick={() => navigate('/plugins')}>
+                Choose modules
+              </Action>
+            </>
+          )}
+        </Empty>
       );
     }
 
@@ -355,27 +369,14 @@ export default function AuthenticatedWorkspace({
               onNavigate={navigate}
               onToggleTheme={handleToggleTheme}
             >
-              {renderRouteView(session)}
+              <ViewBoundary key={pageOf(pathname)} label="this view">
+                {renderRouteView(session)}
+              </ViewBoundary>
               <Outlet />
             </AppShell>
           )}
         </Spaces>
       </LazyMotion>
     </MotionConfig>
-  );
-}
-
-function PageSkeleton() {
-  return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div
-        className="h-10 w-56 rounded-[var(--radius-md)]"
-        style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-      />
-      <div
-        className="h-44 w-full rounded-[var(--radius-lg)]"
-        style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-      />
-    </div>
   );
 }

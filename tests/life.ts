@@ -64,7 +64,8 @@ const at = (path: string, id: string, payload: object, shared = true): Change =>
 };
 const common = { tags: [] as string[], links: [], activity: {} };
 /** Four months of an ordinary life: enough for charts, budgets, comparisons and a full calendar. */
-export function life() {
+export function life(today: LocalDateString = getTodayLocalDate(zone)) {
+  state = 11;
   const start = add(today, -120);
   const all: Change[] = [];
   const mine = (plugin: string, id: string, payload: object) =>
@@ -316,7 +317,9 @@ export const others = [
   ['Cleo', 'Cleo'],
 ] as const;
 /** A circle of three with shared costs, for pages that only make sense with company. */
-export function company(): [string, BaseDocument][] {
+export function company(
+  today: LocalDateString = getTodayLocalDate(zone),
+): [string, BaseDocument][] {
   const circle = 'garden';
   const scopes = Object.fromEntries(
     ['habits', 'tasks', 'notes', 'money', 'scripture', 'goals', 'journal'].map((m) => [

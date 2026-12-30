@@ -2,6 +2,7 @@ import type { Item } from '@core/data/items';
 import { cash } from '@core/ui/cash';
 import { addDaysLocalDate as addDays } from '@shared/dates/localDate';
 import { useEffect, useState } from 'react';
+import { Skeleton } from '../../design-system/Primitives';
 import { type Bill, type Budget, flow, isKind } from './engine';
 import { BudgetRow, dueLabel, PaySheet } from './Money';
 import { useMoney } from './useMoney';
@@ -9,6 +10,7 @@ import { useMoney } from './useMoney';
 export function Cashflow() {
   const model = useMoney(1);
   const { spent, earned } = flow(model.live, model.home, model.table);
+  if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
@@ -17,16 +19,16 @@ export function Cashflow() {
         <>
           <div className="line">
             <span className="grow">
-              <span className="block quiet">Spent</span>
+              <span className="under quiet">Spent</span>
               <strong className="amount">{cash(spent, model.home)}</strong>
             </span>
             <span>
-              <span className="block quiet">Came in</span>
+              <span className="under quiet">Came in</span>
               <strong>{cash(earned, model.home)}</strong>
             </span>
           </div>
           {model.open.slice(0, 3).map((w) => (
-            <span className="line quiet" key={w.id}>
+            <span className="line quiet rule" key={w.id}>
               <span className="grow">{w.payload.title}</span>
               {cash(model.balances[w.id] ?? 0, w.payload.currency)}
             </span>
@@ -69,6 +71,7 @@ export function Plans() {
     .filter(isKind<Bill>('bill'))
     .filter((b) => b.payload.due <= addDays(model.today, 7))
     .sort((a, b) => a.payload.due.localeCompare(b.payload.due));
+  if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
@@ -77,7 +80,7 @@ export function Plans() {
         <BudgetRow key={b.id} model={model} budget={b.payload} />
       ))}
       {due.slice(0, 3).map((b) => (
-        <div className="line" key={b.id}>
+        <div className="line rule" key={b.id}>
           <span className="grow">
             {b.payload.title}{' '}
             <span className="quiet">

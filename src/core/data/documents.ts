@@ -63,8 +63,39 @@ export function base(id: string = crypto.randomUUID()): BaseDocument {
 export function revise<T extends BaseDocument>(doc: T, patch: Partial<T>): T {
   return { ...doc, ...patch, updatedAt: new Date().toISOString(), revision: doc.revision + 1 };
 }
+type Fields = Record<string, unknown>;
+const nested = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Worked out from other fields, so two versions of them are not two opinions. */
+const derived = ['activity', 'links', 'updatedAt', 'revision'];
+
+function merge(before: Fields, after: Fields, latest: Fields, clashes: string[]): Fields {
+  const next = { ...latest };
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const [was, mine, theirs] = [before[key], after[key], latest[key]];
+    if (same(mine, was)) continue;
+    if (nested(was) && nested(mine) && nested(theirs))
+      next[key] = merge(was, mine, theirs, derived.includes(key) ? [] : clashes);
+    else {
+      if (!same(theirs, was) && !same(theirs, mine) && !derived.includes(key)) clashes.push(key);
+      if (mine === undefined) delete next[key];
+      else next[key] = mine;
+    }
+  }
+  return next;
+}
+/**
+ * Carries an edit over to the newest copy. The rules take an item only when it is one revision ahead,
+ * and a form may have been open while someone else saved, so only the fields this person changed move.
+ * `clashes` names what both changed. There the newer copy would be lost, so a form should stop.
+ */
+export function rebase<T extends BaseDocument>(opened: T, draft: T, newest: T) {
+  const clashes: string[] = [];
+  const merged = merge({ ...opened }, { ...draft }, { ...newest }, clashes) as unknown as T;
+  return { next: revise({ ...merged, revision: newest.revision }, {} as Partial<T>), clashes };
+}
 /** Firestore refuses undefined fields. Leaving them out here keeps every store in agreement. */
-function tidy<T>(value: T): T {
+export function tidy<T>(value: T): T {
   if (Array.isArray(value)) return value.map(tidy) as T;
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(

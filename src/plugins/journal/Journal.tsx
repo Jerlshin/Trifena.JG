@@ -6,7 +6,6 @@ import { type DigestLine, weeklyDigest } from '@core/insights/digest';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Prose } from '@core/ui/Prose';
-import { Empty, Tabs } from '@core/ui/Surface';
 import {
   addDaysLocalDate as addDays,
   addMonthsLocalDate as addMonths,
@@ -18,7 +17,10 @@ import {
   getWeekStartLocalDate as monday,
   shiftMonth,
 } from '@shared/dates/localDate';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
+import { Empty, Tabs } from '../../design-system/Surface';
 import { CheckIn, useOne } from './CheckIn';
 import {
   blankWeek,
@@ -34,8 +36,6 @@ import Questions from './Questions';
 
 const monthTitle = (month: string) =>
   format(assertLocalDate(`${month}-01`), undefined, { month: 'long', year: 'numeric' });
-const shade = (mood: number) =>
-  mood ? `color-mix(in srgb, var(--accent) ${mood * 18}%, var(--bg-surface-subtle))` : undefined;
 function describe(mark: { mood: number; energy: number } | undefined) {
   if (!mark?.mood && !mark?.energy) return 'no check-in';
   return [
@@ -44,6 +44,34 @@ function describe(mark: { mood: number; energy: number } | undefined) {
   ]
     .filter(Boolean)
     .join(', ');
+}
+/** Back, a title, and forward. The title is spoken again whenever it changes. */
+function Turn({
+  title,
+  back,
+  next,
+  backLabel,
+  nextLabel,
+}: {
+  title: ReactNode;
+  back: () => void;
+  next?: () => void;
+  backLabel: string;
+  nextLabel: string;
+}) {
+  return (
+    <div className="line turn">
+      <Action tone="ghost" aria-label={backLabel} onClick={back}>
+        <ArrowLeft size={18} aria-hidden="true" />
+      </Action>
+      <h2 className="grow" aria-live="polite">
+        {title}
+      </h2>
+      <Action tone="ghost" aria-label={nextLabel} disabled={!next} onClick={next}>
+        <ArrowRight size={18} aria-hidden="true" />
+      </Action>
+    </div>
+  );
 }
 function Calendar({ day, set }: { day: LocalDateString; set: (d: LocalDateString) => void }) {
   const { repo, profile, weekStart } = useSpace();
@@ -56,30 +84,15 @@ function Calendar({ day, set }: { day: LocalDateString; set: (d: LocalDateString
   const blanks = lead.filter((d) => d < first);
   const dates = Array.from({ length: daysInMonth(month) }, (_, i) => addDays(first, i));
   return (
-    <section className="panel" aria-label="Journal calendar">
-      <div className="line">
-        <button
-          type="button"
-          className="action"
-          aria-label="Previous month"
-          onClick={() => show(shiftMonth(month, -1))}
-        >
-          ←
-        </button>
-        <h2 className="grow text-center" aria-live="polite">
-          {monthTitle(month)}
-        </h2>
-        <button
-          type="button"
-          className="action"
-          aria-label="Next month"
-          disabled={month >= today.slice(0, 7)}
-          onClick={() => show(shiftMonth(month, 1))}
-        >
-          →
-        </button>
-      </div>
-      <div className="month">
+    <section className="leaf plain" aria-label="Journal calendar">
+      <Turn
+        title={monthTitle(month)}
+        backLabel="Previous month"
+        nextLabel="Next month"
+        back={() => show(shiftMonth(month, -1))}
+        {...(month < today.slice(0, 7) ? { next: () => show(shiftMonth(month, 1)) } : {})}
+      />
+      <div className="month-page">
         {lead.map((d) => (
           <span className="quiet" key={d} aria-hidden="true">
             {format(d, undefined, { weekday: 'narrow' })}
@@ -98,7 +111,7 @@ function Calendar({ day, set }: { day: LocalDateString; set: (d: LocalDateString
             onClick={() => set(d)}
           >
             {Number(d.slice(8))}
-            <i className="dot" style={{ background: shade(marks[d]?.mood ?? 0) }} />
+            <i className="dot mood-ink" data-mood={marks[d]?.mood || undefined} />
           </button>
         ))}
       </div>
@@ -106,7 +119,7 @@ function Calendar({ day, set }: { day: LocalDateString; set: (d: LocalDateString
     </section>
   );
 }
-/** Costs two reads, and only when the page is open. */
+/** Costs three reads, and only when the page is open. */
 function Before({ today }: { today: LocalDateString }) {
   const { repo, profile } = useSpace();
   const [pages, set] = useState<{ label: string; page: DayPage }[]>([]);
@@ -134,9 +147,9 @@ function Before({ today }: { today: LocalDateString }) {
     };
   }, [repo, uid, today]);
   return pages.map(({ label, page }) => (
-    <section className="panel" key={label}>
-      <span className="eyebrow">{label}</span>
-      <strong>{page.line || format(page.day)}</strong>
+    <section className="record-block" key={label}>
+      <h2 className="eyebrow">{label}</h2>
+      <p className="memory">{page.line || format(page.day)}</p>
       {page.body && <Prose brief body={page.body.slice(0, 600)} />}
     </section>
   ));
@@ -154,33 +167,14 @@ function WeekForm({
   const { answers } = row.payload;
   return (
     <div
-      className="stack"
+      className="spread"
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}
     >
-      <section className="panel">
-        <h2>What happened</h2>
-        {lines === null ? (
-          <p className="quiet">Gathering your week…</p>
-        ) : lines.length ? (
-          lines.map((l) => (
-            <div key={l.pluginId} className="rule">
-              <strong>{l.headline}</strong>
-              {l.highlights.map((h) => (
-                <span className="block quiet" key={h}>
-                  {h}
-                </span>
-              ))}
-            </div>
-          ))
-        ) : (
-          <p className="quiet">A quiet week in your other modules. That counts too.</p>
-        )}
-      </section>
-      <section className="panel">
+      <section className="stack" aria-label="Your reflections">
         {weekQuestions.map((question, i) => (
-          <label className="field" key={question}>
+          <label className="field reflection" key={question}>
             {question}
             <textarea
               maxLength={6000}
@@ -198,6 +192,25 @@ function WeekForm({
         <p className="quiet" role="status">
           {status === 'Saved' && !row.revision ? 'Private to you' : status}
         </p>
+      </section>
+      <section className="leaf">
+        <h3 className="eyebrow">What happened</h3>
+        {lines === null ? (
+          <p className="quiet">Gathering your week…</p>
+        ) : lines.length ? (
+          lines.map((l) => (
+            <div key={l.pluginId}>
+              <strong>{l.headline}</strong>
+              {l.highlights.map((h) => (
+                <p className="quiet" key={h}>
+                  {h}
+                </p>
+              ))}
+            </div>
+          ))
+        ) : (
+          <p className="quiet">A quiet week in your other modules. That counts too.</p>
+        )}
       </section>
     </div>
   );
@@ -223,39 +236,142 @@ function Week({ today }: { today: LocalDateString }) {
   }, [start]);
   return (
     <>
-      <div className="line">
-        <button
-          type="button"
-          className="action"
-          aria-label="Week before"
-          onClick={() => set(addDays(start, -7))}
-        >
-          ←
-        </button>
-        <h2 className="grow text-center">
-          {format(start, undefined, { month: 'short', day: 'numeric' })} to{' '}
-          {format(addDays(start, 6), undefined, { month: 'short', day: 'numeric' })}
-        </h2>
-        <button
-          type="button"
-          className="action"
-          aria-label="Week after"
-          disabled={start >= latest}
-          onClick={() => set(addDays(start, 7))}
-        >
-          →
-        </button>
-      </div>
-      {ready && (
+      <Turn
+        title={`${format(start, undefined, { month: 'short', day: 'numeric' })} to ${format(addDays(start, 6), undefined, { month: 'short', day: 'numeric' })}`}
+        backLabel="Week before"
+        nextLabel="Week after"
+        back={() => set(addDays(start, -7))}
+        {...(start < latest ? { next: () => set(addDays(start, 7)) } : {})}
+      />
+      {ready ? (
         <WeekForm key={start} path={path} item={doc ?? blankWeek(uid, start)} lines={lines} />
+      ) : (
+        <Skeleton label="Opening your week…" shape="reading" />
       )}
     </>
+  );
+}
+/** 365 days with one tab stop. Arrows move by a day, or by a month, and Enter opens the page. */
+function YearMap({
+  year,
+  marks,
+  today,
+  open,
+}: {
+  year: number;
+  marks: Moods['marks'];
+  today: LocalDateString;
+  open: (d: LocalDateString) => void;
+}) {
+  const map = useRef<HTMLFieldSetElement>(null);
+  const last = `${year}-12-31` < today ? assertLocalDate(`${year}-12-31`) : today;
+  const [at, look] = useState(last);
+  const day = at.startsWith(String(year)) ? at : last;
+  const [near, hover] = useState<LocalDateString>();
+  const counts = moods.map(
+    (m, i) => `${Object.values(marks).filter((d) => d.mood === i + 1).length} ${m.toLowerCase()}`,
+  );
+  function move(e: KeyboardEvent) {
+    const step = {
+      ArrowLeft: () => addDays(day, -1),
+      ArrowRight: () => addDays(day, 1),
+      ArrowUp: () => addMonths(day, -1),
+      ArrowDown: () => addMonths(day, 1),
+    }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = step();
+    if (!next.startsWith(String(year)) || next > last) return;
+    look(next);
+    map.current?.querySelector<HTMLElement>(`[data-day="${next}"]`)?.focus();
+  }
+  return (
+    <>
+      <fieldset
+        ref={map}
+        className="year-map"
+        aria-label={`Moods in ${year}: ${counts.join(', ')}`}
+        onKeyDown={move}
+        onPointerLeave={() => hover(undefined)}
+      >
+        {Array.from({ length: 12 }, (_, m) => {
+          const id = `${year}-${String(m + 1).padStart(2, '0')}`;
+          return (
+            <div key={id}>
+              <span aria-hidden="true">
+                {format(assertLocalDate(`${id}-01`), undefined, { month: 'narrow' })}
+              </span>
+              {Array.from({ length: daysInMonth(id) }, (_, d) => {
+                const date = assertLocalDate(`${id}-${String(d + 1).padStart(2, '0')}`);
+                return (
+                  <button
+                    type="button"
+                    key={date}
+                    data-day={date}
+                    className="mood-ink"
+                    data-mood={marks[date]?.mood || undefined}
+                    tabIndex={date === day ? 0 : -1}
+                    disabled={date > today}
+                    aria-label={`Open ${format(date)}, ${describe(marks[date])}`}
+                    onFocus={() => look(date)}
+                    onPointerEnter={() => hover(date)}
+                    onClick={() => open(date)}
+                  />
+                );
+              })}
+            </div>
+          );
+        })}
+      </fieldset>
+      <p className="quiet" aria-hidden="true">
+        {format(near ?? day, undefined, { dateStyle: 'full' })}, {describe(marks[near ?? day])}
+      </p>
+    </>
+  );
+}
+function Page({ page, open }: { page: Entry; open: (d: LocalDateString) => void }) {
+  return (
+    <article className="kept-page">
+      <div className="line">
+        <h2 className="grow">
+          {page.kind === 'week'
+            ? `Week of ${format(page.day)}`
+            : format(page.day, undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+        </h2>
+        {page.kind === 'day' && (
+          <Action aria-label={`Open ${format(page.day)}`} onClick={() => open(page.day)}>
+            Open
+          </Action>
+        )}
+      </div>
+      {page.kind === 'day' ? (
+        <>
+          <p className="quiet">{describe(page)}</p>
+          {page.line && <p className="lead">{page.line}</p>}
+          {page.gratitude.some(Boolean) && (
+            <p className="quiet">Grateful for {page.gratitude.filter(Boolean).join(', ')}</p>
+          )}
+        </>
+      ) : (
+        page.answers.map(
+          (a, i) =>
+            a && (
+              <div key={weekQuestions[i]}>
+                <h3 className="eyebrow">{weekQuestions[i]}</h3>
+                <p className="record-text">{a}</p>
+              </div>
+            ),
+        )
+      )}
+      {page.body && <Prose body={page.body} />}
+    </article>
   );
 }
 function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateString) => void }) {
   const { repo, profile } = useSpace();
   const uid = profile.uid;
-  const [year, set] = useState(Number(today.slice(0, 4)));
+  const thisYear = Number(today.slice(0, 4));
+  const [year, set] = useState(thisYear);
   const [marks, load] = useState<Moods['marks']>({});
   const [month, choose] = useState('');
   const [pages, read] = useState<Entry[]>();
@@ -275,7 +391,7 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
       live = false;
     };
   }, [repo, uid, year]);
-  const days = Object.values(marks).filter((m) => m.mood > 0);
+  const count = Object.values(marks).filter((m) => m.mood > 0).length;
   async function readMonth(value: string) {
     choose(value);
     read(undefined);
@@ -288,74 +404,28 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
   }
   return (
     <>
-      <section className="panel">
-        <div className="line">
-          <button
-            type="button"
-            className="action"
-            aria-label="Previous year"
-            onClick={() => set(year - 1)}
-          >
-            ←
-          </button>
-          <h2 className="grow text-center">{year}</h2>
-          <button
-            type="button"
-            className="action"
-            aria-label="Next year"
-            disabled={year >= Number(today.slice(0, 4))}
-            onClick={() => set(year + 1)}
-          >
-            →
-          </button>
-        </div>
-        <section
-          className="year"
-          aria-label={`Moods in ${year}: ${moods.map((m, i) => `${days.filter((d) => d.mood === i + 1).length} ${m.toLowerCase()}`).join(', ')}`}
-        >
-          {Array.from({ length: 12 }, (_, m) => {
-            const id = `${year}-${String(m + 1).padStart(2, '0')}`;
-            return (
-              <div key={id}>
-                <span className="quiet">
-                  {format(assertLocalDate(`${id}-01`), undefined, { month: 'narrow' })}
-                </span>
-                {Array.from({ length: daysInMonth(id) }, (_, d) => {
-                  const dayStr = assertLocalDate(`${id}-${String(d + 1).padStart(2, '0')}`);
-                  const mark = marks[dayStr];
-                  const future = dayStr > today;
-                  return (
-                    <button
-                      type="button"
-                      key={dayStr}
-                      disabled={future}
-                      title={`${format(dayStr)} · ${describe(mark)}`}
-                      aria-label={`Open ${format(dayStr)}, ${describe(mark)}`}
-                      onClick={() => open(dayStr)}
-                      style={{
-                        aspectRatio: '1',
-                        borderRadius: '3px',
-                        padding: 0,
-                        minHeight: 0,
-                        minWidth: 0,
-                        cursor: future ? 'default' : 'pointer',
-                        background: shade(mark?.mood ?? 0) ?? 'var(--bg-surface-subtle)',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
-        </section>
+      <section className="chapter" aria-label="Year of moods">
+        <Turn
+          title={year}
+          backLabel="Previous year"
+          nextLabel="Next year"
+          back={() => set(year - 1)}
+          {...(year < thisYear ? { next: () => set(year + 1) } : {})}
+        />
+        <YearMap year={year} marks={marks} today={today} open={open} />
         <p className="quiet">
-          {days.length} {days.length === 1 ? 'day' : 'days'} with a mood, from pale for rough to
-          deep for bright.
+          {count} {count === 1 ? 'day' : 'days'} with a mood, from pale for rough to deep for
+          bright.
         </p>
       </section>
-      <label className="field">
-        Read a month
-        <select value={month} onChange={(e) => void readMonth(e.target.value)}>
+      <section className="chapter">
+        <h2>Read a month</h2>
+        <select
+          className="input"
+          aria-label="Read a month"
+          value={month}
+          onChange={(e) => void readMonth(e.target.value)}
+        >
           <option value="">Choose a month</option>
           {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
             .filter((m) => m <= today.slice(0, 7))
@@ -365,50 +435,17 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
               </option>
             ))}
         </select>
-      </label>
-      {month &&
-        (pages === undefined ? (
-          <p className="quiet">Opening {monthTitle(month)}…</p>
-        ) : pages.length ? (
-          pages.map((p) => (
-            <article className="panel" key={p.title + p.kind}>
-              <div className="line">
-                <h2 className="grow">
-                  {p.kind === 'week' ? `Week of ${format(p.day)}` : format(p.day)}
-                </h2>
-                {p.kind === 'day' && (
-                  <button type="button" className="action" onClick={() => open(p.day)}>
-                    Open
-                  </button>
-                )}
-              </div>
-              {p.kind === 'day' ? (
-                <>
-                  <span className="quiet">{describe(p)}</span>
-                  {p.line && <strong>{p.line}</strong>}
-                  {p.gratitude.some(Boolean) && (
-                    <span className="quiet">
-                      Grateful for {p.gratitude.filter(Boolean).join(', ')}
-                    </span>
-                  )}
-                </>
-              ) : (
-                p.answers.map(
-                  (a, i) =>
-                    a && (
-                      <div key={weekQuestions[i]}>
-                        <span className="quiet">{weekQuestions[i]}</span>
-                        <p className="whitespace-pre-wrap">{a}</p>
-                      </div>
-                    ),
-                )
-              )}
-              {p.body && <Prose body={p.body} />}
-            </article>
-          ))
-        ) : (
-          <Empty>No pages in {monthTitle(month)}.</Empty>
-        ))}
+        {month &&
+          (pages === undefined ? (
+            <Skeleton label={`Opening ${monthTitle(month)}…`} shape="reading" />
+          ) : pages.length ? (
+            pages.map((p) => <Page key={p.title + p.kind} page={p} open={open} />)
+          ) : (
+            <Empty>
+              <p>No pages in {monthTitle(month)}.</p>
+            </Empty>
+          ))}
+      </section>
     </>
   );
 }
@@ -419,32 +456,34 @@ export default function Journal() {
   const [day, set] = useState(today);
   const showOnThisDay = featureEnabled(context('journal').settings, 'onThisDay', true);
   if (space.circle) return <Questions />;
-  if (!mine) return <Empty>Journals are private. No one can open another person’s pages.</Empty>;
+  if (!mine)
+    return (
+      <Empty>
+        <h1>Journals are private</h1>
+        <p>No one can open another person’s pages.</p>
+      </Empty>
+    );
+  const title = {
+    Day:
+      day === today
+        ? 'How is today?'
+        : format(day, undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
+    Week: 'Looking back',
+    Year: 'Your year',
+  }[tab];
   return (
-    <div className="page">
-      <span className="eyebrow">Private to you</span>
-      <div className="line">
-        <h1 className="grow">
-          {tab === 'Day'
-            ? day === today
-              ? 'How is today?'
-              : format(day, undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-            : tab === 'Week'
-              ? 'Looking back'
-              : 'Your year'}
-        </h1>
+    <div className="page broad">
+      <Heading title={title} kicker={`Private to you · ${format(day)}`}>
         <ModuleMenu pluginId="journal" />
-      </div>
+      </Heading>
       <Tabs values={['Day', 'Week', 'Year'] as const} value={tab} set={view} />
       {tab === 'Day' && (
-        <div className="notebooks wide">
-          <div className="stack">
-            <section className="panel">
-              <CheckIn key={day} day={day} />
-            </section>
+        <div className="spread">
+          <CheckIn key={day} day={day} />
+          <aside className="stack">
+            <Calendar day={day} set={set} />
             {day === today && showOnThisDay && <Before today={today} />}
-          </div>
-          <Calendar day={day} set={set} />
+          </aside>
         </div>
       )}
       {tab === 'Week' && <Week today={today} />}
