@@ -66,6 +66,7 @@ Executed via `PATH="$PWD/.firebase/java25/Contents/Home/bin:$PATH" npm run verif
 | Spark quota reads (seeded sandbox) | Dashboard **63** first / **27** repeat; Habits 27, Money 12, Journal 7, Goals 27, Scripture 27, Insights 34 | ≤ 70 / ≤ 30 dashboard |
 | Speed suite (`test:speed`, isolated worker, 350 ms simulated latency) | **9 / 9 passed**: return visits **35.3–69.1 ms**, unreachable server **55.8 ms**, offline **42.1 ms**, everyday actions **2–16 ms**, warm module switches **11–16 ms** | < 500 ms return / < 100 ms actions |
 | CSP & COOP alignment (`firebase.json` ↔ `server/app.ts`) | **Identical** (unit-tested); self-hosted fonts only | Exact match |
+| Live deploy (`https://trifena-life.web.app`, `main` `49fd112`) | **HTTP/2 200**, 157 carried assets, missing `/assets/*` → **404**, Firestore unauth → **403**, Desktop & Mobile Chromium boot → **0 console/page/CSP/axe errors**, 0 external hosts | 100% live green |
 
 ---
 

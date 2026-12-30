@@ -135,4 +135,17 @@ All 16 built-in modules, The River, Trifena Forge (studio + generated custom mod
 | Estimated Spark reads (seeded sandbox) | Dashboard **63** first / **27** repeat (limits 70 / 30); Habits 27, Money 12, Journal 7, Goals 27, Scripture 27, Insights 34. |
 | Playwright `speed` suite (isolated worker) | **9 / 9** passing tests: return visits **35.3–69.1 ms**, unreachable server **55.8 ms**, offline return **42.1 ms**, everyday actions **2–16 ms**, warm page switches **11–16 ms**. |
 
+### Live production verification (`https://trifena-life.web.app`)
+
+Deployed from `main` (`49fd112`) via `npm run deploy:firebase` (carrying forward 157 files from 2 earlier releases; 0 gone):
+
+| Check | Observed |
+| --- | --- |
+| `/`, `/river`, `/forge`, `/rituals`, `/manifest.webmanifest`, `/sw.js`, `/art/coast-day.webp`, `/art/coast-night.webp` | **HTTP/2 200**; `/` and `/sw.js` match `dist/client` byte-for-byte with `no-cache, must-revalidate` |
+| `/assets/index-dwGHuJou.js` | **HTTP/2 200**, `public, max-age=31536000, immutable` |
+| `/assets/nonexistent-verify-check.js` | **HTTP/2 404**, `no-cache, must-revalidate` (never SPA HTML) |
+| Security headers | `COOP: same-origin-allow-popups`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, exact `Content-Security-Policy` match with `firebase.json` |
+| Unauthenticated Firestore REST (`users/probe`, `circles/probe`, `invites/probe`, `users`) | **403 `PERMISSION_DENIED`** across all 4 endpoints |
+| Live Chromium `1440×900` light & `390×844` dark | **0 console errors, 0 page errors, 0 failed requests, 0 CSP violations, 0 WCAG 2.1 A/AA axe violations**, 0 overflow, `Fraunces` & `DM Sans` loaded, live `Coast` + `Evening` cover preview verified, `/design` workbench absent, 0 external hosts contacted |
+
 Hardware safe areas, virtual keyboards, sustained mobile frame rate, screen readers, and real Google multi-account production sessions remain for human verification.
