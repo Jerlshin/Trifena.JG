@@ -208,7 +208,7 @@
     border-color: var(--print-rule);
     color: inherit;
   }
-  .page:has(.story-page) > :not(.story-page),
+  .page-stock:has(.story-page) > :not(.story-page),
   .story-page .action {
     display: none;
   }
@@ -396,5 +396,95 @@
   .module-row .module-controls {
     flex-direction: column-reverse;
     align-items: flex-end;
+  }
+}
+.river.page {
+  max-width: 65rem;
+}
+.river .page-stock {
+  gap: var(--space-4);
+}
+.river-filters {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.river-filters[open] {
+  grid-column: 1 / -1;
+}
+.river-filters .controls {
+  margin-block: var(--space-3);
+}
+.river .river-tools {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+.river .day-slider {
+  /* The painted line has a native range over it. */
+  padding: var(--space-4) var(--space-5);
+  background: var(--card-stock);
+  border-radius: var(--radius-lg);
+}
+.current {
+  position: relative;
+  display: block;
+  height: var(--control);
+  margin-inline: var(--space-2);
+}
+.current svg {
+  width: 100%;
+  height: 100%;
+}
+.current i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--space-5);
+  height: var(--space-5);
+  background: var(--sun);
+  border: var(--tick) solid var(--bg-surface);
+  box-shadow: 0 0 0 var(--micro) var(--water);
+  border-radius: 50%;
+}
+.current input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.current:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--unit);
+}
+.river-days .dated {
+  border: 0;
+  gap: var(--inset);
+}
+.river-days .dated-body {
+  padding: var(--breath) var(--inset);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
+  background: var(--card-stock);
+}
+.river-days .dated-number {
+  font-style: italic;
+  color: var(--water);
+}
+.moment .entry-name strong {
+  font: 480 var(--reading) / 1.4 var(--font-display);
+}
+.moment .entry-name:hover strong {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+@media (max-width: 767px) {
+  .river .river-tools {
+    grid-template-columns: 1fr;
+  }
+  .river-days .dated {
+    gap: 0;
+  }
+  .river-days .dated h2 {
+    background: var(--paper-wash);
   }
 }

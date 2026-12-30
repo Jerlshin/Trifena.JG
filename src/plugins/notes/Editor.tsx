@@ -158,13 +158,17 @@ export default function Editor({
           </button>
         </div>
       )}
-      <input
-        className="note-title"
-        aria-label="Note title"
-        maxLength={140}
-        value={n.title}
-        onChange={(e) => patch({ title: e.target.value })}
-      />
+      {view === 'Read' ? (
+        <h2>{n.title || 'Untitled'}</h2>
+      ) : (
+        <input
+          className="note-title"
+          aria-label="Note title"
+          maxLength={140}
+          value={n.title}
+          onChange={(e) => patch({ title: e.target.value })}
+        />
+      )}
       <Tabs values={viewTabs} value={view} set={show} />
       {view !== 'Read' && (
         <>

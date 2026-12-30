@@ -61,11 +61,18 @@ export default defineConfig({
         navigationPreload: true,
         globPatterns: ['**/*.{js,css,html,svg,woff2,webp}'],
         // A module someone has switched off never reaches their device, not even ahead of time.
-        globIgnores: ['assets/plugin-*.js'],
+        globIgnores: ['assets/plugin-*.js', 'art/coast-*.webp'],
         // Both would answer a visit from the kept page without asking for a newer one first.
         navigateFallback: null,
         directoryIndex: null,
         runtimeCaching: [
+          // Optional worlds travel only after the visitor chooses or previews them.
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /^\/art\/coast-(day|night)\.webp$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'coast-v1', expiration: { maxEntries: 2 } },
+          },
           {
             urlPattern: ({ request, sameOrigin, url }) =>
               sameOrigin &&

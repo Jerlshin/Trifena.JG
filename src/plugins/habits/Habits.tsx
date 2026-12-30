@@ -325,7 +325,7 @@ export default function Habits() {
   const [tab, set] = useState<'Check in' | 'Graphs'>('Check in');
   if (!model.ready) return <Skeleton label="Opening habits…" />;
   return (
-    <div className="page habits">
+    <div className="page habits showcase">
       <Heading title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="habits" />
         {model.canLog && (
@@ -334,115 +334,122 @@ export default function Habits() {
           </button>
         )}
       </Heading>
-      {!model.canLog ? (
-        <>
-          <Pulse root={model.space.root} date={today} title="Shared progress" />
-          {model.space.circle && (
-            <Group
-              waiting={<Skeleton label="Opening group history…" />}
-              model={model}
-              today={today}
-            />
-          )}
-          {model.active.map((h) => (
-            <p key={h.id}>{h.payload.title}</p>
-          ))}
-        </>
-      ) : (
-        <>
-          <Tabs values={['Check in', 'Graphs'] as const} value={tab} set={set} />
-          {tab === 'Graphs' ? (
-            <Graphs waiting={<Skeleton label="Opening your year…" />} model={model} today={today} />
-          ) : (
-            <>
-              <div className="line date-line">
-                <span className="grow">{date === today ? 'Today' : format(date)}</span>
-                <input
-                  type="date"
-                  aria-label="Log date"
-                  className="input"
-                  max={today}
-                  value={date}
-                  onChange={(e) => {
-                    if (e.target.value && e.target.value <= today)
-                      choose(assertLocalDate(e.target.value));
-                  }}
-                />
-                <button
-                  type="button"
-                  className="action"
-                  disabled={date === today}
-                  onClick={() => choose(undefined)}
-                >
-                  Today
-                </button>
-              </div>
-              <div className="strip day-strip">
-                {days(today, 14)
-                  .reverse()
-                  .map((d) => (
-                    <button
-                      type="button"
-                      className="day-key"
-                      key={d}
-                      aria-pressed={d === date}
-                      onClick={() => choose(d)}
-                    >
-                      {format(d, undefined, { weekday: 'short' })}
-                      <strong>{d.slice(-2)}</strong>
-                    </button>
-                  ))}
-              </div>
-              {model.active.length ? (
-                <>
-                  <div className="daily-checks">
-                    <div className="completion">
-                      <Ring value={dailyRate ?? 0} size={114} />
-                      <div>
-                        <p className="eyebrow">Daily rhythm</p>
-                        <h2>
-                          {dailyRate === null ? 'Rest day' : `${Math.round(dailyRate * 100)}%`}
-                        </h2>
-                      </div>
-                    </div>
-                    <List model={model} date={date} edit={edit} />
-                  </div>
-                  {featureEnabled(model.context('habits').settings, 'matrix', true) && (
-                    <Matrix model={model} date={date} />
-                  )}
-                  <LoadMoreBar pluginId="habits" />
-                </>
-              ) : (
-                <Empty>
-                  Start with a ritual you already enjoy.
-                  <button type="button" className="action" onClick={() => edit('new')}>
-                    Plan a habit
+      <div className="page-stock">
+        {!model.canLog ? (
+          <>
+            <Pulse root={model.space.root} date={today} title="Shared progress" />
+            {model.space.circle && (
+              <Group
+                waiting={<Skeleton label="Opening group history…" />}
+                model={model}
+                today={today}
+              />
+            )}
+            {model.active.map((h) => (
+              <p key={h.id}>{h.payload.title}</p>
+            ))}
+          </>
+        ) : (
+          <>
+            <Tabs values={['Check in', 'Graphs'] as const} value={tab} set={set} />
+            {tab === 'Graphs' ? (
+              <Graphs
+                waiting={<Skeleton label="Opening your year…" />}
+                model={model}
+                today={today}
+              />
+            ) : (
+              <>
+                <div className="line date-line">
+                  <span className="grow">{date === today ? 'Today' : format(date)}</span>
+                  <input
+                    type="date"
+                    aria-label="Log date"
+                    className="input"
+                    max={today}
+                    value={date}
+                    onChange={(e) => {
+                      if (e.target.value && e.target.value <= today)
+                        choose(assertLocalDate(e.target.value));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="action"
+                    disabled={date === today}
+                    onClick={() => choose(undefined)}
+                  >
+                    Today
                   </button>
-                </Empty>
-              )}
-              {model.items
-                .filter((h) => h.payload.state !== 'Active')
-                .map((h) => (
-                  <div className="line panel" key={h.id}>
-                    {h.payload.title} · {h.payload.state}
-                    {model.canEdit(h) && (
+                </div>
+                <div className="strip day-strip">
+                  {days(today, 14)
+                    .reverse()
+                    .map((d) => (
                       <button
                         type="button"
-                        className="action"
-                        onClick={() => void model.update(h, { state: 'Active' })}
+                        className="day-key"
+                        key={d}
+                        aria-pressed={d === date}
+                        onClick={() => choose(d)}
                       >
-                        Resume
+                        {format(d, undefined, { weekday: 'short' })}
+                        <strong>{d.slice(-2)}</strong>
                       </button>
+                    ))}
+                </div>
+                {model.active.length ? (
+                  <>
+                    <div className="daily-checks">
+                      <div className="completion">
+                        <Ring value={dailyRate ?? 0} size={114} />
+                        <div>
+                          <p className="eyebrow">Daily rhythm</p>
+                          <h2>
+                            {dailyRate === null ? 'Rest day' : `${Math.round(dailyRate * 100)}%`}
+                          </h2>
+                        </div>
+                      </div>
+                      <List model={model} date={date} edit={edit} />
+                    </div>
+                    {featureEnabled(model.context('habits').settings, 'matrix', true) && (
+                      <Matrix model={model} date={date} />
                     )}
-                  </div>
-                ))}
-            </>
-          )}
-        </>
-      )}
-      {tab === 'Check in' &&
-        model.space.circle &&
-        model.active.map((h) => <Discussion key={h.id} item={h} />)}
+                    <LoadMoreBar pluginId="habits" />
+                  </>
+                ) : (
+                  <Empty motif="sprig">
+                    <h2>Start with a ritual you already enjoy.</h2>
+                    <p>A walk, a page or a glass of water.</p>
+                    <button type="button" className="action" onClick={() => edit('new')}>
+                      Plan a habit
+                    </button>
+                  </Empty>
+                )}
+                {model.items
+                  .filter((h) => h.payload.state !== 'Active')
+                  .map((h) => (
+                    <div className="line panel" key={h.id}>
+                      {h.payload.title} · {h.payload.state}
+                      {model.canEdit(h) && (
+                        <button
+                          type="button"
+                          className="action"
+                          onClick={() => void model.update(h, { state: 'Active' })}
+                        >
+                          Resume
+                        </button>
+                      )}
+                    </div>
+                  ))}
+              </>
+            )}
+          </>
+        )}
+        {tab === 'Check in' &&
+          model.space.circle &&
+          model.active.map((h) => <Discussion key={h.id} item={h} />)}
+      </div>
       {editor && (
         <Editor
           day={date}

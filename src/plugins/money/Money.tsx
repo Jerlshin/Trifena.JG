@@ -1095,7 +1095,7 @@ export default function Money() {
   const [adding, add] = useState(false);
   const empty = model.ready && !model.wallets.length && !model.entries.length;
   return (
-    <div className="page money">
+    <div className="page money showcase">
       <Heading title="Money" kicker={`${model.space.title} · ${model.home}`}>
         <ModuleMenu pluginId="money" />
         {model.canAdd && (circle || model.open.length > 0) && (
@@ -1104,30 +1104,35 @@ export default function Money() {
           </button>
         )}
       </Heading>
-      {!model.ready || !model.loaded ? (
-        <Skeleton shape="ledger" label="Opening the ledger…" />
-      ) : empty && !circle ? (
-        <section className="panel">
-          <h2>Start with one wallet</h2>
-          <p className="quiet">
-            A bank account, the cash in your pocket, a travel card. Each keeps its own currency.
-            Only you can see this space, and it can never be shared.
-          </p>
-          <NewWallet model={model} />
-        </section>
-      ) : (
-        <>
-          <Tabs values={tabs} value={tab} set={view} />
-          <div className="statement-body stack" key={tab} data-view={tab}>
-            {tab === 'Overview' && <Overview model={model} />}
-            {tab === 'Splits' && <Splits model={model} />}
-            {tab === 'Activity' && <Activity model={model} open={open} />}
-            {tab === 'Wallets' && <Wallets model={model} />}
-            {tab === 'Budgets' && <Budgets model={model} />}
-            {tab === 'Bills' && <Bills model={model} />}
-          </div>
-        </>
-      )}
+      <div className="page-stock">
+        {!model.ready || !model.loaded ? (
+          <Skeleton shape="ledger" label="Opening the ledger…" />
+        ) : empty && !circle ? (
+          <section className="wallet-start">
+            <div className="stack">
+              <div className="passbook" aria-hidden="true" />
+              <h2>Start with one wallet</h2>
+              <p className="quiet">
+                A bank account, the cash in your pocket, a travel card. Each keeps its own currency.
+                Only you can see this space, and it can never be shared.
+              </p>
+            </div>
+            <NewWallet model={model} />
+          </section>
+        ) : (
+          <>
+            <Tabs values={tabs} value={tab} set={view} />
+            <div className="statement-body stack" key={tab} data-view={tab}>
+              {tab === 'Overview' && <Overview model={model} />}
+              {tab === 'Splits' && <Splits model={model} />}
+              {tab === 'Activity' && <Activity model={model} open={open} />}
+              {tab === 'Wallets' && <Wallets model={model} />}
+              {tab === 'Budgets' && <Budgets model={model} />}
+              {tab === 'Bills' && <Bills model={model} />}
+            </div>
+          </>
+        )}
+      </div>
       {adding && (
         <Sheet title="New entry" close={() => add(false)}>
           <Compose model={model} done={() => add(false)} />

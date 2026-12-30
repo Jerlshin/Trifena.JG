@@ -1,0 +1,175 @@
+.landscape {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--layer-art);
+  overflow: hidden;
+  background: var(--paper-sky);
+}
+.woodcut {
+  position: absolute;
+  inset: var(--overhang);
+  background:
+    var(--weather),
+    var(--plate) var(--print-position) / var(--print-size) no-repeat;
+  opacity: var(--print-opacity);
+  transition: transform var(--unfold) var(--ease-calm);
+}
+.lamplight {
+  position: fixed;
+  width: 34rem;
+  aspect-ratio: 1;
+  left: -17rem;
+  top: -17rem;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glint) 19%, transparent),
+    transparent
+  );
+  transition:
+    transform var(--draw) var(--ease-calm),
+    opacity var(--unfold);
+}
+.pollen {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 64% 28%, var(--glint) 1px, transparent 2px),
+    radial-gradient(circle at 89% 42%, var(--glint) 1px, transparent 3px),
+    radial-gradient(circle at 47% 40%, var(--glint) 1px, transparent 2px),
+    radial-gradient(circle at 96% 84%, var(--glint) 1px, transparent 3px),
+    radial-gradient(circle at 27% 68%, var(--glint) 1px, transparent 2px);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.capture, .opening .primary) > svg {
+    transition: transform var(--tap) var(--ease-touch);
+  }
+  [data-richness="full"] .landscape[data-still="false"] .pollen {
+    animation: fireflies var(--drift) ease-in-out infinite;
+  }
+}
+@keyframes fireflies {
+  0% {
+    transform: translate3d(0, var(--space-12), 0);
+  }
+  45% {
+    opacity: 0.85;
+    transform: translate3d(var(--space-5), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(-1 * var(--space-10)), 0);
+  }
+}
+.desk > .landscape {
+  position: fixed;
+  --print-position: 75% 36%;
+  background: var(--shade);
+}
+.desk .woodcut {
+  background-position: var(--print-position);
+  bottom: auto;
+  height: max(39rem, 51vw);
+  mask-image: linear-gradient(black 38%, transparent 100%);
+}
+.desk .landscape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      100deg,
+      var(--shade) 13%,
+      color-mix(in srgb, var(--shade) 88%, transparent) 36%,
+      transparent 72%
+    ),
+    linear-gradient(0deg, var(--shade), transparent 68%);
+}
+@media (max-width: 1050px) {
+  .desk > .landscape {
+    --print-position: 70% 33%;
+  }
+  .desk .woodcut {
+    height: 32rem;
+  }
+}
+@media (max-width: 767px) {
+  .desk > .landscape {
+    --print-position: 69% 34%;
+  }
+  .desk .woodcut {
+    height: 25rem;
+    top: var(--space-6);
+  }
+  .desk .landscape::after {
+    background:
+      linear-gradient(
+        100deg,
+        var(--shade),
+        color-mix(in srgb, var(--shade) 89%, transparent) 30%,
+        transparent 74%
+      ),
+      linear-gradient(0deg, var(--shade), transparent 70%);
+  }
+}
+.studio.stack {
+  gap: var(--space-5);
+}
+.studio legend {
+  font-size: var(--small);
+  font-weight: 660;
+  margin-bottom: var(--space-2);
+}
+.studio .action {
+  padding-inline: var(--space-3);
+}
+.prints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--breath);
+}
+.prints button {
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  overflow: hidden;
+}
+.prints .line {
+  justify-content: center;
+  font-size: var(--small);
+  font-weight: 600;
+  min-height: var(--touch);
+}
+.prints button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.proof-print {
+  display: block;
+  aspect-ratio: 2.35;
+  background:
+    var(--weather),
+    var(--river) 72% 38% / cover;
+}
+.proof-print[data-print="coast"] {
+  background-image: var(--weather), var(--coast);
+}
+@media print {
+  .landscape {
+    display: none;
+  }
+}
+/* A second impression of the foreground runs under the page to the foot of the rail. */
+.desk .landscape::before {
+  position: absolute;
+  content: "";
+  inset: auto 0 0;
+  height: 32svh;
+  background: var(--plate) center bottom / max(100%, 100svh) auto;
+  mask-image: linear-gradient(transparent, black);
+  opacity: calc(var(--print-opacity) * 0.5);
+}
+.desk .landscape::after {
+  mask-image: linear-gradient(black 65%, transparent);
+}

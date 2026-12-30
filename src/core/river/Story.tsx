@@ -6,6 +6,7 @@ import {
   formatLocalDate as format,
 } from '@shared/dates/localDate';
 import type { ReactNode } from 'react';
+import { Print } from '../../design-system/Print';
 
 const longDay = { weekday: 'long', day: 'numeric', month: 'long' } as const;
 export function byDay(events: TimelineEvent[]) {
@@ -34,6 +35,7 @@ export function Story({
   return (
     <article className="story-page">
       <header>
+        <Print />
         <p className="eyebrow">
           {format(from, undefined, { day: 'numeric', month: 'long' })} to{' '}
           {format(to, undefined, { day: 'numeric', month: 'long', year: 'numeric' })}

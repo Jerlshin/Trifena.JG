@@ -602,7 +602,9 @@ export default function Goals() {
   return (
     <div className="page broad">
       <Heading title="Goals" kicker={`${model.space.title} · ${format(model.today)}`}>
-        <ModuleMenu pluginId="goals" />
+        <ModuleMenu pluginId="goals">
+          <Totals plugin="goals" />
+        </ModuleMenu>
         {model.canAdd && (
           <Action tone="primary" onClick={() => add(true)}>
             New goal
@@ -634,7 +636,6 @@ export default function Goals() {
           ))}
         </div>
       )}
-      <Totals plugin="goals" />
       <LoadMoreBar pluginId="goals" />
       {active && tab !== 'Active' && tab === found && (
         <GoalSheet item={active} model={model} close={() => open(undefined)} />

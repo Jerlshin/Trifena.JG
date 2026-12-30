@@ -421,6 +421,9 @@ export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
   const customTitle = typeof config?.label === 'string' && config.label ? config.label : '';
   const anchorFilter =
     typeof config?.filter === 'string' && config.filter ? config.filter : undefined;
+  const fortnight = days(date, 14).map((day) => ({ day, rate: consistency(active, [day], marks) }));
+  const describe = ({ day, rate }: (typeof fortnight)[number]) =>
+    `${format(day)} · ${rate === null ? 'Rest' : `${Math.round(rate * 100)}%`}`;
   return (
     <div className="widget stack tracking-widget">
       <h2>{customTitle || 'Today’s Habits & Momentum'}</h2>
@@ -428,13 +431,21 @@ export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
         <>
           <div className="line">
             <Ring size={62} value={consistency(active, [date], marks) ?? 0} />
-            <div className="fortnight" role="img" aria-label="Last fourteen days">
-              {days(date, 14).map((day) => {
-                const rate = consistency(active, [day], marks);
-                return (
-                  <i key={day} title={format(day)} style={{ opacity: 0.12 + 0.88 * (rate ?? 0) }} />
-                );
-              })}
+            <div
+              className="fortnight"
+              role="img"
+              aria-label={`Last fourteen days. ${fortnight.map(describe).join(', ')}`}
+            >
+              {fortnight.map((point) => (
+                <i
+                  key={point.day}
+                  title={describe(point)}
+                  style={{
+                    height: `${point.rate === null ? 8 : 22 + point.rate * 76}%`,
+                    opacity: point.rate === null ? 0.36 : 1,
+                  }}
+                />
+              ))}
             </div>
           </div>
           {active.length ? (

@@ -582,7 +582,9 @@ export default function Tasks() {
   return (
     <div className="page broad tasks">
       <Heading title="Tasks" kicker={`${model.space.title} · ${formatLocalDate(today)}`}>
-        <ModuleMenu pluginId="tasks" />
+        <ModuleMenu pluginId="tasks">
+          <Totals plugin="tasks" />
+        </ModuleMenu>
       </Heading>
       <Add
         model={model}
@@ -711,7 +713,6 @@ export default function Tasks() {
         </div>
       )}
       <LoadMoreBar pluginId="tasks" />
-      <Totals plugin="tasks" />
       {current && model.items.some((i) => i.id === current.id) && (
         <Detail key={current.id} item={current} model={model} close={() => open(undefined)} />
       )}

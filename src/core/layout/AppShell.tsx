@@ -1,5 +1,6 @@
 import { ScopeBanner, Switcher, useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
+import { SafeView } from '@core/recovery/Recovery';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
 import { InspectorDrawer } from '@core/ui/Inspector';
@@ -14,6 +15,7 @@ import {
   Home,
   Layers,
   Menu,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -24,11 +26,13 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Brand } from '../../design-system/Brand';
+import { Landscape } from '../../design-system/Landscape';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 
+const Studio = loadable(() => import('@core/theme/Studio'));
 const CommandPalette = loadable(async () => ({
   default: (await import('@core/command/CommandPalette')).CommandPalette,
 }));
@@ -106,6 +110,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const session = useSpace();
+  const [studio, showStudio] = useState(false);
   const page = pageOf(currentPath);
   useEffect(() => {
     if (page && !location.hash) {
@@ -228,13 +233,19 @@ export function AppShell({
     if (now) warm();
     else resting.current = window.setTimeout(warm, 120);
   }
-  function link(path: string, title: string, icon: ReactNode, selected = currentPath === path) {
+  function link(
+    path: string,
+    title: string,
+    icon: ReactNode,
+    selected = currentPath === path,
+    folded = false,
+  ) {
     return (
       <button
         type="button"
         key={path}
         className="destination"
-        title={title}
+        title={folded ? title : undefined}
         aria-label={title}
         aria-current={selected ? 'page' : undefined}
         onPointerEnter={(e) => e.pointerType === 'mouse' && approach(path)}
@@ -251,7 +262,7 @@ export function AppShell({
       </button>
     );
   }
-  function moduleLink(id: string) {
+  function moduleLink(id: string, folded = false) {
     const m = enabledManifests.find((it) => it.id === id);
     if (!m) return null;
     const label =
@@ -267,12 +278,16 @@ export function AppShell({
       label,
       <PluginIcon name={m.icon} className="module-icon" />,
       activeId === m.id,
+      folded,
     );
   }
-  const river = link('/river', 'The River', <Waves />);
-  const people = link('/connections', 'Connections', <Users />);
-  const manage = link('/plugins', 'Manage modules', <Grid2x2 />);
-  const rituals = session.space.circle && link('/rituals', 'Us · Rituals', <Heart />);
+  const river = (folded = false) => link('/river', 'The River', <Waves />, undefined, folded);
+  const people = (folded = false) =>
+    link('/connections', 'Connections', <Users />, undefined, folded);
+  const manage = (folded = false) =>
+    link('/plugins', 'Manage modules', <Grid2x2 />, undefined, folded);
+  const rituals = (folded = false) =>
+    session.space.circle && link('/rituals', 'Us · Rituals', <Heart />, undefined, folded);
   const capture = (
     <Action
       tone="primary"
@@ -285,19 +300,20 @@ export function AppShell({
   );
   return (
     <div className="desk" data-space={kind} data-folded={sidebarCollapsed}>
+      <Landscape quiet={lowBattery || preferences.richness === 'paper'} />
       <a href="#workspace" className="skip">
         Skip to workspace
       </a>
       <aside className="rail" aria-label="Primary navigation">
         <Brand />
         <nav aria-label="Workspace">
-          {link('/', 'Dashboard', <Home />, home)}
-          {river}
-          {rituals}
+          {link('/', 'Dashboard', <Home />, home, sidebarCollapsed)}
+          {river(sidebarCollapsed)}
+          {rituals(sidebarCollapsed)}
           {shortcuts.length > 0 && (
             <>
               <p className="eyebrow">Shortcuts</p>
-              {shortcuts.map((m) => moduleLink(m.id))}
+              {shortcuts.map((m) => moduleLink(m.id, sidebarCollapsed))}
             </>
           )}
           {enabledManifests.length > 5 && (
@@ -305,7 +321,7 @@ export function AppShell({
               type="button"
               className="destination"
               aria-label="All modules"
-              title="All modules"
+              title={sidebarCollapsed ? 'All modules' : undefined}
               onClick={() => setMoreDrawerOpen(true)}
             >
               <Layers />
@@ -314,13 +330,14 @@ export function AppShell({
           )}
         </nav>
         <nav aria-label="Organize">
-          {people}
-          {manage}
+          {people(sidebarCollapsed)}
+          {manage(sidebarCollapsed)}
           {link(
             '/settings',
             'Settings & Backup',
             <Settings />,
             currentPath.startsWith('/settings'),
+            sidebarCollapsed,
           )}
         </nav>
       </aside>
@@ -347,6 +364,15 @@ export function AppShell({
               <kbd>⌘ K</kbd>
             </button>
             <SyncLine />
+            <Action
+              tone="ghost"
+              aria-label="Mood studio"
+              title="Mood studio"
+              onClick={() => showStudio(true)}
+              onPointerEnter={() => void Studio.preload()}
+            >
+              <Palette size={20} />
+            </Action>
             <Action
               tone="ghost"
               className="wide-only"
@@ -412,18 +438,18 @@ export function AppShell({
       </div>
       <nav className="dock safe-bottom" aria-label="Mobile bottom navigation">
         {link('/', 'Home', <Home />, home)}
-        {slotA ? moduleLink(slotA) : manage}
+        {slotA ? moduleLink(slotA) : manage()}
         {capture}
-        {slotB ? moduleLink(slotB) : river}
+        {slotB ? moduleLink(slotB) : river()}
         {link('/settings', 'Settings', <Settings />, currentPath.startsWith('/settings'))}
       </nav>
       {moreDrawerOpen && (
         <Sheet title="Explore Trifena" close={() => setMoreDrawerOpen(false)}>
           <div className="directory mobile-destinations">
-            {river}
-            {rituals}
-            {people}
-            {manage}
+            {river()}
+            {rituals()}
+            {people()}
+            {manage()}
             {link('/forge', 'Trifena Forge', <Layers />)}
             <Action
               aria-pressed={lowBattery}
@@ -442,6 +468,21 @@ export function AppShell({
               <div className="directory">{enabledManifests.map((m) => moduleLink(m.id))}</div>
             </>
           )}
+        </Sheet>
+      )}
+      {studio && (
+        <Sheet title="Mood studio" close={() => showStudio(false)}>
+          <SafeView label="Mood studio">
+            <Studio
+              waiting={<p role="status">Opening the studio…</p>}
+              preferences={preferences}
+              zone={profile.timezone}
+              save={(patch) => void session.savePreferences?.(patch)}
+            />
+          </SafeView>
+          <Action tone="primary" onClick={() => showStudio(false)}>
+            Done
+          </Action>
         </Sheet>
       )}
       <Notifications />

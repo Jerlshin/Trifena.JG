@@ -31,7 +31,7 @@ for (const [width, height] of [
         page.getByRole('button', { name, exact: typeof name === 'string' });
       await page.goto('/');
       await button(/Continue/).click();
-      await button(theme).click();
+      await button(theme === 'light' ? 'Morning' : 'Night').click();
       await scan(page);
       await button(/Choose modules/).click();
       await button(/Review & launch/).click();

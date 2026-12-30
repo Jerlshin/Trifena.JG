@@ -1,5 +1,5 @@
 import type { AuthAdapter } from '@core/data/types';
-import { useThemeSync } from '@core/theme/useTheme';
+import { lights, preview as sample, useThemeSync } from '@core/theme/useTheme';
 import {
   ArrowDown,
   ArrowRight,
@@ -8,20 +8,26 @@ import {
   CircleDashed,
   Lock,
   Moon,
+  MoonStar,
+  Mountain,
   NotebookPen,
   Sun,
+  Sunset,
   Users,
   Wallet,
+  Waves,
 } from 'lucide-react';
 import { startTransition, useState, ViewTransition } from 'react';
 import { Brand } from '../../design-system/Brand';
+import { Landscape } from '../../design-system/Landscape';
 import { Action, Problem } from '../../design-system/Primitives';
 import { Ring } from '../../design-system/Ring';
 
 const modules = ['Habits', 'Notes', 'Money'] as const;
 type Sample = (typeof modules)[number];
 
-function Preview({ night }: { night: boolean }) {
+function Preview({ light }: { light: 'light' | 'golden' | 'evening' | 'dark' }) {
+  const night = light === 'dark' || light === 'evening';
   const [active, toggle] = useState<Sample[]>(['Habits', 'Notes']);
   const [steps, mark] = useState<string[]>(['Drink water']);
   const [note, write] = useState('');
@@ -66,7 +72,7 @@ function Preview({ night }: { night: boolean }) {
         <section className="specimen stack" aria-label="Interactive preview">
           <div className="line eyebrow">
             <Lock size={14} /> Mine <span className="grow" />
-            {night ? 'Evening' : 'Morning'} scene
+            {lights.find(([id]) => id === light)?.[1]} scene
           </div>
           {active.length === 0 && <p>Room to start fresh. Choose a module to try it here.</p>}
           {active.includes('Habits') && (
@@ -151,17 +157,22 @@ function Preview({ night }: { night: boolean }) {
 export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
-  const [night, change] = useState(() => matchMedia('(prefers-color-scheme:dark)').matches);
-  useThemeSync(night ? 'dark' : 'light', 'sage');
-  function preview(evening: boolean) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) change(evening);
-    else startTransition(() => change(evening));
+  const [light, change] = useState<'light' | 'golden' | 'evening' | 'dark'>(() =>
+    matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light',
+  );
+  const [world, visit] = useState<'river' | 'coast'>('river');
+  useThemeSync(light, 'sage', 'linen', 'balanced', 100, true, { artWorld: world });
+  function turn(next: () => void) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) next();
+    else startTransition(next);
   }
   async function signIn() {
     if (busy) return;
     wait(true);
     fail(false);
     try {
+      sample.artWorld = world;
+      sample.themeMode = light;
       await auth.signInWithGoogle();
     } catch {
       fail(true);
@@ -172,8 +183,8 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   return (
     <main className="welcome">
       <section className="cover" aria-label="Trifena">
-        <ViewTransition key={night ? 'night' : 'day'} name="landscape">
-          <div className="landscape" aria-hidden="true" />
+        <ViewTransition key={world + light} name="landscape">
+          <Landscape />
         </ViewTransition>
         <header className="mast">
           <Brand />
@@ -187,14 +198,17 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
           </Action>
         </header>
         <div className="opening">
+          <div className="folio eyebrow">
+            {world === 'river' ? '01　The river valley' : '02　The open coast'}
+          </div>
           <h1>
             Your life,
             <br />
             <em>in rhythm.</em>
           </h1>
           <p>
-            One private space for your habits, notes, money, and more. Make it yours, or share it
-            with your people.
+            A place for your habits, notes, money and the little things you want to remember.
+            Private until you choose to share.
           </p>
           <div className="line">
             <Action disabled={busy} onClick={signIn} tone="primary">
@@ -222,16 +236,47 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
             </Problem>
           )}
         </div>
-        <fieldset className="scene-dial" aria-label="Preview a scene">
-          <button type="button" aria-pressed={!night} onClick={() => preview(false)}>
-            <Sun size={17} /> Morning
-          </button>
-          <button type="button" aria-pressed={night} onClick={() => preview(true)}>
-            <Moon size={17} /> Evening
-          </button>
-        </fieldset>
+        <div className="cover-studio">
+          <fieldset className="scene-dial" aria-label="Art world">
+            <button
+              type="button"
+              aria-pressed={world === 'river'}
+              onClick={() => turn(() => visit('river'))}
+            >
+              <Mountain size={17} /> River
+            </button>
+            <button
+              type="button"
+              aria-pressed={world === 'coast'}
+              onClick={() => turn(() => visit('coast'))}
+            >
+              <Waves size={17} /> Coast
+            </button>
+          </fieldset>
+          <fieldset className="scene-dial" aria-label="Preview a scene">
+            {(
+              [
+                ['light', 'Morning', Sun],
+                ['golden', 'Golden hour', Sunset],
+                ['evening', 'Evening', Moon],
+                ['dark', 'Night', MoonStar],
+              ] as const
+            ).map(([key, name, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={name}
+                aria-pressed={light === key}
+                onClick={() => turn(() => change(key))}
+              >
+                <Icon size={17} />
+                <span>{name}</span>
+              </button>
+            ))}
+          </fieldset>
+        </div>
       </section>
-      <Preview night={night} />
+      <Preview light={light} />
       <section className="story" id="ownership">
         <div className="story-copy">
           <p className="eyebrow">03　/　Your data</p>

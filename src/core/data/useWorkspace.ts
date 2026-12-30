@@ -302,6 +302,7 @@ export function useWorkspace(store: DataStore, user: AuthUser) {
       displayName: string;
       displayCurrency: string;
       themeMode: UserPreferences['themeMode'];
+      artWorld: UserPreferences['artWorld'];
       accent: UserPreferences['accent'];
       presetId: string;
       enabledPluginIds: string[];
@@ -317,6 +318,7 @@ export function useWorkspace(store: DataStore, user: AuthUser) {
         },
         preferences: {
           themeMode,
+          artWorld: payload.artWorld,
           accent,
           mobilePinnedTabs: ['dashboard', ...ids.slice(0, 3)],
           bentoLayouts: defaultPluginRegistry.buildStarterBentoLayouts(ids),

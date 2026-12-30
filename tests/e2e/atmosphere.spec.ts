@@ -1,0 +1,223 @@
+import { expect, type Page, test } from '@playwright/test';
+import { assertLocalDate } from '@shared/dates/localDate';
+import { screens, sound } from './look';
+import { life, offlineRates, onboard, settle, zone } from './seed';
+
+test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
+const instant = new Date('2026-06-18T09:30:00Z');
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+for (const { width, height, theme } of screens) {
+  test(`Studio, coast and first wallet · ${width} ${theme}`, async ({ page }) => {
+    test.setTimeout(60000);
+    await page.clock.setFixedTime(instant);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await offlineRates(page);
+    async function picture(label: string) {
+      await sound(page);
+      await expect(page).toHaveScreenshot(`${width}-${theme}-${label}.png`, {
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.0007,
+      });
+    }
+    await settle(page, [], theme);
+    await page.goto('/p/money');
+    await expect(page.locator('.wallet-start')).toBeVisible();
+    await picture('wallet');
+    expect(await page.locator('.accounts').evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(480);
+    await button(page, 'Mood studio').click();
+    await button(page, 'Open coast').click();
+    await button(page, theme === 'light' ? 'Golden hour' : 'Evening').click();
+    await picture('studio');
+    await page.keyboard.press('Escape');
+    await page.goto('/');
+    await expect(page.locator('.tiles')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-world', 'coast');
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-light',
+      theme === 'light' ? 'golden' : 'evening',
+    );
+    await picture('coast');
+    const layout = await page.locator('.tiles').evaluate((root) => {
+      const tiles = [...root.querySelectorAll(':scope > .tile')].map((t) =>
+        t.getBoundingClientRect(),
+      );
+      return {
+        covered: [...root.querySelectorAll('.tile > .cut')].some((cut) => {
+          const a = cut.getBoundingClientRect();
+          return [...(cut.parentElement?.querySelectorAll('button, input, textarea') ?? [])].some(
+            (control) => {
+              const b = control.getBoundingClientRect();
+              return (
+                Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+                Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)
+              );
+            },
+          );
+        }),
+        width: Math.min(...tiles.map((t) => t.width)),
+        overlap: tiles.some((a, i) =>
+          tiles
+            .slice(i + 1)
+            .some(
+              (b) =>
+                Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+                Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1,
+            ),
+        ),
+      };
+    });
+    expect(layout.width).toBeGreaterThan(width === 390 ? 320 : 160);
+    expect(layout.covered).toBe(false);
+    expect(layout.overlap).toBe(false);
+    await page.goto('/p/notes');
+    await expect(button(page, 'Start writing')).toBeVisible();
+    await picture('fresh-page');
+    await expect(page.getByText(/Daily totals sharing/)).toHaveCount(0);
+    await button(page, 'Module options').click();
+    await expect(page.getByText(/Daily totals sharing/)).toBeVisible();
+  });
+}
+
+test('public art carries into first setup, device comfort and auto light survive a restart', async ({
+  page,
+  context,
+}) => {
+  await page.clock.setFixedTime(instant);
+  const coast: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/art/coast-')) coast.push(request.url());
+  });
+  await page.goto('/');
+  await button(page, 'Coast').waitFor();
+  expect(coast).toEqual([]);
+  await button(page, 'Coast').click();
+  await expect.poll(() => coast.length).toBeGreaterThan(0);
+  await button(page, 'Evening').click();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  const html = page.locator('html');
+  await button(page, 'Choose modules').waitFor();
+  await expect(html).toHaveAttribute('data-world', 'coast');
+  await expect(html).toHaveAttribute('data-light', 'evening');
+  await button(page, 'Choose modules').click();
+  await button(page, 'Review & launch').click();
+  await button(page, 'Open my dashboard').click();
+  await button(page, 'Mood studio').click();
+  for (const name of ['Auto', 'Soft wash', 'Smooth', 'Compact', 'Done'])
+    await button(page, name).click();
+  await page.reload();
+  await expect(page.locator('.tiles')).toBeVisible();
+  for (const [attr, value] of Object.entries({
+    light: 'morning',
+    world: 'coast',
+    richness: 'wash',
+    surface: 'studio',
+    density: 'compact',
+  }))
+    await expect(html).toHaveAttribute(`data-${attr}`, value);
+  await page.clock.setFixedTime(new Date('2026-06-18T14:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(html).toHaveAttribute('data-light', 'golden');
+  await context.setOffline(true);
+  await button(page, 'Mood studio').click();
+  await button(page, 'Paper').click();
+  await button(page, 'Done').click();
+  await expect(page.locator('.woodcut')).toHaveCSS('opacity', '0');
+  await context.setOffline(false);
+  await page.reload();
+  await expect(html).toHaveAttribute('data-richness', 'paper');
+});
+
+test('art stays decorative, folded hints follow the labels and the timeline works by keyboard', async ({
+  page,
+}) => {
+  await offlineRates(page);
+  await page.clock.setFixedTime(instant);
+  await settle(page, life(assertLocalDate('2026-06-18')));
+  await page.goto('/river');
+  const range = page.getByRole('slider', { name: 'Move back through the days' });
+  await range.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(range).toHaveValue('1');
+  await expect(page.locator('.rail [title]')).toHaveCount(0);
+  await button(page, 'Collapse sidebar').click();
+  await expect(button(page, 'Dashboard')).toHaveAttribute('title', 'Dashboard');
+  await button(page, 'Expand sidebar').click();
+  await expect(page.locator('.rail [title]')).toHaveCount(0);
+  await page.mouse.move(480, 280);
+  await expect(page.locator('.woodcut')).toHaveCSS('transform', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'false');
+  await page.mouse.move(90, 120);
+  await expect(page.locator('.woodcut')).not.toHaveCSS('transform', 'none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.woodcut')).toHaveCSS('transform', 'none');
+});
+
+test('both worlds and all four lights keep the dashboard readable', async ({ page }) => {
+  test.setTimeout(60000);
+  await onboard(page);
+  for (const world of ['River valley', 'Open coast'])
+    for (const light of ['Morning', 'Golden hour', 'Evening', 'Night']) {
+      await button(page, 'Mood studio').click();
+      await button(page, world).click();
+      await button(page, light).click();
+      await button(page, 'Done').click();
+      await sound(page);
+    }
+});
+
+test('the phone grip settles after a small pull and dismisses on a full gesture', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await onboard(page);
+  await button(page, 'Mood studio').click();
+  await button(page, 'Open coast').waitFor();
+  const grip = button(page, 'Dismiss sheet');
+  async function pull(distance: number) {
+    const box = await grip.boundingBox();
+    if (!box) throw new Error('Missing sheet grip');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + distance, { steps: 5 });
+    await page.mouse.up();
+  }
+  await pull(30);
+  await expect(grip).toBeVisible();
+  await pull(96);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button(page, 'Mood studio')).toBeFocused();
+});
+
+test('a thousand tasks still make a short, responsive focus list', async ({ page }) => {
+  await page.clock.setFixedTime(instant);
+  await offlineRates(page);
+  const template = life(assertLocalDate('2026-06-18')).find(([path]) =>
+    path.endsWith('/tasks/items/seeds'),
+  );
+  if (!template) throw new Error('Missing dated task fixture');
+  const [key, row] = template;
+  const tasks: [string, unknown][] = Array.from({ length: 1000 }, (_, i) => {
+    const id = `seeds-${i}`;
+    return [key.replace(/seeds$/, id), { ...row, id }];
+  });
+  await settle(page, tasks);
+  await page.goto('/');
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.tiles .task-link')).toHaveCount(4);
+    await sound(page);
+  }
+  await button(page, 'Toggle Low-Battery Mode').click();
+  await expect(page.locator('.tiles .task-link')).toHaveCount(2);
+  await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
+});

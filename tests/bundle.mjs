@@ -18,6 +18,10 @@ for (const file of [
 ]) {
   assert(worker.includes(file), `Missing offline asset ${file}`);
 }
+for (const file of ['art/coast-day.webp', 'art/coast-night.webp']) {
+  assert(!worker.includes(file), `Optional print in precache: ${file}`);
+  assert(readFileSync(`${root}/${file}`).length < 210_000, `Print exceeds 210 KB: ${file}`);
+}
 const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
 assert(initial.has('registerSW.js'));
 const files = [

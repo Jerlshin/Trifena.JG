@@ -85,7 +85,7 @@
   color: var(--accent);
 }
 .matrix {
-  border-top: var(--strong-rule);
+  border-top: var(--fine-rule);
   padding-block: var(--space-6);
 }
 .matrix-scroll {
@@ -263,7 +263,7 @@
   letter-spacing: -0.04em;
 }
 .wallet {
-  border-top: var(--strong-rule);
+  border-top: var(--fine-rule);
 }
 .wallet .amount {
   font-weight: 510;
@@ -282,7 +282,7 @@
   padding-right: var(--space-3);
 }
 :where(.statement-body[data-view="Budgets"]) .split > .panel,
-.statement-body[data-view="Bills"] .rule {
+:where(.statement-body)[data-view="Bills"] .rule {
   padding: var(--space-4);
   background: var(--bg-surface);
   border-radius: var(--radius-md);
@@ -501,13 +501,7 @@
   .notes .chapter-head select {
     max-width: 50%;
   }
-  .notes .chapter-head > div {
-    flex-basis: 75%;
-  }
-  .manuscript {
-    margin-inline: calc(-1 * var(--margin));
-    box-shadow: none;
-  }
+
   .manuscript .note-title {
     font-size: 2.2rem;
   }
@@ -524,16 +518,16 @@
   .writing-tools button {
     flex: none;
   }
-  .money > .tabs {
+  .money > .page-stock > .tabs {
     gap: 0;
   }
-  .money > .tabs button {
+  .money > .page-stock > .tabs button {
     padding-inline: var(--space-2);
     font-size: 0.8rem;
     flex: 1 0 auto;
     white-space: nowrap;
   }
-  .money > .tabs:has(button:nth-child(6)) {
+  .money > .page-stock > .tabs:has(button:nth-child(6)) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -542,5 +536,241 @@
   }
   .manuscript .paper {
     min-height: 48dvh;
+  }
+}
+/* Bound pages and a separate, compact index. The page can grow with the letter. */
+.notes .notebooks > .stack:first-child,
+.notes .notebooks > .empty,
+.codex .notebooks > .stack > .record-block {
+  padding: var(--space-4);
+  background: var(--paper-wash);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
+}
+.notes .notebooks > .empty {
+  padding: var(--margin);
+  width: 100%;
+  max-width: none;
+}
+.codex .notebooks .note-index {
+  border-radius: var(--radius-md);
+  border: 0;
+}
+.codex .notebooks .library {
+  gap: var(--space-2);
+}
+.codex .manuscript {
+  border: 0;
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  background:
+    var(--grain),
+    linear-gradient(
+      90deg,
+      var(--accent-soft) 0 var(--tight),
+      var(--card-stock) var(--tight),
+      var(--bg-surface) 16%
+    );
+  box-shadow: var(--binding);
+}
+.codex .manuscript .note-title {
+  text-overflow: ellipsis;
+}
+.codex .manuscript > h2 {
+  font-style: italic;
+}
+.codex .manuscript .paper {
+  min-height: 32dvh;
+}
+.codex .manuscript .prose {
+  min-height: 12rem;
+}
+.codex .manuscript .writing-tools {
+  padding: var(--unit);
+  background: var(--paper-wash);
+  border-radius: var(--radius-md);
+  width: fit-content;
+  max-width: 100%;
+}
+.notebook-widget textarea {
+  background: var(--bg-surface);
+  border: var(--fine-rule);
+}
+/* Money is a balance followed by the statement. */
+.wallet-start {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 29rem);
+  align-items: center;
+  justify-content: center;
+  gap: var(--margin);
+  padding: var(--inset);
+}
+.money .wallet-start h2 {
+  font-size: var(--subtitle);
+}
+.passbook {
+  aspect-ratio: 1.75;
+  max-width: 20rem;
+  border-radius: var(--radius-lg);
+  background:
+    var(--weather),
+    var(--plate) 74% 45% / cover,
+    var(--accent-soft);
+  box-shadow: var(--binding);
+  margin-bottom: var(--space-3);
+}
+.wallet-start .accounts {
+  gap: var(--space-4);
+}
+.wallet-start .split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.money .balance {
+  background: var(--grain), linear-gradient(120deg, var(--accent-soft), var(--card-stock));
+  padding: var(--inset);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.balance .hero {
+  font-family: var(--font-display);
+  font-weight: 425;
+}
+.balance .stats {
+  border-top: var(--fine-rule);
+}
+.balance .stat {
+  max-width: 22rem;
+}
+.statement-body .split {
+  align-items: start;
+}
+.statement-body .wallet {
+  background: var(--card-stock);
+  border-radius: var(--deckle);
+  padding: var(--inset);
+  border: 0;
+}
+@media (max-width: 960px) {
+  .wallet-start {
+    grid-template-columns: minmax(0, 29rem);
+    padding: var(--space-2);
+  }
+  .passbook {
+    aspect-ratio: 3.4;
+    max-width: none;
+  }
+}
+[data-richness="paper"] .passbook {
+  display: none;
+}
+@media (max-width: 767px) {
+  .passbook {
+    display: none;
+  }
+  #workspace .money:has(.wallet-start) > .chapter-head > .grow {
+    min-width: 0;
+    flex-basis: auto;
+  }
+}
+/* Rhythms */
+.habits .day-strip {
+  border: 0;
+  background: var(--card-stock);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2);
+}
+.day-strip .day-key {
+  border-radius: var(--radius-pill);
+}
+.day-strip .day-key strong {
+  font-family: var(--font-display);
+  font-weight: 530;
+}
+.habits .completion {
+  background: var(--grain), linear-gradient(165deg, var(--accent-soft) 15%, var(--card-stock));
+  border-radius: var(--arch);
+  box-shadow: var(--rim);
+}
+.habits .completion h2 {
+  font: 425 var(--headline) / 1.1 var(--font-display);
+  letter-spacing: -0.05em;
+}
+.habits .daily-checks {
+  align-items: center;
+}
+.daily-checks .rule,
+.tracking-widget .rule {
+  border: 0;
+  padding: 0;
+}
+.daily-checks .habit-row {
+  padding: var(--breath);
+  background: var(--card-stock);
+  border-radius: var(--radius-lg);
+}
+.daily-checks .habit-row:has([aria-pressed="true"] .ring-print) {
+  background: var(--accent-soft);
+}
+.tracking-widget .fortnight {
+  align-items: center;
+  max-width: 22rem;
+  height: 2.6rem;
+}
+.tracking-widget .fortnight i {
+  border-radius: var(--radius-pill) var(--radius-pill) var(--radius-pill) 0;
+  transform: rotate(-8deg);
+  width: 70%;
+  justify-self: center;
+  min-height: var(--unit);
+}
+@media (max-width: 1023px) {
+  .habits .completion {
+    border-radius: var(--radius-lg);
+  }
+}
+@media (max-width: 767px) {
+  .habits .day-strip {
+    padding: var(--unit);
+  }
+  .day-strip .day-key {
+    flex-basis: var(--touch);
+  }
+  .habits .completion h2 {
+    font-size: var(--subtitle);
+  }
+  .codex .manuscript {
+    padding: var(--space-4);
+  }
+  .codex .chapter-head {
+    gap: var(--space-2);
+  }
+  .codex .manuscript .eyebrow {
+    font-size: var(--label);
+    letter-spacing: 0.08em;
+  }
+  .codex .manuscript > .line:first-child {
+    gap: var(--unit);
+  }
+}
+@media (min-width: 900px) {
+  .money .balance {
+    background:
+      var(--grain),
+      linear-gradient(100deg, var(--accent-soft) 8%, var(--card-stock) 45%, transparent 98%),
+      linear-gradient(0deg, var(--card-stock) 40%, transparent 90%),
+      var(--plate) 76% 88% / cover,
+      var(--card-stock);
+  }
+  .balance .hero {
+    max-width: 60%;
+  }
+}
+@media (max-width: 767px) {
+  .notes .manuscript .writing-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .notes .manuscript .writing-tools button {
+    padding-inline: var(--unit);
   }
 }

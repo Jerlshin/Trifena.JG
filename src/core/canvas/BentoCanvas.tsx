@@ -35,7 +35,9 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Flow } from '../../design-system/Flow';
 import { Action, Skeleton } from '../../design-system/Primitives';
+import { Print } from '../../design-system/Print';
 import { Empty, Sheet } from '../../design-system/Surface';
 
 interface BentoCanvasProps {
@@ -259,38 +261,48 @@ export function BentoCanvas({
 
   return (
     <div className="daily">
-      <header className="panorama" data-evening={activeSceneId === 'evening'}>
+      <header className="panorama">
         <p className="eyebrow">{formattedToday}</p>
-        <h1>{session.mine ? `Welcome back, ${profile.displayName}` : session.space.title}</h1>
-      </header>
-      <div className="line">
-        {session.mine && (
-          <Action tone="primary" onClick={() => setSceneSheetOpen(true)}>
-            <Sparkles size={16} />
-            {activeScene?.name ?? 'Scenes'}
-          </Action>
-        )}
-        <span className="grow" />
-        <Action aria-pressed={customizeCanvas} onClick={() => setCustomizeCanvas(!customizeCanvas)}>
-          {customizeCanvas ? (
+        <h1>
+          {session.mine ? (
             <>
-              <Check size={16} />
-              Done
+              Welcome back, <em>{profile.displayName}</em>
             </>
           ) : (
-            <>
-              <SlidersHorizontal size={16} />
-              Customize
-            </>
+            session.space.title
           )}
-        </Action>
-        {customizeCanvas && (
-          <Action onClick={() => setAddWidgetOpen(true)}>
-            <Plus size={16} />
-            Add widget
+        </h1>
+        <div className="line">
+          {session.mine && (
+            <Action tone="primary" onClick={() => setSceneSheetOpen(true)}>
+              <Sparkles size={16} />
+              {activeScene?.name ?? 'Scenes'}
+            </Action>
+          )}
+          <Action
+            aria-pressed={customizeCanvas}
+            onClick={() => setCustomizeCanvas(!customizeCanvas)}
+          >
+            {customizeCanvas ? (
+              <>
+                <Check size={16} />
+                Done
+              </>
+            ) : (
+              <>
+                <SlidersHorizontal size={16} />
+                Customize
+              </>
+            )}
           </Action>
-        )}
-      </div>
+          {customizeCanvas && (
+            <Action onClick={() => setAddWidgetOpen(true)}>
+              <Plus size={16} />
+              Add widget
+            </Action>
+          )}
+        </div>
+      </header>
       {/* Energy-Adaptive Low-Battery Mode banner */}
       {lowBattery && (
         <section aria-label="Low-Battery Mode" className="line notice">
@@ -349,18 +361,6 @@ export function BentoCanvas({
         </section>
       )}
 
-      {session.mine && !profile.onboardingChecklistDismissed && enabledPluginIds.size > 0 && (
-        <section className="line quiet guide" aria-label="Getting started guide">
-          <span className="grow">Scenes change the layout without moving your records.</span>
-          <Action
-            tone="ghost"
-            aria-label="Dismiss getting started guide"
-            onClick={() => void onDismissChecklist()}
-          >
-            <X size={16} />
-          </Action>
-        </section>
-      )}
       {visiblePlacements.length === 0 ? (
         <Empty>
           <h2>A quiet, open canvas</h2>
@@ -375,7 +375,7 @@ export function BentoCanvas({
           )}
         </Empty>
       ) : (
-        <section className="tiles" aria-label="Dashboard widgets">
+        <Flow order={JSON.stringify(visiblePlacements.map((p) => p.instanceId))}>
           <Sort
             ids={visiblePlacements.map((p) => p.instanceId)}
             drop={(from, to) => handleMove(from, to - from)}
@@ -396,6 +396,17 @@ export function BentoCanvas({
                   key={placement.instanceId}
                   className={`tile tile-${placement.size}`}
                 >
+                  <Print
+                    motif={
+                      placement.pluginId === 'notes'
+                        ? 'quill'
+                        : placement.pluginId === 'habits'
+                          ? 'sprig'
+                          : placement.pluginId === 'money'
+                            ? 'boat'
+                            : 'hill'
+                    }
+                  />
                   {customizeCanvas && (
                     <div className="line widget-controls">
                       <Action
@@ -452,7 +463,7 @@ export function BentoCanvas({
               );
             })}
           </Sort>
-        </section>
+        </Flow>
       )}
 
       {addWidgetOpen && (
@@ -481,6 +492,18 @@ export function BentoCanvas({
       )}
       {sceneSheetOpen && (
         <Sheet title="Scenes" close={() => setSceneSheetOpen(false)}>
+          {session.mine && !profile.onboardingChecklistDismissed && enabledPluginIds.size > 0 && (
+            <section className="line quiet guide" aria-label="Getting started guide">
+              <span className="grow">Scenes change the layout without moving your records.</span>
+              <Action
+                tone="ghost"
+                aria-label="Dismiss getting started guide"
+                onClick={() => void onDismissChecklist()}
+              >
+                <X size={16} />
+              </Action>
+            </section>
+          )}
           <p className="quiet">Choose what belongs on your dashboard right now.</p>
           <div className="chips">
             {[{ id: 'default', name: 'All widgets' }, ...scenes].map((sc) => (

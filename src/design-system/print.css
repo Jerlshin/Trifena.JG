@@ -41,7 +41,7 @@ h3 {
 }
 .chapter-head {
   padding-block: var(--breath) var(--inset);
-  border-bottom: var(--strong-rule);
+  border-bottom: 0;
   gap: var(--breath);
 }
 .chapter-head h1 {

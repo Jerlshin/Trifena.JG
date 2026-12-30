@@ -5,6 +5,7 @@ import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
 import { useShellStore } from '@core/state/shellStore';
+import Studio from '@core/theme/Studio';
 import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
@@ -96,25 +97,7 @@ function Appearance({
   return (
     <div className="spread">
       <div>
-        <Choice
-          title="Theme"
-          options={[
-            ['light', 'light'],
-            ['dark', 'dark'],
-            ['system', 'system'],
-          ]}
-          value={preferences.themeMode}
-          set={(themeMode) => save({ themeMode })}
-        />
-        <Choice
-          title="Surface"
-          options={[
-            ['linen', 'Linen & Ink'],
-            ['studio', 'Studio Glass'],
-          ]}
-          value={preferences.surfaceStyle ?? 'linen'}
-          set={(surfaceStyle) => save({ surfaceStyle })}
-        />
+        <Studio preferences={preferences} zone={profile.timezone} save={save} />
         <fieldset className="choice">
           <legend>Accent</legend>
           <div className="filters">
@@ -134,16 +117,6 @@ function Appearance({
             ))}
           </div>
         </fieldset>
-        <Choice
-          title="Spacing"
-          options={[
-            ['spacious', 'spacious'],
-            ['balanced', 'balanced'],
-            ['compact', 'compact'],
-          ]}
-          value={preferences.density ?? 'balanced'}
-          set={(density) => save({ density })}
-        />
         <Choice
           title="Text size"
           options={[

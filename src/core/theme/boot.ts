@@ -3,7 +3,8 @@ import { applyThemeTokens } from './useTheme';
 
 /** Someone who chose the dark should never be met by a white flash. */
 export function applyRememberedTheme() {
-  const prefs = readBoot()?.data.preferences;
+  const data = readBoot()?.data;
+  const prefs = data?.preferences;
   if (!prefs) return;
   const scene = prefs.scenes?.find((s) => s.id === prefs.activeSceneId);
   applyThemeTokens(
@@ -13,5 +14,7 @@ export function applyRememberedTheme() {
     scene?.density ?? prefs.density,
     prefs.fontScale,
     prefs.serifHeadings,
+    prefs,
+    data?.profile.timezone,
   );
 }
