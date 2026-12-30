@@ -77,7 +77,7 @@ export function createServerApp(options?: ServerAppOptions) {
     c.json({
       status: 'ok',
       service: 'trifena',
-      phase: 2,
+      version: '1.0.0',
       runtime: process.version,
       timestamp: new Date().toISOString(),
     }),
