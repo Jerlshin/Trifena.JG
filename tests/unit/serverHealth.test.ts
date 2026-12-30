@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createServerApp } from '../../server/app';
+import { CSP_HEADER, createServerApp } from '../../server/app';
 
 describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', () => {
   let tmpDir = '';
@@ -115,5 +115,84 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     expect(apiRes.status).toBe(404);
     const body = (await apiRes.json()) as { error: string };
     expect(body.error).toBe('not_found');
+  });
+
+  it('injects local-sandbox meta tag and disables /api/config Firebase mode when TRIFENA_FORCE_LOCAL_SANDBOX=true', async () => {
+    const htmlDir = await fs.mkdtemp(path.join(os.tmpdir(), 'trifena-sandbox-'));
+    try {
+      await fs.writeFile(
+        path.join(htmlDir, 'index.html'),
+        '<!doctype html><html><head><title>Trifena</title></head><body>App</body></html>',
+      );
+
+      const sandboxApp = createServerApp({
+        clientDistDir: htmlDir,
+        env: {
+          TRIFENA_FORCE_LOCAL_SANDBOX: 'true',
+          FIREBASE_API_KEY: 'AIzaSyLiveKeyExample12345',
+          FIREBASE_AUTH_DOMAIN: 'trifena-live.firebaseapp.com',
+          FIREBASE_PROJECT_ID: 'trifena-live',
+          FIREBASE_APP_ID: '1:123456789:web:abcdef123456',
+        },
+      });
+
+      const configRes = await sandboxApp.request('/api/config');
+      expect(await configRes.json()).toEqual({ mode: 'local-sandbox', firebase: null });
+
+      const htmlRes = await sandboxApp.request('/');
+      expect(htmlRes.status).toBe(200);
+      expect(await htmlRes.text()).toContain(
+        '<meta name="trifena-force-local-sandbox" content="true" />',
+      );
+
+      const normalApp = createServerApp({ clientDistDir: htmlDir, env: {} });
+      const normalHtml = await (await normalApp.request('/')).text();
+      expect(normalHtml).not.toContain('trifena-force-local-sandbox');
+    } finally {
+      await fs.rm(htmlDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps firebase/firebase.json hosting headers and SPA rewrites aligned with server/app.ts', async () => {
+    const raw = await fs.readFile(
+      path.resolve(process.cwd(), 'firebase', 'firebase.json'),
+      'utf-8',
+    );
+    const config = JSON.parse(raw) as {
+      hosting: {
+        public: string;
+        ignore: string[];
+        rewrites: Array<{ source: string; destination: string }>;
+        headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+      };
+    };
+
+    expect(config.hosting.public).toBe('../dist/client');
+    expect(config.hosting.ignore).toEqual(['firebase.json', '**/.*', '**/node_modules/**']);
+    expect(config.hosting.rewrites).toEqual([{ source: '**', destination: '/index.html' }]);
+
+    const headersBySource = new Map(
+      config.hosting.headers.map((entry) => [
+        entry.source,
+        Object.fromEntries(entry.headers.map((h) => [h.key, h.value])),
+      ]),
+    );
+
+    const globalHeaders = headersBySource.get('**');
+    expect(globalHeaders?.['Cross-Origin-Opener-Policy']).toBe('same-origin-allow-popups');
+    expect(globalHeaders?.['X-Frame-Options']).toBe('DENY');
+    expect(globalHeaders?.['X-Content-Type-Options']).toBe('nosniff');
+    expect(globalHeaders?.['Referrer-Policy']).toBe('no-referrer');
+    expect(globalHeaders?.['Permissions-Policy']).toBe('camera=(), microphone=(), geolocation=()');
+    expect(globalHeaders?.['Content-Security-Policy']).toBe(CSP_HEADER);
+    expect(globalHeaders?.['Content-Security-Policy']).not.toContain('google-analytics');
+    expect(globalHeaders?.['Content-Security-Policy']).not.toContain('googletagmanager');
+
+    expect(headersBySource.get('/assets/**')?.['Cache-Control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    expect(headersBySource.get('/sw.js')?.['Cache-Control']).toContain('no-cache');
+    expect(headersBySource.get('/manifest.webmanifest')?.['Cache-Control']).toContain('no-cache');
+    expect(headersBySource.get('/index.html')?.['Cache-Control']).toContain('no-cache');
   });
 });

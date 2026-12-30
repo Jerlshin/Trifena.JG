@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_USE_FIREBASE_EMULATORS?: string;
   readonly VITE_FIRESTORE_EMULATOR_HOST?: string;
   readonly VITE_AUTH_EMULATOR_HOST?: string;
+  readonly VITE_FORCE_LOCAL_SANDBOX?: string;
 }
 
 interface ImportMeta {

@@ -9,7 +9,7 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'PORT=4173 HOST=127.0.0.1 node dist/server/index.mjs',
+    command: 'PORT=4173 HOST=127.0.0.1 TRIFENA_FORCE_LOCAL_SANDBOX=true node dist/server/index.mjs',
     url: 'http://127.0.0.1:4173/healthz',
     reuseExistingServer: false,
     timeout: 15_000,

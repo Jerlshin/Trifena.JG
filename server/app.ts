@@ -44,11 +44,21 @@ export interface ServerAppOptions {
   env?: Record<string, string | undefined>;
 }
 
+const LOCAL_SANDBOX_META_TAG = '<meta name="trifena-force-local-sandbox" content="true" />';
+
+function injectLocalSandboxMeta(html: string): string {
+  if (html.includes('</head>')) {
+    return html.replace('</head>', `  ${LOCAL_SANDBOX_META_TAG}\n  </head>`);
+  }
+  return `${LOCAL_SANDBOX_META_TAG}${html}`;
+}
+
 export function createServerApp(options?: ServerAppOptions) {
   const clientDistDir = path.resolve(
     options?.clientDistDir ?? path.join(process.cwd(), 'dist', 'client'),
   );
   const envSource = options?.env ?? process.env;
+  const forceLocalSandbox = envSource.TRIFENA_FORCE_LOCAL_SANDBOX === 'true';
   const app = new Hono();
 
   // Strict security headers across all responses (COOP allows Firebase Auth Google popup!)
@@ -75,7 +85,7 @@ export function createServerApp(options?: ServerAppOptions) {
 
   // Runtime public web app config (allows Cloud Run env injection without rebuilding dist/client)
   app.get('/api/config', (c) => {
-    const firebase = extractPublicFirebaseConfig(envSource);
+    const firebase = forceLocalSandbox ? null : extractPublicFirebaseConfig(envSource);
     const payload: RuntimePublicConfigResponse = {
       mode: firebase ? 'firebase' : 'local-sandbox',
       firebase,
@@ -116,8 +126,12 @@ export function createServerApp(options?: ServerAppOptions) {
       const cacheControl = isHashedAsset
         ? 'public, max-age=31536000, immutable'
         : 'no-cache, must-revalidate';
+      const responseBody =
+        forceLocalSandbox && path.basename(filePath).toLowerCase() === 'index.html'
+          ? Buffer.from(injectLocalSandboxMeta(body.toString('utf-8')), 'utf-8')
+          : body;
 
-      return new Response(body, {
+      return new Response(responseBody, {
         status: 200,
         headers: {
           'Content-Type': contentType,

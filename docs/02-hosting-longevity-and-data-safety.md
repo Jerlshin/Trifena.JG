@@ -1,12 +1,25 @@
 # 02 — Hosting Longevity, Free-Tier Engineering & Data Safety
 
-> **Goal:** Architect Trifena to operate indefinitely at **$0 extra monthly infrastructure cost** on the Google AI Pro + Google Cloud Starter Tier ecosystem, while eliminating single-vendor lock-in and guaranteeing **zero data loss** even without paid automated cloud backups.
+> **Goal:** Architect Trifena to operate indefinitely at **$0 extra monthly infrastructure cost** on the **100% no-cost Firebase Spark plan** (Firebase Auth + Cloud Firestore + Firebase Hosting — zero credit card, zero billing risk, permanent $0 tier), while keeping `server/` intact for portability and guaranteeing **zero data loss** even without paid automated cloud backups.
 
 ---
 
-## 1. Google Cloud Starter Tier & Antigravity Apps Audit
+## 0. Active $0 Production Target — Firebase Spark Plan
 
-Trifena targets **Google Cloud Starter Tier** provisioned via **Antigravity Apps** (personal Google Account with Google AI Pro, no Cloud Billing account attached). Understanding its exact platform boundaries prevents painful mid-build rewrites.
+Because the project Google Account is not eligible for Google Cloud Starter Tier, Trifena deploys to the **permanent no-cost Firebase Spark plan** (zero credit card required):
+
+- **Firebase Project & Live Domains:** `trifena-life` (`https://trifena-life.web.app` and `https://trifena-life.firebaseapp.com`).
+- **Database Region:** Cloud Firestore in **`asia-south1`** (Spark permanent free quota: 50k reads/day, 20k writes/day, 20k deletes/day, 1 GiB storage, 10 GiB/mo egress).
+- **Authentication:** Firebase Authentication with **Google Sign-In** enabled (zero Firebase Analytics / `measurementId` tracking and zero extra CSP domains).
+- **Static PWA Hosting:** Firebase Hosting configured in `firebase/firebase.json` (`public: "../dist/client"`, SPA rewrite to `/index.html`, COOP `same-origin-allow-popups`, strict CSP matching `server/app.ts`, immutable caching for `/assets/**`, and `no-cache` for `/sw.js`, `/manifest.webmanifest`, and `/index.html`). Build-time `VITE_FIREBASE_*` config from gitignored `.env.local` is baked into `dist/client/` so static Hosting avoids any `/api/config` round-trip.
+- **Deploy Commands:** `npm run deploy:rules` (Firestore rules & indexes) and `npm run deploy:firebase` (full production build + Firestore + Hosting).
+- **Server Portability & Optional Zero-Card Upgrade:** `server/` (Hono on Node 22/24) stays intact for portability (Docker / Cloud Run / local Playwright E2E). If Trifena ever needs server-side `/api/*` routes without a credit card, **Cloudflare Pages + Functions** is the preferred optional $0 upgrade path.
+
+---
+
+## 1. Portable Server & Cloud Run Reference (Archived Starter Tier Audit)
+
+Originally evaluated for **Google Cloud Starter Tier** via Antigravity Apps; retained here as reference for `server/` portability if deployed to Cloud Run or self-hosted Node 22/24 containers in the future.
 
 ### 1.1 Platform Boundaries & Hard Constraints
 
@@ -89,9 +102,9 @@ Trifena must never be trapped inside Firebase/GCP. Two architectural rules make 
 1. **Repository Interface Boundary (`src/core/data/DataStore.ts`):** UI components and plugins **never** import `firebase/firestore` directly. Every plugin talks to typed repository interfaces (`EntryRepository`, `LedgerRepository`, `CircleRepository`, `ConfigRepository`). Only `src/adapters/firestore/` touches the Firebase SDK.
 2. **Standard Portable Export Schema (`trifena-backup-v1.json`):** Every user or circle can export their entire universe to clean, documented JSON (and CSV/Markdown) at any moment.
 
-**Pre-vetted $0 / Low-Cost Exit Targets (if Starter Tier rules ever change):**
-- **Frontend PWA Host:** Cloudflare Pages (unlimited static bandwidth, $0) or GitHub Pages / Netlify.
-- **API / Edge Runtime:** Cloudflare Workers (100k req/day free) or self-hosted Docker container (Hono Node 22/24 server runs identically anywhere).
+**Pre-vetted $0 / Low-Cost Exit & Optional Server Upgrade Targets:**
+- **Frontend PWA + Optional Server Routes (Zero Credit Card):** **Cloudflare Pages + Functions** (unlimited static bandwidth + free serverless functions if Trifena ever needs `/api/*` routes beyond static Firebase Hosting).
+- **Standalone Node / Container Runtime:** Self-hosted Docker container or Cloud Run (`server/` Hono Node 22/24 server runs identically anywhere).
 - **Database + Auth Replacement:**
   - *Option A (Self-Hosted Single Binary):* **PocketBase** (SQLite + built-in Auth + real-time subscriptions + S3/local backup) on a $0 Oracle Always Free ARM VM or home Raspberry Pi / mini-PC.
   - *Option B (Managed Free Cloud):* **Turso (libSQL)** or **Cloudflare D1** + **Better Auth** (no 30-day DB expiry; avoids Supabase's 7-day inactivity pause).
@@ -214,7 +227,7 @@ Trifena's multi-currency finance plugin requires reliable daily FX rates for **$
 
 ### 6.2 Lazy-Fetched Daily FX Pipeline & Offline Guarantee
 
-> **No Scheduled Cron Job Required on Starter Tier:** Because Starter Tier locks Cloud Scheduler out, FX rates are fetched **lazily on the first request of each UTC calendar day** when `/fxRates/{YYYY-MM-DD}` is absent, cached in Firestore for all users, and gracefully fall back to the latest cached rate or manual override if upstream providers fail.
+> **No Scheduled Cron Job or Paid Server Required on Firebase Spark:** FX rates are fetched **lazily on the first request of each UTC calendar day** when `/fxRates/{YYYY-MM-DD}` is absent, cached in Firestore for all users, and gracefully fall back to the latest cached rate or manual override if upstream providers fail.
 
 ```
 User logs EUR expense (Display currency: INR)
@@ -226,11 +239,12 @@ User logs EUR expense (Display currency: INR)
 2. Check Firestore shared doc: /fxRates/{UTC_YYYY-MM-DD}  (1 read — shared across ALL users!)
   │ (miss — first user request of that UTC calendar day)
   ▼
-3. Call Trifena Cloud Run endpoint: GET /api/fx/latest?date=YYYY-MM-DD (lazy fetch — zero cron!)
-   ├─ Fetches Frankfurter v2 (base: EUR) + merges missing ISO codes from fawazahmed0 CDN
+3. Phase 3 Client-Side Lazy FX Fetch (Firebase Spark — zero server & zero cron!):
+   ├─ Authenticated client fetches CORS-enabled Frankfurter v2 (base: EUR) + merges missing ISO codes from fawazahmed0 CDN (`cdn.jsdelivr.net`, already allowed in CSP `connect-src`)
    ├─ Normalizes rates to 6-decimal integer micro-rates relative to EUR
-   ├─ Caches in Cloud Run in-memory LRU (24h TTL) & persists /fxRates/{UTC_YYYY-MM-DD} (1 write/day globally!)
-   └─ Falls back cleanly to most recent stored /fxRates doc (or manual override) if upstream APIs are unreachable
+   ├─ Writes schema-validated `/fxRates/{UTC_YYYY-MM-DD}` once globally for that UTC day (1 write/day across all users!)
+   ├─ Optional server proxy (`GET /api/fx/latest` via Hono or Cloudflare Pages Functions) remains supported if server routes are added later
+   └─ Falls back cleanly to most recent stored `/fxRates` doc (or manual override) if upstream APIs are unreachable
   │
   ▼
 4. Client freezes fxSnapshot on the transaction document:
