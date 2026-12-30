@@ -177,8 +177,22 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
         updatedAt: new Date().toISOString(),
         revision: existing.revision + 1,
       };
-      await withSync(() => store.saveModuleConfig(user.uid, next));
-      return { previous: existing, next };
+      const { preferences } = query.data;
+      const bentoLayouts =
+        enabled && defaultPluginRegistry.placeWidget(preferences.bentoLayouts, pluginId);
+      const placed = bentoLayouts
+        ? {
+            ...preferences,
+            bentoLayouts,
+            updatedAt: next.updatedAt,
+            revision: preferences.revision + 1,
+          }
+        : preferences;
+      await withSync(async () => {
+        await store.saveModuleConfig(user.uid, next);
+        if (bentoLayouts) await store.saveUserPreferences(placed);
+      });
+      return { previous: existing, next, preferences: placed };
     },
     onSuccess: (res) => {
       if (!user || !res) return;
@@ -186,6 +200,7 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
         if (!prev) return prev;
         return {
           ...prev,
+          preferences: res.preferences,
           moduleConfigs: prev.moduleConfigs.map((c) =>
             c.pluginId === res.next.pluginId ? res.next : c,
           ),
@@ -194,9 +209,7 @@ export function useWorkspace(store: DataStore | null, user: AuthUser | null) {
       const manifest = defaultPluginRegistry.getById(res.next.pluginId);
       const name = manifest?.displayName ?? res.next.pluginId;
       pushToast({
-        message: res.next.enabled
-          ? `${name} enabled`
-          : `${name} hidden — historical data preserved`,
+        message: res.next.enabled ? `${name} is on` : `${name} is off. Your records are kept.`,
         tone: 'neutral',
         undoLabel: 'Undo',
         onUndo: () => {

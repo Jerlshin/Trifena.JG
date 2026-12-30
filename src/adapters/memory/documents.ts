@@ -36,6 +36,16 @@ export class MemoryDocuments implements Documents {
         .map(([, doc]) => doc),
     ) as T[];
   }
+  async trash<T extends BaseDocument>(path: string, size = 50) {
+    this.refresh();
+    return structuredClone(
+      [...this.records]
+        .filter(([key, data]) => key === `${path}/${data.id}` && data.deletedAt)
+        .map(([, data]) => data)
+        .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+        .slice(0, size),
+    ) as T[];
+  }
   watch<T extends BaseDocument>(
     path: string,
     filter: Filter,
@@ -69,10 +79,14 @@ export class MemoryDocuments implements Documents {
       if (baseRevision !== undefined && (this.records.get(path)?.revision ?? 0) !== baseRevision)
         throw new RevisionConflict();
     }
-    for (const { path, data, mergeKey } of changes) {
+    for (const { path, data, mergeKey, add } of changes) {
       const old = this.records.get(path);
-      const value =
-        mergeKey && old
+      const totals: Record<string, number> = { ...(old && Reflect.get(old, 'marks')) };
+      for (const [key, value] of Object.entries(add ?? {}))
+        totals[key] = (totals[key] ?? 0) + value;
+      const value = add
+        ? { ...data, revision: (old?.revision ?? 0) + 1, marks: totals }
+        : mergeKey && old
           ? {
               ...data,
               revision: old.revision + 1,

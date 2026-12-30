@@ -139,3 +139,60 @@ export function formatLocalDate(
   );
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(utcMidday);
 }
+
+/** Every calendar day from start to end inclusive. */
+export function listDaysLocalDate(start: LocalDateString, end: LocalDateString): LocalDateString[] {
+  const length = Math.max(0, diffDaysLocalDate(start, end) + 1);
+  return Array.from({ length }, (_, i) => addDaysLocalDate(start, i));
+}
+
+export function daysInMonth(month: string): number {
+  const first = assertLocalDate(`${month}-01`);
+  return diffDaysLocalDate(first, assertLocalDate(`${addDaysLocalDate(first, 32).slice(0, 7)}-01`));
+}
+
+/** Shifts a YYYY-MM key by whole months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [year = 0, index = 1] = month.split('-').map(Number);
+  const total = year * 12 + index - 1 + delta;
+  return `${String(Math.floor(total / 12)).padStart(4, '0')}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Moves by calendar months. The anchor is the day the series started on, so a rule set on the 31st
+ * lands on 28 February and then returns to 31 March instead of drifting.
+ */
+export function addMonthsLocalDate(
+  dateStr: LocalDateString,
+  delta: number,
+  anchor: number = Number(assertLocalDate(dateStr).slice(8)),
+): LocalDateString {
+  const month = shiftMonth(dateStr.slice(0, 7), delta);
+  return assertLocalDate(
+    `${month}-${String(Math.min(anchor, daysInMonth(month))).padStart(2, '0')}`,
+  );
+}
+
+/** The instant a local calendar day begins in an IANA timezone, as epoch milliseconds. */
+export function localMidnightMillis(dateStr: LocalDateString, timeZone: string): number {
+  const wall = toEpochDay(dateStr) * 86_400_000;
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone: isValidTimezone(timeZone) ? timeZone : 'UTC',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  });
+  const offset = (instant: number) => {
+    const at = (type: string) =>
+      Number(format.formatToParts(instant).find((p) => p.type === type)?.value);
+    return (
+      Date.UTC(at('year'), at('month') - 1, at('day'), at('hour'), at('minute'), at('second')) -
+      instant
+    );
+  };
+  return wall - offset(wall - offset(wall));
+}

@@ -143,6 +143,8 @@ export function formatMinorToPlainDecimal(amount: MoneyAmount): string {
 /**
  * Formats MoneyAmount for display using Intl.NumberFormat with the currency's exact exponent.
  */
+/** Currencies whose official decimals nobody uses in daily life, so whole amounts drop them. */
+const unusedDecimals = new Set(['IDR']);
 export function formatMoney(amount: MoneyAmount, locale = 'en-US'): string {
   const meta = getCurrencyMeta(amount.currency);
   if (amount.exponent !== meta.exponent) {
@@ -156,11 +158,53 @@ export function formatMoney(amount: MoneyAmount, locale = 'en-US'): string {
     currency: meta.code,
     minimumFractionDigits: meta.exponent,
     maximumFractionDigits: meta.exponent,
+    ...(unusedDecimals.has(meta.code) && { trailingZeroDisplay: 'stripIfInteger' }),
   });
 
-  // Intl.NumberFormat.format accepts a decimal string via formatToParts fallback or exact numeric value
-  const plainDecimal = formatMinorToPlainDecimal(amount);
-  return formatter.format(Number(plainDecimal));
+  // An exact decimal string keeps every digit. Older engines coerce it to the same number.
+  return formatter.format(formatMinorToPlainDecimal(amount) as unknown as number);
+}
+
+/** Short form for chart axes, for example "€1.2K". Never use it for a stored or exact figure. */
+export function formatMoneyCompact(amount: MoneyAmount, locale = 'en-US'): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: amount.currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(formatMinorToPlainDecimal(amount) as unknown as number);
+}
+
+/**
+ * Reads what a person types. Accepts either decimal mark ("12,50" and "12.50"), grouping
+ * ("1.250,00" and "1,250.00") and simple sums ("12.50 + 4"). A lone separator followed by exactly
+ * three digits is grouping unless the currency itself uses three decimals.
+ */
+export function parseAmountInput(raw: string, currencyCode: string): MoneyAmount {
+  const { exponent } = getCurrencyMeta(currencyCode);
+  // Refused below, because guessing at an amount is worse than asking again.
+  const unclear = '?';
+  const parts = raw.split('+').map((part) => {
+    const text = part.trim().replace(/[\s_'’]/g, '');
+    const at = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','));
+    if (at < 0) return text;
+    const mark = text[at] ?? '';
+    const whole = text.slice(0, at);
+    const tail = text.slice(at + 1);
+    // Groups of three, or of two before the last three as in 1,00,000.
+    const grouped = (value: string) => /^\d{1,3}(?:([.,])\d{2,3}(?:\1\d{2,3})*)?$/.test(value);
+    const digits = whole.replace(/[.,]/g, '');
+    if (/[.,]/.test(whole) && !whole.includes(mark))
+      // Two different marks: the last one is the decimal point.
+      return grouped(whole) ? `${digits}.${tail}` : unclear;
+    const several = whole.includes(mark);
+    if (tail.length === 3 && grouped(whole) && whole && (several || exponent !== 3))
+      return digits + tail;
+    return several ? unclear : `${whole || '0'}.${tail}`;
+  });
+  return parts
+    .map((part) => parseMajorToMinor(part.replace(/\.$/, ''), currencyCode))
+    .reduce(addMoney);
 }
 
 export function addMoney(a: MoneyAmount, b: MoneyAmount): MoneyAmount {
