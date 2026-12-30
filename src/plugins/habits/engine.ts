@@ -198,7 +198,10 @@ export function logBatch(
 export async function year(repo: Documents, uid: string, year: string) {
   const months = await Promise.all(
     Array.from({ length: 12 }, (_, i) =>
-      repo.read<Month>(`users/${uid}/habitRollups/${year}-${String(i + 1).padStart(2, '0')}`),
+      repo.read<Month>(
+        `users/${uid}/habitRollups/${year}-${String(i + 1).padStart(2, '0')}`,
+        300_000,
+      ),
     ),
   );
   return months.reduce<Marks>((all, m) => Object.assign(all, m?.marks), {});

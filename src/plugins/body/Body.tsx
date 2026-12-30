@@ -2,7 +2,6 @@ import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { makeItem, useItems } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
-import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import {
   addDaysLocalDate as addDays,
@@ -16,7 +15,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { SettledInput } from '../../design-system/Fields';
 import { Stat } from '../../design-system/Figures';
 import { Ledger } from '../../design-system/Ledger';
-import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { Action, Heading } from '../../design-system/Primitives';
 import { Ring } from '../../design-system/Ring';
 import { Empty, Tabs } from '../../design-system/Surface';
 import { Tick } from '../../design-system/Tick';
@@ -79,7 +78,6 @@ function useBody(day: LocalDateString) {
   const earlier = useList<BodyMonth>(repo, before === month ? '' : path, { id: before }, 1)[0];
   const marks: Record<string, BodyDay | undefined> = { ...earlier?.marks, ...doc?.marks };
   const mark: BodyDay = { ...emptyDay, ...marks[day] };
-  const [error, fail] = useState(false);
   // Leaving a field and pressing a button can save twice before the first is read back.
   const latest = useRef(mark);
   const read = JSON.stringify(mark);
@@ -87,24 +85,15 @@ function useBody(day: LocalDateString) {
     latest.current = JSON.parse(read);
   }, [day, read]);
 
-  async function save(patch: Partial<BodyDay> | ((day: BodyDay) => Partial<BodyDay>)) {
+  function save(patch: Partial<BodyDay> | ((day: BodyDay) => Partial<BodyDay>)) {
     if (!mine) return;
     const { current } = latest;
     latest.current = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
     const next: BodyMonth = { ...base(month), marks: { [day]: latest.current } };
-    const status = useShellStore.getState();
-    status.setSyncStatus('syncing');
-    fail(false);
-    try {
-      await repo.write([{ ...change(path, next), mergeKey: day }]);
-      status.setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-    } catch {
-      status.setSyncStatus('error');
-      fail(true);
-    }
+    repo.post([{ ...change(path, next), mergeKey: day }]);
   }
   const week = Array.from({ length: 7 }, (_, i) => addDays(day, -i));
-  return { mark, marks, week, save, mine, error };
+  return { mark, marks, week, save, mine };
 }
 type Diary = ReturnType<typeof useBody>;
 const number = (value: string, most: number) =>
@@ -136,7 +125,7 @@ function Choices<T extends string>({
 }
 function DayCheckIn({ diary, brief = false }: { diary: Diary; brief?: boolean }) {
   const { settings } = useSpace().context('body');
-  const { mark, save, mine, error } = diary;
+  const { mark, save, mine } = diary;
   if (!mine)
     return <p className="quiet">Body &amp; health records stay private to your own space.</p>;
   return (
@@ -225,7 +214,6 @@ function DayCheckIn({ diary, brief = false }: { diary: Diary; brief?: boolean })
           </label>
         </>
       )}
-      {error && <Problem>That entry was not saved. Check your connection and try again.</Problem>}
     </div>
   );
 }

@@ -32,6 +32,27 @@ export interface AuthAdapter {
   signOut(): Promise<void>;
 }
 
+export interface WorkspaceData {
+  profile: UserProfile;
+  preferences: UserPreferences;
+  moduleConfigs: ModuleConfig[];
+}
+/** Only what someone changed. Fields nobody touched are never sent. */
+export interface WorkspacePatch {
+  at: string;
+  profile?: Partial<UserProfile>;
+  preferences?: Partial<UserPreferences>;
+  /** By module. A module without a stored config sends a whole one. */
+  configs?: Record<string, Partial<ModuleConfig>>;
+}
+export interface StoredWorkspace {
+  profile: UserProfile | null;
+  preferences: UserPreferences | null;
+  moduleConfigs: ModuleConfig[];
+  /** False when the answer came from this device, so a gap in it proves nothing. */
+  confirmed: boolean;
+}
+
 export interface QueryPageOptions {
   limit: number;
   includeDeleted?: boolean;
@@ -40,6 +61,9 @@ export interface QueryPageOptions {
 export interface DataStore {
   readonly documents: Documents;
   readonly backendName: 'firestore' | 'memory';
+
+  /** Everything the first screen needs, asked for together. */
+  loadWorkspace(uid: string): Promise<StoredWorkspace>;
 
   // User profile & preferences
   getUserProfile(uid: string): Promise<UserProfile | null>;
@@ -52,6 +76,11 @@ export interface DataStore {
   listModuleConfigs(uid: string): Promise<ModuleConfig[]>;
   saveModuleConfig(uid: string, config: ModuleConfig): Promise<void>;
   saveModuleConfigsBatch(uid: string, configs: ModuleConfig[]): Promise<void>;
+  /**
+   * Changes only the named fields, all in one commit. Resolves once accepted, or once queued on this
+   * device. An older copy of the rest can therefore never replace something newer.
+   */
+  patchWorkspace(uid: string, patch: WorkspacePatch): Promise<void>;
 
   // Scoped plugin records (supports Phase 1 starter / backup round-trip & Phase 2+ plugins)
   listPluginRecords(
@@ -69,4 +98,6 @@ export interface DataStore {
 export interface DataRuntime {
   auth: AuthAdapter;
   store: DataStore;
+  /** Resolves when local storage has answered or a fallback is in place. */
+  ready?(): Promise<void>;
 }

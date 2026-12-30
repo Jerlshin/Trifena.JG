@@ -3,6 +3,7 @@ import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
+import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Sharing } from '@core/ui/Sharing';
 import { Movable, Sort } from '@core/ui/Sort';
@@ -12,15 +13,15 @@ import {
   type LocalDateString as Day,
   formatLocalDate as format,
 } from '@shared/dates/localDate';
-import { lazy, Suspense, useState } from 'react';
-import { Heading, Problem, Skeleton } from '../../design-system/Primitives';
+import { useState } from 'react';
+import { Heading, Skeleton } from '../../design-system/Primitives';
 import { Ring } from '../../design-system/Ring';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 import { anchors, consistency, days, type Entry, type Habit, modes, schedules } from './engine';
 import { List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
 
-const Group = lazy(async () => ({ default: (await import('./Graphs')).Group }));
-const Graphs = lazy(() => import('./Graphs'));
+const Group = loadable(async () => ({ default: (await import('./Graphs')).Group }));
+const Graphs = loadable(() => import('./Graphs'));
 function Editor({
   model,
   day,
@@ -58,26 +59,20 @@ function Editor({
     (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
   );
   const [step, write] = useState('');
-  const [error, fail] = useState('');
   const canSave = h.title.trim() && h.days.length && (h.mode !== 'Routine' || h.steps.length);
-  const save = async () => {
-    try {
-      if (circle) {
-        // A shared copy carries the definition only. Existing personal logs stay under the author.
-        const copy = makeItem(model.uid, { ...h, summary: false }, true);
-        await model.repo.write([change(`circles/${circle}/modules/habits/items`, copy)]);
-        model.select(`circles/${circle}`);
-      } else {
-        const saved = opened
-          ? model.edit(opened, { ...opened, payload: h, cap })
-          : model.save(makeItem(model.uid, h, !!model.space.circle));
-        if (!saved) return;
-        await saved;
-      }
-      close();
-    } catch {
-      fail('Could not save. Check your access and try again.');
+  const save = () => {
+    if (circle) {
+      // A shared copy carries the definition only. Existing personal logs stay under the author.
+      const copy = makeItem(model.uid, { ...h, summary: false }, true);
+      model.repo.post([change(`circles/${circle}/modules/habits/items`, copy)]);
+      model.select(`circles/${circle}`);
+    } else {
+      const saved = opened
+        ? model.edit(opened, { ...opened, payload: h, cap })
+        : model.save(makeItem(model.uid, h, !!model.space.circle));
+      if (!saved) return;
     }
+    close();
   };
   function changeState(state: Habit['state']) {
     if (!entry) return;
@@ -297,7 +292,6 @@ function Editor({
       {entry && model.space.circle && model.space.role === 'owner' && (
         <Sharing item={{ ...entry, cap }} edit={(next) => limit(next.cap)} />
       )}
-      {error && <Problem>{error}</Problem>}
       <div className="line">
         {entry && (
           <>
@@ -313,7 +307,7 @@ function Editor({
           className="action primary grow"
           type="button"
           disabled={!canSave}
-          onClick={() => void save()}
+          onClick={() => save()}
         >
           {circle ? 'Create circle habit' : 'Save habit'}
         </button>
@@ -344,9 +338,11 @@ export default function Habits() {
         <>
           <Pulse root={model.space.root} date={today} title="Shared progress" />
           {model.space.circle && (
-            <Suspense fallback={<Skeleton label="Opening group history…" />}>
-              <Group model={model} today={today} />
-            </Suspense>
+            <Group
+              waiting={<Skeleton label="Opening group history…" />}
+              model={model}
+              today={today}
+            />
           )}
           {model.active.map((h) => (
             <p key={h.id}>{h.payload.title}</p>
@@ -356,9 +352,7 @@ export default function Habits() {
         <>
           <Tabs values={['Check in', 'Graphs'] as const} value={tab} set={set} />
           {tab === 'Graphs' ? (
-            <Suspense fallback={<Skeleton label="Opening your year…" />}>
-              <Graphs model={model} today={today} />
-            </Suspense>
+            <Graphs waiting={<Skeleton label="Opening your year…" />} model={model} today={today} />
           ) : (
             <>
               <div className="line date-line">

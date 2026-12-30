@@ -1,5 +1,6 @@
 import { type Change, change, type Documents, RevisionConflict, revise } from './documents';
 import { type Item, makeItem } from './items';
+import { claimTab, openTabs, tabId } from './tab';
 
 export type Text = { title: string; body: string; conflictOf?: string };
 /** Lets a module keep a small index in step with its text, whichever page saves the draft. */
@@ -39,33 +40,6 @@ export async function saveRevision<T extends Text>(
  * lock while it is open. Drafts whose tab is gone are adopted by the next one that opens.
  */
 const prefix = 'trifena.draft.';
-const lockName = (id: string) => `trifena.tab.${id}`;
-let tab = '';
-function remember(id: string) {
-  tab = id;
-  sessionStorage.setItem('trifena.tab', id);
-}
-function tabId() {
-  if (!tab) remember(sessionStorage.getItem('trifena.tab') ?? crypto.randomUUID());
-  return tab;
-}
-function hold(id: string) {
-  return new Promise<boolean>((resolve) => {
-    void navigator.locks.request(lockName(id), { ifAvailable: true }, (lock) => {
-      resolve(!!lock);
-      return lock ? new Promise<void>(() => {}) : undefined;
-    });
-  });
-}
-let claim: Promise<void> | undefined;
-/** A duplicated tab inherits session storage, so it must pick a fresh identity before writing. */
-export function claimTab() {
-  claim ??= (async () => {
-    if (!navigator.locks) return;
-    while (!(await hold(tabId()))) remember(crypto.randomUUID());
-  })();
-  return claim;
-}
 export function draftKey(uid: string, path: string, id: string) {
   return `${prefix + uid}.${tabId()}.${path}/${id}`;
 }
@@ -99,11 +73,10 @@ export async function adoptDrafts(uid: string) {
     localStorage.setItem(`${prefix + uid}.${tabId()}.${rest}`, sessionStorage.getItem(key) ?? '');
     sessionStorage.removeItem(key);
   }
-  const locks = (await navigator.locks?.query())?.held ?? [];
-  const open = new Set(locks.map((l) => l.name));
+  const open = await openTabs();
   for (const key of stored(uid)) {
     const { owner, path, id } = parse(key, uid);
-    if (owner === tabId() || open.has(lockName(owner))) continue;
+    if (owner === tabId() || open.has(owner)) continue;
     const own = draftKey(uid, path, id);
     if (localStorage.getItem(own)) continue;
     localStorage.setItem(own, localStorage.getItem(key) ?? '');

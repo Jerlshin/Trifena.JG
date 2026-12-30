@@ -19,6 +19,7 @@ firebase-adminsdk*.json
 # Local development & documentation
 docs/
 tests/
+scripts/
 src/
 server/
 shared/

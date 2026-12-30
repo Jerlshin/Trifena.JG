@@ -106,6 +106,26 @@ h3 {
   padding: var(--space-4);
   border-radius: var(--radius-md);
 }
+.recover {
+  background: var(--bg-surface);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  padding: var(--inset);
+  max-width: 44rem;
+}
+.page > .recover {
+  margin: var(--space-8) auto;
+}
+.recover h1,
+.recover h2 {
+  font-size: var(--subtitle);
+}
+.recover pre {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

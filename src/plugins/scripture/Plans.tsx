@@ -1,6 +1,7 @@
 import { type Item, makeItem } from '@core/data/items';
+import { useRows } from '@core/data/useRows';
 import { addDaysLocalDate as addDays, formatLocalDate as format } from '@shared/dates/localDate';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
@@ -273,10 +274,11 @@ export function Plans({ model }: { model: Model }) {
 export function NextReading() {
   const model = useScripture();
   const { repo, path } = model;
-  const [plans, set] = useState<Item<Plan>[]>();
-  useEffect(
-    () => repo.watch<Item<Plan>>(path, { 'payload.kind': 'plan', deletedAt: null }, set, 5),
-    [repo, path],
+  const { rows: plans } = useRows<Item<Plan>>(
+    repo,
+    path,
+    { 'payload.kind': 'plan', deletedAt: null },
+    5,
   );
   const item = plans?.find((p) => p.payload.done < portions(p.payload).length);
   const next = item && portions(item.payload)[item.payload.done];

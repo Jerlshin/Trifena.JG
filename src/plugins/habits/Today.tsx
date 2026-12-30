@@ -71,34 +71,21 @@ export function useHabits(date: Day) {
       previousMonth,
       active,
     );
-    const status = useShellStore.getState();
-    status.setSyncStatus('syncing');
-    void repo
-      .write(batch)
-      .then(() => {
-        status.setSyncStatus('synced');
-        if (h.payload.mode === 'Routine' && credit(h.payload, c) === 1) {
-          emitCoreEvent({
-            event: 'habit.routine_finished',
-            pluginId: 'habits',
-            itemId: h.id,
-            day: d,
-            data: { title: h.payload.title, anchor: h.payload.anchor },
-          });
-        }
-      })
-      .catch(() => {
-        status.setSyncStatus('error');
-        status.pushToast({ message: 'Check-in could not sync. Please try again.' });
+    repo.post(batch);
+    if (h.payload.mode === 'Routine' && credit(h.payload, c) === 1)
+      emitCoreEvent({
+        event: 'habit.routine_finished',
+        pluginId: 'habits',
+        itemId: h.id,
+        day: d,
+        data: { title: h.payload.title, anchor: h.payload.anchor },
       });
     if (undo)
-      status.pushToast({
+      useShellStore.getState().pushToast({
         message: c.skip ? 'Grace day saved' : 'Check-in updated',
         undoLabel: 'Undo',
         onUndo: () =>
-          void repo.write(
-            logBatch(uid, profile.timezone, space.root, h, d, old, next, active).batch,
-          ),
+          repo.post(logBatch(uid, profile.timezone, space.root, h, d, old, next, active).batch),
       });
   }
   return { ...state, scope, canLog, active, marks, log };
@@ -415,7 +402,7 @@ export function Pulse({ root, title, date }: { root: string; title: string; date
         disabled={sent}
         onClick={() => {
           set(true);
-          void repo.write([change(`${root}/cheers`, cheer)]).catch(() => set(false));
+          repo.post([change(`${root}/cheers`, cheer)]);
         }}
       >
         {sent ? 'Cheered' : 'Cheer ♡'}

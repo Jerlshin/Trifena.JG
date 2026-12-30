@@ -2,7 +2,6 @@ import { permits } from '@core/connections/model';
 import { useSpace } from '@core/connections/Spaces';
 import { change, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
-import { forget } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, Problem, Skeleton } from '../../design-system/Primitives';
@@ -79,17 +78,13 @@ export function TrashPanel() {
   const expired = (rows ?? []).filter((r) => r.item.purgeAfter && r.item.purgeAfter < nowIso);
   const canPurge = Boolean(repo.remove) && space.role === 'owner';
 
-  async function restore({ path, item }: Row) {
+  function restore({ path, item }: Row) {
     const next = revise(item, { deletedAt: null, deletedBy: null, purgeAfter: null });
-    const toast = useShellStore.getState().pushToast;
-    try {
-      await repo.write([change(path, next, navigator.onLine ? item.revision : undefined)]);
-      forget();
-      set((old) => old?.filter((r) => r.item.id !== item.id));
-      toast({ message: `${item.payload.title} is back`, tone: 'positive' });
-    } catch {
-      toast({ message: 'Only its author or the owner can bring this back.' });
-    }
+    repo.post([change(path, next)]);
+    set((old) => old?.filter((r) => r.item.id !== item.id));
+    useShellStore
+      .getState()
+      .pushToast({ message: `${item.payload.title} is back`, tone: 'positive' });
   }
 
   async function purgeRows(targets: Row[]) {
@@ -98,7 +93,6 @@ export function TrashPanel() {
     const toast = useShellStore.getState().pushToast;
     try {
       await repo.remove(targets.map((r) => `${r.path}/${r.item.id}`));
-      forget();
       const removedIds = new Set(targets.map((r) => r.plugin + r.item.id));
       set((old) => old?.filter((r) => !removedIds.has(r.plugin + r.item.id)));
       // A module lists its latest fifty. Only one that was full can have earlier ones to show.
@@ -179,7 +173,7 @@ export function TrashPanel() {
                         <Action
                           tone="tonal"
                           aria-label={`Restore ${title(row)}`}
-                          onClick={() => void restore(row)}
+                          onClick={() => restore(row)}
                         >
                           Restore
                         </Action>

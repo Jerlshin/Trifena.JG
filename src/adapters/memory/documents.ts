@@ -52,14 +52,14 @@ export class MemoryDocuments implements Documents {
   watch<T extends BaseDocument>(
     path: string,
     filter: Filter,
-    receive: (docs: T[]) => void,
+    receive: (docs: T[], settled: boolean) => void,
     size = 50,
     after = '',
   ) {
     let live = true;
     const send = () =>
       void this.page<T>(path, filter, after, size).then((items) => {
-        if (live) receive(items);
+        if (live) receive(items, true);
       });
     this.listeners.add(send);
     if (this.persist) window.addEventListener('storage', send);
@@ -84,6 +84,14 @@ export class MemoryDocuments implements Documents {
     }
     for (const { path, data, mergeKey, add } of changes) {
       const known = this.records.get(path);
+      // Sent twice, an entry would count twice. The live rules refuse the second one as well.
+      if (
+        known &&
+        mergeKey &&
+        /\/ledgerMonths\//.test(path) &&
+        Reflect.get(known, 'marks')[mergeKey]
+      )
+        throw Error(`Refused: ${path} already has this entry`);
       if (
         known &&
         !mergeKey &&

@@ -1,12 +1,11 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { effective, permits, summarized } from '@core/connections/model';
 import { useSpace } from '@core/connections/Spaces';
-import { forget } from '@core/plugins/live';
 import type { PermissionScope } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
-import { base, type Change, change, rebase, revise } from './documents';
+import { base, type Change, change, put, rebase, revise } from './documents';
 
 export interface Item<T> extends BaseDocument {
   author: string;
@@ -23,12 +22,6 @@ export function makeItem<T>(
 ): Item<T> {
   return { ...base(), author, payload, shared, cap };
 }
-/**
- * What this tab sent last, so a second edit can follow before the first one is read back. After ten
- * seconds the listener knows better, whether the write arrived, waits offline or was refused.
- */
-const sent = new Map<string, { item: Item<unknown>; at: number }>();
-const settling = 10_000;
 export function useItems<T>(plugin: string) {
   const session = useSpace();
   const { context, space, repo, profile } = session;
@@ -40,19 +33,14 @@ export function useItems<T>(plugin: string) {
     const allowed = effective(space.role, scope, item.cap);
     return permits(allowed, item.author === uid ? 'contribute' : 'full_edit');
   }
-  /** The newest copy known here: the one handed in, the one last read, or the one just sent. */
+  /** The newest copy known here: the one handed in, or a later one read or just made. */
   function newest(item: Item<T>): Item<T> {
-    const own = sent.get(`${path}/${item.id}`);
-    const known = [item, all.find((i) => i.id === item.id)];
-    if (own && Date.now() - own.at < settling) known.push(own.item as Item<T>);
-    return known.reduce<Item<T>>((a, b) => (b && b.revision > a.revision ? b : a), item);
+    const known = repo.find<Item<T>>(`${path}/${item.id}`);
+    return known && known.revision > item.revision ? known : item;
   }
-  const save = (item: Item<T>, guard?: number) => {
-    const key = `${path}/${item.id}`;
-    sent.set(key, { item, at: Date.now() });
-    const status = useShellStore.getState();
-    status.setSyncStatus('syncing');
-    const batch: Change[] = [change(path, item, guard)];
+  /** On screen before this returns. Sending it, and taking it back if refused, happens behind. */
+  const save = (item: Item<T>) => {
+    const batch: Change[] = [change(path, item)];
     // Auto-publish safe `summary_only` daily counts whenever an owner updates summarized tasks/notes/goals.
     if (
       space.role === 'owner' &&
@@ -79,31 +67,15 @@ export function useItems<T>(plugin: string) {
         }),
       );
     }
-    const saved = repo.write(batch);
-    void saved.then(
-      () => {
-        session.publish(plugin, item);
-        forget();
-        status.setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-        if (!item.deletedAt) {
-          const isNew = item.revision === 1;
-          emitCoreEvent({
-            event: isNew ? 'record.created' : 'record.completed',
-            pluginId: plugin,
-            itemId: item.id,
-            day: getTodayLocalDate(profile.timezone),
-            data: (item.payload as Record<string, unknown>) ?? {},
-          });
-        }
-      },
-      () => {
-        if (sent.get(key)?.item === item) sent.delete(key);
-        status.setSyncStatus('error');
-        status.pushToast({
-          message: 'Could not save. Check your access or reload the latest version.',
-        });
-      },
-    );
+    const saved = put(repo, batch);
+    if (!item.deletedAt)
+      emitCoreEvent({
+        event: item.revision === 1 ? 'record.created' : 'record.completed',
+        pluginId: plugin,
+        itemId: item.id,
+        day: getTodayLocalDate(profile.timezone),
+        data: (item.payload as Record<string, unknown>) ?? {},
+      });
     return saved;
   };
   /**
@@ -132,7 +104,7 @@ export function useItems<T>(plugin: string) {
         deletedAt: new Date().toISOString(),
         purgeAfter: new Date(Date.now() + 30 * 86400000).toISOString(),
       });
-      void save(deleted, navigator.onLine ? item.revision : undefined);
+      void save(deleted);
       return deleted;
     });
     useShellStore.getState().pushToast({
@@ -140,15 +112,15 @@ export function useItems<T>(plugin: string) {
       undoLabel: 'Undo',
       onUndo: () => {
         for (const item of removed)
-          void save(
-            revise(item, { deletedAt: null, deletedBy: null, purgeAfter: null }),
-            navigator.onLine ? item.revision : undefined,
-          );
+          void save(revise(newest(item), { deletedAt: null, deletedBy: null, purgeAfter: null }));
       },
     });
   }
   return {
     ...session,
+    ready: !!session.loaded[plugin],
+    /** Every module in view, for numbers that are made from more than this one. */
+    allReady: session.ready,
     uid,
     path,
     scope,

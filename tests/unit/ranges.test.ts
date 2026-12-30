@@ -1,6 +1,5 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
-import { forget } from '@core/plugins/live';
 import type { DateRange, SpaceContext } from '@core/plugins/types';
 import {
   addDaysLocalDate as add,
@@ -25,7 +24,6 @@ beforeAll(() => {
     timezone: 'Europe/Berlin',
     currency: 'EUR',
   };
-  forget();
 });
 const span = (from: number, to: number): DateRange => ({
   startDate: add(today, from),

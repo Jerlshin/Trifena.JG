@@ -5,95 +5,156 @@ import {
 } from '@core/automations/engine';
 import { BentoCanvas } from '@core/canvas/BentoCanvas';
 import { type Session, Spaces } from '@core/connections/Spaces';
-import { lateWrites } from '@core/data/documents';
+import { readBoot } from '@core/data/boot';
 import { adoptDrafts, syncDrafts } from '@core/data/drafts';
-import type { AuthUser, DataRuntime } from '@core/data/types';
+import { account, announce, recordsOf, storeFor } from '@core/data/runtime';
+import type { AuthUser } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { localIndex } from '@core/index/localIndex';
 import { AppShell, pageOf } from '@core/layout/AppShell';
 import { OnboardingFlow } from '@core/onboarding/OnboardingFlow';
 import { defaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
+import { captureView, pageView, widgetView } from '@core/plugins/views';
+import { SafeView, Waiting } from '@core/recovery/Recovery';
+import { resolveActiveLayouts } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { useThemeSync } from '@core/theme/useTheme';
+import { whenIdle } from '@core/ui/idle';
+import { type Loadable, loadable } from '@core/ui/loadable';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { lazy, Suspense, useEffect, useState } from 'react';
-import {
-  Action,
-  Skeleton as PageSkeleton,
-  Problem,
-  ViewBoundary,
-} from '../design-system/Primitives';
+import { useEffect, useState } from 'react';
+import { Action, Skeleton as PageSkeleton, Problem } from '../design-system/Primitives';
 import { Empty } from '../design-system/Surface';
 
-const Connections = lazy(() => import('@core/connections/Connections'));
-const LazyRiver = lazy(() => import('@core/river/River'));
-const LazyForgeStudio = lazy(() => import('@core/forge/ForgeStudio'));
-const LazyRituals = lazy(() => import('@core/rituals/Rituals'));
-const LazyPluginManagerPage = lazy(async () => {
-  const mod = await import('@core/plugins/PluginManagerPage');
-  return { default: mod.PluginManagerPage };
-});
-
-const LazySettingsBackupPage = lazy(async () => {
-  const mod = await import('@core/backup/SettingsBackupPage');
-  return { default: mod.SettingsBackupPage };
-});
-
-const pluginRouteLazyCache = new Map<string, ReturnType<typeof lazy>>();
-
-function getLazyPluginRoute(pluginId: string) {
-  const cached = pluginRouteLazyCache.get(pluginId);
-  if (cached) return cached;
-  const manifest = defaultPluginRegistry.getById(pluginId);
-  const firstRoute = manifest?.routes[0];
-  if (!firstRoute) return null;
-  const Component = lazy(firstRoute.lazyComponent);
-  pluginRouteLazyCache.set(pluginId, Component);
-  return Component;
+const Connections = loadable(() => import('@core/connections/Connections'));
+const River = loadable(() => import('@core/river/River'));
+const ForgeStudio = loadable(() => import('@core/forge/ForgeStudio'));
+const Rituals = loadable(() => import('@core/rituals/Rituals'));
+const PluginManager = loadable(async () => ({
+  default: (await import('@core/plugins/PluginManagerPage')).PluginManagerPage,
+}));
+const Settings = loadable(async () => ({
+  default: (await import('@core/backup/SettingsBackupPage')).SettingsBackupPage,
+}));
+const pages: Record<string, Loadable<never>> = {
+  '/connections': Connections as Loadable<never>,
+  '/river': River as Loadable<never>,
+  '/forge': ForgeStudio as Loadable<never>,
+  '/rituals': Rituals as Loadable<never>,
+  '/plugins': PluginManager as Loadable<never>,
+  '/settings': Settings as Loadable<never>,
+};
+/** Fetches the code of a page someone is about to open. */
+function preloadPage(path: string) {
+  const id = path.startsWith('/p/') ? path.slice(3).split('/')[0] : undefined;
+  return (id ? pageView(id) : pages[pageOf(path)])?.preload();
 }
 
-export default function AuthenticatedWorkspace({
-  runtime,
-  user,
-}: {
-  runtime: DataRuntime;
-  user: AuthUser;
-}) {
+const drafts = new Map<string, { done: boolean; job: Promise<void> }>();
+/** Drafts left by a closed tab belong to this one now. Decided once, before any editor opens. */
+function claimDrafts(uid: string) {
+  let claim = drafts.get(uid);
+  if (!claim) {
+    const pause = new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+    const job = Promise.race([adoptDrafts(uid), pause]).catch(() => {});
+    claim = { done: false, job };
+    drafts.set(uid, claim);
+    void job.then(() => {
+      if (claim) claim.done = true;
+    });
+  }
+  return claim;
+}
+/** Code and drafts for the screen a returning person sees first. */
+export async function prepare(uid: string) {
+  const known = readBoot()?.data;
+  if (!known) return;
+  const { preferences, moduleConfigs } = known;
+  syncCustomModules(defaultPluginRegistry, preferences.customModules ?? []);
+  const on = new Set(moduleConfigs.filter((c) => c.enabled).map((c) => c.pluginId));
+  const { layouts } = resolveActiveLayouts(preferences, preferences.activeSceneId ?? 'default');
+  const { pathname } = location;
+  const id = pathname.startsWith('/p/') ? (pathname.slice(3).split('/')[0] ?? '') : '';
+  const first =
+    pathname === '/' || pathname.startsWith('/scene/')
+      ? [...layouts.desktop, ...layouts.tablet, ...layouts.mobile]
+          .filter((w) => on.has(w.pluginId))
+          .map((w) => widgetView(w.pluginId, w.widgetId)?.preload())
+      : !id || on.has(id)
+        ? [preloadPage(pathname)]
+        : [];
+  await Promise.all([claimDrafts(uid).job, ...first]);
+}
+/** Modules open without a pause once their code is here. Switched-off modules are never fetched. */
+function preloadRest(ids: string[]) {
+  const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saving || !navigator.onLine) return;
+  const queue = ids.flatMap((id) => [pageView(id), captureView(id)]).filter((v) => !!v);
+  let stop = () => {};
+  const next = () => {
+    const view = queue.shift();
+    if (view) stop = whenIdle(() => void view.preload().then(next), 5_000);
+  };
+  const timer = setTimeout(next, 1_500);
+  return () => {
+    clearTimeout(timer);
+    queue.length = 0;
+    stop();
+  };
+}
+
+export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
+  const { uid } = user;
+  const repo = recordsOf(uid);
+  const store = storeFor(uid);
   const appRouter = useRouter();
   useEffect(() => {
     if (location.hash.startsWith('#invite=') && location.pathname !== '/connections')
       void appRouter.navigate({ to: '/connections', hash: location.hash.slice(1) });
   }, [appRouter]);
 
-  const [settled, settle] = useState(false);
+  const [settled, settle] = useState(() => claimDrafts(uid).done);
   useEffect(() => {
-    void localIndex.bind(user.uid);
-    // Drafts left by a closed tab belong to this one now. Editors wait until that is decided.
-    void adoptDrafts(user.uid)
-      .catch(() => {})
-      .then(() => settle(true));
-    const retry = () =>
-      void syncDrafts(runtime.store.documents, user.uid).catch(() =>
-        useShellStore.getState().setSyncStatus('error'),
+    void claimDrafts(uid).job.then(() => settle(true));
+    const stopIdle = whenIdle(() => void localIndex.bind(uid));
+    const status = useShellStore.getState();
+    announce.status = status.setSyncStatus;
+    announce.refused = (_, changes) => {
+      status.setSyncStatus('error');
+      status.pushToast(
+        changes.length
+          ? {
+              message: 'Could not save. Check your access or reload the latest version.',
+              tone: 'warning',
+              undoLabel: 'Try again',
+              onUndo: () => repo.post(changes),
+            }
+          : {
+              message:
+                'A change made offline was refused. Your access or the record may have changed.',
+              tone: 'warning',
+            },
       );
+    };
+    const retry = () =>
+      void syncDrafts(repo, uid).catch(() => useShellStore.getState().setSyncStatus('error'));
     if (navigator.onLine) retry();
     window.addEventListener('online', retry);
-    lateWrites.failed = () => {
-      const status = useShellStore.getState();
-      status.setSyncStatus('error');
-      status.pushToast({
-        message: 'A change made offline was refused. Your access or the record may have changed.',
-        tone: 'warning',
-      });
-    };
     return () => {
+      stopIdle();
       window.removeEventListener('online', retry);
-      lateWrites.failed = () => {};
+      announce.status = () => {};
+      announce.refused = () => {};
     };
-  }, [runtime.store, user.uid]);
+  }, [repo, uid]);
 
-  const workspace = useWorkspace(runtime.store, user);
+  const workspace = useWorkspace(store, user);
+  const enabledIds = (workspace.data?.moduleConfigs ?? [])
+    .filter((c) => c.enabled)
+    .map((c) => c.pluginId)
+    .join();
+  useEffect(() => (enabledIds ? preloadRest(enabledIds.split(',')) : undefined), [enabledIds]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   // Sync direct NFC/bookmark `/scene/$sceneId` URL into activeSceneId cleanly.
@@ -179,7 +240,7 @@ export default function AuthenticatedWorkspace({
   const serifHeadings = prefs?.serifHeadings ?? true;
   useThemeSync(themeMode, accent, surfaceStyle, density, fontScale, serifHeadings);
 
-  if (workspace.isError)
+  if (workspace.failed)
     return (
       <main className="page">
         <h1>Couldn’t open your space</h1>
@@ -188,13 +249,7 @@ export default function AuthenticatedWorkspace({
         </Problem>
       </main>
     );
-  if (workspace.isLoading || !workspace.data || !settled) {
-    return (
-      <main className="page">
-        <PageSkeleton />
-      </main>
-    );
-  }
+  if (!workspace.data || !settled) return <Waiting />;
 
   const { profile, preferences, moduleConfigs } = workspace.data;
 
@@ -219,51 +274,40 @@ export default function AuthenticatedWorkspace({
 
   const renderRouteView = (session: Session) => {
     if (pathname === '/river') {
-      return (
-        <Suspense fallback={<PageSkeleton />}>
-          <LazyRiver />
-        </Suspense>
-      );
+      return <River waiting={<PageSkeleton />} />;
     }
     if (pathname === '/forge') {
       return (
-        <Suspense fallback={<PageSkeleton />}>
-          <LazyForgeStudio
-            preferences={preferences}
-            onSavePreferences={(patch) => workspace.savePreferences(patch)}
-            onEnableCustomModule={async (def) => {
-              await workspace.enableCustomModule(def);
-            }}
-            onNavigate={navigate}
-          />
-        </Suspense>
+        <ForgeStudio
+          waiting={<PageSkeleton />}
+          preferences={preferences}
+          onSavePreferences={(patch) => workspace.savePreferences(patch)}
+          onEnableCustomModule={async (def) => {
+            await workspace.enableCustomModule(def);
+          }}
+          onNavigate={navigate}
+        />
       );
     }
     if (pathname === '/rituals') {
-      return (
-        <Suspense fallback={<PageSkeleton />}>
-          <LazyRituals />
-        </Suspense>
-      );
+      return <Rituals waiting={<PageSkeleton />} />;
     }
-    if (pathname === '/connections')
-      return (
-        <Suspense fallback={<PageSkeleton />}>
-          <Connections />
-        </Suspense>
-      );
+    if (pathname === '/connections') return <Connections waiting={<PageSkeleton />} />;
     if (pathname === '/plugins') {
       return (
-        <Suspense fallback={<PageSkeleton />}>
-          <LazyPluginManagerPage
-            moduleConfigs={moduleConfigs}
-            preferences={preferences}
-            onTogglePlugin={(args) => workspace.togglePlugin(args)}
-            onReorderPlugins={(ids) => workspace.reorderPlugins(ids)}
-            onUpdatePinnedTabs={(tabs) => workspace.savePreferences({ mobilePinnedTabs: tabs })}
-            onOpenForge={() => navigate('/forge')}
-          />
-        </Suspense>
+        <PluginManager
+          waiting={<PageSkeleton />}
+          moduleConfigs={moduleConfigs}
+          preferences={preferences}
+          onTogglePlugin={async (args) => {
+            // A module that is off keeps no listener open, not even for coming back quickly.
+            if (!args.enabled) repo.quiet(`users/${uid}/`);
+            await workspace.togglePlugin(args);
+          }}
+          onReorderPlugins={(ids) => workspace.reorderPlugins(ids)}
+          onUpdatePinnedTabs={(tabs) => workspace.savePreferences({ mobilePinnedTabs: tabs })}
+          onOpenForge={() => navigate('/forge')}
+        />
       );
     }
 
@@ -272,40 +316,39 @@ export default function AuthenticatedWorkspace({
         ? pathname.slice(10).split('/')[0]
         : undefined;
       return (
-        <Suspense fallback={<PageSkeleton />}>
-          <LazySettingsBackupPage
-            auth={runtime.auth}
-            store={runtime.store}
-            user={user}
-            profile={profile}
-            preferences={preferences}
-            initialTab={initialTab}
-            onSaveProfile={(patch) => workspace.saveProfile(patch)}
-            onSavePreferences={(patch) => workspace.savePreferences(patch)}
-            onWorkspaceRestored={async () => {
-              await localIndex.clear(user.uid);
-              await workspace.invalidate();
-            }}
-          />
-        </Suspense>
+        <Settings
+          waiting={<PageSkeleton />}
+          auth={account}
+          store={store}
+          user={user}
+          profile={profile}
+          preferences={preferences}
+          initialTab={initialTab}
+          onSaveProfile={(patch) => workspace.saveProfile(patch)}
+          onSavePreferences={(patch) => workspace.savePreferences(patch)}
+          onWorkspaceRestored={async () => {
+            repo.refresh();
+            await localIndex.clear(uid);
+            await workspace.invalidate();
+          }}
+        />
       );
     }
 
     if (pathname.startsWith('/p/')) {
       const pluginId = pathname.slice(3).split('/')[0] ?? '';
       const cfg = session.configs.find((c) => c.pluginId === pluginId);
-      const LazyPluginView = cfg?.enabled ? getLazyPluginRoute(pluginId) : null;
-      if (LazyPluginView) {
+      const PluginView = cfg?.enabled ? pageView(pluginId) : null;
+      if (PluginView) {
         return (
-          <Suspense
-            fallback={
+          <PluginView
+            waiting={
               <PageSkeleton
                 shape={pluginId === 'notes' ? 'reading' : pluginId === 'money' ? 'ledger' : 'page'}
               />
             }
-          >
-            <LazyPluginView context={session.context(pluginId)} />
-          </Suspense>
+            context={session.context(pluginId)}
+          />
         );
       }
       return (
@@ -349,7 +392,7 @@ export default function AuthenticatedWorkspace({
         <Spaces
           registry={defaultPluginRegistry}
           route={pathname}
-          repo={runtime.store.documents}
+          repo={repo}
           profile={profile}
           preferences={preferences}
           weekStart={preferences.weekStart}
@@ -368,10 +411,11 @@ export default function AuthenticatedWorkspace({
               moduleConfigs={session.configs}
               onNavigate={navigate}
               onToggleTheme={handleToggleTheme}
+              onIntent={(path) => void preloadPage(path)}
             >
-              <ViewBoundary key={pageOf(pathname)} label="this view">
+              <SafeView key={pageOf(pathname)} label="this view">
                 {renderRouteView(session)}
-              </ViewBoundary>
+              </SafeView>
               <Outlet />
             </AppShell>
           )}

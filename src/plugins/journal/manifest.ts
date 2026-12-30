@@ -1,4 +1,4 @@
-import { change } from '@core/data/documents';
+import { change, put } from '@core/data/documents';
 import { companions } from '@core/data/drafts';
 import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
@@ -102,7 +102,7 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
               line: String(parsed.line ?? '').trim() || baseItem.payload.line,
             },
           };
-          await ctx.repo.write([
+          await put(ctx.repo, [
             change(path, next),
             ...moodIndex(
               path,

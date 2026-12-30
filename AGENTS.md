@@ -98,3 +98,17 @@ Every screen runs on the system since Phase B. Read [the information architectur
 - Give each view a clear heading, focus order, natural phone layout, meaningful waiting, empty, denied and recovery states. Make all interaction possible with keyboard and touch. Preserve reduced motion, safe areas, numeric alignment, named controls and non-colour equivalents for graphs. Keep private content out of transitions between audiences.
 - Exercise new primitives in the dev-only `/design` workbench. Records opened from a list use `useOpenRecord` and `RecordFoot` from `src/core/ui/Record.tsx`. Text that saves while typing uses `SettledInput`, which waits 1,500 ms. Add seeded Playwright comparisons and WCAG 2.1 AA checks at all three target sizes in both modes. Review intentional image changes before updating and committing baselines. Never relax thresholds to pass a change.
 - Run `npm run verify:release` before handoff. It includes Biome, the design contract, dependency rules, typecheck, unit tests, build, bundle budget, rules emulator and browser suite. Record observed results and anything still awaiting human or hardware verification in the final verification document. Production release requires a separate authorized task.
+
+## 8. Local-first constitution
+
+Read [how it works and why](docs/11-local-first-and-performance.md) before changing data flow, loading or the service worker.
+
+- **Screens never wait for the server.** Read with `useList`, `useRows` or `useItems`. Save with `put(repo, changes)`, or with `save`, `edit` and `update` from `useItems`, and close the form at once. Do not disable a button until a save returns, and do not refetch after one.
+- Use `repo.write` only where other people depend on the answer: joining, approving, sealing, answers that open together, claims. Use `baseRevision` only for long text and restores.
+- `Spaces` and `recordsOf(uid)` own the listeners. Never call the Firestore adapter or `repo.watch` from a view.
+- Load views with `loadable` and `src/core/plugins/views.ts`, never with `React.lazy` or `Suspense`. Wrap a part that may fail in `SafeView`.
+- Every wait at the start needs a limit and a visible way out. Nothing optional may hold up the first screen: circles, rates, search index, other modules.
+- A change on screen must survive closing the page in the same instant. The outbox does this, so do not go around it.
+- Animate only `transform` and `opacity`. No `backdrop-filter`.
+- Deploy with `npm run deploy:firebase`, which carries earlier files along. Never let the host answer a missing `/assets/` file with a page.
+- `npm run test:speed` must stay green. Do not raise its limits to pass a change.

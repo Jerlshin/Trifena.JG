@@ -1,6 +1,7 @@
 import { useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { useRows } from '@core/data/useRows';
 import { weeklyDigest } from '@core/insights/digest';
 import { useShellStore } from '@core/state/shellStore';
 import {
@@ -18,10 +19,13 @@ import { gather, providers } from './useSeries';
 const sixHours = 6 * 3_600_000;
 /** Keeps a result as a small private record. It is worked out again only when it has gone stale. */
 function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => Promise<Snapshot>) {
-  const { repo, profile, mine, space, ready } = useSpace();
+  const { repo, profile, mine, space, settled } = useSpace();
   const uid = profile.uid;
   const path = `users/${uid}/modules/analytics/items`;
-  const [snapshot, set] = useState<Snapshot | null>();
+  const [made, set] = useState<Snapshot>();
+  const [failed, fail] = useState(false);
+  const kept = useRows<Item<Snapshot>>(repo, mine ? path : '', { id }, 1);
+  const stored = kept.rows?.[0];
   const [busy, wait] = useState(false);
   const maker = useRef(build);
   maker.current = build;
@@ -33,7 +37,7 @@ function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => P
       const payload = await maker.current();
       set(payload);
       if (!mine) return;
-      const old = prior === undefined ? await repo.read<Item<Snapshot>>(`${path}/${id}`) : prior;
+      const old = prior ?? stored;
       const item: Item<Snapshot> = {
         ...(old ?? base(id)),
         updatedAt: new Date().toISOString(),
@@ -43,8 +47,9 @@ function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => P
         cap: 'full_edit',
         payload,
       };
-      await repo.write([change(path, item)]);
+      repo.post([change(path, item)]);
     } catch {
+      fail(true);
       useShellStore.getState().pushToast({ message: 'Insights will refresh when you reconnect.' });
     } finally {
       wait(false);
@@ -52,29 +57,18 @@ function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => P
   }
   const run = useRef(refresh);
   run.current = refresh;
+  const latest = useRef(stored);
+  latest.current = stored;
+  const known = settled && kept.settled;
   useEffect(() => {
     set(undefined);
     // Reading someone else's modules costs reads for both, so it waits to be asked.
-    if (!mine) {
-      set(null);
-      return;
-    }
-    if (!ready) return;
-    let live = true;
-    void repo
-      .read<Item<Snapshot>>(`${path}/${id}`)
-      .then((item) => {
-        if (!live) return;
-        if (item) set(item.payload);
-        if (!item || !check.current(item.payload)) void run.current(item);
-      })
-      .catch(() => {
-        if (live) set(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [repo, path, id, mine, ready, space.root]);
+    if (!mine || !known) return;
+    const item = latest.current;
+    if (!item || !check.current(item.payload)) void run.current(item);
+  }, [path, id, mine, known, space.root]);
+  // Undefined while the answer is still open, null when there is none.
+  const snapshot = made ?? stored?.payload ?? (mine && !failed ? undefined : null);
   return { snapshot, busy, refresh: () => refresh() };
 }
 export function Numbers() {
@@ -174,7 +168,7 @@ export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
       // A saved digest may have been written in since, so it is never replaced.
       if (old && !old.deletedAt) return say('This digest is already in Notes');
       const fresh = base(id);
-      await repo.write([
+      repo.post([
         change(path, {
           ...fresh,
           ...(old ? { createdAt: old.createdAt, revision: old.revision + 1 } : {}),

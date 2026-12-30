@@ -1,4 +1,4 @@
-import { base, change } from '@core/data/documents';
+import { base, change, put } from '@core/data/documents';
 import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { z } from 'zod';
@@ -91,7 +91,7 @@ export function body(spec: TrifenaPluginManifest): TrifenaPluginManifest {
             ...(parsed.moveType ? { moveType: String(parsed.moveType) } : {}),
           };
           const doc = { ...base(month), marks: { [day]: nextMark } };
-          await ctx.repo.write([{ ...change(path, doc), mergeKey: day }]);
+          await put(ctx.repo, [{ ...change(path, doc), mergeKey: day }]);
         },
       },
     },

@@ -2,17 +2,18 @@ import { LoadMoreBar } from '@core/connections/Spaces';
 import { makeItem, useItems } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
 import { featureEnabled } from '@core/plugins/live';
+import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Totals } from '@core/ui/Sharing';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import { Command } from 'cmdk';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty } from '../../design-system/Surface';
 import { Sealed } from './Capsule';
 import { expandTemplate, type Note, note, sealed, templates } from './engine';
 
-const Editor = lazy(() => import('./Editor'));
+export const Editor = loadable(() => import('./Editor'));
 
 export function useNotes() {
   const model = useItems<Note>('notes');
@@ -282,25 +283,24 @@ export default function Notes() {
           <Totals plugin="notes" />
         </div>
         {item ? (
-          <Suspense fallback={<Skeleton shape="reading" label="Opening notebook…" />}>
-            <div className="stack">
-              {sealed(item.payload) ? (
-                <Sealed key={item.id} item={item} model={model} />
-              ) : (
-                <Editor
-                  key={item.id}
-                  path={model.path}
-                  item={item}
-                  editable={model.canEdit(item)}
-                  remove={model.trash}
-                  onCreateLinked={model.canAdd ? (title) => create(title) : undefined}
-                />
-              )}
-              {(model.space.circle || item.shared) && (
-                <Comments key={item.id} item={item} plugin="notes" />
-              )}
-            </div>
-          </Suspense>
+          <div className="stack">
+            {sealed(item.payload) ? (
+              <Sealed key={item.id} item={item} model={model} />
+            ) : (
+              <Editor
+                waiting={<Skeleton shape="reading" label="Opening notebook…" />}
+                key={item.id}
+                path={model.path}
+                item={item}
+                editable={model.canEdit(item)}
+                remove={model.trash}
+                onCreateLinked={model.canAdd ? (title) => create(title) : undefined}
+              />
+            )}
+            {(model.space.circle || item.shared) && (
+              <Comments key={item.id} item={item} plugin="notes" />
+            )}
+          </div>
         ) : (
           <Empty>
             {model.items.length ? 'No notes match these filters.' : 'A fresh page for your ideas.'}

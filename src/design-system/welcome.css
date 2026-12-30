@@ -216,9 +216,6 @@
 .ring-print {
   flex: none;
 }
-.ring-print circle {
-  transition: stroke-dashoffset var(--draw) var(--ease-calm);
-}
 .ring-print path {
   animation: impress var(--reveal) var(--ease-calm);
   transform-origin: center;

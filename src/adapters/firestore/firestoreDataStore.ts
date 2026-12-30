@@ -1,10 +1,12 @@
-import { collect, tidy } from '@core/data/documents';
+import { tidy } from '@core/data/documents';
 import type {
   AuthAdapter,
   AuthUser,
   DataRuntime,
   DataStore,
   QueryPageOptions,
+  StoredWorkspace,
+  WorkspacePatch,
 } from '@core/data/types';
 import type {
   ModuleConfig,
@@ -14,6 +16,7 @@ import type {
 } from '@shared/schemas/base';
 import type { PublicFirebaseConfig } from '@shared/schemas/runtimeConfig';
 import {
+  browserPopupRedirectResolver,
   type User as FirebaseUser,
   signOut as firebaseSignOut,
   GoogleAuthProvider,
@@ -29,6 +32,7 @@ import {
   type Firestore,
   getDoc,
   getDocs,
+  increment,
   limit,
   orderBy,
   query,
@@ -40,10 +44,12 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { FirestoreDocuments } from './documents';
+import { FirestoreDocuments, settle } from './documents';
 import {
   configureFirebaseWebConfig,
+  ensureFirestoreAnswers,
   getFirebaseServices,
+  keepsQueue,
   resetFirebaseServicesCache,
 } from './firebaseClient';
 
@@ -164,7 +170,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
     provider.setCustomParameters({ prompt: 'select_account' });
 
     try {
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
       return mapFirebaseUser(result.user);
     } catch (error: unknown) {
       const code = getErrorCode(error);
@@ -172,7 +178,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
         code === 'auth/popup-blocked' ||
         code === 'auth/operation-not-supported-in-this-environment'
       ) {
-        await signInWithRedirect(auth, provider);
+        await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
         throw new Error('Redirecting to Google Sign-In…');
       }
       throw error;
@@ -185,18 +191,66 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
     await firebaseSignOut(auth);
     // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
     // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.
-    await cleanupFirestorePersistence<Firestore>(db, {
+    const { cleared } = await cleanupFirestorePersistence<Firestore>(db, {
       terminateFn: terminate,
       clearPersistenceFn: clearIndexedDbPersistence,
       onResetCache: resetFirebaseServicesCache,
       timeoutMs: 3000,
     });
+    // Tabs coordinate through these notes. They hold no records, but nobody is left to read them.
+    if (cleared)
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith('firestore_')) localStorage.removeItem(key);
   }
 }
 
 class FirestoreDataStore implements DataStore {
-  readonly documents = new FirestoreDocuments(() => getFirebaseServices().db);
+  readonly documents = new FirestoreDocuments(() => getFirebaseServices().db, keepsQueue);
   readonly backendName = 'firestore' as const;
+
+  private async configs(uid: string) {
+    const { db } = getFirebaseServices();
+    const all = collection(db, 'users', uid, 'moduleConfigs');
+    const rows: ModuleConfig[] = [];
+    let confirmed = true;
+    let after: string | undefined;
+    for (;;) {
+      const snap = await getDocs(
+        query(all, orderBy(documentId()), ...(after ? [startAfter(after)] : []), limit(50)),
+      );
+      rows.push(...snap.docs.map((d) => d.data() as ModuleConfig));
+      confirmed &&= !snap.metadata.fromCache;
+      if (snap.size < 50) break;
+      after = snap.docs.at(-1)?.id;
+    }
+    return { rows: rows.sort((a, b) => a.navOrder - b.navOrder), confirmed };
+  }
+
+  async loadWorkspace(uid: string): Promise<StoredWorkspace> {
+    const [profile, preferences, { rows, confirmed }] = await Promise.all([
+      this.getUserProfile(uid),
+      this.getUserPreferences(uid),
+      this.configs(uid),
+    ]);
+    // Firestore throws for a document it cannot confirm, but returns an empty list for a collection.
+    if (!confirmed && !rows.length) throw new Error('Your space could not be reached.');
+    return { profile, preferences, moduleConfigs: rows, confirmed };
+  }
+
+  async patchWorkspace(uid: string, patch: WorkspacePatch): Promise<void> {
+    const { db } = getFirebaseServices();
+    const batch = writeBatch(db);
+    const send = (path: string[], fields: object) => {
+      const data = { ...tidy(fields), updatedAt: patch.at, revision: increment(1) };
+      // Naming the fields replaces each one whole. A plain merge would keep settings someone removed.
+      batch.set(doc(db, 'users', uid, ...path), data, { mergeFields: Object.keys(data) });
+    };
+    if (patch.profile) send([], patch.profile);
+    if (patch.preferences) send(['meta', 'preferences'], patch.preferences);
+    for (const [id, fields] of Object.entries(patch.configs ?? {}))
+      send(['moduleConfigs', id], fields);
+    await settle(batch.commit());
+  }
 
   async getUserProfile(uid: string): Promise<UserProfile | null> {
     const { db } = getFirebaseServices();
@@ -207,7 +261,7 @@ class FirestoreDataStore implements DataStore {
 
   async saveUserProfile(profile: UserProfile): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', profile.uid), tidy(profile), { merge: true });
+    await settle(setDoc(doc(db, 'users', profile.uid), tidy(profile), { merge: true }));
   }
 
   async getUserPreferences(uid: string): Promise<UserPreferences | null> {
@@ -219,18 +273,21 @@ class FirestoreDataStore implements DataStore {
 
   async saveUserPreferences(prefs: UserPreferences): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), tidy(prefs), { merge: true });
+    await settle(
+      setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), tidy(prefs), { merge: true }),
+    );
   }
 
   async listModuleConfigs(uid: string): Promise<ModuleConfig[]> {
-    const rows = await collect<ModuleConfig>(this.documents, `users/${uid}/moduleConfigs`);
-    return rows.sort((a, b) => a.navOrder - b.navOrder);
+    return (await this.configs(uid)).rows;
   }
   async saveModuleConfig(uid: string, config: ModuleConfig): Promise<void> {
     const { db } = getFirebaseServices();
-    await setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
-      merge: true,
-    });
+    await settle(
+      setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
+        merge: true,
+      }),
+    );
   }
 
   async saveModuleConfigsBatch(uid: string, configs: ModuleConfig[]): Promise<void> {
@@ -241,7 +298,7 @@ class FirestoreDataStore implements DataStore {
         merge: true,
       });
     }
-    await batch.commit();
+    await settle(batch.commit());
   }
 
   async listPluginRecords(
@@ -289,12 +346,16 @@ class FirestoreDataStore implements DataStore {
   }
 }
 
-export function createFirestoreRuntime(config?: PublicFirebaseConfig): DataRuntime {
+export function createFirestoreRuntime(
+  config?: PublicFirebaseConfig,
+  { returning = false } = {},
+): DataRuntime {
   if (config) {
-    configureFirebaseWebConfig(config);
+    configureFirebaseWebConfig(config, returning);
   }
   return {
     auth: new FirebaseGoogleAuthAdapter(),
     store: new FirestoreDataStore(),
+    ready: () => ensureFirestoreAnswers(),
   };
 }

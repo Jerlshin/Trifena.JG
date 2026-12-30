@@ -257,7 +257,6 @@ button:disabled {
 }
 .veil {
   background: var(--veil);
-  backdrop-filter: blur(5px);
 }
 .sheet-frame {
   display: flex;
@@ -528,7 +527,6 @@ label.line,
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width var(--draw) var(--ease-calm);
 }
 .meter.warning i {
   background: var(--status-warning);

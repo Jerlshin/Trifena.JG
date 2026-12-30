@@ -234,7 +234,7 @@ function ShareCopy({ item, model }: { item: Item<Verse>; model: Model }) {
     (m) => m.role !== 'viewer' && permits(m.scopes.scripture, 'contribute'),
   );
   if (!model.mine || !circles.length) return null;
-  async function send(circle: string, name: string) {
+  function send(circle: string, name: string) {
     const copy = makeItem<Entry>(
       model.uid,
       {
@@ -247,12 +247,8 @@ function ShareCopy({ item, model }: { item: Item<Verse>; model: Model }) {
       true,
     );
     const toast = useShellStore.getState().pushToast;
-    try {
-      await model.repo.write([change(`circles/${circle}/modules/scripture/items`, copy)]);
-      toast({ message: `Shared ${item.payload.title} with ${name}` });
-    } catch {
-      toast({ message: 'This could not be shared. Check your access to that circle.' });
-    }
+    model.repo.post([change(`circles/${circle}/modules/scripture/items`, copy)]);
+    toast({ message: `Shared ${item.payload.title} with ${name}` });
   }
   return (
     <section className="record-block" aria-label="Share a copy">

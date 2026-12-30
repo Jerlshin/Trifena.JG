@@ -1,4 +1,4 @@
-import { change } from '@core/data/documents';
+import { change, put } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { contentFields, live, rootOf } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
@@ -87,7 +87,7 @@ export function tasks(spec: TrifenaPluginManifest): TrifenaPluginManifest {
             day as import('@shared/dates/localDate').LocalDateString,
           );
           const item = makeItem(ctx.viewerUid, taskPayload, ctx.spaceType === 'circle');
-          await ctx.repo.write([change(`${rootOf(ctx)}/modules/tasks/items`, item)]);
+          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/tasks/items`, item)]);
         },
       },
       commands: async () => ({ default: (await import('./Tasks')).Commands }),

@@ -2,6 +2,8 @@ import { backupDue, remindLater } from '@core/backup/reminder';
 import { useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
+import { widgetView } from '@core/plugins/views';
+import { SafeView } from '@core/recovery/Recovery';
 import {
   BUILTIN_SCENE_TEMPLATES,
   buildSceneFromTemplate,
@@ -32,8 +34,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Action, Skeleton, ViewBoundary } from '../../design-system/Primitives';
+import { useEffect, useMemo, useState } from 'react';
+import { Action, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
 
 interface BentoCanvasProps {
@@ -45,20 +47,6 @@ interface BentoCanvasProps {
   onSavePreferences: (patch: Partial<UserPreferences>) => Promise<unknown>;
   onDismissChecklist: () => Promise<unknown>;
   onNavigate: (path: string) => void;
-}
-
-const widgetLazyCache = new Map<string, ReturnType<typeof lazy>>();
-
-function getLazyWidget(pluginId: string, widgetId: string) {
-  const key = `${pluginId}:${widgetId}`;
-  const cached = widgetLazyCache.get(key);
-  if (cached) return cached;
-  const manifest = defaultPluginRegistry.getById(pluginId);
-  const def = manifest?.dashboardWidgets.find((w) => w.widgetId === widgetId);
-  if (!def) return null;
-  const Component = lazy(def.lazyComponent);
-  widgetLazyCache.set(key, Component);
-  return Component;
 }
 
 export function BentoCanvas({
@@ -137,7 +125,7 @@ export function BentoCanvas({
     day: 'numeric',
   });
 
-  const commitDevicePlacements = async (nextList: BentoWidgetPlacement[]) => {
+  const commitDevicePlacements = (nextList: BentoWidgetPlacement[]) => {
     const normalized = nextList.map((item, idx) => ({ ...item, order: idx }));
     const nextLayouts: ViewportLayouts = {
       ...activeLayouts,
@@ -147,13 +135,13 @@ export function BentoCanvas({
       const nextScenes = (preferences.scenes ?? []).map((s) =>
         s.id === activeScene.id ? { ...s, layouts: nextLayouts } : s,
       );
-      await onSavePreferences({ scenes: nextScenes });
+      void onSavePreferences({ scenes: nextScenes });
     } else {
-      await onUpdateLayouts(nextLayouts);
+      void onUpdateLayouts(nextLayouts);
     }
   };
 
-  const handleMove = async (index: number, direction: number) => {
+  const handleMove = (index: number, direction: number) => {
     const target = index + direction;
     if (target < 0 || target >= visiblePlacements.length) return;
     const copy = [...visiblePlacements];
@@ -161,17 +149,17 @@ export function BentoCanvas({
     if (!moved) return;
     copy.splice(target, 0, moved);
     const hidden = placements.filter((p) => !enabledPluginIds.has(p.pluginId));
-    await commitDevicePlacements([...copy, ...hidden]);
+    commitDevicePlacements([...copy, ...hidden]);
   };
 
-  const handleResize = async (instanceId: string, nextSize: WidgetSize) => {
+  const handleResize = (instanceId: string, nextSize: WidgetSize) => {
     const next = placements.map((item) =>
       item.instanceId === instanceId ? { ...item, size: nextSize } : item,
     );
-    await commitDevicePlacements(next);
+    commitDevicePlacements(next);
   };
 
-  const handleSaveWidgetConfig = async () => {
+  const handleSaveWidgetConfig = () => {
     if (!configTarget) return;
     const next = placements.map((item) =>
       item.instanceId === configTarget.instanceId
@@ -185,15 +173,15 @@ export function BentoCanvas({
           }
         : item,
     );
-    await commitDevicePlacements(next);
+    commitDevicePlacements(next);
     setConfigTarget(null);
     pushToast({ message: 'Widget preferences saved' });
   };
 
-  const handleRemove = async (instanceId: string) => {
+  const handleRemove = (instanceId: string) => {
     const previousLayouts = activeLayouts;
     const next = placements.filter((item) => item.instanceId !== instanceId);
-    await commitDevicePlacements(next);
+    commitDevicePlacements(next);
     pushToast({
       message: 'Widget removed from canvas',
       undoLabel: 'Undo',
@@ -211,7 +199,7 @@ export function BentoCanvas({
     });
   };
 
-  const handleAddWidget = async (pluginId: string, widgetId: string, defaultSize: WidgetSize) => {
+  const handleAddWidget = (pluginId: string, widgetId: string, defaultSize: WidgetSize) => {
     const instance: BentoWidgetPlacement = {
       instanceId: `${pluginId}:${widgetId}:${Date.now()}`,
       pluginId,
@@ -219,28 +207,28 @@ export function BentoCanvas({
       size: defaultSize,
       order: placements.length,
     };
-    await commitDevicePlacements([...placements, instance]);
+    commitDevicePlacements([...placements, instance]);
     setAddWidgetOpen(false);
     pushToast({ message: 'Widget added' });
   };
 
-  const switchScene = async (sceneId: string) => {
-    await onSavePreferences({ activeSceneId: sceneId });
+  const switchScene = (sceneId: string) => {
+    void onSavePreferences({ activeSceneId: sceneId });
     const chosen = (preferences.scenes ?? []).find((s) => s.id === sceneId);
     if (chosen?.lowBattery !== undefined) setLowBattery(chosen.lowBattery);
   };
 
-  const addPresetScene = async (templateId: string) => {
+  const addPresetScene = (templateId: string) => {
     const tpl = BUILTIN_SCENE_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
     const existing = preferences.scenes ?? [];
     if (existing.some((s) => s.id === tpl.id)) {
-      await switchScene(tpl.id);
+      switchScene(tpl.id);
       setSceneSheetOpen(false);
       return;
     }
     const created = buildSceneFromTemplate(tpl, defaultPluginRegistry, [...enabledPluginIds]);
-    await onSavePreferences({
+    void onSavePreferences({
       scenes: [...existing, created],
       activeSceneId: created.id,
     });
@@ -248,7 +236,7 @@ export function BentoCanvas({
     pushToast({ message: `Switched to ${created.name}` });
   };
 
-  const saveCurrentAsScene = async () => {
+  const saveCurrentAsScene = () => {
     const name = newSceneName.trim();
     if (!name) return;
     const id = `scene-${Date.now()}`;
@@ -258,7 +246,7 @@ export function BentoCanvas({
       description: 'Custom scene',
       layouts: activeLayouts,
     };
-    await onSavePreferences({
+    void onSavePreferences({
       scenes: [...(preferences.scenes ?? []), created],
       activeSceneId: id,
     });
@@ -390,15 +378,15 @@ export function BentoCanvas({
         <section className="tiles" aria-label="Dashboard widgets">
           <Sort
             ids={visiblePlacements.map((p) => p.instanceId)}
-            drop={(from, to) => void handleMove(from, to - from)}
+            drop={(from, to) => handleMove(from, to - from)}
           >
             {visiblePlacements.map((placement, index) => {
               const manifest = defaultPluginRegistry.getById(placement.pluginId);
               const widgetDef = manifest?.dashboardWidgets.find(
                 (w) => w.widgetId === placement.widgetId,
               );
-              const LazyWidget = getLazyWidget(placement.pluginId, placement.widgetId);
-              if (!manifest || !widgetDef || !LazyWidget) return null;
+              const WidgetView = widgetView(placement.pluginId, placement.widgetId);
+              if (!manifest || !widgetDef || !WidgetView) return null;
 
               return (
                 <Movable
@@ -413,14 +401,14 @@ export function BentoCanvas({
                       <Action
                         disabled={index === 0}
                         aria-label={`Move ${widgetDef.title} earlier`}
-                        onClick={() => void handleMove(index, -1)}
+                        onClick={() => handleMove(index, -1)}
                       >
                         <ArrowUp size={16} />
                       </Action>
                       <Action
                         disabled={index === visiblePlacements.length - 1}
                         aria-label={`Move ${widgetDef.title} later`}
-                        onClick={() => void handleMove(index, 1)}
+                        onClick={() => handleMove(index, 1)}
                       >
                         <ArrowDown size={16} />
                       </Action>
@@ -428,7 +416,7 @@ export function BentoCanvas({
                         <Action
                           key={sz}
                           aria-pressed={placement.size === sz}
-                          onClick={() => void handleResize(placement.instanceId, sz)}
+                          onClick={() => handleResize(placement.instanceId, sz)}
                         >
                           {sz}
                         </Action>
@@ -446,21 +434,20 @@ export function BentoCanvas({
                       <Action
                         tone="danger"
                         aria-label={`Remove ${widgetDef.title}`}
-                        onClick={() => void handleRemove(placement.instanceId)}
+                        onClick={() => handleRemove(placement.instanceId)}
                       >
                         <Trash2 size={16} />
                       </Action>
                     </div>
                   )}
-                  <ViewBoundary label={widgetDef.title}>
-                    <Suspense fallback={<Skeleton shape="widget" label="Opening widget…" />}>
-                      <LazyWidget
-                        context={session.context(placement.pluginId)}
-                        size={placement.size}
-                        config={placement.config ?? {}}
-                      />
-                    </Suspense>
-                  </ViewBoundary>
+                  <SafeView label={widgetDef.title}>
+                    <WidgetView
+                      waiting={<Skeleton shape="widget" label="Opening widget…" />}
+                      context={session.context(placement.pluginId)}
+                      size={placement.size}
+                      config={placement.config ?? {}}
+                    />
+                  </SafeView>
                 </Movable>
               );
             })}
@@ -478,7 +465,7 @@ export function BentoCanvas({
                 type="button"
                 className="list-button rule"
                 key={plugin.id + widget.widgetId}
-                onClick={() => void handleAddWidget(plugin.id, widget.widgetId, widget.defaultSize)}
+                onClick={() => handleAddWidget(plugin.id, widget.widgetId, widget.defaultSize)}
               >
                 <span className="grow">
                   <strong>{widget.title}</strong>
@@ -501,7 +488,7 @@ export function BentoCanvas({
                 key={sc.id}
                 aria-pressed={activeSceneId === sc.id}
                 onClick={() => {
-                  void switchScene(sc.id);
+                  switchScene(sc.id);
                   setSceneSheetOpen(false);
                 }}
               >
@@ -517,7 +504,7 @@ export function BentoCanvas({
                   key={tpl.id}
                   type="button"
                   className="list-button rule"
-                  onClick={() => void addPresetScene(tpl.id)}
+                  onClick={() => addPresetScene(tpl.id)}
                 >
                   <span className="grow">
                     <strong>{tpl.name}</strong>
@@ -533,7 +520,7 @@ export function BentoCanvas({
             className="line"
             onSubmit={(e) => {
               e.preventDefault();
-              void saveCurrentAsScene();
+              saveCurrentAsScene();
             }}
           >
             <input
@@ -572,11 +559,7 @@ export function BentoCanvas({
               onChange={(e) => setWidgetFilter(e.target.value)}
             />
           </label>
-          <button
-            type="button"
-            className="action primary"
-            onClick={() => void handleSaveWidgetConfig()}
-          >
+          <button type="button" className="action primary" onClick={() => handleSaveWidgetConfig()}>
             Save widget settings
           </button>
         </Sheet>
