@@ -56,4 +56,29 @@ The real Firestore adapter was also driven through a browser against the deploye
 
 ## Live
 
-_Filled in after the release._
+Released from `main` at `f7b0c04` to <https://trifena-life.web.app> on 31 December 2026 and checked there, signed out:
+
+| Check | Observed |
+| --- | --- |
+| `/`, `/p/money`, `/sw.js` | HTTP/2 200, revalidated every time. `index.html` is byte for byte the verified build |
+| A script that does not exist | 404, `no-cache`. The previous release answered 200 with the page, marked immutable |
+| Files of the previous release | All 91 still served with the right type |
+| Service worker | Takes over at once, clears outdated caches, navigation preload on |
+| Firestore REST without signing in | 403 for users, circles, notes, memberships and invites |
+| Console errors, page errors, failed requests, policy violations | None in six visits |
+
+| Homepage, headless Chromium | DOMContentLoaded | LCP | Interactive |
+| --- | --- | --- | --- |
+| Desktop 1440 × 900, first visit | 1,166 ms | 1,776 ms | 1,388 ms |
+| Desktop, repeat visits | 275–277 ms | 392 ms | 392 ms |
+| Pixel 7, Fast 4G, processor slowed 4×, first visit | 830 ms | 2,500 ms | 1,068 ms |
+| Pixel 7, repeat visits | 195–199 ms | 492–512 ms | 424–436 ms |
+
+“Interactive” is the latest of first paint, DOMContentLoaded and the end of the last long task. These are single runs from one connection. The first LCP is the landscape on the homepage.
+
+The original crash was replayed locally with the two real builds: a tab stayed open on `0ac4187` while this release replaced it. Tasks, Connections, Manage modules, Settings and The River all opened in the old tab, nothing was asked for in vain, and the next visit was the new release with its records kept.
+
+## Not verified here
+
+- Signed-in timings on the live site. No account was used there. The figures under Results come from the emulators with added latency.
+- Physical phones and a real slow connection.
