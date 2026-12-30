@@ -12,12 +12,11 @@ service cloud.firestore {
   }
   function bounded(){return request.query.limit <= 50;}
   function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys.concat(['updatedAt','revision']));}
-  // Only agreed modules can appear in a share. No free-form text in a summary.
+  function levels(){return ['private','summary_only','view_only','comment','contribute','full_edit'];}
+  // Only agreed modules and levels can appear in a share. A module left out counts as private.
   function scopes(s){
-    return s.keys().hasOnly(['habits','tasks','notes']) &&
-      s.habits in ['private','summary_only','view_only','comment','contribute','full_edit'] &&
-      s.tasks in ['private','summary_only','view_only','comment','contribute','full_edit'] &&
-      s.notes in ['private','summary_only','view_only','comment','contribute','full_edit'];
+    return s.keys().hasOnly(['habits','tasks','notes','money','goals','scripture','journal'])
+      && s.values().hasOnly(levels());
   }
   function member(c,u){return get(/databases/$(database)/documents/memberships/$(c+'_'+u)).data;}
   function active(c,u){
@@ -99,15 +98,19 @@ service cloud.firestore {
   function level(s){return s=='full_edit'?5:s=='contribute'?4:s=='comment'?3:s=='view_only'?2:s=='summary_only'?1:0;}
   function circleAccess(c,p,n){
     let m=member(c,uid());
-    return active(c,uid()) && (m.role=='owner' || ((n<=2 || m.role!='viewer') && level(m.scopes[p])>=n));
+    return active(c,uid()) && (m.role=='owner' || ((n<=2 || m.role!='viewer') && level(m.scopes.get(p,'private'))>=n));
   }
   function personalAccess(u,p,n){
     let g=grant(u);
-    return g.owner==u && g.viewer==uid() && linked(g) && level(g.scopes[p])>=n;
+    return g.owner==u && g.viewer==uid() && linked(g) && level(g.scopes.get(p,'private'))>=n;
   }
   function access(root,id,p,n){
-    return signed() && p in ['habits','tasks','notes'] && (root=='circles'?circleAccess(id,p,n):
-      root=='users' && (mine(id) || personalAccess(id,p,n)));
+    return signed() && (root=='circles'
+      ? p in ['habits','tasks','notes','money','goals','scripture'] && circleAccess(id,p,n)
+      : root=='users' && (mine(id)
+        ? p in ['habits','tasks','notes','money','goals','scripture','journal','analytics']
+        // A personal ledger, journal or insight can never be opened to someone else.
+        : p in ['habits','tasks','notes','goals','scripture'] && personalAccess(id,p,n)));
   }
   function own(root,id){return root=='users'?mine(id):root=='circles' && owner(id);}
   match /{root}/{id}/modules/{p}/items/{item}{
@@ -115,12 +118,17 @@ service cloud.firestore {
       return next().id==item && next().payload is map && next().payload.title is string
         && next().shared is bool && next().cap in ['view_only','comment','contribute','full_edit'];
     }
+    // A wallet's currency gives meaning to every amount posted against it, so it can never change.
+    function keepsCurrency(){
+      return p!='money' || (next().payload.kind==resource.data.payload.kind
+        && (next().payload.kind!='wallet' || next().payload.currency==resource.data.payload.currency));
+    }
     function readable(){return access(root,id,p,2) && (root=='circles'|| mine(id) || resource.data.shared==true);}
     allow get: if readable();
     allow list: if bounded() && readable();
     allow create: if meta() && itemShape() && next().author==uid() && access(root,id,p,4)
       && (root=='circles'|| mine(id) || next().shared==true);
-    allow update: if meta() && itemShape() && readable() && next().revision==resource.data.revision+1
+    allow update: if meta() && itemShape() && keepsCurrency() && readable() && next().revision==resource.data.revision+1
       && next().author==resource.data.author && next().id==item && (
        own(root,id) || ((changed(['payload','deletedAt','deletedBy','purgeAfter']) &&
        ((access(root,id,p,5) && level(resource.data.cap)>=5) ||
@@ -139,10 +147,10 @@ service cloud.firestore {
     allow get: if mine(u);
     allow create,update: if mine(u) && meta();
     match /{bucket}/{item}{
-      allow get: if mine(u) && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
-      allow list: if mine(u) && bounded() && bucket in ['moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
-      allow create: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','archive'];
-      allow update: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','habitLogs','habitRollups','archive'];
+      allow get: if mine(u) && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','journalRollups','archive'];
+      allow list: if mine(u) && bounded() && bucket in ['moduleConfigs','entries','auditLogs','habitLogs','habitRollups','journalRollups','archive'];
+      allow create: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','auditLogs','habitLogs','habitRollups','journalRollups','archive'];
+      allow update: if mine(u) && meta() && bucket in ['meta','moduleConfigs','entries','habitLogs','habitRollups','journalRollups','archive'];
     }
   }
     function safe(key){
@@ -154,9 +162,9 @@ service cloud.firestore {
        && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+');
     }
   match /{root}/{id}/modules/{p}/summaries/{key}{
-    allow get: if p in ['tasks','notes'] && access(root,id,p,1);
-    allow list: if bounded() && p in ['tasks','notes'] && access(root,id,p,1);
-    allow create, update: if meta() && safe(key) && p in ['tasks','notes'] &&
+    allow get: if p in ['tasks','notes','goals'] && access(root,id,p,1);
+    allow list: if bounded() && p in ['tasks','notes','goals'] && access(root,id,p,1);
+    allow create, update: if meta() && safe(key) && p in ['tasks','notes','goals'] &&
       access(root,id,p,4) && own(root,id);
   }
   match /{root}/{id}/summaries/{key}{
@@ -172,6 +180,160 @@ service cloud.firestore {
       && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+')
       && next().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && key==uid()+'_'+next().day
       && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','day','actor']);
+  }
+
+  // ---- Exchange rates: one public table per UTC day, written once by whoever needs it first ----
+  match /fxRates/{day}{
+    function today(){
+      return int(day[0:4])==request.time.year() && int(day[5:7])==request.time.month()
+        && int(day[8:10])==request.time.day();
+    }
+    allow get: if signed();
+    allow create: if signed() && meta() && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && today()
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','date','asOf','source','rates','by'])
+      && next().id==day && next().date==day && next().by==uid() && next().revision==1
+      && next().source in ['frankfurter','currency-api'] && next().asOf is string && next().asOf.size()<=10
+      && next().rates is map && next().rates.size()<=60 && next().rates.EUR==1000000
+      && next().rates.USD is int && next().rates.USD>300000 && next().rates.USD<5000000
+      && next().rates.INR is int && next().rates.INR>20000000 && next().rates.INR<500000000
+      && next().rates.IDR is int && next().rates.IDR>4000000000 && next().rates.IDR<90000000000;
+  }
+
+  // ---- Ledger: an entry, its month and the wallet balances agree in one commit, or none exist ----
+  function ledger(root,id,n){
+    return signed() && (root=='users' ? uid()==id : root=='circles' && circleAccess(id,'money',n));
+  }
+  function posted(root,id,tx){
+    return getAfter(/databases/$(database)/documents/$(root)/$(id)/transactions/$(tx)).data;
+  }
+  function fresh(root,id,tx){
+    return !exists(/databases/$(database)/documents/$(root)/$(id)/transactions/$(tx));
+  }
+  match /{root}/{id}/transactions/{tx}{
+    function e(){return next().entry;}
+    function entryShape(){
+      return e().keys().hasOnly(['kind','day','tz','at','by','title','category','wallet','amount','currency',
+          'toWallet','toAmount','toCurrency','home','homeAmount','fx','foreign','split','clears','bill','reverses'])
+        && e().kind in ['expense','income','transfer','opening','adjustment','settlement']
+        && e().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && e().by==uid() && e().at is string && e().tz is string
+        && e().title is string && e().title.size()<=140 && e().category is string && e().category.size()<=40
+        && e().amount is int && e().amount!=0 && e().currency.matches('[A-Z]{3}')
+        && e().homeAmount is int && e().home.matches('[A-Z]{3}')
+        && e().fx.fxRateMicros is int && e().fx.fxRateMicros>0 && e().fx.inverted is bool
+        && e().fx.fxSource is string && e().fx.fxDate is string;
+    }
+    function wallet(w,currency){
+      let p=getAfter(/databases/$(database)/documents/$(root)/$(id)/modules/money/items/$(w)).data.payload;
+      return p.kind=='wallet' && p.currency==currency;
+    }
+    function month(){
+      return getAfter(/databases/$(database)/documents/$(root)/$(id)/ledgerMonths/$(next().month)).data;
+    }
+    function balances(){
+      return getAfter(/databases/$(database)/documents/$(root)/$(id)/ledgerBalances/current).data;
+    }
+    function placed(){
+      return e().wallet=='' ? root=='circles' && e().split is map && !('toWallet' in e())
+        : wallet(e().wallet,e().currency) && balances().last==tx
+          && (!('toWallet' in e()) || (e().kind=='transfer' && e().toWallet!=e().wallet && e().toAmount is int
+            && wallet(e().toWallet,e().toCurrency)));
+    }
+    // Undoing posts the exact opposite of an entry, once, on the same day.
+    function reversal(){
+      let old=get(/databases/$(database)/documents/$(root)/$(id)/transactions/$(e().reverses)).data;
+      return tx=='r_'+e().reverses && !('reverses' in old.entry)
+        && (old.author==uid() || ledger(root,id,5))
+        && old.entry.diff(e()).affectedKeys().hasOnly(['by','at','title','amount','homeAmount','toAmount','foreign','reverses'])
+        && e().amount==-old.entry.amount && e().homeAmount==-old.entry.homeAmount
+        && e().get('toAmount',0)==-old.entry.get('toAmount',0);
+    }
+    allow get: if ledger(root,id,2);
+    allow list: if bounded() && ledger(root,id,2);
+    allow create: if ledger(root,id,4) && meta() && next().id==tx && next().author==uid()
+      && next().revision==1 && next().deletedAt==null && entryShape() && next().month==e().day[0:7]
+      && month().last==tx && placed()
+      && ('reverses' in e() ? reversal() : !tx.matches('r_.*'));
+  }
+  match /{root}/{id}/ledgerMonths/{m}{
+    // Exactly one entry joins the month, and it is the one posted in this same commit.
+    function joins(before){
+      let tx=next().last;
+      return ledger(root,id,4) && meta() && next().id==m && next().year==m[0:4] && !(tx in before)
+        && next().marks.diff(before).affectedKeys().hasOnly([tx]) && fresh(root,id,tx)
+        && next().marks[tx]==posted(root,id,tx).entry && posted(root,id,tx).month==m;
+    }
+    allow get: if ledger(root,id,2);
+    allow list: if bounded() && ledger(root,id,2);
+    allow create: if joins({});
+    allow update: if joins(resource.data.marks);
+  }
+  match /{root}/{id}/ledgerBalances/{key}{
+    // Balances move by the posted amounts and by nothing else.
+    function moves(before){
+      let e=posted(root,id,next().last).entry;
+      return ledger(root,id,4) && meta() && key=='current' && next().id==key && fresh(root,id,next().last)
+        && next().marks.diff(before).affectedKeys().hasOnly([e.wallet,e.get('toWallet',e.wallet)])
+        && next().marks[e.wallet]==before.get(e.wallet,0)+e.amount
+        && (!('toWallet' in e) || next().marks[e.toWallet]==before.get(e.toWallet,0)+e.toAmount);
+    }
+    allow get: if ledger(root,id,2);
+    allow list: if bounded() && ledger(root,id,2);
+    allow create: if moves({});
+    allow update: if moves(resource.data.marks);
+  }
+
+  // ---- Time capsules: the text of a sealed note, unreadable to others until its moment comes ----
+  match /{root}/{id}/capsules/{key}{
+    function sealed(){return resource.data.author==uid() || resource.data.unlockAt<=request.time.toMillis();}
+    allow get: if signed() && (root=='users' ? uid()==id : root=='circles' && circleAccess(id,'notes',2) && sealed());
+    allow list: if signed() && bounded() && (root=='users' ? uid()==id
+      : root=='circles' && circleAccess(id,'notes',2) && resource.data.author==uid());
+    allow create: if signed() && meta() && next().id==key && next().author==uid() && next().revision==1
+      && next().unlockAt is int && next().body is string && next().body.size()<=40000 && next().links is list
+      && (root=='users' ? uid()==id : root=='circles' && circleAccess(id,'notes',4)
+        && next().unlockAt>request.time.toMillis()
+        && getAfter(/databases/$(database)/documents/circles/$(id)/modules/notes/items/$(key.split('_')[0])).data.payload.capsule.unlockAt==next().unlockAt);
+  }
+
+  // ---- Shared questions: an answer opens only to someone who has already written their own ----
+  match /circles/{c}/prompts/{day}{
+    allow get: if signed() && circleAccess(c,'journal',2);
+    allow list: if signed() && bounded() && circleAccess(c,'journal',2);
+    allow create: if signed() && circleAccess(c,'journal',4) && meta() && next().id==day && next().author==uid()
+      && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && next().question is string
+      && next().question.size()>0 && next().question.size()<=240
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','author','question']);
+  }
+  match /circles/{c}/receipts/{key}{
+    allow get: if signed() && circleAccess(c,'journal',2);
+    allow list: if signed() && bounded() && circleAccess(c,'journal',2);
+    // Says who has answered. The field list leaves no room for the answer itself.
+    allow create: if signed() && circleAccess(c,'journal',4) && meta() && next().id==key && next().author==uid()
+      && key==next().prompt+'_'+uid() && next().prompt.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+      && next().question is string && next().question.size()<=240
+      && next().createdAt.matches('[0-9T:.Z-]+') && next().updatedAt.matches('[0-9T:.Z-]+')
+      && next().deletedAt==null && next().deletedBy==null && next().purgeAfter==null
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','author','question','prompt'])
+      && existsAfter(/databases/$(database)/documents/circles/$(c)/answers/$(key));
+  }
+  match /circles/{c}/answers/{key}{
+    allow get: if signed() && circleAccess(c,'journal',2) && (resource.data.author==uid()
+      || exists(/databases/$(database)/documents/circles/$(c)/answers/$(resource.data.prompt+'_'+uid())));
+    allow list: if signed() && bounded() && circleAccess(c,'journal',2) && resource.data.author==uid();
+    allow create: if signed() && circleAccess(c,'journal',4) && meta() && next().id==key && next().author==uid()
+      && key==next().prompt+'_'+uid() && next().question is string && next().question.size()<=240
+      && next().body is string && next().body.size()>0 && next().body.size()<=4000
+      && existsAfter(/databases/$(database)/documents/circles/$(c)/receipts/$(key));
+  }
+
+  // ---- Who changed access, and which entries were undone. Written once, kept as written ----
+  match /circles/{c}/auditLogs/{key}{
+    allow get: if signed() && (owner(c) || manager(c));
+    allow list: if signed() && bounded() && (owner(c) || manager(c));
+    allow create: if signed() && active(c,uid()) && meta() && next().id==key && next().actor==uid()
+      && next().action is string && next().action.size()<=60 && next().target is string && next().target.size()<=200
+      && next().detail is string && next().detail.size()<=300
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter','actor','action','target','detail']);
   }
  }
 }

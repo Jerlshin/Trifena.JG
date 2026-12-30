@@ -43,7 +43,7 @@ export default defineConfig({
           {
             urlPattern: /\/assets\/plugin-.*\.js$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'enabled-code', expiration: { maxEntries: 40 } },
+            options: { cacheName: 'enabled-code', expiration: { maxEntries: 120 } },
           },
         ],
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],

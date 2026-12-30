@@ -1,4 +1,10 @@
-import { type Change, type Documents, type Filter, RevisionConflict } from '@core/data/documents';
+import {
+  type Change,
+  type Documents,
+  type Filter,
+  lateWrites,
+  RevisionConflict,
+} from '@core/data/documents';
 import type { BaseDocument } from '@shared/schemas/base';
 import {
   collection,
@@ -17,6 +23,46 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+
+/** Offline commits never settle, and a stalled network can take minutes. The queue is durable. */
+function settle(commit: Promise<void>, patience = 8000) {
+  return new Promise<void>((resolve, reject) => {
+    let waiting = true;
+    const release = () => {
+      if (!waiting) return;
+      waiting = false;
+      clearTimeout(timer);
+      globalThis.removeEventListener?.('offline', release);
+      resolve();
+    };
+    const timer = setTimeout(release, navigator.onLine === false ? 0 : patience);
+    globalThis.addEventListener?.('offline', release);
+    commit.then(release, (error) => {
+      if (!waiting) {
+        lateWrites.failed(error);
+        return;
+      }
+      waiting = false;
+      clearTimeout(timer);
+      globalThis.removeEventListener?.('offline', release);
+      reject(error);
+    });
+  });
+}
+/** Merged changes touch only their own marks, so two devices never undo each other. */
+function shape({ data, mergeKey, add }: Change) {
+  if (add) {
+    const marks = Object.fromEntries(
+      Object.entries(add).map(([key, value]) => [key, increment(value)]),
+    );
+    return { data: { ...data, marks, revision: increment(1) }, merge: true };
+  }
+  if (mergeKey) {
+    const marks = { [mergeKey]: Reflect.get(data, 'marks')[mergeKey] };
+    return { data: { ...data, marks, revision: increment(1) }, merge: true };
+  }
+  return { data, merge: false };
+}
 export class FirestoreDocuments implements Documents {
   readonly operations = { reads: 0, writes: 0 };
   constructor(private database: () => Firestore) {}
@@ -60,6 +106,18 @@ export class FirestoreDocuments implements Documents {
       () => receive([]),
     );
   }
+  async trash<T extends BaseDocument>(path: string, size = 50) {
+    const snap = await getDocs(
+      query(
+        collection(this.database(), path),
+        where('deletedAt', '!=', null),
+        orderBy('deletedAt', 'desc'),
+        limit(size),
+      ),
+    );
+    this.operations.reads += Math.max(1, snap.size);
+    return snap.docs.map((d) => d.data() as T);
+  }
   async write(changes: Change[]) {
     const db = this.database();
     if (changes.some((c) => c.baseRevision !== undefined)) {
@@ -70,21 +128,20 @@ export class FirestoreDocuments implements Documents {
           const old = await tx.get(doc(db, path));
           if ((old.data()?.revision ?? 0) !== baseRevision) throw new RevisionConflict();
         }
-        for (const { path, data } of changes) tx.set(doc(db, path), data);
+        for (const change of changes) {
+          const { data, merge } = shape(change);
+          if (merge) tx.set(doc(db, change.path), data, { merge });
+          else tx.set(doc(db, change.path), data);
+        }
       });
     } else {
       const batch = writeBatch(db);
-      for (const { path, data, mergeKey } of changes) {
-        if (mergeKey) {
-          const marks = Reflect.get(data, 'marks');
-          batch.set(
-            doc(db, path),
-            { ...data, marks: { [mergeKey]: marks[mergeKey] }, revision: increment(1) },
-            { merge: true },
-          );
-        } else batch.set(doc(db, path), data);
+      for (const change of changes) {
+        const { data, merge } = shape(change);
+        if (merge) batch.set(doc(db, change.path), data, { merge });
+        else batch.set(doc(db, change.path), data);
       }
-      await batch.commit();
+      await settle(batch.commit());
     }
     this.operations.writes += changes.length;
   }

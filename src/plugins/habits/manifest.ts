@@ -22,11 +22,11 @@ export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         state: z.enum(['Active', 'Paused', 'Archived']),
         summary: z.boolean(),
       }),
+      dashboardQuery: () => ({ filter: { 'payload.state': 'Active', deletedAt: null }, size: 5 }),
       commands: async () => ({ default: (await import('./Today')).Commands }),
     },
     {
-      activity: async (c, r) => (await import('./engine')).activity(c, r),
-      dashboardQuery: () => ({ filter: { 'payload.state': 'Active', deletedAt: null }, size: 5 }),
+      insights: () => import('./insights'),
       route: () => import('./Habits'),
       widget: async () => ({ default: (await import('./Today')).Widget }),
       capture: async () => ({ default: (await import('./Today')).Capture }),

@@ -1,14 +1,19 @@
+import { analytics } from '@plugins/analytics/manifest';
+import { goals } from '@plugins/goals/manifest';
 import { habits } from '@plugins/habits/manifest';
+import { journal } from '@plugins/journal/manifest';
+import { money } from '@plugins/money/manifest';
 import { notes } from '@plugins/notes/manifest';
+import { scripture } from '@plugins/scripture/manifest';
 import { tasks } from '@plugins/tasks/manifest';
-import { type BackupPluginPayload, CURRENT_SCHEMA_VERSION } from '@shared/schemas/base';
+import { CURRENT_SCHEMA_VERSION } from '@shared/schemas/base';
 import { z } from 'zod';
+import { widgetSizes } from './live';
 import { PluginRegistry } from './registry';
-import type { PluginCategory, PluginIconName, SpaceContext, TrifenaPluginManifest } from './types';
+import type { PluginCategory, PluginIconName, TrifenaPluginManifest } from './types';
 
-interface SkeletonSpec {
+interface Spec {
   id: string;
-  deliveryPhase: 2 | 3 | 4;
   displayName: string;
   shortDescription: string;
   category: PluginCategory;
@@ -21,13 +26,12 @@ interface SkeletonSpec {
   highlights: string[];
 }
 
-const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
+const SPECS: readonly Spec[] = [
   {
     id: 'habits',
-    deliveryPhase: 2,
     displayName: 'Habits & Routines',
     shortDescription:
-      'Daily tracking (binary, measurable, limit, routines), calendar heatmaps, rolling consistency, and connected grouped charts.',
+      'Yes-or-no, measured, limits and routines, with heatmaps, rolling consistency and days you kept together.',
     category: 'wellbeing',
     icon: 'flame',
     widgetId: 'habits.today_ring',
@@ -37,15 +41,14 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
     defaultSize: '2x1',
     supportsSummaryOnlyView: true,
     highlights: [
-      'Local calendar date keys (YYYY-MM-DD + IANA timezone)',
+      'Days follow your own calendar, wherever you travel',
       'Rolling 30-day consistency + rest & grace skip days',
-      'Full-year heatmaps & trend graphs via monthly rollups',
+      'Full-year heatmaps and trends',
       'Connected “Together Days” & summary-only Partner Pulse',
     ],
   },
   {
     id: 'tasks',
-    deliveryPhase: 2,
     displayName: 'Tasks & Focus',
     shortDescription:
       'Fast capture, subtasks, recurring rules, Today/Upcoming/Kanban views, and shared circle assignment.',
@@ -65,10 +68,9 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
   },
   {
     id: 'notes',
-    deliveryPhase: 2,
     displayName: 'Notes & Second Brain',
     shortDescription:
-      'Clean Markdown notebooks, pinned scratchpad, [[bidirectional]] links, conflict-safe offline saves, and Time-Capsule notes.',
+      'Markdown notebooks, a pinned scratchpad, [[links]] both ways, safe offline edits, and letters sealed until a day you choose.',
     category: 'productivity',
     icon: 'book-open',
     widgetId: 'notes.scratchpad',
@@ -85,30 +87,28 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
   },
   {
     id: 'money',
-    deliveryPhase: 3,
     displayName: 'Money & Splits',
     shortDescription:
-      'Multi-currency integer-unit ledger (EUR, IDR, INR, USD+), lazy daily FX snapshots, monthly budgets, and unlimited shared splits.',
+      'Wallets in any currency, a ledger that never rewrites history, calm budgets, bills, and fair splits with your circle.',
     category: 'finance',
     icon: 'wallet',
     widgetId: 'money.cashflow',
     widgetTitle: 'Cashflow & Split Balance',
-    widgetDescription: 'Currency-aware integer minor units with frozen FX snapshots.',
+    widgetDescription: 'Money in and out this month, and what each wallet holds.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: false,
     highlights: [
-      'ISO-4217 currency-aware minor units (0/2/3 decimals)',
-      'Lazy daily cached FX rates + manual override fallback',
-      'Unlimited multi-currency shared splits & settlements',
-      'Immutable ledger + monthly rollup trends & CSV export',
+      'Exact amounts in 32 currencies, with the exchange rate frozen on the day',
+      'Corrections add a reversal, so history always adds up',
+      'Budgets with a daily pace, and bills that post in one tap',
+      'Split any expense and settle up in the fewest payments',
     ],
   },
   {
     id: 'scripture',
-    deliveryPhase: 4,
     displayName: 'Scripture & Reflections',
     shortDescription:
-      'Granular 73-book Catholic & 66-book reference picker for your own verses (RSV-2CE, custom), reflections, study codes, and reading plans.',
+      'Keep the passages you are living with: your own text and translation, reflections, cross-references, and gentle reading plans.',
     category: 'reflection',
     icon: 'sparkles',
     widgetId: 'scripture.daily_card',
@@ -117,18 +117,17 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
     defaultSize: '2x1',
     supportsSummaryOnlyView: false,
     highlights: [
-      'Zero external Bible API or copyright constraints',
-      'Structured 73-book Book → Chapter → Verse picker',
-      'Any translation tag (RSV-2CE, NABRE, ESV, custom)',
-      'Personal reading plans & verse-to-journal linking',
+      'Book, chapter and verse picker for the 73-book and 66-book canons',
+      'You type the words, in any translation. Nothing is fetched',
+      'Reading plans you can shift instead of falling behind',
+      'Share a highlight with your circle when you choose to',
     ],
   },
   {
     id: 'analytics',
-    deliveryPhase: 3,
-    displayName: 'Unified Analytics',
+    displayName: 'Insights',
     shortDescription:
-      'Dynamically discovers enabled plugins for KPI tiles, 7D/30D/90D/YTD trends, shared comparisons, and local cross-module insights.',
+      'One honest view across the modules you use: trends, a Sunday digest, and connections only when there is enough data.',
     category: 'analytics',
     icon: 'bar-chart-3',
     widgetId: 'analytics.kpi_strip',
@@ -137,15 +136,14 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
     defaultSize: '4x1',
     supportsSummaryOnlyView: true,
     highlights: [
-      'Zero-coupling dynamic discovery via analyticsProvider',
-      'Unified 7D / 30D / 90D / YTD range switcher',
-      'Privacy-preserving local correlation experiments',
-      'Sunday Automated Weekly Digest generator',
+      'Shows only the modules you turned on and may see',
+      '7, 30 and 90 days, year to date, or your own dates',
+      'Possible links need two weeks of paired days and are checked for chance',
+      'A Sunday digest that writes itself',
     ],
   },
   {
     id: 'goals',
-    deliveryPhase: 4,
     displayName: 'Goals & Milestones',
     shortDescription:
       'Personal and shared goals automatically linked to habit momentum, savings wallets, and task milestones.',
@@ -153,51 +151,47 @@ const PHASE_1_CATALOG_SPECS: readonly SkeletonSpec[] = [
     icon: 'target',
     widgetId: 'goals.progress',
     widgetTitle: 'Active Goals',
-    widgetDescription: 'Live progress linked via Core Shell metric contracts.',
+    widgetDescription: 'Progress that updates itself from the modules you link.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: true,
     highlights: [
       'Quarterly, yearly & open-ended milestone tracking',
-      'Auto-linked progress from Habits, Money & Tasks',
+      'Progress that follows your habits, savings or finished tasks',
       'Shared couple/circle goals & wishlists',
       'Calm milestone timelines without red guilt',
     ],
   },
   {
     id: 'journal',
-    deliveryPhase: 4,
     displayName: 'Mood & Journal',
     shortDescription:
-      '10-second daily mood/energy check-in, gratitude prompts, weekly reflection wizard, and optional blind-reveal partner prompt.',
+      'A ten-second daily check-in, a weekly reflection, and shared questions where answers stay hidden until you have written yours.',
     category: 'reflection',
     icon: 'heart-handshake',
     widgetId: 'journal.checkin',
     widgetTitle: '10-Second Check-In',
     widgetDescription: 'Private by default with calm tactile mood tags.',
     defaultSize: '2x1',
-    supportsSummaryOnlyView: true,
+    supportsSummaryOnlyView: false,
     highlights: [
-      'Ultra-fast 10-second mood + energy + tag check-in',
-      'Strict private-by-default journal entries',
-      'Weekly reflection wizard tied to Sunday Digest',
-      'Optional blind-reveal shared partner question',
+      'Mood, energy and one line, in about ten seconds',
+      'Entries stay in your space. No grant can open them',
+      'A weekly reflection that starts from your own week',
+      'Questions for your circle that reveal only once you have both answered',
     ],
   },
 ];
 
-function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
-  const emptyExport = async (_context: SpaceContext): Promise<BackupPluginPayload> => ({
-    pluginId: spec.id,
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    records: {},
-  });
-
+/** What every module shares. `live` adds its views, numbers and adapters. */
+function outline(spec: Spec): TrifenaPluginManifest {
+  const pending = async () => {
+    throw new Error(`${spec.id} has not been wired`);
+  };
   return {
     id: spec.id,
-    version: '0.1.0-phase1',
+    version: '1.0.0',
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    deliveryPhase: spec.deliveryPhase,
+    highlights: spec.highlights,
     displayName: spec.displayName,
     shortDescription: spec.shortDescription,
     category: spec.category,
@@ -213,23 +207,7 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
         navLabel: spec.displayName.split(' ')[0],
         icon: spec.icon,
         mobilePinnable: true,
-        lazyComponent: async () => {
-          const { PhasePreviewCard } = await import('./PhasePreviewCard');
-          return {
-            default: ({ context }) => (
-              <PhasePreviewCard
-                pluginId={spec.id}
-                title={spec.displayName}
-                description={spec.shortDescription}
-                phase={spec.deliveryPhase}
-                icon={spec.icon}
-                highlights={spec.highlights}
-                context={context}
-                mode="route"
-              />
-            ),
-          };
-        },
+        lazyComponent: pending,
       },
     ],
     dashboardWidgets: [
@@ -237,42 +215,15 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
         widgetId: spec.widgetId,
         title: spec.widgetTitle,
         description: spec.widgetDescription,
-        supportedSizes: spec.defaultSize === '4x1' ? ['2x1', '4x1'] : ['1x1', '2x1', '2x2'],
+        supportedSizes: widgetSizes,
         defaultSize: spec.defaultSize,
         minRequiredScope: spec.supportsSummaryOnlyView ? 'summary_only' : 'view_only',
-        lazyComponent: async () => {
-          const { PhasePreviewCard } = await import('./PhasePreviewCard');
-          return {
-            default: ({ context, size }) => (
-              <PhasePreviewCard
-                pluginId={spec.id}
-                title={spec.widgetTitle}
-                description={spec.widgetDescription}
-                phase={spec.deliveryPhase}
-                icon={spec.icon}
-                highlights={spec.highlights}
-                context={context}
-                mode="widget"
-                size={size}
-              />
-            ),
-          };
-        },
+        lazyComponent: pending,
       },
     ],
-    exportAdapter: {
-      exportJson: emptyExport,
-    },
-    importAdapter: {
-      dryRunImport: async (_ctx, payload) => {
-        const count = Object.values(payload.records).reduce((sum, list) => sum + list.length, 0);
-        return { toInsert: count, toUpdate: 0, toSkip: 0, warnings: [] };
-      },
-      commitImport: async () => ({ imported: 0, skipped: 0 }),
-    },
     migrationHooks: [],
     sharingCapabilities: {
-      supportsCircleSharing: true,
+      supportsCircleSharing: spec.id !== 'analytics',
       supportedScopes: spec.supportsSummaryOnlyView
         ? ['private', 'summary_only', 'view_only', 'comment', 'contribute', 'full_edit']
         : ['private', 'view_only', 'comment', 'contribute', 'full_edit'],
@@ -280,22 +231,25 @@ function createSkeletonManifest(spec: SkeletonSpec): TrifenaPluginManifest {
       supportsSummaryOnlyView: spec.supportsSummaryOnlyView,
       supportsItemLevelOverride: true,
     },
-  };
+  } as unknown as TrifenaPluginManifest;
 }
+
+const wire: Record<string, (outline: TrifenaPluginManifest) => TrifenaPluginManifest> = {
+  habits,
+  tasks,
+  notes,
+  money,
+  scripture,
+  analytics,
+  goals,
+  journal,
+};
 
 export function createDefaultPluginRegistry(): PluginRegistry {
   const registry = new PluginRegistry();
-  for (const spec of PHASE_1_CATALOG_SPECS) {
-    const manifest = createSkeletonManifest(spec);
-    registry.register(
-      spec.id === 'habits'
-        ? habits(manifest)
-        : spec.id === 'tasks'
-          ? tasks(manifest)
-          : spec.id === 'notes'
-            ? notes(manifest)
-            : manifest,
-    );
+  for (const spec of SPECS) {
+    const connect = wire[spec.id];
+    if (connect) registry.register(connect(outline(spec)));
   }
   return registry;
 }

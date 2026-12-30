@@ -1,5 +1,6 @@
 import { effective, permits } from '@core/connections/model';
 import { useSpace } from '@core/connections/Spaces';
+import { forget } from '@core/plugins/live';
 import type { PermissionScope } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import type { BaseDocument } from '@shared/schemas/base';
@@ -38,6 +39,7 @@ export function useItems<T>(plugin: string) {
     void saved.then(
       () => {
         session.publish(plugin, item);
+        forget();
         status.setSyncStatus(navigator.onLine ? 'synced' : 'offline');
       },
       () => {
@@ -58,14 +60,14 @@ export function useItems<T>(plugin: string) {
       deletedAt: new Date().toISOString(),
       purgeAfter: new Date(Date.now() + 30 * 86400000).toISOString(),
     });
-    void save(deleted, item.revision);
+    void save(deleted, navigator.onLine ? item.revision : undefined);
     useShellStore.getState().pushToast({
       message: 'Moved to Trash for 30 days',
       undoLabel: 'Undo',
       onUndo: () =>
         void save(
           revise(deleted, { deletedAt: null, deletedBy: null, purgeAfter: null }),
-          deleted.revision,
+          navigator.onLine ? deleted.revision : undefined,
         ),
     });
   }

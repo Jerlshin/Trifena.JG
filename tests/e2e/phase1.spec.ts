@@ -41,7 +41,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await page.getByRole('button', { name: 'Plugins', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Assemble your Trifena/i })).toBeVisible();
     await page.getByRole('switch', { name: /Toggle Habits & Routines/i }).click();
-    await expect(page.getByText(/Habits & Routines hidden/i)).toBeVisible();
+    await expect(page.getByText(/Habits & Routines is off/i)).toBeVisible();
 
     // Return to Dashboard — disabled plugin renders 0 widgets
     await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
@@ -49,7 +49,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
 
     // Open Settings -> Switch to Dark mode -> Run WCAG AA scan in Dark mode
     await page.getByRole('button', { name: /Settings & Backup/i }).click();
-    await expect(page.getByRole('heading', { name: /Settings & Backups/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await page.getByRole('button', { name: 'dark', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
@@ -57,7 +57,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     expect(darkScan.violations).toEqual([]);
 
     // Verify JSON Backup tab renders export & import controls cleanly
-    await page.getByRole('tab', { name: /JSON Backup & Restore/i }).click();
+    await page.getByRole('tab', { name: /Backup & Restore/i }).click();
     await expect(page.getByRole('button', { name: /Export JSON Backup/i })).toBeVisible();
   });
 
@@ -95,7 +95,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
 
     // Navigate to Settings while offline
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /Settings & Backups/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));

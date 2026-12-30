@@ -1,3 +1,4 @@
+import { type AuditRecord, audited } from '@core/data/audit';
 import { base, change, revise } from '@core/data/documents';
 import { Empty, Sheet } from '@core/ui/Surface';
 import { QRCodeSVG } from 'qrcode.react';
@@ -13,6 +14,8 @@ import {
   levels,
   type Member,
   modules,
+  offered,
+  preset,
   privateScopes,
   type Role,
   requestJoin,
@@ -23,10 +26,37 @@ import { useList, useSpace } from './Spaces';
 
 const invalid = 'This invite is unavailable or has expired.';
 const attempts: number[] = [];
+export const words: Record<string, string> = {
+  private: 'Not shared',
+  summary_only: 'Totals only',
+  view_only: 'Can look',
+  comment: 'Can comment',
+  contribute: 'Can add and edit their own',
+  full_edit: 'Can edit everything',
+};
+const describe = (role: string, scopes: Scopes) =>
+  [
+    role,
+    ...modules
+      .filter((p) => (scopes[p] ?? 'private') !== 'private')
+      .map((p) => `${p} ${scopes[p]}`),
+  ].join(', ');
+/** Changing someone to a viewer lowers any level a viewer cannot hold. */
+function limit(scopes: Scopes, viewer: boolean): Scopes {
+  return Object.fromEntries(
+    modules.map((p) => {
+      const allowed = offered(p, false, viewer);
+      const wanted = levels.indexOf(scopes[p] ?? 'private');
+      return [p, allowed.filter((l) => levels.indexOf(l) <= wanted).at(-1) ?? 'private'];
+    }),
+  );
+}
 type Review =
   { kind: 'invite' | 'member' | 'grant'; member: Member } | { kind: 'join'; join: Join };
 export default function Connections() {
-  const { profile, repo, members, select } = useSpace();
+  const { profile, repo, members, select, registry } = useSpace();
+  const nameOf = (id: string) =>
+    id === 'journal' ? 'Shared questions' : (registry.getById(id)?.displayName ?? id);
   const { uid, displayName } = profile;
   const requests = useList<Join>(repo, 'connectionRequests', { creator: uid, status: 'pending' });
   const sent = useList<Join>(repo, 'connectionRequests', { uid });
@@ -75,11 +105,23 @@ export default function Connections() {
     set(r);
     fail('');
   }
+  const personal = review?.kind === 'grant';
   const url = `${location.origin}/#invite=${generated}`;
   async function save() {
     if (!review) return;
     if (review.kind === 'join') {
       await approve(repo, review.join, role, scopes);
+      await repo
+        .write([
+          audited(
+            `circles/${review.join.circle}`,
+            uid,
+            'access.approve',
+            review.join.uid,
+            `${review.join.label} · ${describe(role, scopes)}`,
+          ),
+        ])
+        .catch(() => {});
       return;
     }
     const m = review.member;
@@ -88,7 +130,16 @@ export default function Connections() {
       return;
     }
     if (review.kind === 'member') {
-      await repo.write([change('memberships', revise(m, { role, scopes }))]);
+      await repo.write([
+        change('memberships', revise(m, { role, scopes })),
+        audited(
+          `circles/${m.circle}`,
+          uid,
+          'access.change',
+          m.uid,
+          `${m.label} · ${describe(role, scopes)}`,
+        ),
+      ]);
       return;
     }
     const me = members.find((x) => x.circle === m.circle);
@@ -106,7 +157,16 @@ export default function Connections() {
       ownerJoin: me.requestId,
       viewerJoin: m.requestId,
     };
-    await repo.write([change('grants', g)]);
+    await repo.write([
+      change('grants', g),
+      audited(
+        `users/${uid}`,
+        uid,
+        'sharing.change',
+        m.uid,
+        `${m.label} · ${describe('personal', scopes)}`,
+      ),
+    ]);
   }
   return (
     <div className="page">
@@ -175,10 +235,17 @@ export default function Connections() {
       </div>
       {preview && (
         <Sheet title={`Join ${preview.name}`} close={() => show(undefined)}>
-          <p>
-            {preview.role} ·{' '}
-            {modules.map((k) => `${k} ${preview.scopes[k]?.replaceAll('_', ' ')}`).join(' · ')}
-          </p>
+          <p>You would join as {preview.role}.</p>
+          <ul className="stack tight">
+            {modules
+              .filter((k) => (preview.scopes[k] ?? 'private') !== 'private')
+              .map((k) => (
+                <li key={k} className="line">
+                  <span className="grow">{nameOf(k)}</span>
+                  <span className="quiet">{words[preview.scopes[k] ?? 'private']}</span>
+                </li>
+              ))}
+          </ul>
           <p className="quiet">
             The inviter will review your name and can adjust your circle access. None of your
             personal items will be shared.
@@ -285,7 +352,7 @@ export default function Connections() {
                 value={role}
                 onChange={(e) => {
                   setRole(e.target.value as Role);
-                  if (e.target.value === 'viewer') edit(privateScopes);
+                  if (e.target.value === 'viewer') edit(limit(scopes, true));
                 }}
               >
                 <option>viewer</option>
@@ -299,23 +366,52 @@ export default function Connections() {
               </select>
             </label>
           )}
-          {modules.map((p) => (
-            <label className="field capitalize" key={p}>
-              {p}
-              <select
-                value={scopes[p]}
-                onChange={(e) => edit({ ...scopes, [p]: e.target.value as Scopes[string] })}
-              >
-                {levels
-                  .filter((_, i) => role !== 'viewer' || review.kind === 'grant' || i <= 2)
-                  .map((s) => (
+          <fieldset className="stack tight">
+            <legend className="quiet">Start from</legend>
+            <div className="chips">
+              {(
+                [
+                  ['Nothing yet', 'private'],
+                  ['Totals only', 'summary_only'],
+                  ['Look', 'view_only'],
+                  ['Take part', 'contribute'],
+                ] as const
+              )
+                .filter(([, level]) => personal || role !== 'viewer' || level !== 'contribute')
+                .map(([label, level]) => (
+                  <button
+                    type="button"
+                    className="action"
+                    key={level}
+                    onClick={() => edit(preset(level, personal, role === 'viewer'))}
+                  >
+                    {label}
+                  </button>
+                ))}
+            </div>
+          </fieldset>
+          {modules
+            .filter((p) => offered(p, personal).length > 1)
+            .map((p) => (
+              <label className="field" key={p}>
+                {nameOf(p)}
+                <select
+                  value={scopes[p] ?? 'private'}
+                  onChange={(e) => edit({ ...scopes, [p]: e.target.value as Scopes[string] })}
+                >
+                  {offered(p, personal, role === 'viewer').map((s) => (
                     <option key={s} value={s}>
-                      {s.replaceAll('_', ' ')}
+                      {words[s]}
                     </option>
                   ))}
-              </select>
-            </label>
-          ))}
+                </select>
+              </label>
+            ))}
+          {personal && (
+            <p className="quiet">
+              Your personal money and journal are not listed, because they can never be shared.
+            </p>
+          )}
           {review.kind === 'invite' && (
             <div className="line">
               <label className="field">
@@ -428,7 +524,21 @@ function CircleCard({
               className="action"
               type="button"
               onClick={() =>
-                void repo.write([change('memberships', revise(member, { active: false }))])
+                void repo.write([
+                  change('memberships', revise(member, { active: false })),
+                  // Someone who leaves loses access in this same commit, so only an owner records it.
+                  ...(member.uid === me.uid
+                    ? []
+                    : [
+                        audited(
+                          `circles/${me.circle}`,
+                          me.uid,
+                          'access.remove',
+                          member.uid,
+                          member.label,
+                        ),
+                      ]),
+                ])
               }
             >
               {member.uid === me.uid ? 'Leave circle' : 'Disconnect'}
@@ -436,6 +546,38 @@ function CircleCard({
           )}
         </div>
       ))}
+      {['admin', 'owner'].includes(me.role) && <History circle={me.circle} people={group} />}
     </section>
+  );
+}
+const actions: Record<string, string> = {
+  'access.approve': 'approved',
+  'access.change': 'changed access for',
+  'access.remove': 'removed',
+  'ledger.undo': 'undid a money entry,',
+};
+/** Loads only when opened. The latest twenty changes come first. */
+function History({ circle, people }: { circle: string; people: Member[] }) {
+  const { repo } = useSpace();
+  const [rows, set] = useState<AuditRecord[]>();
+  return (
+    <details
+      onToggle={(e) => {
+        if (e.currentTarget.open)
+          void repo
+            .page<AuditRecord>(`circles/${circle}/auditLogs`, {}, undefined, 20)
+            .then(set, () => set([]));
+      }}
+    >
+      <summary>Access history</summary>
+      {rows?.length === 0 && <p className="quiet">No changes recorded yet.</p>}
+      {rows?.map((r) => (
+        <p className="quiet" key={r.id}>
+          {new Date(r.createdAt).toLocaleString()} ·{' '}
+          {people.find((p) => p.uid === r.actor)?.label ?? 'Former member'}{' '}
+          {actions[r.action] ?? r.action} {r.detail}
+        </p>
+      ))}
+    </details>
   );
 }

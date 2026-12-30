@@ -1,28 +1,13 @@
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
-import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import * as Tabs from '@radix-ui/react-tabs';
-import { getTodayLocalDate } from '@shared/dates/localDate';
+import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
-import type { BackupArchiveV2, UserPreferences, UserProfile } from '@shared/schemas/base';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  LogOut,
-  Palette,
-  ShieldCheck,
-  Upload,
-} from 'lucide-react';
-import { type ChangeEvent, useState } from 'react';
-import {
-  type BackupDryRunSummary,
-  commitImportPersonalBackup,
-  dryRunImportPersonalBackup,
-  exportPersonalBackupJson,
-  type ImportMode,
-} from './backupService';
+import type { UserPreferences, UserProfile } from '@shared/schemas/base';
+import { Download, LogOut, Palette, ShieldCheck, Trash2 } from 'lucide-react';
+import { BackupPanel } from './BackupPanel';
+import { TrashPanel } from './TrashPanel';
 
 interface SettingsBackupPageProps {
   auth: AuthAdapter;
@@ -53,77 +38,7 @@ export function SettingsBackupPage({
   onWorkspaceRestored,
 }: SettingsBackupPageProps) {
   const pushToast = useShellStore((s) => s.pushToast);
-  const [importMode, setImportMode] = useState<ImportMode>('skip_existing');
-  const [dryRun, setDryRun] = useState<{
-    archive: BackupArchiveV2;
-    summary: BackupDryRunSummary;
-  } | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const handleExportJson = async () => {
-    setBusy(true);
-    try {
-      if (!navigator.onLine && store.backendName === 'firestore')
-        throw Error('Reconnect to create a complete backup.');
-      await syncDrafts(store.documents, user.uid);
-      const archive = await exportPersonalBackupJson(store, defaultPluginRegistry, user.uid);
-      const jsonText = JSON.stringify(archive, null, 2);
-      const blob = new Blob([jsonText], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const today = getTodayLocalDate(profile.timezone);
-      link.href = url;
-      link.download = `trifena-backup-${today}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-
-      await onSavePreferences({ lastBackupExportedAt: archive.exportedAt });
-      pushToast({ message: `Backup exported (trifena-backup-${today}.json)`, tone: 'positive' });
-    } catch (err) {
-      pushToast({
-        message: err instanceof Error ? err.message : 'Export failed.',
-        tone: 'danger',
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setImportError(null);
-    setDryRun(null);
-    try {
-      const text = await file.text();
-      const preview = await dryRunImportPersonalBackup(store, user.uid, text, importMode);
-      setDryRun(preview);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Unable to parse backup JSON.');
-    }
-  };
-
-  const handleConfirmImport = async () => {
-    if (!dryRun) return;
-    setBusy(true);
-    try {
-      const result = await commitImportPersonalBackup(store, user.uid, dryRun.archive, importMode);
-      await onWorkspaceRestored();
-      setDryRun(null);
-      pushToast({
-        message: `Restored ${result.restoredModuleConfigs} module configs and ${result.restoredPluginRecords} records.`,
-        tone: 'positive',
-      });
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Import failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const here = getUserTimezone();
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
@@ -131,9 +46,9 @@ export function SettingsBackupPage({
           className="text-xs font-medium uppercase tracking-wider"
           style={{ color: 'var(--text-muted)' }}
         >
-          Core Shell Preferences &amp; Portability
+          Yours to keep
         </p>
-        <h1 className="mt-1 text-2xl font-medium sm:text-3xl">Settings &amp; Backups</h1>
+        <h1 className="mt-1 text-2xl font-medium sm:text-3xl">Settings</h1>
       </header>
 
       <Tabs.Root defaultValue="appearance" className="space-y-5">
@@ -153,7 +68,14 @@ export function SettingsBackupPage({
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            JSON Backup &amp; Restore
+            Backup &amp; Restore
+          </Tabs.Trigger>
+          <Tabs.Trigger
+            value="trash"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-3.5 text-xs font-semibold data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Trash
           </Tabs.Trigger>
           <Tabs.Trigger
             value="account"
@@ -166,7 +88,7 @@ export function SettingsBackupPage({
 
         <Tabs.Content value="appearance" className="surface-card space-y-6 p-6">
           <div>
-            <h2 className="font-sans text-base font-semibold">Theme Mode (“Linen &amp; Ink”)</h2>
+            <h2 className="font-sans text-base font-semibold">Theme</h2>
             <div className="mt-3 grid max-w-md grid-cols-3 gap-2">
               {(['light', 'dark', 'system'] as const).map((mode) => (
                 <button
@@ -189,7 +111,7 @@ export function SettingsBackupPage({
           </div>
 
           <div>
-            <h2 className="font-sans text-base font-semibold">Subtle Accent Palette</h2>
+            <h2 className="font-sans text-base font-semibold">Accent</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {ACCENTS.map((item) => (
                 <button
@@ -261,7 +183,7 @@ export function SettingsBackupPage({
               >
                 {Object.values(ISO_4217_CURRENCIES).map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.code} — {c.name} ({c.exponent} decimals)
+                    {c.code} · {c.name}
                   </option>
                 ))}
               </select>
@@ -295,179 +217,33 @@ export function SettingsBackupPage({
                 ))}
               </div>
               <p className="mt-2 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                Active IANA timezone: <strong>{profile.timezone}</strong>
+                Your day follows <strong>{profile.timezone}</strong>
               </p>
+              {here !== profile.timezone && (
+                <button
+                  type="button"
+                  className="action mt-2"
+                  onClick={() => void onSaveProfile({ timezone: here })}
+                >
+                  Follow this device instead ({here})
+                </button>
+              )}
             </div>
           </div>
         </Tabs.Content>
 
-        <Tabs.Content value="backup" className="surface-card space-y-6 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="font-sans text-base font-semibold">
-                Portable JSON Snapshot (Schema v{profile.schemaVersion})
-              </h2>
-              <p
-                className="max-w-lg text-xs leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                Exports your complete profile, theme preferences, Bento layouts, all enabled &amp;
-                disabled modules, links and history. Circle records and permissions are preserved as
-                private snapshots. Restoring never grants access. Passphrase-encrypted{' '}
-                <code>.trifena.enc</code> archives arrive in Phase 5.
-              </p>
-              {preferences.lastBackupExportedAt && (
-                <p className="text-xs tabular-nums" style={{ color: 'var(--status-positive)' }}>
-                  Last snapshot saved: {new Date(preferences.lastBackupExportedAt).toLocaleString()}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleExportJson()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-4 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export JSON Backup
-            </button>
-          </div>
-
-          <hr style={{ borderColor: 'var(--border-subtle)' }} />
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-sans text-sm font-semibold">Verified Round-Trip JSON Import</h3>
-              <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Choose conflict behavior, inspect the dry-run diff preview, then confirm restore.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {(['skip_existing', 'merge_newer', 'replace'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setImportMode(mode);
-                    setDryRun(null);
-                  }}
-                  className="min-h-10 cursor-pointer rounded-[var(--radius-md)] border px-3 text-xs font-medium"
-                  style={{
-                    backgroundColor:
-                      importMode === mode ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: importMode === mode ? 'var(--accent)' : 'var(--border-subtle)',
-                    color: importMode === mode ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
-                >
-                  {mode === 'skip_existing'
-                    ? 'Skip existing'
-                    : mode === 'merge_newer'
-                      ? 'Merge newer'
-                      : 'Replace matching IDs'}
-                </button>
-              ))}
-            </div>
-
-            <label
-              className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed p-5 text-center transition-colors"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-canvas)',
-              }}
-            >
-              <Upload className="h-5 w-5" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              <span className="mt-2 text-xs font-semibold">
-                Select a trifena-backup-*.json file
-              </span>
-              <span className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Runs schema validation + SHA-256 verification before touching any records
-              </span>
-              <input
-                type="file"
-                accept="application/json,.json"
-                onChange={(e) => void handleFileChange(e)}
-                className="sr-only"
-              />
-            </label>
-
-            {importError && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-[var(--radius-md)] border p-3 text-xs"
-                style={{
-                  backgroundColor: 'var(--status-danger-bg)',
-                  borderColor: 'var(--status-danger)',
-                  color: 'var(--status-danger)',
-                }}
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {importError}
-              </div>
-            )}
-
-            {dryRun && (
-              <div
-                className="space-y-3 rounded-[var(--radius-md)] border p-4 text-xs"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: 'var(--bg-surface-subtle)',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2
-                      className="h-4 w-4"
-                      style={{
-                        color: dryRun.summary.checksumVerified
-                          ? 'var(--status-positive)'
-                          : 'var(--status-warning)',
-                      }}
-                      aria-hidden="true"
-                    />
-                    Dry-Run Preview (Schema v{dryRun.summary.archiveSchemaVersion})
-                  </span>
-                  <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                    {dryRun.summary.checksumVerified ? 'SHA-256 Verified' : 'Checksum Warning'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3">
-                  <div>
-                    Module configs: +{dryRun.summary.moduleConfigs.toInsert} / ↻
-                    {dryRun.summary.moduleConfigs.toUpdate} / ⏭{dryRun.summary.moduleConfigs.toSkip}
-                  </div>
-                  <div>
-                    Plugin records: +{dryRun.summary.pluginRecords.toInsert} / ↻
-                    {dryRun.summary.pluginRecords.toUpdate} / ⏭{dryRun.summary.pluginRecords.toSkip}
-                  </div>
-                  <div>Profile: {dryRun.summary.profileChange}</div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setDryRun(null)}
-                    className="min-h-10 cursor-pointer rounded-[var(--radius-md)] border px-3 font-medium"
-                    style={{ borderColor: 'var(--border-strong)' }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || !dryRun.summary.valid}
-                    onClick={() => void handleConfirmImport()}
-                    className="min-h-10 cursor-pointer rounded-[var(--radius-md)] px-4 font-semibold"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-                  >
-                    Confirm Restore
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+        <Tabs.Content value="backup" className="surface-card p-6">
+          <BackupPanel
+            store={store}
+            user={user}
+            profile={profile}
+            preferences={preferences}
+            onSavePreferences={onSavePreferences}
+            onWorkspaceRestored={onWorkspaceRestored}
+          />
+        </Tabs.Content>
+        <Tabs.Content value="trash" className="surface-card p-6">
+          <TrashPanel />
         </Tabs.Content>
 
         <Tabs.Content value="account" className="surface-card space-y-5 p-6">
@@ -494,7 +270,7 @@ export function SettingsBackupPage({
               <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 Default Privacy Scope
               </dt>
-              <dd className="mt-0.5 font-medium">Strictly Private (Deny-by-default)</dd>
+              <dd className="mt-0.5 font-medium">Private until you share</dd>
             </div>
           </dl>
 
@@ -502,11 +278,14 @@ export function SettingsBackupPage({
             <button
               type="button"
               onClick={() =>
-                void syncDrafts(store.documents, user.uid)
+                void syncDrafts(store.documents, user.uid, true)
                   .then(() => auth.signOut())
-                  .catch(() =>
+                  .catch((reason) =>
                     pushToast({
-                      message: 'Reconnect and save pending drafts before signing out.',
+                      message:
+                        reason instanceof Error
+                          ? reason.message
+                          : 'Reconnect and save pending drafts before signing out.',
                       tone: 'warning',
                     }),
                   )

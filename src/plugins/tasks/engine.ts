@@ -2,7 +2,7 @@ import { type Reference, references } from '@core/links/graph';
 import type { SearchableItem } from '@core/plugins/types';
 import {
   addDaysLocalDate as add,
-  assertLocalDate,
+  addMonthsLocalDate as addMonths,
   type LocalDateString as Day,
   isValidLocalDate,
 } from '@shared/dates/localDate';
@@ -16,6 +16,8 @@ export interface Task {
   priority: string;
   stage: Stage;
   repeat: Repeat;
+  /** The day a monthly task started on, so the 31st returns after a short month. */
+  anchor?: number;
   assignee: string;
   links: Reference[];
   subtasks: { title: string; done: boolean }[];
@@ -53,23 +55,23 @@ export function parse(source: string, today: Day, index: SearchableItem[] = []):
     activity: {},
   };
 }
-export function nextDue(day: Day, repeat: Repeat) {
+export function nextDue(day: Day, repeat: Repeat, anchor = Number(day.slice(-2))) {
   if (repeat === 'Never') return null;
-  if (repeat !== 'Monthly') return add(day, repeat === 'Daily' ? 1 : 7);
-  const first = assertLocalDate(`${day.slice(0, 8)}01`);
-  const next = assertLocalDate(`${add(first, 32).slice(0, 8)}01`);
-  const last = add(assertLocalDate(`${add(next, 32).slice(0, 8)}01`), -1);
-  return add(next, Math.min(Number(day.slice(-2)), Number(last.slice(-2))) - 1);
+  if (repeat === 'Monthly') return addMonths(day, 1, anchor);
+  return add(day, repeat === 'Daily' ? 1 : 7);
 }
 export function transition(t: Task, stage: Stage, today: Day): Task {
   if (stage !== 'Done' || t.stage === 'Done') return { ...t, stage };
-  const due = nextDue(t.due ?? today, t.repeat);
+  const from = t.due ?? today;
+  const anchor = t.anchor ?? Number(from.slice(-2));
+  const due = nextDue(from, t.repeat, anchor);
   const activity = { ...t.activity, [today]: (t.activity[today] ?? 0) + 1 };
   return due
     ? {
         ...t,
         stage: 'Inbox',
         due,
+        ...(t.repeat === 'Monthly' ? { anchor } : {}),
         activity,
         subtasks: t.subtasks.map((s) => ({ ...s, done: false })),
       }

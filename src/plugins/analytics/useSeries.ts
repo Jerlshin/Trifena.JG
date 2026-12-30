@@ -1,0 +1,71 @@
+import { type Session, useSpace } from '@core/connections/Spaces';
+import type { DateRange, NormalizedKPI, NormalizedTimeSeries } from '@core/plugins/types';
+import { useEffect, useState } from 'react';
+import { before } from './engine';
+
+export interface Report {
+  series: NormalizedTimeSeries[];
+  earlier: NormalizedTimeSeries[];
+  numbers: NormalizedKPI[];
+  /** Modules that could not be read just now. */
+  missing: string[];
+}
+export function providers({ configs, registry }: Pick<Session, 'configs' | 'registry'>) {
+  return configs
+    .filter((c) => c.enabled && c.pluginId !== 'analytics')
+    .map((c) => registry.getById(c.pluginId))
+    .filter((p) => p !== undefined)
+    .filter((p) => p.analyticsProvider);
+}
+export async function gather(session: Session, range: DateRange, compare: boolean) {
+  const report: Report = { series: [], earlier: [], numbers: [], missing: [] };
+  await Promise.all(
+    providers(session).map(async (p) => {
+      const source = p.analyticsProvider;
+      const c = session.context(p.id);
+      if (!source) return;
+      try {
+        const [series, numbers, earlier] = await Promise.all([
+          source.getTimeSeries(c, range),
+          source.getKPIs(c, range),
+          compare ? source.getTimeSeries(c, before(range)) : [],
+        ]);
+        report.series.push(...series);
+        report.numbers.push(...numbers);
+        report.earlier.push(...earlier);
+      } catch {
+        report.missing.push(p.displayName);
+      }
+    }),
+  );
+  const order = providers(session).map((p) => p.id);
+  const sort = <T extends { pluginId: string }>(rows: T[]) =>
+    rows.sort((a, b) => order.indexOf(a.pluginId) - order.indexOf(b.pluginId));
+  sort(report.series);
+  sort(report.numbers);
+  return report;
+}
+export function useReport(range: DateRange) {
+  const session = useSpace();
+  const [found, set] = useState<{ key: string; report: Report }>();
+  const enabled = providers(session).map((p) => p.id);
+  const key = [
+    session.space.root,
+    range.startDate,
+    range.endDate,
+    ...enabled,
+    session.ready,
+  ].join();
+  // The key names everything a report is made from. The session itself changes on every render.
+  useEffect(() => {
+    if (!session.ready) return;
+    let live = true;
+    void gather(session, range, true).then((report) => {
+      if (live) set({ key, report });
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return found?.key === key ? found.report : null;
+}

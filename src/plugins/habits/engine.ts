@@ -1,5 +1,6 @@
 import { base, change, type Documents, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { monthsIn, readOnce } from '@core/plugins/live';
 import type { DateRange, SpaceContext } from '@core/plugins/types';
 import {
   addDaysLocalDate as add,
@@ -187,32 +188,26 @@ export async function year(repo: Documents, uid: string, year: string) {
   return months.reduce<Marks>((all, m) => Object.assign(all, m?.marks), {});
 }
 
+export function rootFor(c: SpaceContext) {
+  return (c.spaceType === 'personal' ? 'users/' : 'circles/') + c.spaceId;
+}
 // All rollups belong to the actor, including their own check-ins in a circle.
 export async function activity(c: SpaceContext, range: DateRange) {
-  const repo = c.repo;
   const personal = c.spaceType === 'personal';
-  if (!repo || c.readOnly || (personal && c.viewerUid !== c.spaceId)) return [];
-  const root = (personal ? 'users/' : 'circles/') + c.spaceId;
+  if (!c.repo || c.readOnly || (personal && c.viewerUid !== c.spaceId)) return [];
+  const root = rootFor(c);
   const start = assertLocalDate(range.startDate),
     end = assertLocalDate(range.endDate);
-  const months: string[] = [];
-  for (
-    let first = assertLocalDate(`${start.slice(0, 7)}-01`);
-    first <= end;
-    first = assertLocalDate(`${add(first, 32).slice(0, 7)}-01`)
-  ) {
-    if (months.length === 12) throw new RangeError('Select at most twelve calendar months.');
-    months.push(first.slice(0, 7));
-  }
   const totals = new Map<string, number>();
-  for (const m of months) {
-    const rollup = await repo.read<Month>(`users/${c.viewerUid}/habitRollups/${m}`);
+  const months = await Promise.all(
+    monthsIn(range).map((m) => readOnce<Month>(c, `users/${c.viewerUid}/habitRollups/${m}`)),
+  );
+  for (const rollup of months)
     for (const [id, mark] of Object.entries(rollup?.marks ?? {})) {
       const date = id.slice(-10);
       if (mark.root === root && mark.score !== null && date >= start && date <= end)
         totals.set(date, (totals.get(date) ?? 0) + mark.score);
     }
-  }
   return [...totals]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, value]) => ({ date, value }));

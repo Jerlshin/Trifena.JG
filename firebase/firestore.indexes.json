@@ -47,5 +47,41 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "habitRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "journalRollups",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ledgerMonths",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ledgerBalances",
+      "fieldPath": "marks",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "transactions",
+      "fieldPath": "entry",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "fxRates",
+      "fieldPath": "rates",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "archive",
+      "fieldPath": "document",
+      "indexes": []
+    }
+  ]
 }

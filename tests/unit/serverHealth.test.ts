@@ -45,10 +45,10 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
       expect(csp).toContain(requiredOrigin);
     }
 
-    const json = (await res.json()) as { status: string; service: string; phase: number };
+    const json = (await res.json()) as { status: string; service: string; version: string };
     expect(json.status).toBe('ok');
     expect(json.service).toBe('trifena');
-    expect(json.phase).toBe(2);
+    expect(json.version).toBe('1.0.0');
     const config = JSON.parse(await fs.readFile('firebase.json', 'utf8'));
     const headers = config.hosting.headers[0].headers;
     expect(headers).toContainEqual({ key: 'Content-Security-Policy', value: csp });

@@ -142,3 +142,10 @@ export const BackupArchiveV2Schema = BackupArchiveV1Schema.extend({
   }),
 });
 export type BackupArchiveV2 = z.infer<typeof BackupArchiveV2Schema>;
+
+/** Adds the remaining modules. The layout is unchanged, so older archives upgrade without loss. */
+export const BackupArchiveV3Schema = BackupArchiveV2Schema.extend({
+  format: z.literal('trifena-backup-v3'),
+  schemaVersion: z.literal(3),
+});
+export type BackupArchiveV3 = z.infer<typeof BackupArchiveV3Schema>;

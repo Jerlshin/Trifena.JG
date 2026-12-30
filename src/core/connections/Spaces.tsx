@@ -7,7 +7,16 @@ import { Sheet } from '@core/ui/Surface';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument, ModuleConfig, UserProfile } from '@shared/schemas/base';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { effective, fullScopes, type Grant, type Member, permits, type Scopes } from './model';
+import {
+  effective,
+  fullScopes,
+  type Grant,
+  grantable,
+  type Member,
+  permits,
+  type Scopes,
+  summarized,
+} from './model';
 
 export function useList<T extends BaseDocument>(
   repo: Documents,
@@ -47,6 +56,9 @@ interface Indexed extends BaseDocument {
   };
 }
 export interface Session {
+  registry: PluginRegistry;
+  /** Every module needed by the current view has delivered its first records. */
+  ready: boolean;
   publish: (plugin: string, row: BaseDocument) => void;
   records: Record<string, BaseDocument[]>;
   index: SearchableItem[];
@@ -54,6 +66,7 @@ export interface Session {
   jump: (item: SearchableItem) => void;
   repo: Documents;
   profile: UserProfile;
+  weekStart: 'monday' | 'sunday';
   configs: ModuleConfig[];
   members: Member[];
   people: Member[];
@@ -73,6 +86,7 @@ export function useSpace() {
 export function Spaces({
   repo,
   profile,
+  weekStart,
   configs,
   route,
   registry,
@@ -81,6 +95,7 @@ export function Spaces({
 }: {
   repo: Documents;
   profile: UserProfile;
+  weekStart: Session['weekStart'];
   configs: ModuleConfig[];
   route: string;
   registry: PluginRegistry;
@@ -133,25 +148,40 @@ export function Spaces({
   const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
   const [focus, focusOn] = useState<SearchableItem>();
   const [cache, load] = useState<Record<string, Indexed[]>>({});
+  const [whole, mark] = useState<Record<string, boolean>>({});
   const previous = useRef(activeIdentity);
   useEffect(() => {
     if (previous.current !== activeIdentity) {
       load({});
+      mark({});
       focusOn(undefined);
       previous.current = activeIdentity;
     }
   }, [activeIdentity]);
   const day = getTodayLocalDate(profile.timezone);
   const command = useShellStore((s) => s.quickCaptureOpen);
+  const reach = (id: string): SpaceContext['effectiveScope'] => {
+    const plugin = registry.getById(id);
+    if (plugin?.derived) return space.role === 'owner' ? 'full_edit' : 'view_only';
+    const scope = effective(space.role, space.scopes[id]);
+    if (space.circle || space.role === 'owner' || grantable.includes(id))
+      return scope === 'summary_only' && !summarized.includes(id) ? 'private' : scope;
+    return 'private';
+  };
+  const current = route.startsWith('/p/') ? route.slice(3).split('/')[0] : '';
+  const alone = !!current && !command && !!registry.getById(current)?.standalone;
+  const mode = command || current ? 'full' : route === '/' ? 'small' : 'hidden';
   const enabled = configs
-    .filter(
-      (c) =>
+    .filter((c) => {
+      const plugin = registry.getById(c.pluginId);
+      return (
         c.enabled &&
-        permits(effective(space.role, space.scopes[c.pluginId]), 'view_only') &&
-        registry.getById(c.pluginId)?.dashboardQuery,
-    )
+        !!plugin?.dashboardQuery &&
+        permits(reach(c.pluginId), 'view_only') &&
+        !(alone && c.pluginId !== current)
+      );
+    })
     .map((c) => c.pluginId);
-  const mode = command || route.startsWith('/p/') ? 'full' : route === '/' ? 'small' : 'hidden';
   useEffect(() => {
     if (!mine && mode === 'hidden') load({});
   }, [mine, mode]);
@@ -183,12 +213,17 @@ export function Spaces({
       a.date.localeCompare(b.date),
     );
   }
+  const complete = Object.fromEntries(enabled.map((p) => [p, !!whole[identity + p]]));
   const context = (p: string): SpaceContext => {
-    const scope = effective(space.role, space.scopes[p]);
+    const scope = reach(p);
     return {
       repo,
       index,
       metrics,
+      records,
+      complete,
+      timezone: profile.timezone,
+      currency: profile.displayCurrency,
       spaceId: space.root.slice(space.root.indexOf('/') + 1),
       spaceType: space.circle ? 'circle' : 'personal',
       viewerUid: uid,
@@ -196,7 +231,14 @@ export function Spaces({
       readOnly: !permits(scope, 'contribute'),
     };
   };
+  const queryOf = (p: string) => {
+    const plugin = registry.getById(p);
+    return mode === 'small' ? plugin?.dashboardQuery?.(day) : plugin?.fullQuery?.(day);
+  };
+  const feeds = mode === 'hidden' ? [] : enabled.filter((p) => queryOf(p)?.size !== 0);
   const session: Session = {
+    registry,
+    ready: feeds.every((p) => !!cache[identity + p]),
     publish: (plugin, row) => {
       const key = identity + plugin;
       load((old) => ({
@@ -213,6 +255,7 @@ export function Spaces({
     },
     repo,
     profile,
+    weekStart,
     configs: configs.map((c) => ({
       ...c,
       enabled: c.enabled && context(c.pluginId).effectiveScope !== 'private',
@@ -233,22 +276,22 @@ export function Spaces({
   return (
     <Sessions.Provider value={session}>
       <div key={activeIdentity}>
-        {mode !== 'hidden' &&
-          enabled.map((p) => (
-            <Feed
-              key={identity + p}
-              repo={repo}
-              path={`${space.root}/modules/${p}/items`}
-              restricted={!mine && !space.circle}
-              options={mode === 'small' ? registry.getById(p)?.dashboardQuery?.(day) : undefined}
-              plugin={p}
-              receive={(rows) => {
-                const schema = registry.getById(p)?.payloadSchema;
-                const valid = rows.filter((row) => schema?.safeParse(row.payload).success);
-                load((old) => ({ ...old, [identity + p]: valid }));
-              }}
-            />
-          ))}
+        {feeds.map((p) => (
+          <Feed
+            key={identity + p}
+            repo={repo}
+            path={`${space.root}/modules/${p}/items`}
+            restricted={!mine && !space.circle}
+            options={queryOf(p)}
+            plugin={registry.getById(p)?.displayName ?? p}
+            receive={(rows, all) => {
+              const schema = registry.getById(p)?.payloadSchema;
+              const valid = rows.filter((row) => schema?.safeParse(row.payload).success);
+              load((old) => ({ ...old, [identity + p]: valid }));
+              mark((old) => ({ ...old, [identity + p]: all && !queryOf(p) }));
+            }}
+          />
+        ))}
         {children(session)}
       </div>
     </Sessions.Provider>
@@ -332,7 +375,7 @@ function Feed({
   restricted: boolean;
   options?: { filter: Filter; size: number };
   plugin: string;
-  receive: (rows: Indexed[]) => void;
+  receive: (rows: Indexed[], all: boolean) => void;
 }) {
   const listener = useRef(receive);
   listener.current = receive;
@@ -341,6 +384,7 @@ function Feed({
     ...(restricted ? { shared: true } : {}),
   });
   const size = options?.size ?? 50;
+  const paged = !options;
   const [pages, more] = useState(1);
   const [overflow, expand] = useState(false);
   useEffect(() => {
@@ -353,11 +397,10 @@ function Feed({
         (rows) => {
           for (const stop of stops.splice(n + 1)) stop();
           parts.splice(n, parts.length, rows);
-          listener.current(parts.flat());
+          listener.current(parts.flat(), rows.length < size);
           const last = rows.at(-1);
-          if (size === 50 && last && rows.length === size && n + 1 < pages)
-            subscribe(n + 1, last.id);
-          else expand(size === 50 && rows.length === size);
+          if (paged && last && rows.length === size && n + 1 < pages) subscribe(n + 1, last.id);
+          else expand(paged && rows.length === size);
         },
         size,
         after,
@@ -367,7 +410,7 @@ function Feed({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [repo, path, serialized, size, pages]);
+  }, [repo, path, serialized, size, paged, pages]);
   return overflow ? (
     <button type="button" className="action" onClick={() => more((p) => p + 1)}>
       Load more {plugin}

@@ -1,6 +1,6 @@
 {
   "name": "trifena",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Trifena — Modular Personal & Relational Life-OS (PWA + Cloud Run)",
@@ -26,7 +26,7 @@
     "deploy:firebase": "npm run build && npx firebase-tools deploy --project trifena-life --only firestore,hosting",
     "test:rules": "npx --yes firebase-tools@16.0.1 emulators:exec --project demo-trifena --only firestore \"vitest run --config vitest.rules.ts\"",
     "audit:bundle": "node tests/bundle.mjs",
-    "verify:phase2": "npm run verify && npm run audit:bundle && npm run test:rules && npm run test:e2e -- --fully-parallel --workers=3"
+    "verify:release": "npm run verify && npm run audit:bundle && npm run test:rules && npm run test:e2e"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -1,4 +1,8 @@
-import { cleanupFirestorePersistence } from '@adapters/firestore/firestoreDataStore';
+import {
+  cleanupFirestorePersistence,
+  deliverPendingWrites,
+  UndeliveredChanges,
+} from '@adapters/firestore/firestoreDataStore';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('Sign-out Firestore persistence cleanup hardening', () => {
@@ -65,5 +69,15 @@ describe('Sign-out Firestore persistence cleanup hardening', () => {
     expect(result.cleared).toBe(false);
     expect(result.reason).toBe('clear-persistence-timeout');
     expect(resetSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to sign out while offline work is still waiting, and never blocks otherwise', async () => {
+    await expect(deliverPendingWrites(Promise.resolve(), 20)).resolves.toBeUndefined();
+    await expect(deliverPendingWrites(new Promise(() => {}), 20)).rejects.toThrow(
+      UndeliveredChanges,
+    );
+    await expect(deliverPendingWrites(Promise.reject(new Error('gone')), 20)).rejects.toThrow(
+      'Reconnect',
+    );
   });
 });

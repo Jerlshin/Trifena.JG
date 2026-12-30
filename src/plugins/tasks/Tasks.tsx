@@ -162,7 +162,12 @@ function Detail({ model, item, close }: { model: Model; item: Row; close: () => 
                 type="date"
                 value={t.due ?? ''}
                 onChange={(e) =>
-                  patch({ due: isValidLocalDate(e.target.value) ? e.target.value : null })
+                  patch({
+                    due: isValidLocalDate(e.target.value) ? e.target.value : null,
+                    anchor: isValidLocalDate(e.target.value)
+                      ? Number(e.target.value.slice(8))
+                      : undefined,
+                  })
                 }
               />
             </label>

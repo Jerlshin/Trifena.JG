@@ -193,25 +193,25 @@ export function CommandPalette({
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/'))}>
                     <span className="inline-flex items-center gap-2.5">
                       <Home className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-                      Dashboard Canvas
+                      Dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/plugins'))}>
                     <span className="inline-flex items-center gap-2.5">
                       <Puzzle className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-                      Manage Plugins
+                      Manage modules
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
                     <span className="inline-flex items-center gap-2.5">
                       <Settings className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-                      Settings &amp; JSON Backups
+                      Settings, backup and trash
                     </span>
                   </Command.Item>
                 </Command.Group>
 
                 {enabledManifests.length > 0 && (
-                  <Command.Group heading="Enabled Modules">
+                  <Command.Group heading="Your modules">
                     {enabledManifests.map((manifest) => (
                       <Command.Item
                         key={manifest.id}
@@ -221,9 +221,6 @@ export function CommandPalette({
                         <span className="inline-flex items-center gap-2.5">
                           <PluginIcon name={manifest.icon} className="h-4 w-4" />
                           {manifest.displayName}
-                        </span>
-                        <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          Phase {manifest.deliveryPhase}
                         </span>
                       </Command.Item>
                     ))}
@@ -254,13 +251,13 @@ export function CommandPalette({
                         className="h-4 w-4"
                         style={{ color: 'var(--text-muted)' }}
                       />
-                      Customize Bento Canvas
+                      Customize dashboard
                     </span>
                   </Command.Item>
                   <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
                     <span className="inline-flex items-center gap-2.5">
                       <Download className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-                      Export Portable JSON Backup
+                      Back up everything
                     </span>
                   </Command.Item>
                 </Command.Group>

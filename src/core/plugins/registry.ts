@@ -120,6 +120,22 @@ export class PluginRegistry {
     }));
   }
 
+  /** Puts a module's main widget on the dashboard the first time it is turned on. */
+  placeWidget(layouts: ViewportLayouts, pluginId: string): ViewportLayouts | null {
+    const all = [...layouts.desktop, ...layouts.tablet, ...layouts.mobile];
+    if (all.some((p) => p.pluginId === pluginId)) return null;
+    const fresh = this.buildStarterBentoLayouts([pluginId]);
+    const append = (old: BentoWidgetPlacement[], added: BentoWidgetPlacement[]) => [
+      ...old,
+      ...added.map((p) => ({ ...p, order: old.length })),
+    ];
+    return {
+      desktop: append(layouts.desktop, fresh.desktop),
+      tablet: append(layouts.tablet, fresh.tablet),
+      mobile: append(layouts.mobile, fresh.mobile),
+    };
+  }
+
   buildStarterBentoLayouts(enabledPluginIds: readonly string[]): ViewportLayouts {
     const placements: BentoWidgetPlacement[] = [];
     let order = 0;

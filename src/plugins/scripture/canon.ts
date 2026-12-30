@@ -1,0 +1,420 @@
+/**
+ * The structure of the canon: book names and how many verses each chapter has. No scripture text
+ * is stored here or fetched from anywhere. Counts come from the public-domain King James and
+ * World English editions. Numbering differs a little between translations, so these guide the
+ * pickers and never block what someone types.
+ */
+interface Shelf {
+  id: string;
+  name: string;
+  section: string;
+  aliases: string;
+  verses: string;
+  /** Only in the 73-book canon. */
+  deutero?: boolean;
+  /** Longer editions of Esther and Daniel, as counted in the 73-book canon. */
+  catholic?: string;
+}
+export const shelf: readonly Shelf[] = [
+  {
+    id: 'GEN',
+    name: 'Genesis',
+    section: 'Pentateuch',
+    aliases: 'gen ge gn',
+    verses:
+      '31 25 24 26 32 22 24 22 29 32 32 20 18 24 21 16 27 33 38 18 34 24 20 67 34 35 46 22 35 43 55 32 20 31 29 43 36 30 23 23 57 38 34 34 28 34 31 22 33 26',
+  },
+  {
+    id: 'EXO',
+    name: 'Exodus',
+    section: 'Pentateuch',
+    aliases: 'ex exod',
+    verses:
+      '22 25 22 31 23 30 25 32 35 29 10 51 22 31 27 36 16 27 25 26 36 31 33 18 40 37 21 43 46 38 18 35 23 35 35 38 29 31 43 38',
+  },
+  {
+    id: 'LEV',
+    name: 'Leviticus',
+    section: 'Pentateuch',
+    aliases: 'lev lv',
+    verses: '17 16 17 35 19 30 38 36 24 20 47 8 59 57 33 34 16 30 37 27 24 33 44 23 55 46 34',
+  },
+  {
+    id: 'NUM',
+    name: 'Numbers',
+    section: 'Pentateuch',
+    aliases: 'num nm nb',
+    verses:
+      '54 34 51 49 31 27 89 26 23 36 35 16 33 45 41 50 13 32 22 29 35 41 30 25 18 65 23 31 40 16 54 42 56 29 34 13',
+  },
+  {
+    id: 'DEU',
+    name: 'Deuteronomy',
+    section: 'Pentateuch',
+    aliases: 'deut dt',
+    verses:
+      '46 37 29 49 33 25 26 20 29 22 32 32 18 29 23 22 20 22 21 20 23 30 25 22 19 19 26 68 29 20 30 52 29 12',
+  },
+  {
+    id: 'JOS',
+    name: 'Joshua',
+    section: 'History',
+    aliases: 'josh jos',
+    verses: '18 24 17 24 15 27 26 35 27 43 23 24 33 15 63 10 18 28 51 9 45 34 16 33',
+  },
+  {
+    id: 'JDG',
+    name: 'Judges',
+    section: 'History',
+    aliases: 'judg jgs jdg',
+    verses: '36 23 31 24 31 40 25 35 57 18 40 15 25 20 20 31 13 31 30 48 25',
+  },
+  { id: 'RUT', name: 'Ruth', section: 'History', aliases: 'ru rth', verses: '22 23 18 22' },
+  {
+    id: '1SA',
+    name: '1 Samuel',
+    section: 'History',
+    aliases: '1sam 1sm 1sa',
+    verses:
+      '28 36 21 22 12 21 17 22 27 27 15 25 23 52 35 23 58 30 24 42 15 23 29 22 44 25 12 25 11 31 13',
+  },
+  {
+    id: '2SA',
+    name: '2 Samuel',
+    section: 'History',
+    aliases: '2sam 2sm 2sa',
+    verses: '27 32 39 12 25 23 29 18 13 19 27 31 39 33 37 23 29 33 43 26 22 51 39 25',
+  },
+  {
+    id: '1KI',
+    name: '1 Kings',
+    section: 'History',
+    aliases: '1kgs 1ki 1kg',
+    verses: '53 46 28 34 18 38 51 66 28 29 43 33 34 31 34 34 24 46 21 43 29 53',
+  },
+  {
+    id: '2KI',
+    name: '2 Kings',
+    section: 'History',
+    aliases: '2kgs 2ki 2kg',
+    verses: '18 25 27 44 27 33 20 29 37 36 21 21 25 29 38 20 41 37 37 21 26 20 37 20 30',
+  },
+  {
+    id: '1CH',
+    name: '1 Chronicles',
+    section: 'History',
+    aliases: '1chr 1ch 1chron',
+    verses: '54 55 24 43 26 81 40 40 44 14 47 40 14 17 29 43 27 17 19 8 30 19 32 31 31 32 34 21 30',
+  },
+  {
+    id: '2CH',
+    name: '2 Chronicles',
+    section: 'History',
+    aliases: '2chr 2ch 2chron',
+    verses:
+      '17 18 17 22 14 42 22 18 31 19 23 16 22 15 19 14 19 34 11 37 20 12 21 27 28 23 9 27 36 27 21 33 25 33 27 23',
+  },
+  {
+    id: 'EZR',
+    name: 'Ezra',
+    section: 'History',
+    aliases: 'ezr',
+    verses: '11 70 13 24 17 22 28 36 15 44',
+  },
+  {
+    id: 'NEH',
+    name: 'Nehemiah',
+    section: 'History',
+    aliases: 'neh',
+    verses: '11 20 32 23 19 19 73 18 38 39 36 47 31',
+  },
+  {
+    id: 'TOB',
+    name: 'Tobit',
+    section: 'History',
+    aliases: 'tob tb',
+    verses: '22 14 17 21 22 17 18 21 6 12 19 22 18 15',
+    deutero: true,
+  },
+  {
+    id: 'JDT',
+    name: 'Judith',
+    section: 'History',
+    aliases: 'jdt jth',
+    verses: '16 28 10 15 24 21 32 36 14 23 23 20 20 19 13 25',
+    deutero: true,
+  },
+  {
+    id: 'EST',
+    name: 'Esther',
+    section: 'History',
+    aliases: 'est esth',
+    verses: '22 23 15 17 14 14 10 17 32 3',
+    catholic: '22 23 15 47 14 14 10 17 32 14',
+  },
+  {
+    id: '1MA',
+    name: '1 Maccabees',
+    section: 'History',
+    aliases: '1macc 1mc 1ma',
+    verses: '64 70 60 61 68 63 50 32 73 89 74 53 53 49 41 24',
+    deutero: true,
+  },
+  {
+    id: '2MA',
+    name: '2 Maccabees',
+    section: 'History',
+    aliases: '2macc 2mc 2ma',
+    verses: '36 32 40 50 27 31 42 36 29 38 38 45 26 46 39',
+    deutero: true,
+  },
+  {
+    id: 'JOB',
+    name: 'Job',
+    section: 'Wisdom',
+    aliases: 'jb',
+    verses:
+      '22 13 26 21 27 30 21 22 35 22 20 25 28 22 35 22 16 21 29 29 34 30 17 25 6 14 23 28 25 31 40 22 33 37 16 33 24 41 30 24 34 17',
+  },
+  {
+    id: 'PSA',
+    name: 'Psalms',
+    section: 'Wisdom',
+    aliases: 'ps psalm pss psa',
+    verses:
+      '6 12 8 8 12 10 17 9 20 18 7 8 6 7 5 11 15 50 14 9 13 31 6 10 22 12 14 9 11 12 24 11 22 22 28 12 40 22 13 17 13 11 5 26 17 11 9 14 20 23 19 9 6 7 23 13 11 11 17 12 8 12 11 10 13 20 7 35 36 5 24 20 28 23 10 12 20 72 13 19 16 8 18 12 13 17 7 18 52 17 16 15 5 23 11 13 12 9 9 5 8 28 22 35 45 48 43 13 31 7 10 10 9 8 18 19 2 29 176 7 8 9 4 8 5 6 5 6 8 8 3 18 3 3 21 26 9 8 24 13 10 7 12 15 21 10 20 14 9 6',
+  },
+  {
+    id: 'PRO',
+    name: 'Proverbs',
+    section: 'Wisdom',
+    aliases: 'prov prv pr',
+    verses:
+      '33 22 35 27 23 35 27 36 18 32 31 28 25 35 33 33 28 24 29 30 31 29 35 34 28 28 27 28 27 33 31',
+  },
+  {
+    id: 'ECC',
+    name: 'Ecclesiastes',
+    section: 'Wisdom',
+    aliases: 'eccl eccles ecc qoheleth',
+    verses: '18 26 22 16 20 12 29 17 18 20 10 14',
+  },
+  {
+    id: 'SNG',
+    name: 'Song of Songs',
+    section: 'Wisdom',
+    aliases: 'song sg sos songofsolomon canticles',
+    verses: '17 17 11 16 16 13 13 14',
+  },
+  {
+    id: 'WIS',
+    name: 'Wisdom',
+    section: 'Wisdom',
+    aliases: 'wis ws wisdomofsolomon',
+    verses: '16 24 19 20 23 25 30 21 18 21 26 27 19 31 19 29 21 25 22',
+    deutero: true,
+  },
+  {
+    id: 'SIR',
+    name: 'Sirach',
+    section: 'Wisdom',
+    aliases: 'sir ecclesiasticus',
+    verses:
+      '30 18 31 31 15 37 36 19 18 31 34 18 26 27 20 30 32 33 30 32 28 27 28 34 26 29 30 26 28 25 31 24 33 26 20 26 31 34 35 30 24 25 33 23 26 20 25 25 16 29 30',
+    deutero: true,
+  },
+  {
+    id: 'ISA',
+    name: 'Isaiah',
+    section: 'Prophets',
+    aliases: 'isa is',
+    verses:
+      '31 22 26 6 30 13 25 22 21 34 16 6 22 32 9 14 14 7 25 6 17 25 18 23 12 21 13 29 24 33 9 20 24 17 10 22 38 22 8 31 29 25 28 28 25 13 15 22 26 11 23 15 12 17 13 12 21 14 21 22 11 12 19 12 25 24',
+  },
+  {
+    id: 'JER',
+    name: 'Jeremiah',
+    section: 'Prophets',
+    aliases: 'jer',
+    verses:
+      '19 37 25 31 31 30 34 22 26 25 23 17 27 22 21 21 27 23 15 18 14 30 40 10 38 24 22 17 32 24 40 44 26 22 19 32 21 28 18 16 18 22 13 30 5 28 7 47 39 46 64 34',
+  },
+  {
+    id: 'LAM',
+    name: 'Lamentations',
+    section: 'Prophets',
+    aliases: 'lam',
+    verses: '22 22 66 22 22',
+  },
+  {
+    id: 'BAR',
+    name: 'Baruch',
+    section: 'Prophets',
+    aliases: 'bar',
+    verses: '22 35 37 37 9 73',
+    deutero: true,
+  },
+  {
+    id: 'EZK',
+    name: 'Ezekiel',
+    section: 'Prophets',
+    aliases: 'ezek ez ezk',
+    verses:
+      '28 10 27 17 17 14 27 18 11 22 25 28 23 23 8 63 24 32 14 49 32 31 49 27 17 21 36 26 21 26 18 32 33 31 15 38 28 23 29 49 26 20 27 31 25 24 23 35',
+  },
+  {
+    id: 'DAN',
+    name: 'Daniel',
+    section: 'Prophets',
+    aliases: 'dan dn',
+    verses: '21 49 30 37 31 28 28 27 27 21 45 13',
+    catholic: '21 49 97 37 31 28 28 27 27 21 45 13 64 42',
+  },
+  {
+    id: 'HOS',
+    name: 'Hosea',
+    section: 'Prophets',
+    aliases: 'hos',
+    verses: '11 23 5 19 15 11 16 14 17 15 12 14 16 9',
+  },
+  { id: 'JOL', name: 'Joel', section: 'Prophets', aliases: 'jl', verses: '20 32 21' },
+  {
+    id: 'AMO',
+    name: 'Amos',
+    section: 'Prophets',
+    aliases: 'am',
+    verses: '15 16 15 13 27 14 17 14 15',
+  },
+  { id: 'OBA', name: 'Obadiah', section: 'Prophets', aliases: 'obad ob', verses: '21' },
+  { id: 'JON', name: 'Jonah', section: 'Prophets', aliases: 'jon', verses: '17 10 10 11' },
+  {
+    id: 'MIC',
+    name: 'Micah',
+    section: 'Prophets',
+    aliases: 'mic mi',
+    verses: '16 13 12 13 15 16 20',
+  },
+  { id: 'NAM', name: 'Nahum', section: 'Prophets', aliases: 'nah na', verses: '15 13 19' },
+  { id: 'HAB', name: 'Habakkuk', section: 'Prophets', aliases: 'hab hb', verses: '17 20 19' },
+  { id: 'ZEP', name: 'Zephaniah', section: 'Prophets', aliases: 'zeph zep', verses: '18 15 20' },
+  { id: 'HAG', name: 'Haggai', section: 'Prophets', aliases: 'hag hg', verses: '15 23' },
+  {
+    id: 'ZEC',
+    name: 'Zechariah',
+    section: 'Prophets',
+    aliases: 'zech zec',
+    verses: '21 13 10 14 11 15 14 23 17 12 17 14 9 21',
+  },
+  { id: 'MAL', name: 'Malachi', section: 'Prophets', aliases: 'mal', verses: '14 17 18 6' },
+  {
+    id: 'MAT',
+    name: 'Matthew',
+    section: 'Gospels',
+    aliases: 'matt mt',
+    verses: '25 23 17 25 48 34 29 34 38 42 30 50 58 36 39 28 27 35 30 34 46 46 39 51 46 75 66 20',
+  },
+  {
+    id: 'MRK',
+    name: 'Mark',
+    section: 'Gospels',
+    aliases: 'mk mrk',
+    verses: '45 28 35 41 43 56 37 38 50 52 33 44 37 72 47 20',
+  },
+  {
+    id: 'LUK',
+    name: 'Luke',
+    section: 'Gospels',
+    aliases: 'lk luk',
+    verses: '80 52 38 44 39 49 50 56 62 42 54 59 35 35 32 31 37 43 48 47 38 71 56 53',
+  },
+  {
+    id: 'JHN',
+    name: 'John',
+    section: 'Gospels',
+    aliases: 'jn jhn joh',
+    verses: '51 25 36 54 47 71 53 59 41 42 57 50 38 31 27 33 26 40 42 31 25',
+  },
+  {
+    id: 'ACT',
+    name: 'Acts',
+    section: 'Acts',
+    aliases: 'ac actsoftheapostles',
+    verses: '26 47 26 37 42 15 60 40 43 48 30 25 52 28 41 40 34 28 41 38 40 30 35 27 27 32 44 31',
+  },
+  {
+    id: 'ROM',
+    name: 'Romans',
+    section: 'Letters',
+    aliases: 'rom rm',
+    verses: '32 29 31 25 21 23 25 39 33 21 36 21 14 23 33 27',
+  },
+  {
+    id: '1CO',
+    name: '1 Corinthians',
+    section: 'Letters',
+    aliases: '1cor 1co',
+    verses: '31 16 23 21 13 20 40 13 27 33 34 31 13 40 58 24',
+  },
+  {
+    id: '2CO',
+    name: '2 Corinthians',
+    section: 'Letters',
+    aliases: '2cor 2co',
+    verses: '24 17 18 18 21 18 16 24 15 18 33 21 14',
+  },
+  { id: 'GAL', name: 'Galatians', section: 'Letters', aliases: 'gal', verses: '24 21 29 31 26 18' },
+  { id: 'EPH', name: 'Ephesians', section: 'Letters', aliases: 'eph', verses: '23 22 21 32 33 24' },
+  {
+    id: 'PHP',
+    name: 'Philippians',
+    section: 'Letters',
+    aliases: 'phil php',
+    verses: '30 30 21 23',
+  },
+  { id: 'COL', name: 'Colossians', section: 'Letters', aliases: 'col', verses: '29 23 25 18' },
+  {
+    id: '1TH',
+    name: '1 Thessalonians',
+    section: 'Letters',
+    aliases: '1thess 1thes 1th',
+    verses: '10 20 13 18 28',
+  },
+  {
+    id: '2TH',
+    name: '2 Thessalonians',
+    section: 'Letters',
+    aliases: '2thess 2thes 2th',
+    verses: '12 17 18',
+  },
+  {
+    id: '1TI',
+    name: '1 Timothy',
+    section: 'Letters',
+    aliases: '1tim 1tm',
+    verses: '20 15 16 16 25 21',
+  },
+  { id: '2TI', name: '2 Timothy', section: 'Letters', aliases: '2tim 2tm', verses: '18 26 17 22' },
+  { id: 'TIT', name: 'Titus', section: 'Letters', aliases: 'ti tit', verses: '16 15 15' },
+  { id: 'PHM', name: 'Philemon', section: 'Letters', aliases: 'phlm phm', verses: '25' },
+  {
+    id: 'HEB',
+    name: 'Hebrews',
+    section: 'Letters',
+    aliases: 'heb',
+    verses: '14 18 19 16 14 20 28 13 28 39 40 29 25',
+  },
+  { id: 'JAS', name: 'James', section: 'Letters', aliases: 'jas jm', verses: '27 26 18 17 20' },
+  { id: '1PE', name: '1 Peter', section: 'Letters', aliases: '1pet 1pt', verses: '25 25 22 19 14' },
+  { id: '2PE', name: '2 Peter', section: 'Letters', aliases: '2pet 2pt', verses: '21 22 18' },
+  { id: '1JN', name: '1 John', section: 'Letters', aliases: '1jn 1john', verses: '10 29 24 21 21' },
+  { id: '2JN', name: '2 John', section: 'Letters', aliases: '2jn', verses: '13' },
+  { id: '3JN', name: '3 John', section: 'Letters', aliases: '3jn', verses: '14' },
+  { id: 'JUD', name: 'Jude', section: 'Letters', aliases: 'jd', verses: '25' },
+  {
+    id: 'REV',
+    name: 'Revelation',
+    section: 'Revelation',
+    aliases: 'rev rv apocalypse',
+    verses: '20 29 22 11 14 17 17 13 21 11 19 17 18 20 8 21 18 24 21 15 27 21',
+  },
+];

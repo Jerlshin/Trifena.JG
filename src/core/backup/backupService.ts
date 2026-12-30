@@ -1,14 +1,23 @@
-import type { Member } from '@core/connections/model';
+import {
+  effective,
+  grantable,
+  type Member,
+  modules,
+  permits,
+  summarized,
+} from '@core/connections/model';
 import { change, collect, type Documents } from '@core/data/documents';
 import type { DataStore } from '@core/data/types';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
+import { extraCollections } from '@core/plugins/live';
 import type { PluginRegistry } from '@core/plugins/registry';
 import type { SpaceContext } from '@core/plugins/types';
 import type { BaseDocument } from '@shared/schemas/base';
 import {
   BackupArchiveV1Schema,
-  type BackupArchiveV2,
   BackupArchiveV2Schema,
+  type BackupArchiveV3,
+  BackupArchiveV3Schema,
   type BackupPluginPayload,
 } from '@shared/schemas/base';
 
@@ -66,7 +75,7 @@ function context(repo: Documents, uid: string): SpaceContext {
     readOnly: false,
   };
 }
-type History = BackupArchiveV2['data']['history'][number];
+type History = BackupArchiveV3['data']['history'][number];
 async function history(repo: Documents, uid: string) {
   const stored = await collect<History>(repo, `users/${uid}/archive`);
   const rows = new Map(stored.map((r) => [r.source, r]));
@@ -85,9 +94,10 @@ async function history(repo: Documents, uid: string) {
   await capture('grants', { viewer: uid });
   await capture(`users/${uid}/summaries`);
   await capture(`users/${uid}/cheers`);
-  for (const p of ['tasks', 'notes']) {
+  await capture(`users/${uid}/auditLogs`);
+  for (const p of grantable) {
     const path = `users/${uid}/modules/${p}`;
-    await capture(`${path}/summaries`);
+    if (summarized.includes(p) && p !== 'habits') await capture(`${path}/summaries`);
     for (const item of await collect(repo, `${path}/items`, { shared: true }))
       await capture(`${path}/items/${item.id}/comments`);
   }
@@ -95,14 +105,18 @@ async function history(repo: Documents, uid: string) {
     const root = `circles/${m.circle}`;
     const circle = await repo.read(root);
     if (circle) await retain('circles', circle);
+    const can = (p: string) => permits(effective(m.role, m.scopes[p]), 'view_only');
+    // What this person wrote travels with them, even from a circle that someone else owns.
+    if (can('journal')) await capture(`${root}/answers`, { author: uid });
+    if (can('notes')) await capture(`${root}/capsules`, { author: uid });
     if (m.role !== 'owner') continue;
     await capture('memberships', { circle: m.circle });
-    await capture(`${root}/summaries`);
-    await capture(`${root}/cheers`);
-    for (const p of defaultPluginRegistry.getAll().filter((p) => p.deliveryPhase === 2)) {
-      const path = `${root}/modules/${p.id}/items`;
+    for (const name of ['summaries', 'cheers', 'prompts', 'receipts', 'auditLogs', 'ledgerMonths'])
+      await capture(`${root}/${name}`);
+    for (const p of modules.filter((p) => p !== 'journal')) {
+      const path = `${root}/modules/${p}/items`;
       const items = await capture(path);
-      if (p.id !== 'habits') await capture(`${root}/modules/${p.id}/summaries`);
+      if (summarized.includes(p) && p !== 'habits') await capture(`${root}/modules/${p}/summaries`);
       for (const i of items) await capture(`${path}/${i.id}/comments`);
     }
   }
@@ -118,7 +132,7 @@ export async function exportPersonalBackupJson(
   store: DataStore,
   registry: PluginRegistry,
   uid: string,
-): Promise<BackupArchiveV2> {
+): Promise<BackupArchiveV3> {
   const [profile, preferences, moduleConfigs] = await Promise.all([
     store.getUserProfile(uid),
     store.getUserPreferences(uid),
@@ -135,10 +149,9 @@ export async function exportPersonalBackupJson(
       records[row.entityType]?.push(row);
     }
     legacy[m.id] = { pluginId: m.id, schemaVersion: 1, records, exportedAt };
-    if (m.deliveryPhase === 2)
-      plugins[m.id] = await m.exportAdapter.exportJson(context(store.documents, uid));
+    plugins[m.id] = await m.exportAdapter.exportJson(context(store.documents, uid));
   }
-  const data = BackupArchiveV2Schema.shape.data.parse({
+  const data = BackupArchiveV3Schema.shape.data.parse({
     profile,
     preferences,
     moduleConfigs,
@@ -146,40 +159,57 @@ export async function exportPersonalBackupJson(
     legacy,
     history: await history(store.documents, uid),
   });
-  return BackupArchiveV2Schema.parse({
-    format: 'trifena-backup-v2',
-    schemaVersion: 2,
-    appVersion: '0.2.0',
+  return BackupArchiveV3Schema.parse({
+    format: 'trifena-backup-v3',
+    schemaVersion: 3,
+    appVersion: '1.0.0',
     scope: { spaceType: 'personal', spaceId: uid },
     exportedAt,
     data,
     sha256Checksum: await computeSha256Hex(stableStringify(data)),
   });
 }
+/** Older archives are checked against their own checksum first, then carried forward one step. */
 export async function parseAndVerifyBackupJson(rawJson: string) {
   const raw = JSON.parse(rawJson);
+  const verify = async (archive: { sha256Checksum: string; data: unknown }, legacy = false) =>
+    archive.sha256Checksum === (await computeSha256Hex(stableStringify(archive.data, legacy)));
+  const upgrade = async (
+    older: Omit<BackupArchiveV3, 'format' | 'schemaVersion'>,
+    verified: boolean,
+  ) => ({
+    archive: BackupArchiveV3Schema.parse({
+      ...older,
+      format: 'trifena-backup-v3',
+      schemaVersion: 3,
+      sha256Checksum: verified
+        ? await computeSha256Hex(stableStringify(older.data))
+        : older.sha256Checksum,
+    }),
+    checksumVerified: verified,
+  });
   if (raw.format === 'trifena-backup-v1') {
     const v1 = BackupArchiveV1Schema.parse(raw);
     if (v1.schemaVersion !== 1) throw Error('Unsupported v1 schema');
-    const verified = v1.sha256Checksum === (await computeSha256Hex(stableStringify(v1.data, true)));
     const data = { ...v1.data, legacy: v1.data.plugins, plugins: {}, history: [] };
-    const archive = BackupArchiveV2Schema.parse({
-      ...v1,
-      format: 'trifena-backup-v2',
-      schemaVersion: 2,
-      data,
-      sha256Checksum: verified ? await computeSha256Hex(stableStringify(data)) : v1.sha256Checksum,
-    });
-    return { archive, checksumVerified: verified };
+    return upgrade({ ...v1, data }, await verify(v1, true));
   }
-  const archive = BackupArchiveV2Schema.parse(raw);
-  return {
-    archive,
-    checksumVerified:
-      archive.sha256Checksum === (await computeSha256Hex(stableStringify(archive.data))),
-  };
+  if (raw.format === 'trifena-backup-v2') {
+    const v2 = BackupArchiveV2Schema.parse(raw);
+    return upgrade(v2, await verify(v2));
+  }
+  const archive = BackupArchiveV3Schema.parse(raw);
+  return { archive, checksumVerified: await verify(archive) };
 }
-function validate(archive: BackupArchiveV2, uid: string) {
+/** Record types a module may restore. Anything else in a file is refused before a write happens. */
+function kinds(plugin: string) {
+  return [
+    'items',
+    ...(extraCollections[plugin] ?? []),
+    ...(plugin === 'money' ? ['transactions'] : []),
+  ];
+}
+function validate(archive: BackupArchiveV3, uid: string) {
   const { profile, preferences, moduleConfigs, plugins, legacy, history } = archive.data;
   if (
     archive.scope.spaceType !== 'personal' ||
@@ -197,14 +227,8 @@ function validate(archive: BackupArchiveV2, uid: string) {
       const manifest = defaultPluginRegistry.getById(p);
       if (!manifest || p !== payload.pluginId || payload.schemaVersion !== manifest.schemaVersion)
         throw Error('Unknown module version');
-      if (bag === plugins && manifest.deliveryPhase !== 2) throw Error('Unsupported plugin');
       for (const [kind, rows] of Object.entries(payload.records)) {
-        if (
-          bag === plugins &&
-          kind !== 'items' &&
-          !(p === 'habits' && ['habitLogs', 'habitRollups'].includes(kind))
-        )
-          throw Error('Unsupported record type');
+        if (bag === plugins && !kinds(p).includes(kind)) throw Error('Unsupported record type');
         for (const r of rows) {
           if (!valid(r.id) || r.pluginId !== p || r.entityType !== kind || r.schemaVersion !== 1)
             throw Error('Invalid record');
@@ -215,7 +239,9 @@ function validate(archive: BackupArchiveV2, uid: string) {
               typeof r.payload.shared !== 'boolean' ||
               !['view_only', 'comment', 'contribute', 'full_edit'].includes(String(r.payload.cap))
             )
-              throw Error('Invalid item');
+              throw Error(
+                `Nothing was restored. In ${manifest.displayName}, the record ${r.id} could not be read.`,
+              );
           }
         }
       }
@@ -235,7 +261,7 @@ function decide(
 async function restore(
   store: DataStore,
   uid: string,
-  archive: BackupArchiveV2,
+  archive: BackupArchiveV3,
   mode: ImportMode,
   apply: boolean,
   verified: boolean,
@@ -252,7 +278,7 @@ async function restore(
     valid: verified,
     checksumVerified: verified,
     archiveExportedAt: archive.exportedAt,
-    archiveSchemaVersion: 2,
+    archiveSchemaVersion: 3,
     profileChange: decide(a, profile, mode),
     preferencesChange: decide(b, preferences, mode),
     moduleConfigs: counts(),
@@ -330,7 +356,7 @@ export async function dryRunImportPersonalBackup(
 export async function commitImportPersonalBackup(
   store: DataStore,
   uid: string,
-  archive: BackupArchiveV2,
+  archive: BackupArchiveV3,
   mode: ImportMode,
 ): Promise<BackupCommitResult> {
   const verified = await parseAndVerifyBackupJson(JSON.stringify(archive));
@@ -341,4 +367,21 @@ export async function commitImportPersonalBackup(
     restoredPluginRecords: summary.pluginRecords.toInsert + summary.pluginRecords.toUpdate,
     skippedPluginRecords: summary.pluginRecords.toSkip,
   };
+}
+
+/** Plain spreadsheets from every module that offers one. */
+export async function exportSpreadsheets(
+  store: DataStore,
+  registry: PluginRegistry,
+  uid: string,
+  currency: string,
+) {
+  const files = await Promise.all(
+    registry
+      .getAll()
+      .map(
+        (p) => p.exportAdapter.exportCsv?.({ ...context(store.documents, uid), currency }) ?? [],
+      ),
+  );
+  return files.flat();
 }

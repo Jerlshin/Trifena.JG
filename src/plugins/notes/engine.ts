@@ -1,5 +1,12 @@
 import { type Reference, references } from '@core/links/graph';
 import type { SearchableItem } from '@core/plugins/types';
+import type { LocalDateString } from '@shared/dates/localDate';
+export interface Seal {
+  unlockDate: LocalDateString;
+  unlockAt: number;
+  timezone: string;
+  opened: boolean;
+}
 export interface Note {
   title: string;
   body: string;
@@ -8,6 +15,8 @@ export interface Note {
   pinned: boolean;
   links: Reference[];
   conflictOf?: string;
+  /** Present once a note has been sealed. Its text is kept apart until the day arrives. */
+  capsule?: Seal;
   activity: Record<string, number>;
 }
 export const templates = {
@@ -26,6 +35,9 @@ export function note(title: string, body: string, day: string, index: Searchable
     links: references(body, index),
     activity: { [day]: 1 },
   };
+}
+export function sealed(n: Note) {
+  return !!n.capsule && !n.capsule.opened;
 }
 export const blocks = {
   Heading: '## ',

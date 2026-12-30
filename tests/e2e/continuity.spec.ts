@@ -42,8 +42,8 @@ test('concurrent offline drafts survive reconnect without overwriting', async ({
   await context.setOffline(true);
   await a.fill('One draft');
   await b.fill('Another draft');
-  await expect(page.getByText('Draft saved on this tab')).toBeVisible();
-  await expect(second.getByText('Draft saved on this tab')).toBeVisible();
+  await expect(page.getByText('Draft saved on this device')).toBeVisible();
+  await expect(second.getByText('Draft saved on this device')).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText(/Conflict copy/).first()).toBeVisible();
   const bodies = await page.evaluate(() =>
@@ -63,7 +63,7 @@ test('two sandbox accounts use a fragment, wait for approval, share and disconne
   await button(page, 'Create circle').click();
   await button(page, 'Invite someone').click();
   await page.getByLabel('Role').selectOption('editor');
-  await page.getByLabel('tasks').selectOption('contribute');
+  await page.getByLabel('Tasks & Focus').selectOption('contribute');
   await button(page, 'Generate code').click();
   const link = await page.getByText(/#invite=/).innerText();
   await page.keyboard.press('Escape');

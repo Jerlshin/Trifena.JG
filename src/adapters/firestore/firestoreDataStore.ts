@@ -36,6 +36,7 @@ import {
   startAfter,
   terminate,
   updateDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -82,6 +83,22 @@ function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: st
       },
     );
   });
+}
+
+export class UndeliveredChanges extends Error {}
+/**
+ * Signing out erases the local database, and with it anything written offline that the server has
+ * not received. Staying signed in is always better than losing it. Resolves at once when there is
+ * nothing to deliver, so signing out offline still works for everyone else.
+ */
+export async function deliverPendingWrites(pending: Promise<void>, timeoutMs = 8000) {
+  try {
+    await withBoundedTimeout(pending, timeoutMs, 'deliver');
+  } catch {
+    throw new UndeliveredChanges(
+      'Some changes made offline have not been saved yet. Reconnect for a moment, then sign out.',
+    );
+  }
 }
 
 /**
@@ -164,6 +181,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
 
   async signOut(): Promise<void> {
     const { auth, db } = getFirebaseServices();
+    await deliverPendingWrites(waitForPendingWrites(db));
     await firebaseSignOut(auth);
     // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
     // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.

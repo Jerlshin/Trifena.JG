@@ -1,6 +1,7 @@
 import { BentoCanvas } from '@core/canvas/BentoCanvas';
 import { type Session, Spaces } from '@core/connections/Spaces';
-import { pendingDrafts, syncDrafts } from '@core/data/drafts';
+import { lateWrites } from '@core/data/documents';
+import { adoptDrafts, syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataRuntime } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { AppShell } from '@core/layout/AppShell';
@@ -10,7 +11,7 @@ import { useShellStore } from '@core/state/shellStore';
 import { useThemeSync } from '@core/theme/useTheme';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 const Connections = lazy(() => import('@core/connections/Connections'));
 const LazyPluginManagerPage = lazy(async () => {
@@ -48,23 +49,29 @@ export default function AuthenticatedWorkspace({
     if (location.hash.startsWith('#invite=') && location.pathname !== '/connections')
       void appRouter.navigate({ to: '/connections', hash: location.hash.slice(1) });
   }, [appRouter]);
+  const [settled, settle] = useState(false);
   useEffect(() => {
+    // Drafts left by a closed tab belong to this one now. Editors wait until that is decided.
+    void adoptDrafts(user.uid)
+      .catch(() => {})
+      .then(() => settle(true));
     const retry = () =>
       void syncDrafts(runtime.store.documents, user.uid).catch(() =>
         useShellStore.getState().setSyncStatus('error'),
       );
     if (navigator.onLine) retry();
     window.addEventListener('online', retry);
-    const guard = (event: BeforeUnloadEvent) => {
-      if (pendingDrafts(user.uid).length) {
-        event.preventDefault();
-        event.returnValue = true;
-      }
+    lateWrites.failed = () => {
+      const status = useShellStore.getState();
+      status.setSyncStatus('error');
+      status.pushToast({
+        message: 'A change made offline was refused. Your access or the record may have changed.',
+        tone: 'warning',
+      });
     };
-    window.addEventListener('beforeunload', guard);
     return () => {
-      window.removeEventListener('beforeunload', guard);
       window.removeEventListener('online', retry);
+      lateWrites.failed = () => {};
     };
   }, [runtime.store, user.uid]);
   const workspace = useWorkspace(runtime.store, user);
@@ -84,13 +91,13 @@ export default function AuthenticatedWorkspace({
         </button>
       </main>
     );
-  if (workspace.isLoading || !workspace.data) {
+  if (workspace.isLoading || !workspace.data || !settled) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
         <div className="surface-card w-full max-w-sm space-y-3 p-6 text-center">
           <p className="font-editorial text-xl">Opening your space…</p>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Syncing local preferences &amp; enabled modules
+            Your preferences and modules
           </p>
         </div>
       </main>
@@ -171,9 +178,10 @@ export default function AuthenticatedWorkspace({
       }
       return (
         <div className="surface-card mx-auto max-w-lg p-6 text-center">
-          <h1 className="text-xl font-medium">Module is currently hidden</h1>
+          <h1 className="text-xl font-medium">This module is off</h1>
           <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Disabled modules render zero UI and zero listeners while keeping your records safe.
+            Nothing from it loads while it is off. Your records are safe and return the moment you
+            turn it on.
           </p>
           <button
             type="button"
@@ -181,7 +189,7 @@ export default function AuthenticatedWorkspace({
             className="mt-4 min-h-11 cursor-pointer rounded-[var(--radius-md)] px-4 text-xs font-semibold"
             style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
           >
-            Open Plugin Manager
+            Choose modules
           </button>
         </div>
       );
@@ -208,6 +216,7 @@ export default function AuthenticatedWorkspace({
           route={pathname}
           repo={runtime.store.documents}
           profile={profile}
+          weekStart={preferences.weekStart}
           configs={moduleConfigs}
           navigate={navigate}
         >
