@@ -153,12 +153,13 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     }
   });
 
-  it('keeps firebase/firebase.json hosting headers and SPA rewrites aligned with server/app.ts', async () => {
-    const raw = await fs.readFile(
-      path.resolve(process.cwd(), 'firebase', 'firebase.json'),
-      'utf-8',
-    );
+  it('keeps root firebase.json hosting headers and SPA rewrites aligned with server/app.ts', async () => {
+    const raw = await fs.readFile(path.resolve(process.cwd(), 'firebase.json'), 'utf-8');
     const config = JSON.parse(raw) as {
+      firestore: {
+        rules: string;
+        indexes: string;
+      };
       hosting: {
         public: string;
         ignore: string[];
@@ -167,7 +168,9 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
       };
     };
 
-    expect(config.hosting.public).toBe('../dist/client');
+    expect(config.firestore.rules).toBe('firebase/firestore.rules');
+    expect(config.firestore.indexes).toBe('firebase/firestore.indexes.json');
+    expect(config.hosting.public).toBe('dist/client');
     expect(config.hosting.ignore).toEqual(['firebase.json', '**/.*', '**/node_modules/**']);
     expect(config.hosting.rewrites).toEqual([{ source: '**', destination: '/index.html' }]);
 

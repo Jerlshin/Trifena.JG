@@ -22,8 +22,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run check:deps && npm run test && npm run build",
-    "deploy:rules": "npx firebase-tools deploy --config firebase/firebase.json --project trifena-life --only firestore",
-    "deploy:firebase": "npm run build && npx firebase-tools deploy --config firebase/firebase.json --project trifena-life --only firestore,hosting"
+    "deploy:rules": "npx firebase-tools deploy --project trifena-life --only firestore",
+    "deploy:firebase": "npm run build && npx firebase-tools deploy --project trifena-life --only firestore,hosting"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.1",
