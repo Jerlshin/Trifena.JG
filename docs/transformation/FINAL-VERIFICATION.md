@@ -98,3 +98,23 @@ Released from `main` at `0ac4187` to <https://trifena-life.web.app> on 30 Decemb
 - Signing in with a real Google account, and two real accounts sharing a circle in production. The rules tests cover the access model and the browser suite covers the flow in the local sandbox.
 - Physical phones: installed app safe areas, software keyboard, touch and screen readers were checked only through emulated sizes, axe and keyboard tests.
 - A call to an AI provider with a real key.
+
+## Living art branch
+
+31 December 2026 · `feat/living-art-elevation` · verified implementation `aa90233` from `main` at `adfe7f3`. [Design and references](../living-art/README.md) · [Engine](../living-art/ENGINE.md) · [Claude Code handoff](../living-art/HANDOFF.md).
+
+The local aggregate `npm run verify:release` exited 0 with the workspace Temurin 25 runtime on PATH. No production deployment, merge, dependency change, Firestore rules or index edit was made for this milestone.
+
+| Check | Local result |
+| --- | --- |
+| Strict TypeScript, Biome, generated contract, dependency rules | Passed. 138 tokens, 318 classes, 210 modules and 1,208 dependencies. Zero dependency violations. |
+| Vitest | 225 passing tests across 24 files, including clock boundaries, half-hour offsets, unknown zones, preference compatibility and the semantic colour pairs |
+| Client, service worker and server build | Passed. Eager JavaScript 148,981 gzip bytes against 160,000. No plugin entry or plugin install precache. Optional coast prints excluded from install precache and each under 210,000 bytes. |
+| Firestore emulator | 27 passing tests across two files in `demo-trifena`. Denied requests are expected in negative scenarios. |
+| Playwright app | 85 passing tests, including the seeded axe WCAG 2.1 A and AA checks, audience flows, offline interaction and restoration, keyboard navigation and responsive layouts |
+| Visual comparisons | 252 Darwin Chromium images across 1440×900, 820×1180 and 390×844, light and dark. 228 earlier views reviewed and updated plus 24 Mood studio, coast, first-wallet and empty-notebook views. The maximum differing pixel ratio stays 0.0007. |
+| Studio and layout checks | Both worlds under all four manual lights scanned on Dashboard. Offline preference change, reload, Auto on resume, reduced-motion change, folded-only rail hints, sheet drag and focus return, native River range and dashboard with 1,000 tasks passed. |
+| Estimated document reads, seeded sandbox | Dashboard 63 on first opening and 27 on return, within 70 and 30. Habits 27, Money 12, Journal 7, Goals 27, Scripture 27 and Insights 34. |
+| Playwright speed, isolated worker | 9 passing tests. Three usable returns 35.5–65 ms, offline return 42 ms, unreachable server 61 ms. Sampled everyday actions 2–19 ms. Warm page switches 12–15 ms with no placeholder or second read. All original limits retained. |
+
+The cases above used local synthetic data. Physical phone safe areas, software keyboards, touch feel, sustained frame rate, screen readers, real Google sign-in and real multi-account production sessions still need human or hardware verification. Axe does not establish full visual contrast over illustrations. A first offline visit to an optional coast print can show its base colour until the print has loaded online.
