@@ -2,6 +2,8 @@
 
 > **Execution Strategy:** Deliver Trifena in **vertical, end-to-end deployable slices**—never build six half-finished plugins before verifying auth, security rules, backups, and live Cloud Run hosting. Every phase has explicit **Exit Criteria**, **Security & Quota Verification Checks**, and **Risk Mitigations**.
 
+> **Status: Phases 0 to 5 shipped as version 1.0.** This page records the original plan. [Version 1.0](10-v1-verification.md) describes what was built, including where it differs.
+
 ---
 
 ## Phase 0 — Discovery, Competitor Research, Architecture & Setup *(Approved & Locked)*

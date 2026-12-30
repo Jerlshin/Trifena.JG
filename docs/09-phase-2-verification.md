@@ -7,10 +7,10 @@ The candidate targets Firebase Hosting for `trifena-life` on Spark. The live sit
 Use Node 22 or newer, Playwright Chromium, the existing ignored Firebase web configuration and Java 25 on PATH. This run used Node 26.3, the pinned Firebase CLI and a workspace-local Temurin 25 runtime. On this Mac the runtime can be selected for the command alone.
 
 ```sh
-PATH="$PWD/.firebase/java25/Contents/Home/bin:$PATH" npm run verify:phase2
+PATH="$PWD/.firebase/java25/Contents/Home/bin:$PATH" npm run verify:release
 ```
 
-With a system Java 25 installation, run `npm run verify:phase2`. The rules runner starts and stops the emulator under `demo-trifena`. It tests explicit denials, so permission-denied messages from those assertions are expected. To inspect the built app without a Google session, run `TRIFENA_FORCE_LOCAL_SANDBOX=true HOST=127.0.0.1 PORT=4173 npm start` and open [the sandbox](http://127.0.0.1:4173). The sandbox shares browser storage across tabs for testing. Its local accounts are unsuitable for storing private records on a shared device.
+With a system Java 25 installation, run `npm run verify:release`. The rules runner starts and stops the emulator under `demo-trifena`. It tests explicit denials, so permission-denied messages from those assertions are expected. To inspect the built app without a Google session, run `TRIFENA_FORCE_LOCAL_SANDBOX=true HOST=127.0.0.1 PORT=4173 npm start` and open [the sandbox](http://127.0.0.1:4173). The sandbox shares browser storage across tabs for testing. Its local accounts are unsuitable for storing private records on a shared device.
 
 | Gate | Evidence |
 | --- | --- |
