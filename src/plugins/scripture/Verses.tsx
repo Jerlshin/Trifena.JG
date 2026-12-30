@@ -8,6 +8,7 @@ import { useShellStore } from '@core/state/shellStore';
 import { Prose } from '@core/ui/Prose';
 import { Comments, Sharing } from '@core/ui/Sharing';
 import { Sheet, Tabs } from '@core/ui/Surface';
+import { TagInput } from '@core/ui/TagInput';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import { Command } from 'cmdk';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -396,18 +397,20 @@ export function VersePage({ item, model }: { item: Item<Verse>; model: Model }) 
           ))}
         </div>
       )}
-      <Related id={item.id} />
+      <Related id={item.id} pluginId="scripture" />
       {editable && (
-        <label className="field">
-          Tags
-          <input
-            placeholder="hope, advent"
-            value={v.tags.join(',')}
-            onChange={(e) =>
-              patch({ tags: e.target.value ? e.target.value.split(',').slice(0, 20) : [] })
-            }
-          />
-        </label>
+        <div className="split">
+          <label className="field">
+            Study chain (optional)
+            <input
+              maxLength={48}
+              placeholder="Peace in Anxiety, Advent…"
+              value={v.chain ?? ''}
+              onChange={(e) => patch({ chain: e.target.value || undefined })}
+            />
+          </label>
+          <TagInput value={v.tags} onChange={(tags) => patch({ tags })} />
+        </div>
       )}
       {editable && <Sharing item={row} edit={edit} />}
       <ShareCopy item={row} model={model} />

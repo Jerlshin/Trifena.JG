@@ -52,6 +52,24 @@ export const digest: Insights['digest'] = async (_c, _r, rows) => {
     ],
   };
 };
+export const timeline: Insights['timeline'] = async (c, r) => {
+  const rows = await marks(c, r);
+  return rows
+    .filter(([day, m]) => day >= r.startDate && day <= r.endDate && (m.mood > 0 || m.energy > 0))
+    .map(([day, m]) => ({
+      id: day,
+      uri: `trifena://users/${c.viewerUid}/journal/items/${day}`,
+      pluginId: 'journal',
+      date: day,
+      kind: 'reflection' as const,
+      title: m.mood ? `Mood: ${moods[m.mood - 1] ?? 'Steady'}` : 'Daily check-in',
+      subtitle: m.energy ? `Energy ${m.energy}/5` : undefined,
+      areaId: 'faith',
+      tone: m.mood >= 4 ? ('positive' as const) : ('neutral' as const),
+      routePath: '/p/journal',
+    }));
+};
+
 export const metrics: Insights['metrics'] = async (c) =>
   c.spaceType === 'personal' ? [{ id: 'days', label: 'Days with a check-in', unit: 'days' }] : [];
 export const readMetric: Insights['readMetric'] = async (c, _id, r) => ({

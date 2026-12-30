@@ -65,7 +65,6 @@ test('money: a circle sees who owes whom and settles in as few payments as possi
     .getByRole('dialog')
     .getByRole('button', { name: /Garden/ })
     .click();
-  await button(page, 'Open money').click();
   await button(page, 'Splits').click();
   await expect(page.getByRole('heading', { name: 'To settle up' })).toBeVisible();
   // 47.50 and 61.00 split three ways: Cleo owes 36.16, and it takes two payments.

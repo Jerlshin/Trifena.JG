@@ -11,7 +11,7 @@ const shape = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('wallet'),
     title,
-    type: z.enum(['Bank', 'Cash', 'Card', 'Savings']),
+    type: z.enum(['Bank', 'Cash', 'Card', 'Savings', 'Investment', 'Liability']),
     currency,
     archived: z.boolean(),
   }),
@@ -41,9 +41,140 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
     {
       ...spec,
+      defaultAreaId: 'finances',
+      sharingTier: 'personal_only',
+      subFeatures: [
+        {
+          key: 'runway',
+          label: '90-day cashflow runway',
+          description: 'Show safe-to-spend runway after upcoming scheduled bills.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'envelopes',
+          label: 'Trip & tag envelopes',
+          description: 'Group tagged expenses (like #lisbon) into automatic spending envelopes.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'budgets',
+          label: 'Monthly budgets',
+          description: 'Show the Budgets tab and pace meters.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'bills',
+          label: 'Recurring bills & subscriptions',
+          description: 'Show the Bills tab and annualized subscription summary.',
+          defaultEnabled: true,
+        },
+      ],
       payloadSchema: shape,
       standalone: true,
-      dashboardQuery: () => ({ filter: { 'payload.kind': 'wallet', deletedAt: null }, size: 5 }),
+      dashboardQuery: () => ({ filter: { 'payload.kind': 'wallet', deletedAt: null }, size: 8 }),
+      captureMatcher: {
+        scoreInput(raw, { currency }) {
+          const trimmed = raw.trim();
+          const hasVerb = /^(?:spent|paid|bought|expense):?\s+/i.test(trimmed);
+          const cleaned = trimmed.replace(/^(?:spent|paid|bought|expense):?\s+/i, '');
+          const m =
+            /^(?:([A-Z]{3}|[€$£₹])\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s+([A-Z]{3}))?\s+(.+)$/i.exec(
+              cleaned,
+            );
+          if (!m) return null;
+          const symMap: Record<string, string> = { '€': 'EUR', $: 'USD', '£': 'GBP', '₹': 'INR' };
+          const leadToken = m[1] ?? '';
+          const trailToken = m[3] ?? '';
+          const resolvedCurrency =
+            symMap[leadToken] ??
+            (leadToken.length === 3
+              ? leadToken.toUpperCase()
+              : trailToken.length === 3
+                ? trailToken.toUpperCase()
+                : currency);
+          const amountText = m[2] ?? '';
+          const rest = m[4] ?? '';
+          const tags = [...rest.matchAll(/#([a-z0-9_-]+)/gi)].map((x) =>
+            (x[1] ?? '').toLowerCase(),
+          );
+          const titleText = rest.replace(/#[a-z0-9_-]+/gi, '').trim() || 'Expense';
+          return {
+            pluginId: 'money',
+            actionId: 'quick-expense',
+            confidence: hasVerb || leadToken || trailToken ? 0.96 : 0.82,
+            previewTitle: `${titleText} (${amountText} ${resolvedCurrency})`,
+            previewChips: [
+              { label: `${amountText} ${resolvedCurrency}`, tone: 'warning' },
+              ...tags.slice(0, 2).map((t) => ({ label: `#${t}` })),
+            ],
+            parsedPayload: { amountText, currency: resolvedCurrency, title: titleText, tags },
+          };
+        },
+        lazyCommit: async () => async (ctx, parsed) => {
+          if (!ctx.repo) return;
+          const [
+            { createMoney, parseAmountInput },
+            { applyFx, sameCurrency, snapshotRate },
+            engine,
+            ratesMod,
+          ] = await Promise.all([
+            import('@shared/money/minorUnits'),
+            import('@shared/money/fx'),
+            import('./engine'),
+            import('./rates'),
+          ]);
+          const root = rootOf(ctx);
+          const wallets = await ctx.repo.page<
+            import('@core/data/items').Item<import('./engine').Wallet>
+          >(
+            `${root}/modules/money/items`,
+            { 'payload.kind': 'wallet', deletedAt: null },
+            undefined,
+            10,
+          );
+          const activeWallet = wallets.find((w) => !w.payload.archived);
+          if (!activeWallet) throw new Error('Create a wallet first');
+          const native = activeWallet.payload.currency;
+          const cur = String(parsed.currency ?? native);
+          const typed = parseAmountInput(String(parsed.amountText ?? '0'), cur);
+          const today = new Date()
+            .toISOString()
+            .slice(0, 10) as import('@shared/dates/localDate').LocalDateString;
+          const table = await ratesMod.loadRates(ctx.repo, ctx.viewerUid);
+          const home = ctx.currency ?? native;
+          const fx =
+            native === home
+              ? sameCurrency(today)
+              : ((table && snapshotRate(table, native, home)) ?? sameCurrency(today));
+          const rate = table ? snapshotRate(table, cur, native) : null;
+          const nativeAmt =
+            cur === native
+              ? typed
+              : rate
+                ? applyFx(typed, native, rate)
+                : createMoney(typed.minorUnits, native);
+          const signed = createMoney(-Math.abs(nativeAmt.minorUnits), native);
+          const entry: import('./engine').Entry = {
+            kind: 'expense',
+            day: today,
+            tz: ctx.timezone ?? 'UTC',
+            at: new Date().toISOString(),
+            by: ctx.viewerUid,
+            title: String(parsed.title ?? 'Expense').slice(0, 140),
+            category: 'Other',
+            wallet: activeWallet.id,
+            amount: signed.minorUnits,
+            currency: native,
+            home,
+            homeAmount: applyFx(signed, home, fx).minorUnits,
+            fx,
+            ...(Array.isArray(parsed.tags) && parsed.tags.length
+              ? { tags: parsed.tags as string[] }
+              : {}),
+          };
+          await ctx.repo.write(engine.posting(root, crypto.randomUUID(), entry));
+        },
+      },
       // The ledger is append-only, so it travels as entries that are posted again, never overwritten.
       exportAdapter: {
         async exportJson(c: SpaceContext) {

@@ -181,20 +181,28 @@ async function filled() {
   return store;
 }
 const registry = createDefaultPluginRegistry();
-describe('backup v3', () => {
-  it('carries all eight modules through an empty account without losing a field', async () => {
+describe('backup v4', () => {
+  it('carries all sixteen built-in modules through an empty account without losing a field', async () => {
     const store = await filled();
     const archive = await exportPersonalBackupJson(store, registry, uid);
     const text = JSON.stringify(archive);
     expect(Object.keys(archive.data.plugins).sort()).toEqual([
       'analytics',
+      'body',
+      'decisions',
       'goals',
       'habits',
+      'hearth',
+      'home',
       'journal',
+      'library',
       'money',
       'notes',
+      'people',
+      'rhythm',
       'scripture',
       'tasks',
+      'travel',
     ]);
     expect(text).toContain('Hello, future');
     const empty = new InMemoryDataStore({ persistToBrowserStorage: false });
@@ -225,12 +233,13 @@ describe('backup v3', () => {
       marks: { cash: -1250 },
     });
   });
-  it('still opens a version 2 archive, and notices one that was edited', async () => {
+  it('still opens version 2 and version 3 archives cleanly, and notices one that was edited', async () => {
     const { archive } = await parseAndVerifyBackupJson(
       JSON.stringify(await exportPersonalBackupJson(await filled(), registry, uid)),
     );
     const { habits, tasks, notes } = archive.data.plugins;
-    const data = { ...archive.data, plugins: { habits, tasks, notes } };
+    const { customPlugins: _drop, ...v3Data } = archive.data;
+    const data = { ...v3Data, plugins: { habits, tasks, notes } };
     const sorted = (value: unknown): unknown =>
       Array.isArray(value)
         ? value.map(sorted)
@@ -241,7 +250,7 @@ describe('backup v3', () => {
                 .map(([k, v]) => [k, sorted(v)]),
             )
           : value;
-    const older = {
+    const olderV2 = {
       ...archive,
       format: 'trifena-backup-v2',
       schemaVersion: 2,
@@ -249,12 +258,25 @@ describe('backup v3', () => {
       data,
       sha256Checksum: await computeSha256Hex(JSON.stringify(sorted(data))),
     };
-    const opened = await parseAndVerifyBackupJson(JSON.stringify(older));
-    expect(opened).toMatchObject({
+    const openedV2 = await parseAndVerifyBackupJson(JSON.stringify(olderV2));
+    expect(openedV2).toMatchObject({
       checksumVerified: true,
-      archive: { format: 'trifena-backup-v3' },
+      archive: { format: 'trifena-backup-v4' },
     });
-    const edited = structuredClone(older);
+    const olderV3 = {
+      ...archive,
+      format: 'trifena-backup-v3',
+      schemaVersion: 3,
+      appVersion: '1.0.0',
+      data,
+      sha256Checksum: await computeSha256Hex(JSON.stringify(sorted(data))),
+    };
+    const openedV3 = await parseAndVerifyBackupJson(JSON.stringify(olderV3));
+    expect(openedV3).toMatchObject({
+      checksumVerified: true,
+      archive: { format: 'trifena-backup-v4' },
+    });
+    const edited = structuredClone(olderV2);
     edited.data.profile.displayName = 'Someone else';
     expect((await parseAndVerifyBackupJson(JSON.stringify(edited))).checksumVerified).toBe(false);
   });

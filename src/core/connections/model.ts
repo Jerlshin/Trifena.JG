@@ -27,7 +27,7 @@ export const levels: PermissionScope[] = [
   'contribute',
   'full_edit',
 ];
-/** Modules a circle can share. Memberships written before 1.0 lack some keys, which read as private. */
+/** Modules a circle can share. Memberships written before 2.0 lack new keys, which read as private. */
 export const modules = [
   'habits',
   'tasks',
@@ -36,11 +36,43 @@ export const modules = [
   'goals',
   'scripture',
   'journal',
+  'rhythm',
+  'people',
+  'travel',
+  'home',
+  'library',
+  'decisions',
+  'hearth',
 ] as const;
-/** Personal ledgers and journals can never be opened to another person, not even by a grant. */
-export const grantable: readonly string[] = ['habits', 'tasks', 'notes', 'goals', 'scripture'];
+/**
+ * Personal ledgers, journals, body/health logs, and personal decisions can never be opened
+ * to another person, not even by a grant.
+ */
+export const grantable: readonly string[] = [
+  'habits',
+  'tasks',
+  'notes',
+  'goals',
+  'scripture',
+  'rhythm',
+  'people',
+  'travel',
+  'home',
+  'library',
+  'hearth',
+];
 /** Modules that publish separate number-only summary documents. */
-export const summarized: readonly string[] = ['habits', 'tasks', 'notes', 'goals'];
+export const summarized: readonly string[] = [
+  'habits',
+  'tasks',
+  'notes',
+  'goals',
+  'rhythm',
+  'people',
+  'travel',
+  'home',
+  'library',
+];
 export type Scopes = Record<string, PermissionScope>;
 function every(scope: PermissionScope): Scopes {
   return Object.fromEntries(modules.map((id) => [id, scope]));

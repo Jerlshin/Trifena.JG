@@ -101,6 +101,17 @@ export class MemoryDocuments implements Documents {
     if (this.persist) localStorage.setItem(this.key, JSON.stringify([...this.records]));
     for (const send of this.listeners) send();
   }
+  async remove(paths: string[]) {
+    if (!paths.length) return;
+    const run = () => {
+      this.refresh();
+      for (const path of paths) this.records.delete(path);
+      if (this.persist) localStorage.setItem(this.key, JSON.stringify([...this.records]));
+      for (const send of this.listeners) send();
+    };
+    if (this.persist && navigator.locks) return navigator.locks.request(this.key, run);
+    run();
+  }
   clear() {
     this.records.clear();
     if (this.persist) localStorage.removeItem(this.key);

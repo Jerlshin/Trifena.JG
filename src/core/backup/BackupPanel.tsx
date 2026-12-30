@@ -4,7 +4,7 @@ import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { Sheet } from '@core/ui/Surface';
 import { getTodayLocalDate } from '@shared/dates/localDate';
-import type { BackupArchiveV3, UserPreferences, UserProfile } from '@shared/schemas/base';
+import type { BackupArchiveV4, UserPreferences, UserProfile } from '@shared/schemas/base';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import {
   type BackupDryRunSummary,
@@ -54,7 +54,7 @@ export function BackupPanel({
   const [locked, unlock] = useState('');
   const [opening, open] = useState('');
   const [text, load] = useState('');
-  const [preview, show] = useState<{ archive: BackupArchiveV3; summary: BackupDryRunSummary }>();
+  const [preview, show] = useState<{ archive: BackupArchiveV4; summary: BackupDryRunSummary }>();
   const [error, fail] = useState('');
   const today = getTodayLocalDate(profile.timezone);
 
@@ -102,6 +102,35 @@ export function BackupPanel({
       );
       for (const f of files) download(f.filename, f.csvContent, 'text/csv;charset=utf-8');
       pushToast({ message: `${files.length} spreadsheets exported`, tone: 'positive' });
+    });
+  const exportVault = () =>
+    run('vault', async () => {
+      await ready();
+      const [archive, sovereign] = await Promise.all([
+        exportPersonalBackupJson(store, defaultPluginRegistry, user.uid),
+        import('./sovereignExport'),
+      ]);
+      const files = sovereign.buildMarkdownVaultFiles(archive);
+      const zip = sovereign.buildZipArchive(files);
+      sovereign.downloadBinary(`trifena-vault-${today}.zip`, zip, 'application/zip');
+      pushToast({ message: `Markdown Vault exported (${files.length} files)`, tone: 'positive' });
+    });
+  const exportLifeBook = () =>
+    run('book', async () => {
+      await ready();
+      const [archive, sovereign] = await Promise.all([
+        exportPersonalBackupJson(store, defaultPluginRegistry, user.uid),
+        import('./sovereignExport'),
+      ]);
+      download(
+        `trifena-life-book-${today}.html`,
+        sovereign.buildPrintableLifeBookHtml(archive),
+        'text/html;charset=utf-8',
+      );
+      pushToast({
+        message: 'Printable Life Book exported (open and Print → PDF)',
+        tone: 'positive',
+      });
     });
   async function examine(raw: string, next: ImportMode) {
     fail('');
@@ -189,6 +218,22 @@ export function BackupPanel({
             onClick={() => void exportCsv()}
           >
             {busy === 'csv' ? 'Gathering…' : 'Money and habits as CSV'}
+          </button>
+          <button
+            type="button"
+            className="action tonal"
+            disabled={!!busy}
+            onClick={() => void exportVault()}
+          >
+            {busy === 'vault' ? 'Packing…' : 'Obsidian Markdown Vault (.zip)'}
+          </button>
+          <button
+            type="button"
+            className="action tonal"
+            disabled={!!busy}
+            onClick={() => void exportLifeBook()}
+          >
+            {busy === 'book' ? 'Typesetting…' : 'Printable Life Book (.html)'}
           </button>
         </div>
         <label className="field">

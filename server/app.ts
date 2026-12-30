@@ -30,7 +30,7 @@ export const CSP_HEADER = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: https://lh3.googleusercontent.com https://*.googleusercontent.com",
-  "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://api.frankfurter.dev https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:*",
+  "connect-src 'self' https://firestore.googleapis.com https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://api.frankfurter.dev https://cdn.jsdelivr.net https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com http://127.0.0.1:* http://localhost:*",
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -77,7 +77,7 @@ export function createServerApp(options?: ServerAppOptions) {
     c.json({
       status: 'ok',
       service: 'trifena',
-      version: '1.0.0',
+      version: '2.0.0',
       runtime: process.version,
       timestamp: new Date().toISOString(),
     }),

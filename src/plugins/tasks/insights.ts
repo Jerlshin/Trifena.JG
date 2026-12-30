@@ -1,6 +1,30 @@
 import type { Item } from '@core/data/items';
-import { activityPoints, everyItem, type Insights, sum } from '@core/plugins/live';
+import { activityPoints, everyItem, type Insights, rootOf, sum } from '@core/plugins/live';
 import type { Task } from './engine';
+
+export const timeline: Insights['timeline'] = async (c, r) => {
+  const items = await everyItem<Item<Task>>(c, 'tasks');
+  const out = [];
+  for (const item of items) {
+    const t = item.payload;
+    if (t.due && t.due >= r.startDate && t.due <= r.endDate) {
+      out.push({
+        id: item.id,
+        uri: `trifena://${rootOf(c)}/tasks/items/${item.id}`,
+        pluginId: 'tasks',
+        date: t.due,
+        kind: t.stage === 'Done' ? ('log' as const) : ('schedule' as const),
+        title: t.title,
+        subtitle: t.stage === 'Done' ? 'Completed' : `${t.priority} priority`,
+        areaId: t.areaId ?? 'growth',
+        tags: t.tags,
+        tone: t.stage === 'Done' ? ('positive' as const) : ('accent' as const),
+        routePath: `/p/tasks/item/${item.id}`,
+      });
+    }
+  }
+  return out;
+};
 
 export const series: Insights['series'] = async (c, r) => [
   {

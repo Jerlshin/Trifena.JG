@@ -3,6 +3,8 @@ import { collect } from '@core/data/documents';
 import type { Item } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
 import { type DigestLine, weeklyDigest } from '@core/insights/digest';
+import { featureEnabled } from '@core/plugins/live';
+import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Prose } from '@core/ui/Prose';
 import { Empty, Tabs } from '@core/ui/Surface';
 import {
@@ -113,6 +115,7 @@ function Before({ today }: { today: LocalDateString }) {
     let live = true;
     const dates = [
       ['A month ago', addMonths(today, -1)],
+      ['Six months ago', addMonths(today, -6)],
       ['A year ago', addMonths(today, -12)],
     ] as const;
     void Promise.all(
@@ -306,9 +309,8 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
             →
           </button>
         </div>
-        <div
+        <section
           className="year"
-          role="img"
           aria-label={`Moods in ${year}: ${moods.map((m, i) => `${days.filter((d) => d.mood === i + 1).length} ${m.toLowerCase()}`).join(', ')}`}
         >
           {Array.from({ length: 12 }, (_, m) => {
@@ -319,13 +321,33 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
                   {format(assertLocalDate(`${id}-01`), undefined, { month: 'narrow' })}
                 </span>
                 {Array.from({ length: daysInMonth(id) }, (_, d) => {
-                  const day = `${id}-${String(d + 1).padStart(2, '0')}`;
-                  return <i key={day} style={{ background: shade(marks[day]?.mood ?? 0) }} />;
+                  const dayStr = assertLocalDate(`${id}-${String(d + 1).padStart(2, '0')}`);
+                  const mark = marks[dayStr];
+                  const future = dayStr > today;
+                  return (
+                    <button
+                      type="button"
+                      key={dayStr}
+                      disabled={future}
+                      title={`${format(dayStr)} · ${describe(mark)}`}
+                      aria-label={`Open ${format(dayStr)}, ${describe(mark)}`}
+                      onClick={() => open(dayStr)}
+                      style={{
+                        aspectRatio: '1',
+                        borderRadius: '3px',
+                        padding: 0,
+                        minHeight: 0,
+                        minWidth: 0,
+                        cursor: future ? 'default' : 'pointer',
+                        background: shade(mark?.mood ?? 0) ?? 'var(--bg-surface-subtle)',
+                      }}
+                    />
+                  );
                 })}
               </div>
             );
           })}
-        </div>
+        </section>
         <p className="quiet">
           {days.length} {days.length === 1 ? 'day' : 'days'} with a mood, from pale for rough to
           deep for bright.
@@ -391,24 +413,28 @@ function Year({ today, open }: { today: LocalDateString; open: (d: LocalDateStri
   );
 }
 export default function Journal() {
-  const { mine, space, profile } = useSpace();
+  const { mine, space, profile, context } = useSpace();
   const today = getTodayLocalDate(profile.timezone);
   const [tab, view] = useState<'Day' | 'Week' | 'Year'>('Day');
   const [day, set] = useState(today);
+  const showOnThisDay = featureEnabled(context('journal').settings, 'onThisDay', true);
   if (space.circle) return <Questions />;
   if (!mine) return <Empty>Journals are private. No one can open another person’s pages.</Empty>;
   return (
     <div className="page">
       <span className="eyebrow">Private to you</span>
-      <h1>
-        {tab === 'Day'
-          ? day === today
-            ? 'How is today?'
-            : format(day, undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-          : tab === 'Week'
-            ? 'Looking back'
-            : 'Your year'}
-      </h1>
+      <div className="line">
+        <h1 className="grow">
+          {tab === 'Day'
+            ? day === today
+              ? 'How is today?'
+              : format(day, undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+            : tab === 'Week'
+              ? 'Looking back'
+              : 'Your year'}
+        </h1>
+        <ModuleMenu pluginId="journal" />
+      </div>
       <Tabs values={['Day', 'Week', 'Year'] as const} value={tab} set={view} />
       {tab === 'Day' && (
         <div className="notebooks wide">
@@ -416,7 +442,7 @@ export default function Journal() {
             <section className="panel">
               <CheckIn key={day} day={day} />
             </section>
-            {day === today && <Before today={today} />}
+            {day === today && showOnThisDay && <Before today={today} />}
           </div>
           <Calendar day={day} set={set} />
         </div>

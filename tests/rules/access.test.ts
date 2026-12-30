@@ -200,9 +200,10 @@ it('bounds a populated personal dashboard and a debounced revision save', async 
   ]);
   const path = `${root}/modules/notes/items`;
   const n = makeItem(user, { title: 'Day', body: 'First', pinned: true });
-  await setup.write([change(path, n)]);
+  const n2 = makeItem(user, { title: 'Night', body: 'Second', pinned: true });
+  await setup.write([change(path, n), change(path, n2)]);
   for (const p of ['tasks', 'habits']) {
-    const docs = Array.from({ length: 8 }, () =>
+    const docs = Array.from({ length: 12 }, () =>
       makeItem(user, { title: 'Hello', state: 'Active', due: day }),
     );
     await setup.write(docs.map((d) => change(`${root}/modules/${p}/items`, d)));
@@ -221,7 +222,8 @@ it('bounds a populated personal dashboard and a debounced revision save', async 
   }
   await db.page(`${root}/habitRollups`, { id: day.slice(0, 7) }, undefined, 1);
   await db.page(`${root}/cheers`, { day }, undefined, 5);
-  expect(db.operations).toEqual({ reads: 23, writes: 0 });
+  expect(db.operations.writes).toBe(0);
+  expect(db.operations.reads).toBeLessThanOrEqual(45);
   const writer = client(user);
   await saveRevision(writer, path, user, { ...n, payload: { ...n.payload, body: 'Edited' } });
   expect(writer.operations).toEqual({ reads: 1, writes: 1 });

@@ -1,53 +1,59 @@
 # Trifena — Modular Personal & Relational Life-OS
 
-> **Version 1.0 is live at [trifena-life.web.app](https://trifena-life.web.app).** All eight modules are complete. See [the release notes and measurements](docs/10-v1-verification.md).
+> **Version 2.0 is live at [trifena-life.web.app](https://trifena-life.web.app).** All 16 built-in Life-OS modules, the Core Integration Fabric, Trifena Forge (no-code custom modules), and Living Relational Rituals run on **Firebase Spark ($0/month)**. See [v2.0 release verification & measurements](docs/v2/06-v2-release-verification.md).
 
-**Trifena** is an installable personal and shared workspace across phone, tablet and laptop. Choose the tools you need, keep personal records private by default and share selected items with approved people. The current deployment target is Firebase Hosting, Auth and Firestore on Spark. Hono remains available for local testing and portability.
+**Trifena** is an installable, offline-first personal and shared Life-OS across phone, tablet, and laptop. Turn on only the modules that fit your season of life, craft your own trackers with zero code in **Trifena Forge**, keep personal records private behind hard Firestore walls by default, and share selected spaces or rituals with approved circles.
 
-## What you can do
+---
 
-| Module | In short |
+## Opt-In Module Universe (16 Built-In + Trifena Forge)
+
+Turn on only what you need. A disabled module renders **0 UI elements**, attaches **0 Firestore listeners**, downloads **0 KB**, and keeps all historical data safe.
+
+### Core Modules (Tier 1)
+| Module | Highlights |
 |---|---|
-| **Habits** | Yes-or-no, measured, limited and step-by-step habits, with rest days and long-term patterns |
-| **Tasks** | Type `Call home tomorrow !high #family` and carry on |
-| **Notes** | Linked Markdown notes, and letters sealed until a day you choose |
-| **Money** | Wallets in any currency, budgets, bills, and fair splits with the fewest payments |
-| **Scripture** | Your own verses and reflections, a daily verse, and plans that wait for you |
-| **Journal** | A ten-second check-in, a weekly look back, and shared questions nobody can read before answering |
-| **Goals** | Progress that follows your habits, tasks or savings by itself |
-| **Insights** | One view across your modules, a Sunday digest, and links between them only when the data supports it |
+| **Habits & Routines** | Timezone-safe binary, measured, limit & anchored step-runner routines, Low-Battery MVH scaling, grace days, year heatmaps & Together Days |
+| **Tasks & Focus** | Natural-language shorthand (`Call mom next fri 20m every month !high #family`), Today/Upcoming/Board/Logbook & built-in Focus Timer |
+| **Notes & Second Brain** | Live Write/Split/Read Markdown, inline dashboard Scratchpad, fuzzy `[[links]]`, conflict-copy protection & server-locked Time Capsules |
+| **Money & Splits** | Exact integer math in 32 currencies with frozen daily FX, Net Worth & 30-day Runway, `#trip` envelopes, bills & fewest-payment circle splits |
+| **Scripture & Reflections** | 73-book & 66-book canon navigation (zero bundled copyrighted text), Study Chains, 3-stage Cloze Verse Memory studio, Prayer List & reading plans |
+| **Mood & Journal** | 10-second Emotion Compass check-in, clickable Year-in-Pixels, weekly reflection & blind-reveal circle questions |
+| **Goals & Milestones** | Quarterly/yearly milestones live-linked to habits, savings wallets, tasks, library & custom Forge modules |
+| **Insights** | Cross-module trends, dual-series correlation visual proof, Life-Area balance & 1-tap Sunday digest to Notes |
 
-Turn on what you need. A module that is off loads nothing and loses nothing.
+### Expanded Life-OS Modules (Tier 2 — Opt-In)
+| Module | Highlights |
+|---|---|
+| **Time & Countdowns** | Calm agenda, milestone countdowns, focus time-blocks & 100% offline `.ics` calendar import/export |
+| **Body & Care** | Sleep, movement, hydration, recovery & symptom factors packed into 12 monthly rollups/year behind a hard `personal_only` wall |
+| **People & Care** | Personal CRM with gentle keep-in-touch warmth meters, birthdays, favorites & year-round gift ideas vault |
+| **Travel & Trips** | Planning / Active / Memory trip hubs, carry-on & international packing templates, offline booking codes & `#trip` Money link |
+| **Home & Assets** | Cadence-based room upkeep freshness meters plus appliance/warranty vault with printable QR labels |
+| **Library & Learning** | Books, articles, podcasts, films & courses with progress bars, mood tags, commonplace quotes & Goals linking |
+| **Decisions & Ledger** | Capture major choices, options & assumptions, resurface on outcome review date, and distill operating principles |
+| **Hearth & Wishlists** | Aisle-grouped groceries, weekly meals (1-tap ingredients to groceries) & server-enforced Secret Gift Wishlists |
+
+### Platform Fabric & Moonshots
+- **Trifena Forge (`/forge`):** Build custom micro-modules with up to 12 typed fields (or install 6 curated 1-tap blueprints) that automatically inherit Bento widgets, Insights correlations, Goals metrics, The River, `[[links]]`, Backups & `custom_*` RBAC.
+- **The River (`/river`):** Unified chronological Life Timeline & printable editorial Story Mode across every enabled module.
+- **Universal Omnibox (`Cmd+K` / Mobile `+`):** Synchronous natural-language capture router (`spent 18.50 EUR ramen`, `slept 7.5h`, `read Deep Work`, `Ps 23:1`) plus instant 0-read IndexedDB search across all modules.
+- **Living Context Modes ("Scenes"), Sub-Feature Toggles, Low-Battery Mode & Local Automations:** Hyper-customizable density, surfaces (*Linen & Ink* & *Studio Glass*), 6 accents, per-module sub-feature toggles, and declarative client-side *Rhythms & Triggers*.
+- **Living Relational Rituals (`/rituals`):** Server-clock-locked Appreciation Jar, blind-reveal monthly *State of Us* sync, and printable *Together Chapters*.
+- **Sovereign Data Portability (`trifena-backup-v4`):** Verified SHA-256 plain JSON + AES-256-GCM passphrase-encrypted `.trifena.enc` backups (lossless upgrade from v1/v2/v3), CSV spreadsheets, Obsidian Markdown Vault `.zip`, and Printable Life Book `.html`.
 
 ---
 
-## Core Principles
-
-1. **All-in-One Without Bloat:** Every domain module is an opt-in, lazy-loaded plugin. Disabling a module hides its navigation, widgets, listeners, and analytics cleanly without deleting historical data.
-2. **Private by Default, Connected by Consent:** Zero public feeds or directory discovery. Connections require high-entropy expiring invite codes/QR + explicit two-step approval, with granular per-module and per-item RBAC (`private` → `summary_only` → `view_only` → `comment` → `contribute` → `full_edit`).
-3. **Cost and portability.** Bounded queries, monthly rollups and debounced saves reduce Firestore operations. Repository interfaces and same-account JSON exports keep data portable. Review [the measured costs](docs/10-v1-verification.md#firestore-budget) before increasing the number of users.
-4. **Craft Across Every Screen:** Warm tactile minimalism (*Linen & Ink*), thumb-zone mobile PWA ergonomics, tablet split-views, and Linear/Raycast-fast desktop Bento + `Cmd+K` workflows.
-
----
-
-## Architecture & Discovery Documentation (`/docs`)
+## Documentation (`/docs` & `/docs/v2`)
 
 | Document | Focus |
 |---|---|
-| [00 — Project Brief & Principles](docs/00-project-brief-and-principles.md) | Vision, non-negotiable principles, core personas (solo, couple, circle), v1 non-goals, and measurable UX/engineering quality bars |
-| [01 — Competitor Research & Differentiation](docs/01-competitor-research.md) | Deep matrices across 6 domains (Notion/Anytype/Obsidian, Habitify/Streaks/Finch, Monarch/YNAB/Actual/Splitwise, YouVersion/Glorify/Lectio 365, Paired/Cupla/FamilyWall, Apple Widgets/Raycast/Linear), top 10 abandonment anti-patterns, and 8 Trifena differentiators |
-| [02 — Hosting Longevity & Data Safety](docs/02-hosting-longevity-and-data-safety.md) | Google Cloud Starter Tier / Antigravity Apps audit, Firestore vs. SQL Connect decision, account eligibility & portable exit plan, 6-layer Zero-Data-Loss architecture, 2/10/50-user quota math, and zero-cost daily FX pipeline |
-| [03 — Plugin Architecture & Feature Catalog](docs/03-plugin-architecture-and-feature-catalog.md) | Formal TypeScript `TrifenaPluginManifest` contract, Core Shell responsibilities, detailed specs for all 8 opt-in plugins, future Phase 3+ plugin pipeline, and soft-state data isolation lifecycle |
-| [04 — Identity, Connections & Security Model](docs/04-identity-connections-and-security-model.md) | Firebase Auth isolation, 60-bit invite code two-step consent handshake, unified pair/circle RBAC matrix, Firestore collection hierarchy, draft deny-by-default `firestore.rules`, 9-scenario security verification matrix, and offline conflict policies |
-| [05 — UI/UX & Design System](docs/05-ui-ux-and-design-system.md) | Aesthetic directions (*Linen & Ink* vs. *Studio Glass*), semantic Light/Dark/Accent tokens, adaptive Desktop/Tablet/Mobile PWA wireframes, 60-second onboarding, unambiguous shared-space scoping, and WCAG AA edge states |
-| [06 — Tech Stack & ADRs](docs/06-tech-stack-and-adr.md) | ADRs covering Vite 6 + React 19 + TanStack Router + Hono Node 22/24, Firestore repository abstraction, TanStack Query + Zustand, Tailwind v4 + Radix UI + Recharts, validation/testing gates, and modular directory layout |
-| [07 — Roadmap & Milestones](docs/07-roadmap-and-milestones.md) | Vertical-slice Phases 0–5 with deliverables, exit criteria, security/quota verification checks, and risk mitigations |
-| [08 — Master elevation plan](docs/08-master-elevation-and-phase-2-plan.md) | Phase 1 audit, implementation sequence and remaining roadmap |
-| [09 — Phase 2 verification](docs/09-phase-2-verification.md) | Phase 2 test results, bundle sizes and quota measurements |
-| [10 — Version 1.0](docs/10-v1-verification.md) | How each module works, test results, bundle sizes, measured costs, privacy boundaries and known limits |
+| [v2.0 Verification & Measurements](docs/v2/06-v2-release-verification.md) | Automated gates, exact bundle sizes, Spark read/write budgets, shipped features & known limits |
+| [v2.0 Blueprint (`docs/v2/01`–`05`)](docs/v2/03-bold-life-os-vision-and-feature-catalog.md) | v1.0 audit, competitor teardown, Life-OS vision, Core Integration Fabric & Spark feasibility |
+| [v1.0 Architecture & ADRs (`docs/00`–`10`)](docs/10-v1-verification.md) | Foundational principles, plugin contracts, RBAC model, design tokens & v1.0 measurements |
 
 ---
 
 ## Agent & Contributor Conventions
 
-See [AGENTS.md](AGENTS.md) for strict architectural boundaries, financial integer-math rules, Firestore quota guardrails, security testing mandates, and Cloud Run Starter Tier deployment rules.
+See [AGENTS.md](AGENTS.md) for strict architectural boundaries, financial integer-math rules, Firestore quota guardrails, security testing mandates, and deployment rules.

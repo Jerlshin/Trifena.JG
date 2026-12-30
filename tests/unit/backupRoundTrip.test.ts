@@ -86,8 +86,8 @@ describe('Zero-Data-Loss plain JSON backup & verified round-trip import', () => 
     // 1. Export plain JSON snapshot
     const archive = await exportPersonalBackupJson(store, registry, uid);
     const serialized = JSON.stringify(archive);
-    expect(archive.format).toBe('trifena-backup-v3');
-    expect(archive.schemaVersion).toBe(3);
+    expect(archive.format).toBe('trifena-backup-v4');
+    expect(archive.schemaVersion).toBe(4);
     expect(archive.sha256Checksum).toMatch(/^[a-f0-9]{64}$/);
 
     // 2. Wipe workspace completely
@@ -100,12 +100,12 @@ describe('Zero-Data-Loss plain JSON backup & verified round-trip import', () => 
     expect(dryRun.summary.checksumVerified).toBe(true);
     expect(dryRun.summary.warnings).toHaveLength(0);
     expect(dryRun.summary.profileChange).toBe('insert');
-    expect(dryRun.summary.moduleConfigs.toInsert).toBe(8);
+    expect(dryRun.summary.moduleConfigs.toInsert).toBe(16);
     expect(dryRun.summary.pluginRecords.toInsert).toBe(2);
 
     // 4. Commit restore and assert 100% lossless parity
     const commit = await commitImportPersonalBackup(store, uid, dryRun.archive, 'skip_existing');
-    expect(commit.restoredModuleConfigs).toBe(8);
+    expect(commit.restoredModuleConfigs).toBe(16);
     expect(commit.restoredPluginRecords).toBe(2);
 
     const restoredProfile = await store.getUserProfile(uid);
@@ -126,7 +126,7 @@ describe('Zero-Data-Loss plain JSON backup & verified round-trip import', () => 
 
     // 5. Idempotent second import in skip_existing mode inserts/modifies 0 records
     const secondDryRun = await dryRunImportPersonalBackup(store, uid, serialized, 'skip_existing');
-    expect(secondDryRun.summary.moduleConfigs.toSkip).toBe(8);
+    expect(secondDryRun.summary.moduleConfigs.toSkip).toBe(16);
     expect(secondDryRun.summary.pluginRecords.toSkip).toBe(2);
 
     // 6. Tampered JSON triggers SHA-256 checksum mismatch warning

@@ -1,11 +1,15 @@
+import { emitCoreEvent } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
 import type { Item } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
+import { references } from '@core/links/graph';
+import { Related } from '@core/links/Related';
+import { featureEnabled } from '@core/plugins/live';
 import { getTodayLocalDate, type LocalDateString } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { Cloud, CloudLightning, CloudRain, CloudSun, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { blankDay, type DayPage, energies, feelings, moods } from './engine';
+import { blankDay, type DayPage, emotionQuadrants, energies, feelings, moods } from './engine';
 import { Question } from './Questions';
 
 const weather = [CloudLightning, CloudRain, Cloud, CloudSun, Sun];
@@ -76,8 +80,40 @@ export function Fields({
   path: string;
   brief?: boolean;
 }) {
-  const { row, status, patch, flush } = useDraft<DayPage>(item, path, { place: 'your journal' });
+  const { index, space, context } = useSpace();
+  const ctx = context('journal');
+  const showEnergy = featureEnabled(ctx.settings, 'energy', true);
+  const showCompass = featureEnabled(ctx.settings, 'compass', true);
+  const showGratitude = featureEnabled(ctx.settings, 'gratitude', true);
+  const [customTag, setCustomTag] = useState('');
+
+  const { row, status, patch, flush } = useDraft<DayPage>(item, path, {
+    place: 'your journal',
+    derive: (d) => ({
+      ...d,
+      links: references(`${d.line}\n${d.body}`, index, d.links, space.root),
+    }),
+  });
   const p = row.payload;
+
+  const setEnergy = (energy: number) => {
+    patch({ energy });
+    if (energy > 0) {
+      emitCoreEvent({
+        event: 'journal.checkin_saved',
+        pluginId: 'journal',
+        itemId: row.id,
+        day: p.day,
+        data: { mood: p.mood, energy },
+      });
+    }
+  };
+
+  const toggleTag = (f: string) =>
+    patch({
+      tags: p.tags.includes(f) ? p.tags.filter((t) => t !== f) : [...p.tags, f],
+    });
+
   return (
     <div
       className="stack"
@@ -86,7 +122,7 @@ export function Fields({
       }}
     >
       <Scale label="Mood" names={moods} value={p.mood} set={(mood) => patch({ mood })} icons />
-      <Scale label="Energy" names={energies} value={p.energy} set={(energy) => patch({ energy })} />
+      {showEnergy && <Scale label="Energy" names={energies} value={p.energy} set={setEnergy} />}
       <label className="field">
         One line about the day
         <input
@@ -100,45 +136,89 @@ export function Fields({
         <>
           <fieldset className="stack tight">
             <legend className="quiet">Also feeling</legend>
-            <div className="chips">
-              {[...new Set([...feelings, ...p.tags])].map((f) => (
-                <button
-                  type="button"
-                  className="action"
-                  key={f}
-                  aria-pressed={p.tags.includes(f)}
-                  onClick={() =>
+            {showCompass ? (
+              <div className="split">
+                {Object.entries(emotionQuadrants).map(([quadrant, words]) => (
+                  <div key={quadrant} className="stack tight">
+                    <span className="eyebrow">{quadrant}</span>
+                    <div className="chips">
+                      {words.map((f) => (
+                        <button
+                          type="button"
+                          className="action"
+                          key={f}
+                          aria-pressed={p.tags.includes(f)}
+                          onClick={() => toggleTag(f)}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="chips">
+                {[...new Set([...feelings, ...p.tags])].map((f) => (
+                  <button
+                    type="button"
+                    className="action"
+                    key={f}
+                    aria-pressed={p.tags.includes(f)}
+                    onClick={() => toggleTag(f)}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            )}
+            <form
+              className="line"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = customTag.trim().toLowerCase();
+                if (clean && !p.tags.includes(clean)) toggleTag(clean);
+                setCustomTag('');
+              }}
+            >
+              <input
+                className="input grow"
+                aria-label="Custom feeling"
+                placeholder="Add your own word…"
+                maxLength={28}
+                value={customTag}
+                onChange={(e) => setCustomTag(e.target.value)}
+              />
+              {customTag.trim() && (
+                <button type="submit" className="action tonal">
+                  Add
+                </button>
+              )}
+            </form>
+          </fieldset>
+          {showGratitude && (
+            <fieldset className="stack tight">
+              <legend className="quiet">Grateful for</legend>
+              {[0, 1, 2].map((i) => (
+                <input
+                  className="input"
+                  key={i}
+                  maxLength={280}
+                  aria-label={`Gratitude ${i + 1}`}
+                  value={p.gratitude[i] ?? ''}
+                  onChange={(e) =>
                     patch({
-                      tags: p.tags.includes(f) ? p.tags.filter((t) => t !== f) : [...p.tags, f],
+                      gratitude: [0, 1, 2].map((j) =>
+                        j === i ? e.target.value : (p.gratitude[j] ?? ''),
+                      ),
                     })
                   }
-                >
-                  {f}
-                </button>
+                />
               ))}
-            </div>
-          </fieldset>
-          <fieldset className="stack tight">
-            <legend className="quiet">Grateful for</legend>
-            {[0, 1, 2].map((i) => (
-              <input
-                className="input"
-                key={i}
-                maxLength={280}
-                aria-label={`Gratitude ${i + 1}`}
-                value={p.gratitude[i] ?? ''}
-                onChange={(e) =>
-                  patch({
-                    gratitude: [0, 1, 2].map((j) =>
-                      j === i ? e.target.value : (p.gratitude[j] ?? ''),
-                    ),
-                  })
-                }
-              />
-            ))}
-          </fieldset>
+            </fieldset>
+          )}
           <label className="field">
-            If you want to write more
+            If you want to write more (supports [[links]])
             <textarea
               className="paper"
               maxLength={20000}
@@ -146,6 +226,7 @@ export function Fields({
               onChange={(e) => patch({ body: e.target.value })}
             />
           </label>
+          <Related id={row.id} pluginId="journal" />
         </>
       )}
       <p className="quiet" role="status">

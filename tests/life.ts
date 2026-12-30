@@ -10,8 +10,12 @@ import {
   getWeekStartLocalDate,
   type LocalDateString,
 } from '@shared/dates/localDate';
-import { type FxTable, sameCurrency, snapshotRate } from '@shared/money/fx';
-import { ISO_4217_CURRENCIES } from '@shared/money/minorUnits';
+import {
+  type FxTable,
+  REFERENCE_EUR_RATES_MICROS,
+  sameCurrency,
+  snapshotRate,
+} from '@shared/money/fx';
 import type { BaseDocument } from '@shared/schemas/base';
 
 export const uid = 'local-sandbox-owner';
@@ -23,7 +27,7 @@ export const rates: FxTable = {
   asOf: today,
   source: 'frankfurter',
   rates: {
-    ...Object.fromEntries(Object.keys(ISO_4217_CURRENCIES).map((c) => [c, 1_500_000])),
+    ...REFERENCE_EUR_RATES_MICROS,
     EUR: 1_000_000,
     USD: 1_080_000,
     INR: 98_400_000,

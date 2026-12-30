@@ -1,8 +1,13 @@
+import { emitCoreEvent } from '@core/automations/engine';
+import { LoadMoreBar } from '@core/connections/Spaces';
 import { revise } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { Related } from '@core/links/Related';
+import { featureEnabled } from '@core/plugins/live';
 import type { GoalMetricOption } from '@core/plugins/types';
 import { cash } from '@core/ui/cash';
 import { Meter } from '@core/ui/Figures';
+import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Comments, Sharing, Totals } from '@core/ui/Sharing';
 import { Empty, Sheet, Tabs } from '@core/ui/Surface';
 import {
@@ -29,14 +34,16 @@ function sources(model: Model) {
     .map((c) => model.registry.getById(c.pluginId))
     .filter((p) => p?.goalMetricProvider !== undefined);
 }
-/** Reads linked numbers when a goal is on screen, and stores the result only when it moved. */
+/**
+ * Reads linked numbers live without triggering silent background Firestore writes on mount!
+ * Users can persist the latest snapshot explicitly if desired (fixing v1's write-on-render bug).
+ */
 function useReading(item: Row, model: Model) {
   const { metric, start, state, progress } = item.payload;
   const { registry, context, today, ready } = model;
   const source = metric && model.configs.find((c) => c.pluginId === metric.plugin)?.enabled;
-  const [value, set] = useState<number>();
+  const [liveReading, setLiveReading] = useState<{ value: number; asOf: string }>();
   const key = `${metric?.plugin} ${metric?.id} ${start} ${today} ${state} ${source} ${ready}`;
-  // The key holds everything a reading depends on.
   useEffect(() => {
     if (!metric || !source || !ready || state !== 'Active') return;
     let live = true;
@@ -48,20 +55,20 @@ function useReading(item: Row, model: Model) {
       })
       .then((reading) => {
         if (!live || !reading) return;
-        const next = Math.round(reading.value);
-        set(next);
-        if (next !== progress.value && model.canEdit(item))
-          void model.update(item, {
-            progress: { value: next, asOf: reading.asOf },
-            ...(next > progress.value ? { activity: model.step(item.payload) } : {}),
-          });
+        setLiveReading({ value: Math.round(reading.value), asOf: reading.asOf });
       })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [key]);
-  return { value: value ?? progress.value, linked: !!source };
+  const value = liveReading?.value ?? progress.value;
+  return {
+    value,
+    asOf: liveReading?.asOf ?? progress.asOf,
+    dirty: liveReading !== undefined && liveReading.value !== progress.value,
+    linked: !!source,
+  };
 }
 const amount = (goal: Goal, value: number) =>
   goal.currency ? cash(value, goal.currency) : `${value.toLocaleString()} ${goal.unit}`.trim();
@@ -298,6 +305,8 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
 function GoalCard({ item, model }: { item: Row; model: Model }) {
   const goal = item.payload;
   const editable = model.canEdit(item);
+  const reading = useReading(item, model);
+  const showMilestones = featureEnabled(model.context('goals').settings, 'milestones', true);
   const [text, set] = useState('');
   const [value, record] = useState('');
   const [editing, edit] = useState(false);
@@ -305,17 +314,34 @@ function GoalCard({ item, model }: { item: Row; model: Model }) {
   const plugin = goal.metric && model.registry.getById(goal.metric.plugin);
   const off =
     goal.metric && !model.configs.some((c) => c.enabled && c.pluginId === goal.metric?.plugin);
-  const reached = goal.state !== 'Reached' && ratio(goal) >= 1;
+  const reached = goal.state !== 'Reached' && ratio(goal, reading.value) >= 1;
   const number = readNumber(value, goal.currency);
   return (
     <section className="panel">
-      <h2>{goal.title}</h2>
+      <div className="line">
+        <h2 className="grow">{goal.title}</h2>
+        {goal.horizon && <span className="pill">{goal.horizon}</span>}
+      </div>
       <Progress item={item} model={model} headed />
       <span className="quiet">
         {goal.state === 'Reached' ? 'Reached' : remaining(goal, model.today)}
         {goal.metric &&
           ` · follows ${goal.metric.label.toLowerCase()} since ${format(goal.start, undefined, { month: 'short', day: 'numeric' })}`}
       </span>
+      {reading.dirty && editable && (
+        <button
+          type="button"
+          className="action tonal"
+          onClick={() =>
+            void model.update(item, {
+              progress: { value: reading.value, asOf: reading.asOf },
+              ...(reading.value > goal.progress.value ? { activity: model.step(goal) } : {}),
+            })
+          }
+        >
+          Save synced progress ({amount(goal, reading.value)})
+        </button>
+      )}
       {off && (
         <p className="scope">
           Showing the last known progress. Turn on {plugin?.displayName ?? 'the linked module'} to
@@ -329,9 +355,16 @@ function GoalCard({ item, model }: { item: Row; model: Model }) {
             <button
               type="button"
               className="action primary"
-              onClick={() =>
-                void model.update(item, { state: 'Reached', activity: model.step(goal) })
-              }
+              onClick={() => {
+                void model.update(item, { state: 'Reached', activity: model.step(goal) });
+                emitCoreEvent({
+                  event: 'goal.reached',
+                  pluginId: 'goals',
+                  itemId: item.id,
+                  day: model.today,
+                  data: { title: goal.title },
+                });
+              }}
             >
               Mark as reached
             </button>
@@ -339,7 +372,8 @@ function GoalCard({ item, model }: { item: Row; model: Model }) {
         </div>
       )}
       {goal.body && <p className="whitespace-pre-wrap">{goal.body}</p>}
-      {goal.milestones.length > 0 && (
+      <Related id={item.id} pluginId="goals" />
+      {showMilestones && goal.milestones.length > 0 && (
         <ul className="stack tight">
           {goal.milestones.map((m, i) => (
             <li className="line" key={`${i}-${m.title}`}>
@@ -513,6 +547,7 @@ export default function Goals() {
       <span className="eyebrow">{model.space.title}</span>
       <div className="line">
         <h1 className="grow">Goals</h1>
+        <ModuleMenu pluginId="goals" />
         {model.canAdd && (
           <button type="button" className="action primary" onClick={() => add(true)}>
             New goal
@@ -536,6 +571,7 @@ export default function Goals() {
               : 'What you reach stays here to look back on.'}
         </Empty>
       )}
+      <LoadMoreBar pluginId="goals" />
       {adding && (
         <Sheet title="New goal" close={() => add(false)}>
           <GoalForm model={model} done={() => add(false)} />

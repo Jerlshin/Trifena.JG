@@ -206,17 +206,44 @@ label.line input {
 .action {
   background: var(--bg-surface-subtle);
   color: var(--text-primary);
+  border: 1px solid transparent;
 }
 .action:hover {
   background: var(--bg-surface-hover);
 }
+.action.tonal {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.action.tonal:hover {
+  background: color-mix(in srgb, var(--accent-soft) 80%, var(--accent) 20%);
+}
+.action.ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+.action.ghost:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.action.danger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+.action.danger:hover {
+  background: color-mix(in srgb, var(--status-danger-bg) 80%, var(--status-danger) 20%);
+}
 .action.primary,
-.action[aria-pressed="true"] {
+.action[aria-pressed="true"],
+.action.tonal[aria-pressed="true"],
+.action.tonal[aria-pressed="true"]:hover {
   background: var(--accent);
   color: var(--text-on-accent);
 }
-.action.primary:hover {
+.action.primary:hover,
+.action[aria-pressed="true"]:hover {
   background: var(--accent-hover);
+  color: var(--text-on-accent);
 }
 button:disabled {
   cursor: default;
@@ -599,7 +626,7 @@ label.line,
 }
 .stat strong {
   font-size: 1.3rem;
-  font-variant-numeric: normal;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 .hero {
@@ -607,7 +634,7 @@ label.line,
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
-  font-variant-numeric: normal;
+  font-variant-numeric: tabular-nums;
 }
 .tight {
   gap: 0.35rem;
@@ -752,5 +779,106 @@ label.line,
   .notebooks.wide {
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
     align-items: start;
+  }
+}
+
+/* ── v2 Platform Surfaces: Circle Rim, Inspector Drawer, Pills & Print ────── */
+.circle-rim {
+  border-top: 2px solid var(--status-shared);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+.pill.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pill.shared {
+  background: var(--status-shared-bg);
+  color: var(--status-shared);
+}
+.pill.warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+.pill.positive {
+  background: var(--status-positive-bg);
+  color: var(--status-positive);
+}
+.inspector-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+.inspector-drawer {
+  width: min(27rem, 100vw);
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--inset);
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-float);
+}
+@media (max-width: 767px) {
+  .inspector-frame {
+    align-items: flex-end;
+  }
+  .inspector-drawer {
+    width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+    border-top-left-radius: var(--radius-lg);
+    border-top-right-radius: var(--radius-lg);
+    padding-bottom: calc(var(--inset) + env(safe-area-inset-bottom));
+  }
+}
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-surface-subtle);
+  padding: 0.12rem 0.35rem;
+  border-radius: 5px;
+}
+.prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  background: var(--bg-surface-subtle);
+  padding: var(--breath);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+.prose a.wikilink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media print {
+  header,
+  aside,
+  nav,
+  .no-print {
+    display: none;
+  }
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+  .panel {
+    border-color: #d4d0c8;
+    break-inside: avoid;
   }
 }

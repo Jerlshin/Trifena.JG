@@ -1,10 +1,12 @@
-import { effective, permits } from '@core/connections/model';
+import { emitCoreEvent } from '@core/automations/engine';
+import { effective, permits, summarized } from '@core/connections/model';
 import { useSpace } from '@core/connections/Spaces';
 import { forget } from '@core/plugins/live';
 import type { PermissionScope } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
+import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
-import { base, change, revise } from './documents';
+import { base, type Change, change, revise } from './documents';
 
 export interface Item<T> extends BaseDocument {
   author: string;
@@ -35,12 +37,49 @@ export function useItems<T>(plugin: string) {
   const save = (item: Item<T>, guard?: number) => {
     const status = useShellStore.getState();
     status.setSyncStatus('syncing');
-    const saved = repo.write([change(path, item, guard)]);
+    const batch: Change[] = [change(path, item, guard)];
+    // Auto-publish safe `summary_only` daily counts whenever an owner updates summarized tasks/notes/goals.
+    if (
+      space.role === 'owner' &&
+      plugin !== 'habits' &&
+      summarized.includes(plugin) &&
+      (item.summarized || !session.mine)
+    ) {
+      const day = getTodayLocalDate(profile.timezone);
+      const nextAll = [item, ...all.filter((x) => x.id !== item.id)].filter(
+        (x) => !x.deletedAt && (!session.mine || x.summarized),
+      );
+      const done = nextAll.filter((x) => {
+        const act = (x.payload as { activity?: Record<string, number> })?.activity;
+        return Boolean(act?.[day]);
+      }).length;
+      const summaryId = `${uid}_${day}`;
+      batch.push(
+        change(`${space.root}/modules/${plugin}/summaries`, {
+          ...base(summaryId),
+          actor: uid,
+          day,
+          done,
+          total: nextAll.length,
+        }),
+      );
+    }
+    const saved = repo.write(batch);
     void saved.then(
       () => {
         session.publish(plugin, item);
         forget();
         status.setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+        if (!item.deletedAt) {
+          const isNew = item.revision === 1;
+          emitCoreEvent({
+            event: isNew ? 'record.created' : 'record.completed',
+            pluginId: plugin,
+            itemId: item.id,
+            day: getTodayLocalDate(profile.timezone),
+            data: (item.payload as Record<string, unknown>) ?? {},
+          });
+        }
       },
       () => {
         status.setSyncStatus('error');

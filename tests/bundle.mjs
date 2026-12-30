@@ -40,5 +40,5 @@ assert(
   ),
   'Missing Firebase project',
 );
-assert(eager < 180000, 'Eager shell exceeds budget');
+assert(eager < 160000, `Eager shell (${eager} B) exceeds 160 KB gzip budget`);
 console.log('gzip bytes', JSON.stringify({ eager, ...groups }));

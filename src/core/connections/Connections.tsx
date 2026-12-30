@@ -367,7 +367,7 @@ export default function Connections() {
             </label>
           )}
           <fieldset className="stack tight">
-            <legend className="quiet">Start from</legend>
+            <legend className="quiet">Start from a relationship recipe</legend>
             <div className="chips">
               {(
                 [
@@ -388,6 +388,63 @@ export default function Connections() {
                     {label}
                   </button>
                 ))}
+              {!personal && role !== 'viewer' && (
+                <>
+                  <button
+                    type="button"
+                    className="action tonal"
+                    onClick={() =>
+                      edit({
+                        ...privateScopes,
+                        habits: 'contribute',
+                        tasks: 'full_edit',
+                        notes: 'full_edit',
+                        money: 'contribute',
+                        goals: 'full_edit',
+                        scripture: 'contribute',
+                        journal: 'contribute',
+                        rhythm: 'full_edit',
+                        travel: 'full_edit',
+                        home: 'full_edit',
+                        hearth: 'full_edit',
+                        decisions: 'contribute',
+                      })
+                    }
+                  >
+                    Partner / Spouse
+                  </button>
+                  <button
+                    type="button"
+                    className="action tonal"
+                    onClick={() =>
+                      edit({
+                        ...privateScopes,
+                        habits: 'summary_only',
+                        goals: 'view_only',
+                        journal: 'contribute',
+                      })
+                    }
+                  >
+                    Accountability Buddy
+                  </button>
+                  <button
+                    type="button"
+                    className="action tonal"
+                    onClick={() =>
+                      edit({
+                        ...privateScopes,
+                        money: 'contribute',
+                        tasks: 'contribute',
+                        notes: 'contribute',
+                        travel: 'full_edit',
+                        rhythm: 'contribute',
+                      })
+                    }
+                  >
+                    Travel Group
+                  </button>
+                </>
+              )}
             </div>
           </fieldset>
           {modules
@@ -409,7 +466,8 @@ export default function Connections() {
             ))}
           {personal && (
             <p className="quiet">
-              Your personal money and journal are not listed, because they can never be shared.
+              Your personal money, journal, body/health logs, and personal decisions are not listed,
+              because they can never be shared.
             </p>
           )}
           {review.kind === 'invite' && (
@@ -475,7 +533,7 @@ function CircleCard({
   open: (r: Review) => void;
   enter: () => void;
 }) {
-  const { repo } = useSpace();
+  const { repo, navigate } = useSpace();
   const group = useList<Member>(repo, 'memberships', { circle: me.circle }).filter((m) => m.active);
   return (
     <section className="panel">
@@ -485,6 +543,16 @@ function CircleCard({
         </h2>
         <button className="action" type="button" onClick={enter}>
           Open circle
+        </button>
+        <button
+          className="action tonal"
+          type="button"
+          onClick={() => {
+            enter();
+            navigate('/rituals');
+          }}
+        >
+          Us · Rituals
         </button>
         {['admin', 'owner'].includes(me.role) && (
           <button

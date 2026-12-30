@@ -164,21 +164,58 @@ export function DigestLines({ snapshot }: { snapshot: Snapshot }) {
   ));
 }
 export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
+  const { repo, space, profile, configs } = useSpace();
   const text = digestText(snapshot.lines, snapshot.day, snapshot.title);
+  const notesEnabled = configs.some((c) => c.enabled && c.pluginId === 'notes');
+  const saveToNotes = async () => {
+    const id = `digest-${snapshot.day}`;
+    const noteItem = {
+      ...base(id),
+      author: profile.uid,
+      shared: false,
+      cap: 'full_edit' as const,
+      payload: {
+        title: `Weekly Digest · ${snapshot.title}`,
+        body: text,
+        folder: 'Digests',
+        tags: ['digest', 'weekly'],
+        pinned: false,
+        links: [],
+        activity: { [snapshot.day]: 1 },
+      },
+    };
+    try {
+      await repo.write([change(`${space.root}/modules/notes/items`, noteItem)]);
+      useShellStore
+        .getState()
+        .pushToast({ message: 'Weekly digest saved to Notes', tone: 'positive' });
+    } catch {
+      useShellStore.getState().pushToast({ message: 'Could not save digest to Notes.' });
+    }
+  };
   return (
-    <button
-      type="button"
-      className="action"
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(
-          () => useShellStore.getState().pushToast({ message: 'Digest copied' }),
-          () =>
-            useShellStore.getState().pushToast({ message: 'This browser did not allow copying.' }),
-        )
-      }
-    >
-      Copy as text
-    </button>
+    <div className="line">
+      <button
+        type="button"
+        className="action"
+        onClick={() =>
+          void navigator.clipboard.writeText(text).then(
+            () => useShellStore.getState().pushToast({ message: 'Digest copied' }),
+            () =>
+              useShellStore
+                .getState()
+                .pushToast({ message: 'This browser did not allow copying.' }),
+          )
+        }
+      >
+        Copy as text
+      </button>
+      {notesEnabled && space.role === 'owner' && (
+        <button type="button" className="action tonal" onClick={() => void saveToNotes()}>
+          Save to Notes
+        </button>
+      )}
+    </div>
   );
 }
 export function Digest() {

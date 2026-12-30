@@ -6,6 +6,12 @@ import type { BaseDocument } from '@shared/schemas/base';
 
 export const moods = ['Rough', 'Low', 'Steady', 'Good', 'Bright'] as const;
 export const energies = ['Empty', 'Low', 'Enough', 'Good', 'Full'] as const;
+export const emotionQuadrants: Record<string, readonly string[]> = {
+  'Bright & energized': ['hopeful', 'proud', 'curious', 'inspired', 'playful'],
+  'Calm & grounded': ['grateful', 'calm', 'loved', 'content', 'peaceful'],
+  'Tender & low': ['tired', 'lonely', 'sad', 'drained', 'reflective'],
+  'Tense & stretched': ['stressed', 'anxious', 'restless', 'overwhelmed', 'frustrated'],
+};
 export const feelings = [
   'grateful',
   'calm',

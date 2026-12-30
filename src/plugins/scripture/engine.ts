@@ -1,6 +1,6 @@
 import type { Item } from '@core/data/items';
 import type { Reference } from '@core/links/types';
-import type { LocalDateString as Day } from '@shared/dates/localDate';
+import { addDaysLocalDate, type LocalDateString as Day } from '@shared/dates/localDate';
 import { shelf } from './canon';
 
 export type Canon = 73 | 66;
@@ -34,6 +34,11 @@ export interface Passage {
   toChapter: number;
   toVerse: number;
 }
+export interface MemoryState {
+  level: number;
+  nextReview: Day;
+  reviews: number;
+}
 export interface Verse extends Passage {
   kind: 'verse';
   /** The reference in words, so links and search can use it. */
@@ -43,6 +48,9 @@ export interface Verse extends Passage {
   /** A personal reflection in Markdown. */
   body: string;
   codes: string[];
+  chain?: string;
+  memory?: MemoryState;
+  areaId?: string;
   tags: string[];
   links: Reference[];
   activity: Record<string, number>;
@@ -58,13 +66,66 @@ export interface Plan {
   start: Day;
   /** Portions finished, in order. A plan waits for its reader, so there is nothing to miss. */
   done: number;
+  membersDone?: Record<string, number>;
+  areaId?: string;
   tags: string[];
   links: Reference[];
   activity: Record<string, number>;
 }
-export type Entry = Verse | Plan;
+export interface Prayer {
+  kind: 'prayer';
+  title: string;
+  body: string;
+  status: 'Active' | 'Answered';
+  answeredOn?: Day;
+  areaId?: string;
+  tags: string[];
+  links: Reference[];
+  activity: Record<string, number>;
+}
+export type Entry = Verse | Plan | Prayer;
 export const isVerse = (i: Item<Entry>): i is Item<Verse> => i.payload.kind === 'verse';
 export const isPlan = (i: Item<Entry>): i is Item<Plan> => i.payload.kind === 'plan';
+export const isPrayer = (i: Item<Entry>): i is Item<Prayer> => i.payload.kind === 'prayer';
+
+/** Progressive memory cloze: stage 0 = full text, stage 1 = half masked, stage 2 = first-letter hints. */
+export function maskVerseText(text: string, stage: 0 | 1 | 2): string {
+  if (stage === 0) return text;
+  const words = text.split(/(\s+)/);
+  let idx = 0;
+  return words
+    .map((tok) => {
+      if (!tok.trim()) return tok;
+      idx += 1;
+      if (stage === 1 && idx % 2 === 1) return tok;
+      return tok.replace(/[A-Za-zÀ-ÿ]+/g, (w) =>
+        w.length <= 1 ? w : `${w[0]}${'_'.repeat(Math.min(w.length - 1, 7))}`,
+      );
+    })
+    .join('');
+}
+
+/** Deterministic Leitner/FSRS-style spaced-repetition scheduler (100% client-side). */
+export function scheduleMemory(
+  today: Day,
+  prior: MemoryState | undefined,
+  rating: 'again' | 'good' | 'easy',
+): MemoryState {
+  const prevLevel = prior?.level ?? 0;
+  const level =
+    rating === 'again'
+      ? 0
+      : rating === 'easy'
+        ? Math.min(8, prevLevel + 2)
+        : Math.min(8, prevLevel + 1);
+  const gapDays =
+    rating === 'again' ? 1 : Math.min(180, rating === 'easy' ? 2 ** level * 2 : 2 ** level);
+  return {
+    level,
+    nextReview: addDaysLocalDate(today, gapDays),
+    reviews: (prior?.reviews ?? 0) + 1,
+  };
+}
 
 export function label(p: Passage) {
   const start = `${bookName(p.book)} ${p.chapter}`;

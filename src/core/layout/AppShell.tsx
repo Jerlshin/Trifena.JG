@@ -1,12 +1,19 @@
-import { ScopeBanner, Switcher } from '@core/connections/Spaces';
+import { ScopeBanner, Switcher, useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
+import { InspectorDrawer } from '@core/ui/Inspector';
+import { Sheet } from '@core/ui/Surface';
 import type { ModuleConfig, UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
+  BatteryLow,
   CheckCircle2,
   CloudOff,
+  Compass,
+  Heart,
   Home,
+  Layers,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -43,6 +50,7 @@ export function AppShell({
   onToggleTheme,
   children,
 }: AppShellProps) {
+  const session = useSpace();
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useShellStore((s) => s.toggleSidebar);
   const syncStatus = useShellStore((s) => s.syncStatus);
@@ -50,6 +58,12 @@ export function AppShell({
   const setIsOnline = useShellStore((s) => s.setIsOnline);
   const setCommandPaletteOpen = useShellStore((s) => s.setCommandPaletteOpen);
   const setQuickCaptureOpen = useShellStore((s) => s.setQuickCaptureOpen);
+  const lowBattery = useShellStore((s) => s.lowBattery);
+  const setLowBattery = useShellStore((s) => s.setLowBattery);
+  const moreDrawerOpen = useShellStore((s) => s.moreDrawerOpen);
+  const setMoreDrawerOpen = useShellStore((s) => s.setMoreDrawerOpen);
+  const automationBanner = useShellStore((s) => s.automationBanner);
+  const setAutomationBanner = useShellStore((s) => s.setAutomationBanner);
   const toasts = useShellStore((s) => s.toasts);
   const dismissToast = useShellStore((s) => s.dismissToast);
 
@@ -64,26 +78,93 @@ export function AppShell({
     };
   }, [setIsOnline]);
 
+  // Desktop keyboard choreography: N = Quick Capture, [ = Toggle sidebar, G+key = Go to page
+  useEffect(() => {
+    let chord = '';
+    let timer: number | undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (chord === 'g') {
+        chord = '';
+        window.clearTimeout(timer);
+        const map: Record<string, string> = {
+          d: '/',
+          r: '/river',
+          h: '/p/habits',
+          t: '/p/tasks',
+          n: '/p/notes',
+          m: '/p/money',
+          s: '/p/scripture',
+          j: '/p/journal',
+          g: '/p/goals',
+          i: '/p/analytics',
+        };
+        const dest = map[key];
+        if (dest) {
+          e.preventDefault();
+          onNavigate(dest);
+        }
+        return;
+      }
+      if (key === 'g') {
+        chord = 'g';
+        timer = window.setTimeout(() => {
+          chord = '';
+        }, 900);
+        return;
+      }
+      if (key === '[') {
+        e.preventDefault();
+        toggleSidebar();
+      } else if (key === 'n') {
+        e.preventDefault();
+        setQuickCaptureOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.clearTimeout(timer);
+    };
+  }, [onNavigate, toggleSidebar, setQuickCaptureOpen]);
+
   const enabledManifests = defaultPluginRegistry.getEnabledManifests(moduleConfigs);
   const enabledIdSet = new Set(enabledManifests.map((m) => m.id));
 
-  // Build mobile bottom tabs (capped strictly at 4 pinned destinations + center + FAB)
-  const mobilePinnedPluginIds = preferences.mobilePinnedTabs
-    .filter((id) => id !== 'dashboard' && enabledIdSet.has(id))
-    .slice(0, 2);
+  // Fixed Mobile Bottom Bar: deduplicated pinned plugin slots + smart fallback to enabled modules,
+  // never rendering duplicate `Plugins` tabs!
+  const explicitPinned = preferences.mobilePinnedTabs.filter(
+    (id) => id !== 'dashboard' && enabledIdSet.has(id),
+  );
+  const mobileSlotIds: string[] = [...explicitPinned];
+  for (const m of enabledManifests) {
+    if (mobileSlotIds.length >= 2) break;
+    if (!mobileSlotIds.includes(m.id)) mobileSlotIds.push(m.id);
+  }
+  const slotA = mobileSlotIds[0];
+  const slotB = mobileSlotIds[1];
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* Top Bar */}
+      {/* Top Bar with unmistakable 2px indigo rim when in a shared Circle */}
       <header
-        className="safe-top sticky top-0 z-30 border-b backdrop-blur-md"
+        className={`safe-top sticky top-0 z-30 border-b backdrop-blur-md ${!session.mine ? 'circle-rim' : ''}`}
         style={{
           backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-5">
-          <div className="flex items-center gap-2.5">
+        <div className="flex h-14 items-center justify-between gap-2 px-4 lg:px-5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleSidebar}
@@ -100,14 +181,7 @@ export function AppShell({
 
             <Switcher />
           </div>
-          <button
-            className="action mobile-only"
-            aria-label="Search"
-            type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-          >
-            <Search size={17} />
-          </button>
+
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
@@ -120,7 +194,7 @@ export function AppShell({
           >
             <span className="inline-flex items-center gap-2">
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              Jump or run command…
+              Jump, search or capture…
             </span>
             <kbd
               className="rounded border px-1.5 py-0.5 text-[11px]"
@@ -130,14 +204,40 @@ export function AppShell({
             </kbd>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              className="action ghost mobile-only"
+              aria-label="Search"
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+            >
+              <Search size={17} aria-hidden="true" />
+            </button>
+            <button
+              className="action ghost mobile-only"
+              aria-label="More destinations"
+              type="button"
+              onClick={() => setMoreDrawerOpen(true)}
+            >
+              <Menu size={17} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`action ${lowBattery ? 'tonal' : 'ghost'} wide-only`}
+              aria-pressed={lowBattery}
+              aria-label="Toggle Low-Battery Mode"
+              title="Low-Battery Mode softens habits and hides non-essential noise"
+              onClick={() => setLowBattery(!lowBattery)}
+            >
+              <BatteryLow size={17} aria-hidden="true" />
+            </button>
             <button
               type="button"
               className="action primary wide-only"
               aria-label="Quick capture"
               onClick={() => setQuickCaptureOpen(true)}
             >
-              <Plus size={18} />
+              <Plus size={18} aria-hidden="true" />
             </button>
             {/* Calm Sync & Offline Status Pill */}
             <div
@@ -223,10 +323,26 @@ export function AppShell({
             <SidebarItem
               icon={<Home className="h-4 w-4" aria-hidden="true" />}
               label="Dashboard"
-              active={currentPath === '/'}
+              active={currentPath === '/' || currentPath.startsWith('/scene/')}
               collapsed={sidebarCollapsed}
               onClick={() => onNavigate('/')}
             />
+            <SidebarItem
+              icon={<Compass className="h-4 w-4" aria-hidden="true" />}
+              label="The River"
+              active={currentPath === '/river'}
+              collapsed={sidebarCollapsed}
+              onClick={() => onNavigate('/river')}
+            />
+            {!session.mine && (
+              <SidebarItem
+                icon={<Heart className="h-4 w-4" aria-hidden="true" />}
+                label="Us · Rituals"
+                active={currentPath === '/rituals'}
+                collapsed={sidebarCollapsed}
+                onClick={() => onNavigate('/rituals')}
+              />
+            )}
 
             {enabledManifests.length > 0 && (
               <div className="pt-3">
@@ -243,7 +359,10 @@ export function AppShell({
                     key={manifest.id}
                     icon={<PluginIcon name={manifest.icon} className="h-4 w-4" />}
                     label={manifest.displayName}
-                    active={currentPath === `/p/${manifest.id}`}
+                    active={
+                      currentPath === `/p/${manifest.id}` ||
+                      currentPath.startsWith(`/p/${manifest.id}/`)
+                    }
                     collapsed={sidebarCollapsed}
                     onClick={() => onNavigate(`/p/${manifest.id}`)}
                   />
@@ -254,7 +373,7 @@ export function AppShell({
 
           <div className="space-y-1 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
             <SidebarItem
-              icon={<Users size={17} />}
+              icon={<Users size={17} aria-hidden="true" />}
               label="Connections"
               active={currentPath === '/connections'}
               collapsed={sidebarCollapsed}
@@ -263,14 +382,14 @@ export function AppShell({
             <SidebarItem
               icon={<Puzzle className="h-4 w-4" aria-hidden="true" />}
               label="Plugins"
-              active={currentPath === '/plugins'}
+              active={currentPath === '/plugins' || currentPath === '/forge'}
               collapsed={sidebarCollapsed}
               onClick={() => onNavigate('/plugins')}
             />
             <SidebarItem
               icon={<Settings className="h-4 w-4" aria-hidden="true" />}
               label="Settings & Backup"
-              active={currentPath === '/settings'}
+              active={currentPath === '/settings' || currentPath.startsWith('/settings/')}
               collapsed={sidebarCollapsed}
               onClick={() => onNavigate('/settings')}
             />
@@ -278,10 +397,48 @@ export function AppShell({
         </aside>
 
         {/* Main Workspace Surface */}
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+          {automationBanner && (
+            <section
+              aria-label="Gentle rhythm suggestion"
+              className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-xs"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <div className="min-w-0 grow">
+                <strong>{automationBanner.title}</strong>
+                <span className="block quiet">{automationBanner.body}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="action primary"
+                  onClick={() => {
+                    automationBanner.onAction();
+                    setAutomationBanner(null);
+                  }}
+                >
+                  {automationBanner.ctaLabel}
+                </button>
+                <button
+                  type="button"
+                  className="action ghost"
+                  aria-label="Dismiss suggestion"
+                  onClick={() => setAutomationBanner(null)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+          )}
+          {children}
+        </main>
       </div>
 
-      {/* Mobile PWA Bottom Thumb-Zone Navigation (Max 4 tabs + Central + FAB) */}
+      {/* Fixed Mobile PWA Bottom Thumb-Zone Navigation (Zero duplicate Plugins buttons!) */}
       <nav
         aria-label="Mobile bottom navigation"
         className="safe-bottom fixed right-0 bottom-0 left-0 z-30 border-t md:hidden"
@@ -294,16 +451,12 @@ export function AppShell({
           <MobileTab
             icon={<Home className="h-5 w-5" aria-hidden="true" />}
             label="Home"
-            active={currentPath === '/'}
+            active={currentPath === '/' || currentPath.startsWith('/scene/')}
             onClick={() => onNavigate('/')}
           />
 
-          {mobilePinnedPluginIds[0] ? (
-            <MobilePluginTab
-              pluginId={mobilePinnedPluginIds[0]}
-              currentPath={currentPath}
-              onNavigate={onNavigate}
-            />
+          {slotA ? (
+            <MobilePluginTab pluginId={slotA} currentPath={currentPath} onNavigate={onNavigate} />
           ) : (
             <MobileTab
               icon={<Puzzle className="h-5 w-5" aria-hidden="true" />}
@@ -313,7 +466,7 @@ export function AppShell({
             />
           )}
 
-          {/* Central Raised Quick-Add FAB */}
+          {/* Central Raised Quick-Add Omnibox FAB */}
           <button
             type="button"
             onClick={() => setQuickCaptureOpen(true)}
@@ -324,29 +477,117 @@ export function AppShell({
             <Plus className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          {mobilePinnedPluginIds[1] ? (
-            <MobilePluginTab
-              pluginId={mobilePinnedPluginIds[1]}
-              currentPath={currentPath}
-              onNavigate={onNavigate}
-            />
+          {slotB ? (
+            <MobilePluginTab pluginId={slotB} currentPath={currentPath} onNavigate={onNavigate} />
           ) : (
             <MobileTab
-              icon={<Puzzle className="h-5 w-5" aria-hidden="true" />}
-              label="Plugins"
-              active={currentPath === '/plugins'}
-              onClick={() => onNavigate('/plugins')}
+              icon={<Compass className="h-5 w-5" aria-hidden="true" />}
+              label="River"
+              active={currentPath === '/river'}
+              onClick={() => onNavigate('/river')}
             />
           )}
 
           <MobileTab
             icon={<Settings className="h-5 w-5" aria-hidden="true" />}
             label="Settings"
-            active={currentPath === '/settings'}
+            active={currentPath === '/settings' || currentPath.startsWith('/settings/')}
             onClick={() => onNavigate('/settings')}
           />
         </div>
       </nav>
+
+      {/* Mobile More Destinations Drawer */}
+      {moreDrawerOpen && (
+        <Sheet title="Explore Trifena" close={() => setMoreDrawerOpen(false)}>
+          <div className="stack tight">
+            <button
+              type="button"
+              className="action"
+              onClick={() => {
+                setMoreDrawerOpen(false);
+                onNavigate('/river');
+              }}
+            >
+              <Compass size={16} aria-hidden="true" /> The River (Life Timeline)
+            </button>
+            <button
+              type="button"
+              className="action"
+              onClick={() => {
+                setMoreDrawerOpen(false);
+                onNavigate('/connections');
+              }}
+            >
+              <Users size={16} aria-hidden="true" /> Connections &amp; Circles
+            </button>
+            <button
+              type="button"
+              className="action"
+              onClick={() => {
+                setMoreDrawerOpen(false);
+                onNavigate('/plugins');
+              }}
+            >
+              <Puzzle size={16} aria-hidden="true" /> Plugins &amp; Modules
+            </button>
+            <button
+              type="button"
+              className="action"
+              onClick={() => {
+                setMoreDrawerOpen(false);
+                onNavigate('/forge');
+              }}
+            >
+              <Layers size={16} aria-hidden="true" /> Trifena Forge (Custom)
+            </button>
+            <button
+              type="button"
+              className="action"
+              onClick={() => {
+                setMoreDrawerOpen(false);
+                onNavigate('/rituals');
+              }}
+            >
+              <Heart size={16} aria-hidden="true" /> Us · Shared Rituals
+            </button>
+            <button
+              type="button"
+              className={`action ${lowBattery ? 'tonal' : ''}`}
+              aria-pressed={lowBattery}
+              onClick={() => {
+                setLowBattery(!lowBattery);
+                setMoreDrawerOpen(false);
+              }}
+            >
+              <BatteryLow size={16} aria-hidden="true" />
+              {lowBattery ? 'Low-Battery Mode: On' : 'Turn on Low-Battery Mode'}
+            </button>
+          </div>
+          {enabledManifests.length > 0 && (
+            <>
+              <hr />
+              <span className="eyebrow">Your enabled modules</span>
+              <div className="chips">
+                {enabledManifests.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="action"
+                    onClick={() => {
+                      setMoreDrawerOpen(false);
+                      onNavigate(`/p/${m.id}`);
+                    }}
+                  >
+                    <PluginIcon name={m.icon} className="h-4 w-4" />
+                    {m.displayName}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
 
       {/* Undo Toast Stack */}
       <div
@@ -387,6 +628,8 @@ export function AppShell({
           </div>
         ))}
       </div>
+
+      <InspectorDrawer />
 
       <Suspense fallback={null}>
         <LazyCommandPalette
@@ -474,7 +717,7 @@ function MobilePluginTab({
     <MobileTab
       icon={<PluginIcon name={manifest.icon} className="h-5 w-5" />}
       label={manifest.routes[0]?.navLabel ?? manifest.displayName}
-      active={currentPath === path}
+      active={currentPath === path || currentPath.startsWith(`${path}/`)}
       onClick={() => onNavigate(path)}
     />
   );

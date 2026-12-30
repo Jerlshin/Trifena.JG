@@ -11,7 +11,7 @@ import { applyFx, type FxSnapshot, type FxTable, snapshotRate } from '@shared/mo
 import { allocateSplit, createMoney } from '@shared/money/minorUnits';
 import type { BaseDocument } from '@shared/schemas/base';
 
-export const walletTypes = ['Bank', 'Cash', 'Card', 'Savings'] as const;
+export const walletTypes = ['Bank', 'Cash', 'Card', 'Savings', 'Investment', 'Liability'] as const;
 export const expenseCategories = [
   'Groceries',
   'Eating out',
@@ -86,6 +86,10 @@ export interface Entry {
   split?: { paidBy: string; shares: Record<string, number> };
   /** A single payment that clears debts in several currencies. */
   clears?: Record<string, number>;
+  /** Optional memo/note attached to this transaction. */
+  note?: string;
+  /** Optional tags (e.g. `#lisbon-2026`) powering automatic Trip & Event spending envelopes. */
+  tags?: string[];
   bill?: string;
   reverses?: string;
 }
@@ -200,6 +204,38 @@ export function byCategory(entries: Posted[], currency: string, table: FxTable |
   }
   return [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 }
+export function byTag(entries: Posted[], currency: string, table: FxTable | null) {
+  const totals = new Map<string, { spent: number; count: number }>();
+  for (const e of entries) {
+    if (e.kind !== 'expense' || !e.tags?.length) continue;
+    const v = valueIn(e, currency, table);
+    if (!v) continue;
+    for (const raw of e.tags) {
+      const tag = raw.trim().toLowerCase();
+      if (!tag) continue;
+      const cur = totals.get(tag) ?? { spent: 0, count: 0 };
+      totals.set(tag, { spent: cur.spent - v.value, count: cur.count + 1 });
+    }
+  }
+  return [...totals.entries()].sort((a, b) => b[1].spent - a[1].spent);
+}
+
+/** Annualized cost of active recurring bills in home currency. */
+export function annualBillCost(bills: Bill[], home: string, table: FxTable | null): number {
+  let total = 0;
+  for (const b of bills) {
+    if (!b.active) continue;
+    const mult = b.every === 'Weekly' ? 52 : b.every === 'Monthly' ? 12 : 1;
+    const amt = createMoney(b.amount * mult, b.currency);
+    if (b.currency === home) total += amt.minorUnits;
+    else {
+      const rate = table && snapshotRate(table, b.currency, home);
+      if (rate) total += applyFx(amt, home, rate).minorUnits;
+    }
+  }
+  return total;
+}
+
 export function spendingByDay(entries: Posted[], currency: string, table: FxTable | null) {
   const totals = new Map<string, number>();
   for (const e of entries) {

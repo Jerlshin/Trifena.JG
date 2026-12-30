@@ -2,13 +2,20 @@ import { backupDue, remindLater } from '@core/backup/reminder';
 import { useSpace } from '@core/connections/Spaces';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
+import {
+  BUILTIN_SCENE_TEMPLATES,
+  buildSceneFromTemplate,
+  resolveActiveLayouts,
+} from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { Movable, Sort } from '@core/ui/Sort';
+import { Sheet } from '@core/ui/Surface';
 import * as Dialog from '@radix-ui/react-dialog';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import type {
   BentoWidgetPlacement,
   ModuleConfig,
+  SceneDefinition,
   UserPreferences,
   UserProfile,
   ViewportLayouts,
@@ -17,10 +24,14 @@ import type {
 import {
   ArrowDown,
   ArrowUp,
+  BatteryLow,
   Check,
   LayoutGrid,
+  Mail,
   Plus,
+  Settings2,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -32,6 +43,7 @@ interface BentoCanvasProps {
   moduleConfigs: ModuleConfig[];
   context: SpaceContext;
   onUpdateLayouts: (next: ViewportLayouts) => Promise<unknown>;
+  onSavePreferences: (patch: Partial<UserPreferences>) => Promise<unknown>;
   onDismissChecklist: () => Promise<unknown>;
   onNavigate: (path: string) => void;
 }
@@ -70,6 +82,7 @@ export function BentoCanvas({
   preferences,
   moduleConfigs,
   onUpdateLayouts,
+  onSavePreferences,
   onDismissChecklist,
   onNavigate,
 }: BentoCanvasProps) {
@@ -82,11 +95,25 @@ export function BentoCanvas({
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-  const placements = preferences.bentoLayouts[device as keyof ViewportLayouts];
+
+  const activeSceneId = preferences.activeSceneId ?? 'default';
+  const { scene: activeScene, layouts: activeLayouts } = resolveActiveLayouts(
+    preferences,
+    activeSceneId,
+  );
+  const placements = activeLayouts[device as keyof ViewportLayouts];
   const customizeCanvas = useShellStore((s) => s.customizeCanvas);
   const setCustomizeCanvas = useShellStore((s) => s.setCustomizeCanvas);
+  const lowBattery = useShellStore((s) => s.lowBattery);
+  const setLowBattery = useShellStore((s) => s.setLowBattery);
   const pushToast = useShellStore((s) => s.pushToast);
+
   const [addWidgetOpen, setAddWidgetOpen] = useState(false);
+  const [sceneSheetOpen, setSceneSheetOpen] = useState(false);
+  const [newSceneName, setNewSceneName] = useState('');
+  const [configTarget, setConfigTarget] = useState<BentoWidgetPlacement | null>(null);
+  const [widgetLabel, setWidgetLabel] = useState('');
+  const [widgetFilter, setWidgetFilter] = useState('');
   const [due, remind] = useState(() => backupDue(preferences, profile));
 
   const enabledPluginIds = useMemo(
@@ -108,6 +135,17 @@ export function BentoCanvas({
     [moduleConfigs],
   );
 
+  // Proactively detect any unlocked Time Capsule waiting in Notes!
+  const unlockedCapsules = useMemo(() => {
+    const notes = session.records.notes ?? [];
+    const now = Date.now();
+    return notes.filter((n) => {
+      const cap = (n as { payload?: { capsule?: { unlockAt: number; opened: boolean } } }).payload
+        ?.capsule;
+      return !n.deletedAt && cap && !cap.opened && cap.unlockAt <= now;
+    });
+  }, [session.records.notes]);
+
   const todayStr = getTodayLocalDate(profile.timezone);
   const formattedToday = formatLocalDate(todayStr, undefined, {
     weekday: 'long',
@@ -115,13 +153,20 @@ export function BentoCanvas({
     day: 'numeric',
   });
 
-  const commitDesktopPlacements = async (nextDesktop: BentoWidgetPlacement[]) => {
-    const normalized = nextDesktop.map((item, idx) => ({ ...item, order: idx }));
+  const commitDevicePlacements = async (nextList: BentoWidgetPlacement[]) => {
+    const normalized = nextList.map((item, idx) => ({ ...item, order: idx }));
     const nextLayouts: ViewportLayouts = {
-      ...preferences.bentoLayouts,
+      ...activeLayouts,
       [device]: normalized,
     };
-    await onUpdateLayouts(nextLayouts);
+    if (activeScene) {
+      const nextScenes = (preferences.scenes ?? []).map((s) =>
+        s.id === activeScene.id ? { ...s, layouts: nextLayouts } : s,
+      );
+      await onSavePreferences({ scenes: nextScenes });
+    } else {
+      await onUpdateLayouts(nextLayouts);
+    }
   };
 
   const handleMove = async (index: number, direction: number) => {
@@ -132,25 +177,52 @@ export function BentoCanvas({
     if (!moved) return;
     copy.splice(target, 0, moved);
     const hidden = placements.filter((p) => !enabledPluginIds.has(p.pluginId));
-    await commitDesktopPlacements([...copy, ...hidden]);
+    await commitDevicePlacements([...copy, ...hidden]);
   };
 
   const handleResize = async (instanceId: string, nextSize: WidgetSize) => {
-    const nextDesktop = placements.map((item) =>
+    const next = placements.map((item) =>
       item.instanceId === instanceId ? { ...item, size: nextSize } : item,
     );
-    await commitDesktopPlacements(nextDesktop);
+    await commitDevicePlacements(next);
+  };
+
+  const handleSaveWidgetConfig = async () => {
+    if (!configTarget) return;
+    const next = placements.map((item) =>
+      item.instanceId === configTarget.instanceId
+        ? {
+            ...item,
+            config: {
+              ...(item.config ?? {}),
+              label: widgetLabel.trim() || undefined,
+              filter: widgetFilter.trim() || undefined,
+            },
+          }
+        : item,
+    );
+    await commitDevicePlacements(next);
+    setConfigTarget(null);
+    pushToast({ message: 'Widget preferences saved' });
   };
 
   const handleRemove = async (instanceId: string) => {
-    const previous = preferences.bentoLayouts;
-    const nextDesktop = placements.filter((item) => item.instanceId !== instanceId);
-    await commitDesktopPlacements(nextDesktop);
+    const previousLayouts = activeLayouts;
+    const next = placements.filter((item) => item.instanceId !== instanceId);
+    await commitDevicePlacements(next);
     pushToast({
       message: 'Widget removed from canvas',
       undoLabel: 'Undo',
       onUndo: () => {
-        void onUpdateLayouts(previous);
+        if (activeScene) {
+          void onSavePreferences({
+            scenes: (preferences.scenes ?? []).map((s) =>
+              s.id === activeScene.id ? { ...s, layouts: previousLayouts } : s,
+            ),
+          });
+        } else {
+          void onUpdateLayouts(previousLayouts);
+        }
       },
     });
   };
@@ -163,10 +235,55 @@ export function BentoCanvas({
       size: defaultSize,
       order: placements.length,
     };
-    await commitDesktopPlacements([...placements, instance]);
+    await commitDevicePlacements([...placements, instance]);
     setAddWidgetOpen(false);
     pushToast({ message: 'Widget added to Bento canvas' });
   };
+
+  const switchScene = async (sceneId: string) => {
+    await onSavePreferences({ activeSceneId: sceneId });
+    const chosen = (preferences.scenes ?? []).find((s) => s.id === sceneId);
+    if (chosen?.lowBattery !== undefined) setLowBattery(chosen.lowBattery);
+  };
+
+  const addPresetScene = async (templateId: string) => {
+    const tpl = BUILTIN_SCENE_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    const existing = preferences.scenes ?? [];
+    if (existing.some((s) => s.id === tpl.id)) {
+      await switchScene(tpl.id);
+      setSceneSheetOpen(false);
+      return;
+    }
+    const created = buildSceneFromTemplate(tpl, defaultPluginRegistry, [...enabledPluginIds]);
+    await onSavePreferences({
+      scenes: [...existing, created],
+      activeSceneId: created.id,
+    });
+    setSceneSheetOpen(false);
+    pushToast({ message: `Switched to ${created.name}` });
+  };
+
+  const saveCurrentAsScene = async () => {
+    const name = newSceneName.trim();
+    if (!name) return;
+    const id = `scene-${Date.now()}`;
+    const created: SceneDefinition = {
+      id,
+      name,
+      description: 'Custom scene',
+      layouts: activeLayouts,
+    };
+    await onSavePreferences({
+      scenes: [...(preferences.scenes ?? []), created],
+      activeSceneId: id,
+    });
+    setNewSceneName('');
+    setSceneSheetOpen(false);
+    pushToast({ message: `Saved scene “${name}”` });
+  };
+
+  const scenes = preferences.scenes ?? [];
 
   return (
     <div className="space-y-6">
@@ -177,6 +294,7 @@ export function BentoCanvas({
             style={{ color: 'var(--text-muted)' }}
           >
             {formattedToday} · {profile.timezone}
+            {activeScene ? ` · ${activeScene.name}` : ''}
           </p>
           <h1
             className="mt-1 text-2xl font-medium sm:text-3xl"
@@ -187,6 +305,13 @@ export function BentoCanvas({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {session.mine && (scenes.length > 0 || customizeCanvas) && (
+            <button type="button" onClick={() => setSceneSheetOpen(true)} className="action tonal">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {activeScene ? activeScene.name : 'Scenes'}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setCustomizeCanvas(!customizeCanvas)}
@@ -228,14 +353,75 @@ export function BentoCanvas({
         </div>
       </header>
 
-      <div className="line quiet">
-        <button type="button" className="action" onClick={() => onNavigate('/connections')}>
-          {session.members.length
-            ? `Connections · ${session.members.length} ${session.members.length === 1 ? 'circle' : 'circles'}`
-            : 'Connect with someone'}
-        </button>
-        <span>{session.space.title}</span>
-      </div>
+      {/* Scene switcher pills when the user has crafted scenes */}
+      {session.mine && scenes.length > 0 && (
+        <fieldset className="chips m-0 border-0 p-0">
+          <legend className="sr-only">Context scenes</legend>
+          <button
+            type="button"
+            className="action"
+            aria-pressed={activeSceneId === 'default'}
+            onClick={() => void switchScene('default')}
+          >
+            All widgets
+          </button>
+          {scenes.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              className="action"
+              aria-pressed={activeSceneId === sc.id}
+              onClick={() => void switchScene(sc.id)}
+            >
+              {sc.name}
+            </button>
+          ))}
+        </fieldset>
+      )}
+
+      {/* Energy-Adaptive Low-Battery Mode banner */}
+      {lowBattery && (
+        <section
+          aria-label="Low-Battery Mode"
+          className="line rounded-[var(--radius-md)] border px-4 py-3 text-xs"
+          style={{
+            backgroundColor: 'var(--status-warning-bg)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--status-warning)',
+          }}
+        >
+          <BatteryLow size={16} aria-hidden="true" />
+          <span className="grow">
+            <strong>Low-Battery Mode is active.</strong> Habits show gentle minimum-viable targets
+            and non-urgent noise steps back.
+          </span>
+          <button type="button" className="action" onClick={() => setLowBattery(false)}>
+            Restore full day
+          </button>
+        </section>
+      )}
+
+      {/* Proactive Unlocked Time Capsule alert */}
+      {unlockedCapsules.length > 0 && (
+        <section aria-label="Unlocked time capsule" className="line scope">
+          <Mail size={16} aria-hidden="true" />
+          <span className="grow">
+            A sealed letter is ready to open:{' '}
+            <strong>
+              {(unlockedCapsules[0] as { payload?: { title?: string } }).payload?.title ??
+                'Time capsule'}
+            </strong>
+          </span>
+          <button
+            type="button"
+            className="action primary"
+            onClick={() => onNavigate(`/p/notes/item/${unlockedCapsules[0]?.id}`)}
+          >
+            Open letter
+          </button>
+        </section>
+      )}
+
       {session.mine && due !== null && (
         <section aria-label="Backup reminder" className="line scope">
           <span className="grow">
@@ -249,7 +435,7 @@ export function BentoCanvas({
           </button>
           <button
             type="button"
-            className="action"
+            className="action ghost"
             onClick={() => {
               remindLater();
               remind(null);
@@ -259,6 +445,7 @@ export function BentoCanvas({
           </button>
         </section>
       )}
+
       {session.mine && !profile.onboardingChecklistDismissed && (
         <section
           aria-label="Getting started guide"
@@ -276,7 +463,7 @@ export function BentoCanvas({
               >
                 ⌘K
               </kbd>{' '}
-              to find anything, and keep a backup from <strong>Settings</strong>.
+              to capture or jump anywhere, and craft <strong>Scenes</strong> when you customize.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -411,9 +598,22 @@ export function BentoCanvas({
                         ))}
                         <button
                           type="button"
+                          aria-label={`Configure ${widgetDef.title}`}
+                          onClick={() => {
+                            setConfigTarget(placement);
+                            setWidgetLabel(String(placement.config?.label ?? ''));
+                            setWidgetFilter(String(placement.config?.filter ?? ''));
+                          }}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => void handleRemove(placement.instanceId)}
                           aria-label={`Remove ${widgetDef.title}`}
-                          className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded"
                           style={{ color: 'var(--status-danger)' }}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -433,7 +633,7 @@ export function BentoCanvas({
                     <LazyWidget
                       context={session.context(placement.pluginId)}
                       size={placement.size}
-                      config={{}}
+                      config={placement.config ?? {}}
                     />
                   </Suspense>
                 </Movable>
@@ -443,6 +643,7 @@ export function BentoCanvas({
         </section>
       )}
 
+      {/* Add Widget Dialog */}
       <Dialog.Root open={addWidgetOpen} onOpenChange={setAddWidgetOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
@@ -497,6 +698,84 @@ export function BentoCanvas({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {/* Context Modes / Scenes Sheet */}
+      {sceneSheetOpen && (
+        <Sheet title="Context Modes (Scenes)" close={() => setSceneSheetOpen(false)}>
+          <p className="quiet">
+            Switch your dashboard posture in one tap — Morning Sanctuary, Deep Work, Travel Mode, or
+            your own custom layouts.
+          </p>
+          <span className="eyebrow">Ready-made scenes</span>
+          <div className="stack tight">
+            {BUILTIN_SCENE_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                className="list-button rule"
+                onClick={() => void addPresetScene(tpl.id)}
+              >
+                <span className="grow">
+                  <strong>{tpl.name}</strong>
+                  <span className="block quiet">{tpl.description}</span>
+                </span>
+                <span className="pill accent">Use</span>
+              </button>
+            ))}
+          </div>
+          <hr />
+          <form
+            className="line"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveCurrentAsScene();
+            }}
+          >
+            <input
+              className="input grow"
+              aria-label="New scene name"
+              placeholder="Save current canvas as…"
+              maxLength={40}
+              value={newSceneName}
+              onChange={(e) => setNewSceneName(e.target.value)}
+            />
+            <button type="submit" className="action primary" disabled={!newSceneName.trim()}>
+              Save scene
+            </button>
+          </form>
+        </Sheet>
+      )}
+
+      {/* Per-Widget Instance Configuration Sheet */}
+      {configTarget && (
+        <Sheet title="Widget preferences" close={() => setConfigTarget(null)}>
+          <label className="field">
+            Custom heading (optional)
+            <input
+              maxLength={48}
+              placeholder="Morning Ritual, Tokyo Wallet…"
+              value={widgetLabel}
+              onChange={(e) => setWidgetLabel(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Filter by anchor, tag, or wallet (optional)
+            <input
+              maxLength={40}
+              placeholder="Morning, #work, Everyday…"
+              value={widgetFilter}
+              onChange={(e) => setWidgetFilter(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="action primary"
+            onClick={() => void handleSaveWidgetConfig()}
+          >
+            Save widget settings
+          </button>
+        </Sheet>
+      )}
     </div>
   );
 }
