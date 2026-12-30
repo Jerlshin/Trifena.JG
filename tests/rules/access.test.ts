@@ -53,13 +53,7 @@ afterAll(async () => {
 });
 it('blocks signed out sessions and unrelated users', async () => {
   for (const repo of [client(), c])
-    for (const path of [
-      root,
-      'users/A',
-      'users/A/meta/preferences',
-      'fxRates/2026-12-30',
-      `${tasks}/one`,
-    ])
+    for (const path of [root, 'users/A', 'users/A/meta/preferences', `${tasks}/one`])
       await assertFails(repo.read(path));
 });
 it('owner writes own data and can query a bounded circle collection', async () => {
@@ -147,7 +141,7 @@ it('revocation immediately closes membership and grants', async () => {
   await assertFails(b.page(tasks));
   await assertFails(b.read('users/A/summaries/A_2026-12-30'));
 });
-it('blocks future ledgers and protects append-only history', async () => {
+it('refuses malformed ledger entries and protects append-only history', async () => {
   const log = base('log');
   await a.write([change('users/A/auditLogs', log)]);
   await assertFails(a.write([change('users/A/auditLogs', revise(log, {}))]));

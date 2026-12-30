@@ -76,7 +76,7 @@ for (const [width, height] of [
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();
       await scan(page);
       await button('Open settings and profile').click();
-      await page.getByRole('tab', { name: /JSON Backup/ }).click();
+      await page.getByRole('tab', { name: /Backup/ }).click();
       await scan(page);
       const file = page.waitForEvent('download');
       await button(/Export JSON Backup/).click();
@@ -84,7 +84,7 @@ for (const [width, height] of [
       const backup = JSON.parse(
         await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'),
       );
-      expect(backup.format).toBe('trifena-backup-v2');
+      expect(backup.format).toBe('trifena-backup-v3');
       expect(backup.data.plugins.notes.records.items[0].payload.payload.body).toBe(
         'Today [[Walk]]',
       );
