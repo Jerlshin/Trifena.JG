@@ -1,0 +1,363 @@
+import { syncDrafts } from '@core/data/drafts';
+import type { AuthUser, DataStore } from '@core/data/types';
+import { defaultPluginRegistry } from '@core/plugins/catalog';
+import { useShellStore } from '@core/state/shellStore';
+import { Sheet } from '@core/ui/Surface';
+import { getTodayLocalDate } from '@shared/dates/localDate';
+import type { BackupArchiveV3, UserPreferences, UserProfile } from '@shared/schemas/base';
+import { type ChangeEvent, type FormEvent, useState } from 'react';
+import {
+  type BackupDryRunSummary,
+  commitImportPersonalBackup,
+  dryRunImportPersonalBackup,
+  exportPersonalBackupJson,
+  exportSpreadsheets,
+  type ImportMode,
+} from './backupService';
+import { download } from './download';
+import { decryptBackup, encryptBackup, isEncrypted, minimumPassphrase } from './encryption';
+
+const modes: { id: ImportMode; label: string; detail: string }[] = [
+  { id: 'skip_existing', label: 'Add what is missing', detail: 'Everything here stays as it is.' },
+  {
+    id: 'merge_newer',
+    label: 'Keep the newer version',
+    detail: 'The latest edit of each record wins.',
+  },
+  {
+    id: 'replace',
+    label: 'Prefer the file',
+    detail: 'Matching records take the version in the file.',
+  },
+];
+export function BackupPanel({
+  store,
+  user,
+  profile,
+  preferences,
+  onSavePreferences,
+  onWorkspaceRestored,
+}: {
+  store: DataStore;
+  user: AuthUser;
+  profile: UserProfile;
+  preferences: UserPreferences;
+  onSavePreferences: (patch: Partial<UserPreferences>) => Promise<unknown>;
+  onWorkspaceRestored: () => Promise<void>;
+}) {
+  const pushToast = useShellStore((s) => s.pushToast);
+  const [busy, wait] = useState('');
+  const [protecting, protect] = useState(false);
+  const [phrase, typePhrase] = useState('');
+  const [again, repeat] = useState('');
+  const [mode, choose] = useState<ImportMode>('skip_existing');
+  const [locked, unlock] = useState('');
+  const [opening, open] = useState('');
+  const [text, load] = useState('');
+  const [preview, show] = useState<{ archive: BackupArchiveV3; summary: BackupDryRunSummary }>();
+  const [error, fail] = useState('');
+  const today = getTodayLocalDate(profile.timezone);
+
+  async function run(label: string, job: () => Promise<void>) {
+    wait(label);
+    try {
+      await job();
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'Something went wrong.';
+      pushToast({ message, tone: 'danger' });
+    } finally {
+      wait('');
+    }
+  }
+  async function ready() {
+    if (!navigator.onLine && store.backendName === 'firestore')
+      throw Error('Reconnect to create a complete backup.');
+    await syncDrafts(store.documents, user.uid);
+  }
+  const exportAll = (passphrase?: string) =>
+    run(passphrase ? 'encrypted' : 'json', async () => {
+      await ready();
+      const archive = await exportPersonalBackupJson(store, defaultPluginRegistry, user.uid);
+      const name = `trifena-backup-${today}${passphrase ? '.trifena.enc' : '.json'}`;
+      const plain = JSON.stringify(archive, null, passphrase ? undefined : 2);
+      download(
+        name,
+        passphrase ? await encryptBackup(plain, passphrase) : plain,
+        'application/json',
+      );
+      await onSavePreferences({ lastBackupExportedAt: archive.exportedAt });
+      pushToast({ message: `Backup exported (${name})`, tone: 'positive' });
+      protect(false);
+      typePhrase('');
+      repeat('');
+    });
+  const exportCsv = () =>
+    run('csv', async () => {
+      await ready();
+      const files = await exportSpreadsheets(
+        store,
+        defaultPluginRegistry,
+        user.uid,
+        profile.displayCurrency,
+      );
+      for (const f of files) download(f.filename, f.csvContent, 'text/csv;charset=utf-8');
+      pushToast({ message: `${files.length} spreadsheets exported`, tone: 'positive' });
+    });
+  async function examine(raw: string, next: ImportMode) {
+    fail('');
+    show(undefined);
+    try {
+      show(await dryRunImportPersonalBackup(store, user.uid, raw, next));
+      load(raw);
+    } catch (reason) {
+      fail(
+        reason instanceof SyntaxError || (reason instanceof Error && reason.name === 'ZodError')
+          ? 'This file is not a Trifena backup, or part of it is missing.'
+          : reason instanceof Error
+            ? reason.message
+            : 'This file could not be read.',
+      );
+    }
+  }
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const raw = await file.text();
+    load('');
+    fail('');
+    show(undefined);
+    if (isEncrypted(raw)) unlock(raw);
+    else await examine(raw, mode);
+  }
+  async function decrypt(event: FormEvent) {
+    event.preventDefault();
+    wait('unlock');
+    try {
+      const plain = await decryptBackup(locked, opening);
+      unlock('');
+      open('');
+      await examine(plain, mode);
+    } catch (reason) {
+      fail(reason instanceof Error ? reason.message : 'This file could not be opened.');
+    } finally {
+      wait('');
+    }
+  }
+  const restore = () =>
+    run('restore', async () => {
+      if (!preview) return;
+      const r = await commitImportPersonalBackup(store, user.uid, preview.archive, mode);
+      await onWorkspaceRestored();
+      show(undefined);
+      load('');
+      pushToast({
+        message: `Restored ${r.restoredPluginRecords} records and ${r.restoredModuleConfigs} module settings.`,
+        tone: 'positive',
+      });
+    });
+  const records = preview?.summary.pluginRecords;
+  return (
+    <div className="stack">
+      <section className="stack">
+        <h2>Take everything with you</h2>
+        <p className="quiet">
+          One file with every module, on or off: records, links, layout and settings. Circle history
+          is kept inside it for your own reference. Restoring never gives anyone access.
+        </p>
+        {preferences.lastBackupExportedAt && (
+          <p className="quiet">
+            Last backup {new Date(preferences.lastBackupExportedAt).toLocaleString()}
+          </p>
+        )}
+        <div className="line">
+          <button
+            type="button"
+            className="action primary"
+            disabled={!!busy}
+            onClick={() => void exportAll()}
+          >
+            {busy === 'json' ? 'Gathering…' : 'Export JSON Backup'}
+          </button>
+          <button type="button" className="action" disabled={!!busy} onClick={() => protect(true)}>
+            Export with a passphrase
+          </button>
+          <button
+            type="button"
+            className="action"
+            disabled={!!busy}
+            onClick={() => void exportCsv()}
+          >
+            {busy === 'csv' ? 'Gathering…' : 'Money and habits as CSV'}
+          </button>
+        </div>
+        <label className="field">
+          Remind me to back up
+          <select
+            value={preferences.backupReminderDays}
+            onChange={(e) => void onSavePreferences({ backupReminderDays: Number(e.target.value) })}
+          >
+            {[
+              [0, 'Never'],
+              [14, 'Every two weeks'],
+              [30, 'Every month'],
+              [90, 'Every three months'],
+            ].map(([days, label]) => (
+              <option key={days} value={days}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      <hr />
+      <section className="stack">
+        <h2>Bring a backup in</h2>
+        <fieldset className="stack tight">
+          <legend className="quiet">When a record exists in both places</legend>
+          <div className="chips">
+            {modes.map((m) => (
+              <button
+                type="button"
+                className="action"
+                key={m.id}
+                aria-pressed={mode === m.id}
+                onClick={() => {
+                  choose(m.id);
+                  if (text) void examine(text, m.id);
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <span className="quiet">{modes.find((m) => m.id === mode)?.detail}</span>
+        </fieldset>
+        <label className="field">
+          Backup file
+          <input
+            type="file"
+            accept=".json,.enc,.trifena.enc,application/json"
+            onChange={(e) => void pick(e)}
+          />
+          <span className="quiet">
+            Checked in full before anything is saved. Posted money entries are only ever added.
+          </span>
+        </label>
+        {error && !locked && (
+          <p role="alert" className="scope">
+            {error}
+          </p>
+        )}
+        {preview && records && (
+          <div className="panel" role="status">
+            <strong>
+              {preview.summary.checksumVerified
+                ? 'This file is complete and unchanged'
+                : 'This file was changed after it was made, so it cannot be restored'}
+            </strong>
+            <span className="quiet">
+              Made {new Date(preview.archive.exportedAt).toLocaleString()} with version{' '}
+              {preview.archive.appVersion}
+            </span>
+            <span>
+              {records.toInsert} records to add, {records.toUpdate} to update, {records.toSkip} to
+              leave as they are
+            </span>
+            <span>
+              {preview.summary.moduleConfigs.toInsert + preview.summary.moduleConfigs.toUpdate}{' '}
+              module settings to restore
+            </span>
+            <div className="line">
+              <button
+                type="button"
+                className="action primary"
+                disabled={!!busy || !preview.summary.valid}
+                onClick={() => void restore()}
+              >
+                {busy === 'restore' ? 'Restoring…' : 'Confirm Restore'}
+              </button>
+              <button type="button" className="action" onClick={() => show(undefined)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+      {protecting && (
+        <Sheet title="Protect with a passphrase" close={() => protect(false)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void exportAll(phrase);
+            }}
+          >
+            <p>
+              The file can only be opened with this passphrase. Nobody can recover it for you, so
+              keep it somewhere safe.
+            </p>
+            <label className="field">
+              Passphrase
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength={minimumPassphrase}
+                value={phrase}
+                onChange={(e) => typePhrase(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Type it again
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={again}
+                onChange={(e) => repeat(e.target.value)}
+              />
+            </label>
+            <p className="quiet" aria-live="polite">
+              {phrase.length < minimumPassphrase
+                ? `At least ${minimumPassphrase} characters. A few unrelated words work well.`
+                : phrase === again
+                  ? 'Both match.'
+                  : 'The two do not match yet.'}
+            </p>
+            <button
+              type="submit"
+              className="action primary"
+              disabled={!!busy || phrase.length < minimumPassphrase || phrase !== again}
+            >
+              {busy === 'encrypted' ? 'Encrypting…' : 'Export encrypted backup'}
+            </button>
+          </form>
+        </Sheet>
+      )}
+      {locked && (
+        <Sheet
+          title="Open encrypted backup"
+          close={() => {
+            unlock('');
+            fail('');
+          }}
+        >
+          <form className="stack" onSubmit={(e) => void decrypt(e)}>
+            <label className="field">
+              Passphrase
+              <input
+                type="password"
+                autoComplete="off"
+                value={opening}
+                onChange={(e) => open(e.target.value)}
+              />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button type="submit" className="action primary" disabled={!!busy || !opening}>
+              {busy === 'unlock' ? 'Opening…' : 'Open backup'}
+            </button>
+          </form>
+        </Sheet>
+      )}
+    </div>
+  );
+}
