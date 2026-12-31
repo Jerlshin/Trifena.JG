@@ -4,6 +4,7 @@ import { useSpace } from '@core/connections/Spaces';
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import Studio from '@core/theme/Studio';
 import { loadable } from '@core/ui/loadable';
@@ -11,9 +12,9 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { Check, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { token } from '../../design-system/contract';
+
 import { Meter } from '../../design-system/Figures';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { useMedia } from '../../design-system/useMedia';
@@ -40,15 +41,6 @@ const sections = [
   ['trash', 'Trash'],
   ['account', 'Account & Privacy'],
 ] as const;
-const accents = [
-  ['sage', 'Forest Sage'],
-  ['clay', 'Warm Clay'],
-  ['slate', 'Dusk Slate'],
-  ['plum', 'Muted Plum'],
-  ['ochre', 'Warm Ochre'],
-  ['pine', 'Deep Pine'],
-] as const;
-
 function Choice<T extends string | number>({
   title,
   note,
@@ -98,25 +90,6 @@ function Appearance({
     <div className="spread">
       <div>
         <Studio preferences={preferences} zone={profile.timezone} save={save} />
-        <fieldset className="choice">
-          <legend>Accent</legend>
-          <div className="filters">
-            {accents.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className="swatch"
-                aria-label={label}
-                title={label}
-                aria-pressed={preferences.accent === id}
-                style={{ backgroundColor: token(`swatch-${id}`) }}
-                onClick={() => save({ accent: id })}
-              >
-                {preferences.accent === id && <Check size={17} aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-        </fieldset>
         <Choice
           title="Text size"
           options={[
@@ -262,6 +235,13 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
   const { navigate } = useSpace();
   const wide = useMedia('(min-width: 1024px)');
   const tab = sections.some(([id]) => id === props.initialTab) ? props.initialTab : 'appearance';
+
+  useRoomVerbs(
+    sections.map(([id]) => [
+      id === 'automations' ? 'Rhythms' : id.slice(0, 1).toUpperCase() + id.slice(1),
+      () => navigate(`/settings/${id}`),
+    ]),
+  );
   const index = useRef<HTMLDivElement>(null);
   // On a phone the sections scroll sideways, so the chosen one is brought into view.
   useEffect(() => {

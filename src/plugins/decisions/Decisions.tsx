@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
@@ -368,6 +369,11 @@ export default function Decisions() {
     return model.ready(item) ? 'Ready to review' : `Review in ${diff(today, reviewDate)} days`;
   }
 
+  useRoomVerbs([
+    model.canAdd && ['New decision', () => setAdding(true)],
+    ['Decisions', () => setTab('Decisions')],
+    showPrinciples && ['Principles', () => setTab('Principles')],
+  ]);
   return (
     <div className="page broad showcase">
       <Heading title="Decisions" kicker={`${model.space.title} · ${format(today)}`}>
@@ -465,12 +471,12 @@ export default function Decisions() {
       </div>
 
       {adding && (
-        <Sheet title="New decision or principle" close={() => setAdding(false)}>
+        <Sheet stowable title="New decision or principle" close={() => setAdding(false)}>
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {active && (
-        <Sheet title={active.payload.title} close={() => open(undefined)}>
+        <Sheet stowable title={active.payload.title} close={() => open(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (

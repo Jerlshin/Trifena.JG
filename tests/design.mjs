@@ -117,6 +117,8 @@ for (const name of readdirSync('src', { recursive: true })) {
         /\b(?:color|backgroundColor|background|borderColor|boxShadow|borderRadius|fontSize|padding|margin|gap)\s*:\s*['"`](?!var\(|transparent|inherit|currentColor)|(?:fill|stroke|color)=["'](?!var\(|currentColor|none|inherit|transparent)/,
         'Inline appearance bypass',
       );
+    if (css)
+      check(/backdrop-filter\s*:|\.rail\b|\.toolbar\b|data-folded/, 'Retired shell or live blur');
     if (css && file !== palette) {
       check(
         /(?:^|[;{])\s*(?:padding|margin|gap|border-radius)(?:-[\w-]+)?\s*:[^;}\n]*?(?<![\w-])[1-9.][\d.]*(?:px|rem|em)\b/m,
@@ -138,8 +140,7 @@ for (const name of readdirSync('src', { recursive: true })) {
         if (!drawn.has(name)) report.push(`${file} The design system has no class "${name}"`);
     }
     for (const hit of content.matchAll(/var\(--([\w-]+)\)/g))
-      if (!names.includes(hit[1]) && hit[1] !== 'rail')
-        report.push(`${file} Unknown token ${hit[1]}`);
+      if (!names.includes(hit[1])) report.push(`${file} Unknown token ${hit[1]}`);
   }
 }
 // Class names also travel through variables and helper functions. The utility compiler recognises any

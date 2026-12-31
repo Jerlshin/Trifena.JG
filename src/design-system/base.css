@@ -1,6 +1,6 @@
 @layer base {
   html {
-    scroll-padding-block: calc(var(--toolbar) + var(--space-4)) var(--space-4);
+    scroll-padding-block: calc(var(--sky-clearance) + var(--space-4)) var(--safe-dock);
   }
   @media (max-width: 767px) {
     html {
@@ -280,7 +280,7 @@ button:disabled {
 .sheet {
   gap: var(--space-5);
   border: var(--rule);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--lens-edge), var(--drop);
   width: min(35rem, 94vw);
   max-height: 92%;
   overflow-y: auto;
@@ -304,6 +304,10 @@ button:disabled {
     padding-top: 0;
   }
   .grip {
+    width: calc(var(--touch) * 2);
+    align-self: center;
+    border-radius: var(--radius-pill);
+    outline-offset: calc(-1 * var(--unit));
     display: grid;
     place-items: center;
     touch-action: none;
@@ -804,8 +808,5 @@ label.line,
   .action:not(:disabled):where(:hover),
   .day-key:hover {
     transform: translateY(var(--lift));
-  }
-  .rail .destination:hover {
-    transform: translateX(var(--tick));
   }
 }

@@ -310,7 +310,8 @@
   --hairline: 1px;
   --micro: 0.125rem;
   --compact-inset: 0.625rem;
-  --toolbar: 4.3125rem;
+  --spread-width: 82rem;
+  --sky-clearance: 4.3125rem;
   --safe-dock: calc(6rem + env(safe-area-inset-bottom));
   --opening-space: clamp(2rem, 7svh, 6rem);
   --opening-foot: 14rem;
@@ -318,7 +319,7 @@
 }
 @media (max-width: 767px) {
   :root {
-    --toolbar: 3.8125rem;
+    --sky-clearance: 3.8125rem;
   }
 }
 
@@ -412,7 +413,61 @@
 :root {
   --grid-step: 4px;
   --edge: clamp(1.25rem, 3.6vw, 4rem);
-  --horizon: clamp(11rem, 16vw, 18rem);
   --rim: 0 0 0 1px color-mix(in srgb, var(--text-primary) 10%, transparent);
   --shadow-tap: inset 0 1px 1px rgb(255 255 255 / 0.14), 0 4px 12px -6px rgb(15 27 31 / 0.32);
+}
+
+/* Water holds a small, inverted second impression of the landscape. */
+:root {
+  --pearl: rgb(255 255 245 / 0.9);
+  --glaze: color-mix(in srgb, var(--bg-surface) 96%, transparent);
+  --lens-edge:
+    inset 0 1px 1px var(--pearl), inset 0 -1px 1px color-mix(
+      in srgb,
+      var(--ink-sky) 21%,
+      transparent
+    ), inset 0 0 0 1px color-mix(in srgb, var(--pearl) 40%, transparent), 0 0 0 1px color-mix(
+      in srgb,
+      var(--ink-sky) 14%,
+      transparent
+    );
+  --drop: 0 14px 35px -12px rgb(14 32 37 / 0.34), 0 4px 9px -6px rgb(19 51 43 / 0.3);
+  --refraction: linear-gradient(
+    167deg,
+    color-mix(in srgb, var(--pearl) 54%, transparent),
+    transparent 38%,
+    transparent 72%,
+    color-mix(in srgb, var(--water) 14%, transparent)
+  );
+  --duplex: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--scope-bg) 70%, var(--bg-surface)),
+    var(--bg-surface)
+  );
+  --mooring: calc(env(safe-area-inset-bottom) + var(--space-5));
+  --ledge: max(var(--space-5), env(safe-area-inset-left), env(safe-area-inset-right));
+  --orb: 3.65rem;
+  --reach: min(19rem, 76vw, 64dvh);
+  --halo: color-mix(in srgb, var(--glint) 46%, transparent);
+  --safe-dock: calc(7rem + env(safe-area-inset-bottom));
+  --sheet-rim: inset 0 1px 0 color-mix(in srgb, var(--pearl) 60%, transparent);
+  --spring: cubic-bezier(0.18, 1.18, 0.3, 1);
+  --folio: var(--radius-md) var(--deckle) var(--deckle) var(--radius-md);
+  --sunlit: color-mix(in srgb, var(--sun) 29%, transparent);
+  --glow: color-mix(in srgb, var(--glint) 17%, transparent);
+  --horizon: clamp(13rem, 18vw, 19rem);
+}
+:root[data-theme="dark"] {
+  --pearl: rgb(255 244 218 / 0.39);
+  --drop: 0 14px 42px -8px rgb(1 10 18 / 0.65), 0 3px 12px -6px rgb(0 0 0 / 0.64);
+  --glaze: color-mix(in srgb, var(--bg-elevated) 97%, transparent);
+  --sunlit: color-mix(in srgb, var(--sun) 20%, transparent);
+}
+@media (max-width: 767px) {
+  :root {
+    --ledge: max(var(--space-2), env(safe-area-inset-left), env(safe-area-inset-right));
+    --mooring: calc(env(safe-area-inset-bottom) + var(--space-3));
+    --horizon: 12rem;
+    --orb: 3.25rem;
+  }
 }

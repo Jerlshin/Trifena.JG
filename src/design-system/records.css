@@ -1,6 +1,6 @@
 /* How a record is listed, dated, opened and changed. Every module composes from these. */
 .page.broad {
-  max-width: 82rem;
+  max-width: var(--spread-width);
 }
 .under {
   display: block;
@@ -240,7 +240,7 @@ h3.eyebrow {
 }
 .dated > h2 {
   position: sticky;
-  top: calc(var(--toolbar) + var(--space-3));
+  top: calc(var(--sky-clearance) + var(--space-3));
   align-self: start;
   display: flex;
   align-items: center;
@@ -409,7 +409,7 @@ h3.eyebrow {
     padding-top: 0;
   }
   .dated > h2 {
-    top: var(--toolbar);
+    top: var(--sky-clearance);
     z-index: var(--layer-tip);
     background: var(--bg-canvas);
     padding-block: var(--space-3) var(--space-2);

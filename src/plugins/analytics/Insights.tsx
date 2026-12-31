@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { NormalizedTimeSeries } from '@core/plugins/types';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
 import { cash, cashShort } from '@core/ui/cash';
@@ -299,6 +300,14 @@ export default function Insights() {
     [range.startDate, range.endDate],
   );
   const modules = providers(session);
+
+  useRoomVerbs([
+    ...turns(['7 days', '30 days', '90 days', 'This year'] as const, (v) => {
+      look('Overview');
+      choose(v);
+    }),
+    session.mine && ['Digest', () => look('Weekly digest')],
+  ]);
   return (
     <div className="page broad showcase insights">
       <Heading title="Insights" kicker={`${session.space.title} · ${format(today)}`}>

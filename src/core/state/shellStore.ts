@@ -37,13 +37,12 @@ interface ShellStoreState {
   syncStatus: SyncStatus;
   pendingWrites: number;
   isOnline: boolean;
-  sidebarCollapsed: boolean;
   commandPaletteOpen: boolean;
   quickCaptureOpen: boolean;
   quickCaptureTarget: string;
   customizeCanvas: boolean;
   lowBattery: boolean;
-  moreDrawerOpen: boolean;
+  scenesOpen: boolean;
   inspector: InspectorState | null;
   inspectorItem: SearchableItem | null;
   automationBanner: AutomationBanner | null;
@@ -52,12 +51,11 @@ interface ShellStoreState {
   setActiveSpace: (space: ActiveSpace) => void;
   setSyncStatus: (status: SyncStatus) => void;
   setIsOnline: (online: boolean) => void;
-  toggleSidebar: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setQuickCaptureOpen: (open: boolean, target?: string) => void;
   setCustomizeCanvas: (customizing: boolean) => void;
   setLowBattery: (low: boolean) => void;
-  setMoreDrawerOpen: (open: boolean) => void;
+  setScenesOpen: (open: boolean) => void;
   setInspector: (inspector: InspectorState | null) => void;
   setInspectorItem: (item: SearchableItem | null) => void;
   setAutomationBanner: (banner: AutomationBanner | null) => void;
@@ -75,13 +73,12 @@ export const useShellStore = create<ShellStoreState>((set) => ({
   syncStatus: 'synced',
   pendingWrites: 0,
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
-  sidebarCollapsed: false,
   commandPaletteOpen: false,
   quickCaptureOpen: false,
   quickCaptureTarget: '',
   customizeCanvas: false,
   lowBattery: false,
-  moreDrawerOpen: false,
+  scenesOpen: false,
   inspector: null,
   inspectorItem: null,
   automationBanner: null,
@@ -98,7 +95,6 @@ export const useShellStore = create<ShellStoreState>((set) => ({
           : state.syncStatus
         : 'offline',
     })),
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setQuickCaptureOpen: (quickCaptureOpen, target) =>
     set((state) => ({
@@ -107,7 +103,7 @@ export const useShellStore = create<ShellStoreState>((set) => ({
     })),
   setCustomizeCanvas: (customizeCanvas) => set({ customizeCanvas }),
   setLowBattery: (lowBattery) => set({ lowBattery }),
-  setMoreDrawerOpen: (moreDrawerOpen) => set({ moreDrawerOpen }),
+  setScenesOpen: (scenesOpen) => set({ scenesOpen }),
   setInspector: (inspector) => set({ inspector }),
   setInspectorItem: (inspectorItem) => set({ inspectorItem }),
   setAutomationBanner: (automationBanner) => set({ automationBanner }),

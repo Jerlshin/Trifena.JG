@@ -51,7 +51,7 @@ for (const [width, height] of [
       await button('Manage connections').click();
       await expect(page.getByText('Join by invitation')).toBeVisible();
       await scan(page);
-      await button('Quick capture').click();
+      await page.keyboard.press('n');
       await button('New task').click();
       await scan(page);
       await page.getByLabel('New task', { exact: true }).fill('Walk together today !high #home');
@@ -75,7 +75,8 @@ for (const [width, height] of [
       await button('Pin note').click();
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();
       await scan(page);
-      await button('Open settings and profile').click();
+      await page.keyboard.press('Alt+h');
+      await button('Settings').click();
       await page.getByRole('tab', { name: /Backup/ }).click();
       await scan(page);
       const file = page.waitForEvent('download');

@@ -196,7 +196,7 @@ test('everyday actions answer within a frame or two', async ({ page }) => {
       ),
     )
   ).ms;
-  await page.getByRole('button', { name: 'Quick capture' }).click();
+  await page.keyboard.press('n');
   await page.getByLabel('Universal quick capture').fill('Water the fig tree today');
   const save = page.getByRole('button', { name: 'Save', exact: true });
   await save.evaluate((e) => e.setAttribute('data-test', 'save'));
@@ -244,10 +244,10 @@ test('open modules come back at once, without a placeholder or a second read', a
     ['Notes', /./],
     ['Habits', /./],
     ['Money', /./],
-    ['Dashboard', /Welcome back/],
+    ['Home', /Welcome back/],
   ] as const;
   const go = async (name: string, heading: RegExp) => {
-    const link = `.rail [aria-label="${name}"]`;
+    const link = `.dock [aria-label="${name}"]`;
     return page.evaluate(([act, done]) => window.until(act, done), [
       link,
       `document.querySelector('${link}').getAttribute('aria-current') === 'page' &&

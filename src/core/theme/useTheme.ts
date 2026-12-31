@@ -12,7 +12,7 @@ export const lights = [
   ['system', 'Device'],
 ] as const;
 
-export type Art = Pick<UserPreferences, 'artWorld' | 'richness'>;
+export type Art = Pick<UserPreferences, 'artWorld' | 'richness' | 'immersion'>;
 
 // A preview is carried into first-time setup only. Never write through to a returning account.
 export const preview: Art & { themeMode?: Mode } = {};
@@ -41,7 +41,7 @@ export function applyThemeTokens(
   density: UserPreferences['density'] = 'balanced',
   fontScale = 100,
   serifHeadings = true,
-  { artWorld = 'river', richness = 'full' }: Art = {},
+  { artWorld = 'river', richness = 'full', immersion }: Art = {},
   zone?: string,
 ): void {
   if (typeof document === 'undefined') return;
@@ -55,6 +55,8 @@ export function applyThemeTokens(
   root.dataset.light = light;
   root.dataset.world = artWorld;
   root.dataset.richness = richness;
+  if (immersion === undefined) root.style.removeProperty('--print-opacity');
+  else root.style.setProperty('--print-opacity', String(immersion * 0.01));
   root.dataset.accent = accent;
   root.dataset.surface = surfaceStyle;
   root.dataset.density = density;
@@ -72,7 +74,7 @@ export function useThemeSync(
   density: UserPreferences['density'] = 'balanced',
   fontScale = 100,
   serifHeadings = true,
-  { artWorld, richness }: Art = {},
+  { artWorld, richness, immersion }: Art = {},
   zone?: string,
   enabled = true,
 ): void {
@@ -86,7 +88,7 @@ export function useThemeSync(
         density,
         fontScale,
         serifHeadings,
-        { artWorld, richness },
+        { artWorld, richness, immersion },
         zone,
       );
     update();
@@ -111,6 +113,7 @@ export function useThemeSync(
     serifHeadings,
     artWorld,
     richness,
+    immersion,
     zone,
     enabled,
   ]);

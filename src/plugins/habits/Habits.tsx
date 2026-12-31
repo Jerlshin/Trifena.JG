@@ -1,6 +1,7 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { loadable } from '@core/ui/loadable';
@@ -17,8 +18,19 @@ import { useState } from 'react';
 import { Heading, Skeleton } from '../../design-system/Primitives';
 import { Ring } from '../../design-system/Ring';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
-import { anchors, consistency, days, type Entry, type Habit, modes, schedules } from './engine';
-import { List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
+import {
+  anchors,
+  clear,
+  consistency,
+  days,
+  type Entry,
+  type Habit,
+  key,
+  modes,
+  scheduled,
+  schedules,
+} from './engine';
+import { CheckIn, List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
 
 const Group = loadable(async () => ({ default: (await import('./Graphs')).Group }));
 const Graphs = loadable(() => import('./Graphs'));
@@ -26,11 +38,13 @@ function Editor({
   model,
   day,
   entry,
+  routine = false,
   close,
 }: {
   model: Rhythm;
   day: Day;
   entry?: Entry;
+  routine?: boolean;
   close: () => void;
 }) {
   const [h, set] = useState<Habit>(
@@ -48,7 +62,7 @@ function Editor({
       days: [0, 1, 2, 3, 4, 5, 6],
       state: 'Active',
       summary: false,
-      mode: 'Binary',
+      mode: routine ? 'Routine' : 'Binary',
     },
   );
   const patch = (v: Partial<Habit>) => set({ ...h, ...v });
@@ -85,7 +99,7 @@ function Editor({
     close();
   }
   return (
-    <Sheet title={entry ? 'Edit habit' : 'New habit'} close={close}>
+    <Sheet stowable title={entry ? 'Edit habit' : 'New habit'} close={close}>
       <span className="eyebrow">{model.space.title}</span>
       <label className="field">
         Habit name
@@ -321,8 +335,26 @@ export default function Habits() {
   const date = chosen ?? today;
   const model = useHabits(date);
   const dailyRate = consistency(model.active, [date], model.marks);
-  const [editor, edit] = useState<Entry | 'new'>();
+  const [editor, edit] = useState<Entry | 'new' | 'routine'>();
   const [tab, set] = useState<'Check in' | 'Graphs'>('Check in');
+
+  const [picker, pick] = useState<'Log habit' | 'Grace' | 'Routine'>();
+  const [logging, log] = useState<Entry>();
+  const scheduledToday = model.active.filter((h) => scheduled(h.payload, date));
+  const routines = scheduledToday.filter((h) => h.payload.mode === 'Routine');
+
+  useRoomVerbs(
+    model.canLog
+      ? [
+          scheduledToday.length > 0 && ['Log habit', () => pick('Log habit')],
+          scheduledToday.length > 0 && ['Grace', () => pick('Grace')],
+          ['Routine', () => (routines.length ? pick('Routine') : edit('routine'))],
+          ['New habit', () => edit('new')],
+          ['Graphs', () => set('Graphs')],
+          ['Check in', () => set('Check in')],
+        ]
+      : [],
+  );
   if (!model.ready) return <Skeleton label="Opening habits…" />;
   return (
     <div className="page habits showcase">
@@ -450,11 +482,36 @@ export default function Habits() {
           model.space.circle &&
           model.active.map((h) => <Discussion key={h.id} item={h} />)}
       </div>
+      {picker && (
+        <Sheet title={picker} close={() => pick(undefined)}>
+          <p className="quiet">
+            {format(date)} ·{' '}
+            {picker === 'Grace' ? 'Choose a habit to rest today.' : 'Choose a habit to check in.'}
+          </p>
+          {(picker === 'Routine' ? routines : scheduledToday).map((h) => (
+            <button
+              type="button"
+              className="action"
+              key={h.id}
+              onClick={() => {
+                if (picker === 'Grace')
+                  model.log(h, date, { ...(model.marks[key(h.id, date)] ?? clear), skip: true });
+                else log(h);
+                pick(undefined);
+              }}
+            >
+              {h.payload.title}
+            </button>
+          ))}
+        </Sheet>
+      )}
+      {logging && <CheckIn h={logging} model={model} d={date} close={() => log(undefined)} />}
       {editor && (
         <Editor
           day={date}
           model={model}
-          entry={editor === 'new' ? undefined : editor}
+          entry={typeof editor === 'string' ? undefined : editor}
+          routine={editor === 'routine'}
           close={() => edit(undefined)}
         />
       )}

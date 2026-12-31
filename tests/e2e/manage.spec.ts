@@ -59,7 +59,8 @@ test('nothing leaves Trash for good without a second, named step', async ({ page
   await button(page, 'Add task').click();
   await button(page, 'Old errand').click();
   await page.getByRole('dialog').getByRole('button', { name: /trash/i }).click();
-  await button(page, 'Settings & Backup').click();
+  await button(page, 'Trifena Horizon menu').click();
+  await button(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Trash' }).click();
   await button(page, 'Delete permanently Old errand').click();
   const sheet = page.getByRole('dialog', { name: 'Delete permanently' });

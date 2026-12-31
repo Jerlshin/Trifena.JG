@@ -17,19 +17,27 @@
 }
 .lamplight {
   position: fixed;
-  width: 34rem;
+  width: 16rem;
   aspect-ratio: 1;
-  left: -17rem;
-  top: -17rem;
+  left: -8rem;
+  top: -8rem;
   opacity: 0;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--glint) 19%, transparent),
-    transparent
-  );
+  background: radial-gradient(closest-side, var(--glow), transparent);
   transition:
     transform var(--draw) var(--ease-calm),
     opacity var(--unfold);
+}
+.day-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 27% 22% at 74% 41%, var(--sunlit), transparent),
+    radial-gradient(ellipse 7% 23% at 71% 61%, var(--halo), transparent);
+  transition: opacity var(--unfold) var(--ease-calm);
+}
+[data-richness="paper"] .day-glow,
+:where(.desk[data-quiet="true"]) .landscape {
+  display: none;
 }
 .pollen {
   position: absolute;
@@ -43,7 +51,7 @@
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.capture, .opening .primary) > svg {
+  :is(.orb, .opening .primary) > svg {
     transition: transform var(--tap) var(--ease-touch);
   }
   [data-richness="full"] .landscape[data-still="false"] .pollen {
@@ -64,13 +72,13 @@
 }
 .desk > .landscape {
   position: fixed;
-  --print-position: 75% 36%;
+  --print-position: 75% 23%;
   background: var(--shade);
 }
 .desk .woodcut {
   background-position: var(--print-position);
   bottom: auto;
-  height: max(39rem, 51vw);
+  height: max(41rem, 54vw);
   mask-image: linear-gradient(black 38%, transparent 100%);
 }
 .desk .landscape::after {
@@ -80,27 +88,38 @@
   background:
     linear-gradient(
       100deg,
-      var(--shade) 13%,
-      color-mix(in srgb, var(--shade) 88%, transparent) 36%,
-      transparent 72%
+      color-mix(in srgb, var(--shade) 94%, transparent) 6%,
+      color-mix(in srgb, var(--shade) 82%, transparent) 37%,
+      transparent 70%
     ),
-    linear-gradient(0deg, var(--shade), transparent 68%);
+    linear-gradient(0deg, var(--shade), transparent 62%);
+}
+@media (min-width: 1051px) {
+  :root[data-theme="light"][data-world="river"] .desk .woodcut {
+    --print-position: 75% 63%;
+    height: clamp(27rem, 34vw, 36rem);
+    mask-image: linear-gradient(black 54%, transparent);
+  }
+}
+@media (min-width: 768px) and (max-width: 1050px) {
+  :root[data-theme="dark"] .desk .woodcut {
+    height: 40rem;
+  }
 }
 @media (max-width: 1050px) {
   .desk > .landscape {
-    --print-position: 70% 33%;
+    --print-position: 70% 26%;
   }
   .desk .woodcut {
-    height: 32rem;
+    height: 36rem;
   }
 }
 @media (max-width: 767px) {
   .desk > .landscape {
-    --print-position: 69% 34%;
+    --print-position: 69% 25%;
   }
   .desk .woodcut {
-    height: 25rem;
-    top: var(--space-6);
+    height: 26rem;
   }
   .desk .landscape::after {
     background:
@@ -160,7 +179,7 @@
     display: none;
   }
 }
-/* A second impression of the foreground runs under the page to the foot of the rail. */
+/* A second impression of the foreground runs under the page to the floating dock. */
 .desk .landscape::before {
   position: absolute;
   content: "";
@@ -168,7 +187,7 @@
   height: 32svh;
   background: var(--plate) center bottom / max(100%, 100svh) auto;
   mask-image: linear-gradient(transparent, black);
-  opacity: calc(var(--print-opacity) * 0.5);
+  opacity: calc(var(--print-opacity) * 0.62);
 }
 .desk .landscape::after {
   mask-image: linear-gradient(black 65%, transparent);

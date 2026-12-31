@@ -23,7 +23,7 @@ test('a blank installation fetches no disabled plugin code, including service wo
   await onboard(page, true);
   await expect(page.getByText('A quiet, open canvas')).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-  await button(page, 'Quick capture').click();
+  await page.keyboard.press('n');
   await expect(page.getByText('No capture actions in this space.')).toBeVisible();
   expect(files).toEqual([]);
 });
@@ -58,6 +58,7 @@ test('two sandbox accounts use a fragment, wait for approval, share and disconne
   context,
 }) => {
   await onboard(page);
+  await button(page, 'Trifena Horizon menu').click();
   await button(page, 'Connections').click();
   await page.getByLabel('Circle name').fill('Garden');
   await button(page, 'Create circle').click();

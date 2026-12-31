@@ -5,32 +5,49 @@ import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
 import { InspectorDrawer } from '@core/ui/Inspector';
 import { loadable } from '@core/ui/loadable';
+import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { ModuleConfig, UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
+  Archive,
   BatteryLow,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
   CloudOff,
+  Feather,
+  Focus,
   Grid2x2,
   Heart,
   Home,
   Layers,
-  Menu,
+  Leaf,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
+  Pin,
+  PinOff,
   RefreshCw,
-  Search,
   Settings,
+  Sparkles,
+  SunMoon,
+  Trash2,
   Users,
   Waves,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Brand } from '../../design-system/Brand';
 import { Landscape } from '../../design-system/Landscape';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
+import { Dial } from './Dial';
+import {
+  type Daylight,
+  type Instruments,
+  InstrumentsContext,
+  type Verb,
+  type Verbs,
+} from './instruments';
+import { Pages, useShelf } from './Shelf';
 
 const Studio = loadable(() => import('@core/theme/Studio'));
 const CommandPalette = loadable(async () => ({
@@ -46,7 +63,7 @@ interface AppShellProps {
   onToggleTheme: () => void;
   /** Someone is about to open this page, so its code can start loading. */
   onIntent: (path: string) => void;
-  children: ReactNode;
+  children: (path: string) => ReactNode;
 }
 
 /** Kept apart from the shell, so saving something does not draw every destination again. */
@@ -112,22 +129,59 @@ export function AppShell({
   const session = useSpace();
   const [studio, showStudio] = useState(false);
   const page = pageOf(currentPath);
-  useEffect(() => {
-    if (page && !location.hash) {
+  const [tray, show] = useState<'horizon' | 'almanac' | 'dial' | 'shelf'>();
+  const [tucked, tuck] = useState(false);
+  const [quiet, sanctuary] = useState(false);
+  const [keyboard, typing] = useState(false);
+  const [parked, park] = useState('');
+  const [signals, signal] = useState<Record<string, Daylight>>({});
+  const registry = useRef<Verbs>([]);
+  const grip = useRef<number | undefined>(undefined);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pinned = preferences.horizonPinned ?? false;
+  const left = !!preferences.leftHand;
+  const small = useMedia('(max-width: 767px)');
+  const tablet = useMedia('(max-width: 1023px)');
+  const today = getTodayLocalDate(profile.timezone);
+  const instruments = useMemo<Instruments>(
+    () => ({
+      register(items) {
+        registry.current = items;
+        return () => {
+          if (registry.current === items) registry.current = [];
+        };
+      },
+      light(id, value) {
+        if (value.day !== today) return;
+        signal((old) => {
+          const last = old[id];
+          return last?.day === value.day &&
+            last.progress === value.progress &&
+            last.grace === value.grace
+            ? old
+            : { ...old, [id]: value };
+        });
+      },
+    }),
+    [today],
+  );
+  const shelf = useShelf(page, session);
+  useLayoutEffect(() => {
+    if (!page || location.hash) return;
+    show(undefined);
+    tuck(false);
+    if (shelf.current) shelf.restore();
+    else {
       window.scrollTo(0, 0);
       document.getElementById('workspace')?.focus({ preventScroll: true });
     }
   }, [page]);
-  const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
-  const toggleSidebar = useShellStore((s) => s.toggleSidebar);
   const isOnline = useShellStore((s) => s.isOnline);
   const setIsOnline = useShellStore((s) => s.setIsOnline);
   const setCommandPaletteOpen = useShellStore((s) => s.setCommandPaletteOpen);
   const setQuickCaptureOpen = useShellStore((s) => s.setQuickCaptureOpen);
   const lowBattery = useShellStore((s) => s.lowBattery);
   const setLowBattery = useShellStore((s) => s.setLowBattery);
-  const moreDrawerOpen = useShellStore((s) => s.moreDrawerOpen);
-  const setMoreDrawerOpen = useShellStore((s) => s.setMoreDrawerOpen);
   const automationBanner = useShellStore((s) => s.automationBanner);
   const setAutomationBanner = useShellStore((s) => s.setAutomationBanner);
 
@@ -142,21 +196,169 @@ export function AppShell({
     };
   }, [setIsOnline]);
 
-  // Desktop keyboard choreography: N = Quick Capture, [ = Toggle sidebar, G+key = Go to page
+  const enabledManifests = defaultPluginRegistry.getEnabledManifests(moduleConfigs);
+  const enabled = new Set(enabledManifests.map((m) => m.id));
+  const activeId = currentPath.startsWith('/p/') ? currentPath.split('/')[2] : undefined;
+  const home = currentPath === '/' || currentPath.startsWith('/scene/');
+  const kind = session.mine ? 'private' : session.space.circle ? 'circle' : 'partner';
+  const progress = (id: string) =>
+    enabled.has(id) && signals[id]?.day === today ? signals[id] : undefined;
+  const grace = progress('habits')?.grace;
+  const warmth = Math.min(
+    1,
+    (progress('habits')?.progress ?? 0) * 0.65 + (progress('journal')?.progress ?? 0) * 0.55,
+  );
+  const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  const light =
+    lowBattery ||
+    preferences.glass === 'light' ||
+    (preferences.glass !== 'full' && (saveData || navigator.hardwareConcurrency <= 4 || small));
+  const scene = session.mine
+    ? preferences.scenes?.find((s) => s.id === preferences.activeSceneId)
+    : undefined;
+  const layout = scene?.layouts[small ? 'mobile' : tablet ? 'tablet' : 'desktop'] ?? [];
+  const roomIds = [
+    ...new Set([
+      scene?.quickCaptureDefault,
+      ...layout.map((w) => w.pluginId),
+      ...preferences.mobilePinnedTabs,
+      ...enabled,
+    ]),
+  ]
+    .filter((id): id is string => !!id && enabled.has(id))
+    .slice(0, small ? 2 : 4);
+  const openCapture = (id?: string) => {
+    park('');
+    setQuickCaptureOpen(true, parked || id || '');
+  };
+  const navigate = (to: string) => {
+    show(undefined);
+    onNavigate(to);
+  };
+  function scenes() {
+    navigate('/');
+    useShellStore.getState().setScenesOpen(true);
+  }
+  function focus() {
+    show(undefined);
+    sanctuary(true);
+    document.getElementById('workspace')?.focus({ preventScroll: true });
+  }
+  function almanac() {
+    show('almanac');
+  }
+  function enterStudio() {
+    show(undefined);
+    showStudio(true);
+  }
+  function toggleHorizon() {
+    tuck(false);
+    show(tray === 'horizon' ? undefined : 'horizon');
+  }
+  function verbs(): Verb[] {
+    const room = registry.current.filter((v): v is Verb => !!v);
+    const writable = enabledManifests.some(
+      (m) =>
+        m.quickCaptureAction &&
+        !session.context(m.id).readOnly &&
+        (m.id !== 'habits' || session.mine || session.space.circle),
+    );
+    if (home && session.mine)
+      room.push(
+        ['Scenes', scenes],
+        ['Arrange', () => useShellStore.getState().setCustomizeCanvas(true)],
+      );
+    if (writable) room.push(['Capture', () => openCapture(activeId)]);
+    room.push(['Sanctuary', focus], ['Art studio', enterStudio], ['Almanac', almanac]);
+    return room;
+  }
+  useEffect(() => {
+    let last = window.scrollY;
+    const scroll = () => {
+      const y = window.scrollY;
+      if (y > 0 && Math.abs(y - last) < 12) return;
+      tuck(y > last && y > 90);
+      last = y;
+    };
+    const approach = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.clientY < 12) {
+        tuck(false);
+        sanctuary(false);
+      }
+    };
+    const viewport = window.visualViewport;
+    const resize = () =>
+      typing(!!viewport && viewport.height < window.innerHeight * 0.76 && viewport.scale === 1);
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pointermove', approach, { passive: true });
+    viewport?.addEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pointermove', approach);
+      viewport?.removeEventListener('resize', resize);
+    };
+  }, []);
+  useEffect(() => {
+    if (tray !== 'horizon') return;
+    const outside = (e: Event) => {
+      if (!(e.target instanceof Element) || !e.target.closest('.horizon')) show(undefined);
+    };
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('focusin', outside);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('focusin', outside);
+    };
+  }, [tray]);
   useEffect(() => {
     let chord = '';
     let timer: number | undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      if (target?.closest('[role=dialog]') || typing || e.metaKey || e.ctrlKey || e.altKey) return;
-
+    const keydown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        Array.from(document.querySelectorAll('[role=dialog]')).some(
+          (d) => d.getClientRects().length,
+        )
+      )
+        return;
+      const target = e.target as HTMLElement;
       const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        if (quiet) {
+          sanctuary(false);
+          tuck(false);
+        } else if (tray === 'horizon') {
+          show(undefined);
+          trigger.current?.focus();
+        }
+        return;
+      }
+      if (e.altKey && ['s', 'h', 'a'].includes(key)) {
+        e.preventDefault();
+        if (key === 's') {
+          if (quiet) sanctuary(false);
+          else focus();
+        } else {
+          sanctuary(false);
+          if (key === 'a') almanac();
+          else {
+            toggleHorizon();
+            trigger.current?.focus();
+          }
+        }
+        return;
+      }
+      if (
+        target?.matches('input,textarea,select') ||
+        target?.isContentEditable ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        quiet
+      )
+        return;
       if (chord === 'g') {
         chord = '';
         window.clearTimeout(timer);
@@ -173,7 +375,7 @@ export function AppShell({
           i: '/p/analytics',
         };
         const dest = map[key];
-        if (dest) {
+        if (dest && (!dest.startsWith('/p/') || enabled.has(dest.slice(3)))) {
           e.preventDefault();
           onNavigate(dest);
         }
@@ -187,44 +389,21 @@ export function AppShell({
         return;
       }
       if (key === '[') {
-        e.preventDefault();
-        toggleSidebar();
-      } else if (key === 'n') {
-        e.preventDefault();
-        setQuickCaptureOpen(true);
-      }
+        toggleHorizon();
+        trigger.current?.focus();
+      } else if (key === 'n') openCapture();
+      else if (key === ']') almanac();
+      else return;
+      e.preventDefault();
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', keydown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(timer);
+      window.removeEventListener('keydown', keydown);
+      clearTimeout(timer);
     };
-  }, [onNavigate, toggleSidebar, setQuickCaptureOpen]);
-
-  const enabledManifests = defaultPluginRegistry.getEnabledManifests(moduleConfigs);
-  const enabledIdSet = new Set(enabledManifests.map((m) => m.id));
-
-  // Fixed Mobile Bottom Bar: deduplicated pinned plugin slots + smart fallback to enabled modules,
-  // never rendering duplicate `Plugins` tabs!
-  const explicitPinned = preferences.mobilePinnedTabs.filter(
-    (id) => id !== 'dashboard' && enabledIdSet.has(id),
-  );
-  const mobileSlotIds: string[] = [...new Set(explicitPinned)];
-  for (const m of enabledManifests) {
-    if (mobileSlotIds.length >= 2) break;
-    if (!mobileSlotIds.includes(m.id)) mobileSlotIds.push(m.id);
-  }
-  const slotA = mobileSlotIds[0];
-  const slotB = mobileSlotIds[1];
-
-  const kind = session.mine ? 'private' : session.space.circle ? 'circle' : 'partner';
-  const home = currentPath === '/' || currentPath.startsWith('/scene/');
-  const activeId = currentPath.startsWith('/p/') ? currentPath.split('/')[2] : undefined;
-  const active = enabledManifests.find((m) => m.id === activeId);
-  const shortcuts = enabledManifests.slice(0, 5);
-  if (active && !shortcuts.includes(active)) shortcuts.splice(4, 1, active);
+  }, [quiet, tray, parked, onNavigate]);
   const resting = useRef(0);
-  /** Code on the first sign of interest. Records cost reads, so they wait until it lasts a moment. */
+  useEffect(() => () => clearTimeout(resting.current), [moduleConfigs]);
   function approach(path: string, now = false) {
     window.clearTimeout(resting.current);
     onIntent(path);
@@ -233,266 +412,398 @@ export function AppShell({
     if (now) warm();
     else resting.current = window.setTimeout(warm, 120);
   }
-  function link(
-    path: string,
-    title: string,
-    icon: ReactNode,
-    selected = currentPath === path,
-    folded = false,
-  ) {
+  function titleOf(id: string) {
+    const name = enabledManifests.find((m) => m.id === id)?.displayName ?? id;
+    return id === 'home'
+      ? 'Upkeep'
+      : id === 'journal'
+        ? 'Journal'
+        : id.startsWith('custom_')
+          ? name
+          : (name.split(/ & |, /)[0] ?? name);
+  }
+  function link(path: string, title: string, icon: ReactNode, selected = currentPath === path) {
+    const signal = progress(path.slice(3));
     return (
       <button
         type="button"
-        key={path}
         className="destination"
-        title={folded ? title : undefined}
+        key={path}
+        title={title}
         aria-label={title}
         aria-current={selected ? 'page' : undefined}
         onPointerEnter={(e) => e.pointerType === 'mouse' && approach(path)}
-        onPointerLeave={() => window.clearTimeout(resting.current)}
+        onPointerLeave={() => clearTimeout(resting.current)}
         onPointerDown={() => approach(path, true)}
         onFocus={() => onIntent(path)}
-        onClick={() => {
-          setMoreDrawerOpen(false);
-          onNavigate(path);
-        }}
+        onClick={() => navigate(path)}
       >
         {icon}
         <span>{title}</span>
+        {signal && (signal.progress > 0 || signal.grace) && (
+          <svg
+            className="dew"
+            role="img"
+            aria-label={signal.grace ? 'Grace' : `${Math.round(signal.progress * 100)}%`}
+            viewBox="0 0 32 32"
+          >
+            <circle
+              cx="16"
+              cy="16"
+              r="15"
+              pathLength="1"
+              strokeDasharray={signal.grace ? '0.04 0.06' : `${String(signal.progress)} 1`}
+              fill="none"
+              stroke="currentColor"
+            />
+          </svg>
+        )}
       </button>
     );
   }
-  function moduleLink(id: string, folded = false) {
-    const m = enabledManifests.find((it) => it.id === id);
-    if (!m) return null;
-    const label =
-      m.id === 'home'
-        ? 'Upkeep'
-        : m.id === 'journal'
-          ? 'Journal'
-          : m.id.startsWith('custom_')
-            ? m.displayName
-            : (m.displayName.split(/ & |, /)[0] ?? m.displayName);
-    return link(
-      `/p/${m.id}`,
-      label,
-      <PluginIcon name={m.icon} className="module-icon" />,
-      activeId === m.id,
-      folded,
+  function moduleLink(id: string) {
+    const m = enabledManifests.find((m) => m.id === id);
+    return (
+      m &&
+      link(
+        `/p/${id}`,
+        titleOf(id),
+        <PluginIcon name={m.icon} className="module-icon" />,
+        activeId === id,
+      )
     );
   }
-  const river = (folded = false) => link('/river', 'The River', <Waves />, undefined, folded);
-  const people = (folded = false) =>
-    link('/connections', 'Connections', <Users />, undefined, folded);
-  const manage = (folded = false) =>
-    link('/plugins', 'Manage modules', <Grid2x2 />, undefined, folded);
-  const rituals = (folded = false) =>
-    session.space.circle && link('/rituals', 'Us · Rituals', <Heart />, undefined, folded);
-  const capture = (
+  const river = () => link('/river', 'The River', <Waves />);
+  const rituals = () => session.space.circle && link('/rituals', 'Us · Rituals', <Heart />);
+  const manage = () => link('/plugins', 'Manage modules', <Grid2x2 />);
+  const drafts = [
+    ...shelf.shelf.map(({ path }) => ({
+      path,
+      title:
+        path === '/'
+          ? 'Home'
+          : path.startsWith('/p/')
+            ? titleOf(path.split('/')[2] ?? '')
+            : path.slice(1),
+    })),
+    ...(parked && enabled.has(parked) ? [{ path: 'capture', title: 'Quick capture' }] : []),
+  ];
+  const resume = (path: string) => {
+    show(undefined);
+    if (path === 'capture') openCapture();
+    else if (path === page) shelf.restore();
+    else navigate(path);
+  };
+  const battery = (
     <Action
-      tone="primary"
-      className="capture"
-      aria-label="Quick capture"
-      onClick={() => setQuickCaptureOpen(true)}
+      tone="ghost"
+      aria-label="Toggle Low-Battery Mode"
+      aria-pressed={lowBattery}
+      onClick={() => {
+        setLowBattery(!lowBattery);
+        show(undefined);
+      }}
     >
-      <Plus size={21} />
+      <BatteryLow size={18} />
+      Low-Battery Mode
+    </Action>
+  );
+  const sceneButton = session.mine && (
+    <Action tone="ghost" onClick={scenes}>
+      <Sparkles size={18} />
+      Scenes
     </Action>
   );
   return (
-    <div className="desk" data-space={kind} data-folded={sidebarCollapsed}>
-      <Landscape quiet={lowBattery || preferences.richness === 'paper'} />
-      <a href="#workspace" className="skip">
-        Skip to workspace
-      </a>
-      <aside className="rail" aria-label="Primary navigation">
-        <Brand />
-        <nav aria-label="Workspace">
-          {link('/', 'Dashboard', <Home />, home, sidebarCollapsed)}
-          {river(sidebarCollapsed)}
-          {rituals(sidebarCollapsed)}
-          {shortcuts.length > 0 && (
-            <>
-              <p className="eyebrow">Shortcuts</p>
-              {shortcuts.map((m) => moduleLink(m.id, sidebarCollapsed))}
-            </>
-          )}
-          {enabledManifests.length > 5 && (
+    <InstrumentsContext.Provider value={instruments}>
+      <div
+        className="desk"
+        data-space={kind}
+        data-glass={light ? 'light' : 'full'}
+        data-left={left}
+        data-quiet={quiet}
+        data-keyboard={keyboard}
+        data-room={activeId ?? page.slice(1)}
+        data-tray={tray}
+      >
+        <Landscape
+          quiet={!!(light || quiet || grace || preferences.richness === 'paper')}
+          warmth={warmth}
+        />
+        <a href="#workspace" className="skip">
+          Skip to workspace
+        </a>
+        <section
+          className="horizon"
+          aria-label="Horizon Bar"
+          data-tucked={tucked && !pinned && !tray}
+          inert={quiet}
+          aria-hidden={quiet}
+        >
+          <div className="island">
             <button
               type="button"
-              className="destination"
-              aria-label="All modules"
-              title={sidebarCollapsed ? 'All modules' : undefined}
-              onClick={() => setMoreDrawerOpen(true)}
+              aria-label="Trifena Horizon menu"
+              title="Horizon menu · Alt H"
+              ref={trigger}
+              aria-expanded={tray === 'horizon'}
+              aria-keyshortcuts="Alt+H"
+              onClick={toggleHorizon}
             >
-              <Layers />
-              <span>All modules</span>
+              <Brand />
+              <ChevronDown size={15} />
             </button>
-          )}
-        </nav>
-        <nav aria-label="Organize">
-          {people(sidebarCollapsed)}
-          {manage(sidebarCollapsed)}
-          {link(
-            '/settings',
-            'Settings & Backup',
-            <Settings />,
-            currentPath.startsWith('/settings'),
-            sidebarCollapsed,
-          )}
-        </nav>
-      </aside>
-      <div className="workspace">
-        <header className="toolbar safe-top">
-          <div className="bar">
-            <Action
-              tone="ghost"
-              className="wide-only"
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              onClick={toggleSidebar}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            </Action>
             <Switcher />
-            <button
-              type="button"
-              className="search-trigger"
-              aria-label="Search or capture ⌘ K"
-              onClick={() => setCommandPaletteOpen(true)}
-            >
-              <Search size={17} />
-              <span>Search or capture</span>
-              <kbd>⌘ K</kbd>
-            </button>
+          </div>
+          <div className="island">
             <SyncLine />
             <Action
               tone="ghost"
-              aria-label="Mood studio"
-              title="Mood studio"
-              onClick={() => showStudio(true)}
+              aria-label="Art studio"
+              title="Atmosphere & Art Studio"
+              onClick={enterStudio}
               onPointerEnter={() => void Studio.preload()}
             >
               <Palette size={20} />
             </Action>
             <Action
               tone="ghost"
-              className="wide-only"
-              aria-pressed={lowBattery}
-              aria-label="Toggle Low-Battery Mode"
-              title="Low-Battery Mode"
-              onClick={() => setLowBattery(!lowBattery)}
+              aria-label="Enter Sanctuary"
+              aria-keyshortcuts="Alt+S"
+              title="Sanctuary · Alt S"
+              onClick={focus}
             >
-              <BatteryLow size={20} />
+              <Focus size={20} />
             </Action>
-            {capture}
             <Action
               tone="tonal"
               className="avatar"
-              onClick={() => onNavigate('/settings/account')}
+              onClick={() => navigate('/settings/account')}
               aria-label="Open settings and profile"
             >
               {profile.displayName.slice(0, 1).toUpperCase()}
             </Action>
-            <Action
-              tone="ghost"
-              className="mobile-only"
-              aria-label="More destinations"
-              onClick={() => setMoreDrawerOpen(true)}
-            >
-              <Menu size={20} />
-            </Action>
           </div>
+          {tray === 'horizon' && (
+            <nav className="sky-menu" aria-label="World and system">
+              <div className="line">
+                <strong className="grow">Horizon</strong>
+                <Action
+                  tone="ghost"
+                  aria-label="Pin Horizon Bar"
+                  aria-pressed={pinned}
+                  title="Keep the Horizon Bar in view"
+                  onClick={() => void session.savePreferences?.({ horizonPinned: !pinned })}
+                >
+                  {pinned ? <PinOff size={18} /> : <Pin size={18} />}
+                </Action>
+                <Action
+                  tone="ghost"
+                  aria-label="Close Horizon"
+                  onClick={() => {
+                    show(undefined);
+                    trigger.current?.focus();
+                  }}
+                >
+                  <X size={18} />
+                </Action>
+              </div>
+              {sceneButton}
+              <Action tone="ghost" onClick={enterStudio}>
+                <SunMoon size={18} />
+                Atmosphere &amp; Art Studio
+              </Action>
+              {link('/connections', 'Connections', <Users />)}
+              {manage()}
+              {link('/settings/backup', 'Backup & Restore', <Archive />)}
+              {link('/settings/trash', 'Trash', <Trash2 />)}
+              {link('/settings', 'Settings', <Settings />)}
+              {battery}
+              <Action tone="ghost" onClick={focus}>
+                <Leaf size={18} />
+                Sanctuary <kbd>Alt S</kbd>
+              </Action>
+              <Action tone="ghost" onClick={() => show('dial')}>
+                <Feather size={18} />
+                Room actions <kbd>Alt V</kbd>
+              </Action>
+            </nav>
+          )}
+        </section>
+        {quiet && (
+          <button
+            type="button"
+            className="return-sky"
+            aria-label="Leave Sanctuary"
+            title="Leave Sanctuary · Esc"
+            onClick={() => {
+              sanctuary(false);
+              tuck(false);
+            }}
+          >
+            <Leaf size={17} />
+          </button>
+        )}
+        <div className="workspace">
           <ScopeBanner path={currentPath} />
           {!isOnline && (
             <p role="status" className="notice">
               Offline mode — changes save locally and sync automatically when reconnected.
             </p>
           )}
-        </header>
-        <main id="workspace" tabIndex={-1}>
-          {automationBanner && (
-            <section aria-label="Gentle rhythm suggestion" className="notice line">
-              <div className="grow">
-                <strong>{automationBanner.title}</strong>
-                <p>{automationBanner.body}</p>
-              </div>
-              <Action
-                tone="primary"
-                onClick={() => {
-                  automationBanner.onAction();
-                  setAutomationBanner(null);
-                }}
-              >
-                {automationBanner.ctaLabel}
-              </Action>
-              <Action
-                tone="ghost"
-                aria-label="Dismiss suggestion"
-                onClick={() => setAutomationBanner(null)}
-              >
-                <X size={18} />
-              </Action>
-            </section>
-          )}
-          {children}
-        </main>
-      </div>
-      <nav className="dock safe-bottom" aria-label="Mobile bottom navigation">
-        {link('/', 'Home', <Home />, home)}
-        {slotA ? moduleLink(slotA) : manage()}
-        {capture}
-        {slotB ? moduleLink(slotB) : river()}
-        {link('/settings', 'Settings', <Settings />, currentPath.startsWith('/settings'))}
-      </nav>
-      {moreDrawerOpen && (
-        <Sheet title="Explore Trifena" close={() => setMoreDrawerOpen(false)}>
-          <div className="directory mobile-destinations">
-            {river()}
-            {rituals()}
-            {people()}
-            {manage()}
-            {link('/forge', 'Trifena Forge', <Layers />)}
-            <Action
-              aria-pressed={lowBattery}
+          <main id="workspace" tabIndex={-1}>
+            {automationBanner && (
+              <section aria-label="Gentle rhythm suggestion" className="notice line">
+                <div className="grow">
+                  <strong>{automationBanner.title}</strong>
+                  <p>{automationBanner.body}</p>
+                </div>
+                <Action
+                  tone="primary"
+                  onClick={() => {
+                    automationBanner.onAction();
+                    setAutomationBanner(null);
+                  }}
+                >
+                  {automationBanner.ctaLabel}
+                </Action>
+                <Action
+                  tone="ghost"
+                  aria-label="Dismiss suggestion"
+                  onClick={() => setAutomationBanner(null)}
+                >
+                  <X size={18} />
+                </Action>
+              </section>
+            )}
+
+            <Pages path={page} session={session} {...shelf}>
+              {() => children(currentPath)}
+            </Pages>
+          </main>
+        </div>
+        <nav
+          className="dock"
+          aria-label="Living Dock"
+          inert={quiet || keyboard || tray === 'dial'}
+          aria-hidden={quiet || keyboard || tray === 'dial'}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            if (e.target instanceof Element)
+              e.target.closest('button')?.setPointerCapture(e.pointerId);
+            grip.current = e.clientY;
+          }}
+          onPointerMove={(e) => {
+            if (grip.current !== undefined && grip.current - e.clientY > 34 && e.buttons) {
+              grip.current = undefined;
+              almanac();
+            }
+          }}
+          onPointerUp={() => {
+            grip.current = undefined;
+          }}
+          onPointerCancel={() => {
+            grip.current = undefined;
+          }}
+        >
+          {link('/', 'Home', <Home />, home)}
+          {roomIds.map(moduleLink)}
+          {!small && (session.space.circle ? rituals() : river())}
+          <button
+            type="button"
+            className="destination atlas"
+            aria-label="Almanac"
+            title="Almanac · Alt A"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Alt+A"
+            onClick={almanac}
+          >
+            <BookOpen />
+            <span>Almanac</span>
+          </button>
+          {drafts.length > 0 && (
+            <button
+              className="drafts"
+              aria-label={`Draft Shelf · ${drafts.length}`}
+              title="Draft Shelf"
+              type="button"
               onClick={() => {
-                setLowBattery(!lowBattery);
-                setMoreDrawerOpen(false);
+                const only = drafts[0];
+                if (drafts.length === 1 && only) resume(only.path);
+                else show('shelf');
               }}
             >
-              <BatteryLow size={18} />
-              {lowBattery ? 'Turn off Low-Battery Mode' : 'Turn on Low-Battery Mode'}
-            </Action>
-          </div>
-          {enabledManifests.length > 0 && (
-            <>
-              <p className="eyebrow">All modules</p>
-              <div className="directory">{enabledManifests.map((m) => moduleLink(m.id))}</div>
-            </>
+              <Feather size={19} />
+              <span>{drafts.length}</span>
+            </button>
           )}
-        </Sheet>
-      )}
-      {studio && (
-        <Sheet title="Mood studio" close={() => showStudio(false)}>
-          <SafeView label="Mood studio">
-            <Studio
-              waiting={<p role="status">Opening the studio…</p>}
-              preferences={preferences}
-              zone={profile.timezone}
-              save={(patch) => void session.savePreferences?.(patch)}
-            />
-          </SafeView>
-          <Action tone="primary" onClick={() => showStudio(false)}>
-            Done
-          </Action>
-        </Sheet>
-      )}
-      <Notifications />
-      <InspectorDrawer />
-      <CommandPalette
-        moduleConfigs={moduleConfigs}
-        preferences={preferences}
-        onNavigate={onNavigate}
-        onToggleTheme={onToggleTheme}
-      />
-    </div>
+        </nav>
+        {!quiet && !keyboard && (
+          <Dial
+            left={left}
+            verbs={verbs}
+            expanded={tray === 'dial'}
+            setExpanded={(open) => show(open ? 'dial' : undefined)}
+            search={() => setCommandPaletteOpen(true)}
+          />
+        )}
+        {tray === 'almanac' && (
+          <Sheet almanac title="Almanac" close={() => show(undefined)}>
+            <div className="directory wayfinding">
+              {river()}
+              {rituals()}
+              {session.mine && link('/forge', 'Trifena Forge', <Layers />)}
+              {sceneButton}
+            </div>
+            <p className="eyebrow">{session.space.title}</p>
+            {enabledManifests.length > 0 ? (
+              <div className="directory rooms">{enabledManifests.map((m) => moduleLink(m.id))}</div>
+            ) : (
+              <p>No rooms are open in this space.</p>
+            )}
+            <div className="line">
+              {manage()}
+              {battery}
+            </div>
+          </Sheet>
+        )}
+        {tray === 'shelf' && (
+          <Sheet title="Draft Shelf" close={() => show(undefined)}>
+            <p className="quiet">Kept in this space until you close the tab or change audience.</p>
+            {drafts.map((d) => (
+              <Action key={d.path} onClick={() => resume(d.path)}>
+                <Feather size={18} />
+                {d.title}
+              </Action>
+            ))}
+          </Sheet>
+        )}
+        {studio && (
+          <Sheet title="Atmosphere & Art Studio" close={() => showStudio(false)}>
+            <SafeView label="Atmosphere & Art Studio">
+              <Studio
+                waiting={<p role="status">Opening the studio…</p>}
+                preferences={preferences}
+                zone={profile.timezone}
+                save={(patch) => void session.savePreferences?.(patch)}
+              />
+            </SafeView>
+            <Action tone="primary" onClick={() => showStudio(false)}>
+              Done
+            </Action>
+          </Sheet>
+        )}
+        <Notifications />
+        <InspectorDrawer />
+        <CommandPalette
+          parked={parked}
+          park={park}
+          moduleConfigs={moduleConfigs}
+          preferences={preferences}
+          onNavigate={onNavigate}
+          onToggleTheme={onToggleTheme}
+        />
+      </div>
+    </InstrumentsContext.Provider>
   );
 }

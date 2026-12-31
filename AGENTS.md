@@ -64,7 +64,11 @@ Target: **$0 extra/month** on Google Cloud Starter Tier (Cloud Run + Firebase Au
 
 ---
 
-## 5. Google Cloud Starter Tier & Cloud Run Runtime Rules
+## 5. Hosting & runtime
+
+Production uses Firebase Hosting on Spark. Keep the root `firebase.json` and `server/app.ts` security headers in sync. Use the hosting release command in section 8. The Hono runtime below supports local tests and an optional Cloud Run target. Do not provision a second production service.
+
+### Optional Cloud Run runtime
 
 - **Single Unified Service:** Deploy both static PWA (`dist/client`) and thin Hono server (`dist/server`) inside one Cloud Run service (`--max-instances=1`).
 - **Runtime:** Pure JS/TS targeting **Node.js 22 / 24 LTS** (no native C++ addons / `node-gyp` dependencies that break `--no-build` direct upload).
@@ -98,6 +102,16 @@ Every screen runs on the system since Phase B. Read [the information architectur
 - Give each view a clear heading, focus order, natural phone layout, meaningful waiting, empty, denied and recovery states. Make all interaction possible with keyboard and touch. Preserve reduced motion, safe areas, numeric alignment, named controls and non-colour equivalents for graphs. Keep private content out of transitions between audiences.
 - Exercise new primitives in the dev-only `/design` workbench. Records opened from a list use `useOpenRecord` and `RecordFoot` from `src/core/ui/Record.tsx`. Text that saves while typing uses `SettledInput`, which waits 1,500 ms. Add seeded Playwright comparisons and WCAG 2.1 AA checks at all three target sizes in both modes. Review intentional image changes before updating and committing baselines. Never relax thresholds to pass a change.
 - Run `npm run verify:release` before handoff. It includes Biome, the design contract, dependency rules, typecheck, unit tests, build, bundle budget, rules emulator and browser suite. Record observed results and anything still awaiting human or hardware verification in the final verification document. Production release requires a separate authorized task.
+
+### Personal OS
+
+Read [the Personal OS report](docs/personal-os/RELEASE-REPORT.md) before editing the shell. It supersedes historical navigation diagrams.
+
+- Keep the landscape continuous. Use the Horizon Bar for world, scope and system controls, the dock and Almanac for destinations, and the dial for actions. Give every gesture a named control and a keyboard path. Preserve focus when overlays close and make hidden controls inert.
+- Register verbs from the loaded room with `useRoomVerbs`. Apply the same session permissions, module flags and availability as the visible controls. Do not import plugin components into the shell or register reads for a cue. Use `useDaylightSignal` only for local-day aggregates.
+- Use `Sheet stowable` for resumable forms. Keep the Draft Shelf in memory inside the space and permission boundary. Hidden rooms must disconnect effects. Never expose titles or form contents in a shelf label. Keep long-form revision and recovery semantics in `useDraft`.
+- Give reading surfaces stable ink. Model reflections with the selected print, rim and glaze tokens. Respect reduced motion, Lighter glass, Low-Battery Mode, safe areas and left-handed controls. The design check rejects retired navigation selectors and live blur.
+- Include `tests/e2e/personal-os.spec.ts` and `atmosphere.spec.ts` alongside the design and places suites when reviewing baselines. Exercise keyboard, wheel, touch, changing space, disabling modules and restoring drafts.
 
 ## 8. Local-first constitution
 

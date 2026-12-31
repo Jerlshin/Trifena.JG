@@ -26,7 +26,7 @@ for (const { width, height, theme } of screens) {
     await expect(page.locator('.wallet-start')).toBeVisible();
     await picture('wallet');
     expect(await page.locator('.accounts').evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(480);
-    await button(page, 'Mood studio').click();
+    await button(page, 'Art studio').click();
     await button(page, 'Open coast').click();
     await button(page, theme === 'light' ? 'Golden hour' : 'Evening').click();
     await picture('studio');
@@ -103,7 +103,7 @@ test('public art carries into first setup, device comfort and auto light survive
   await button(page, 'Choose modules').click();
   await button(page, 'Review & launch').click();
   await button(page, 'Open my dashboard').click();
-  await button(page, 'Mood studio').click();
+  await button(page, 'Art studio').click();
   for (const name of ['Auto', 'Soft wash', 'Smooth', 'Compact', 'Done'])
     await button(page, name).click();
   await page.reload();
@@ -120,7 +120,7 @@ test('public art carries into first setup, device comfort and auto light survive
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(html).toHaveAttribute('data-light', 'golden');
   await context.setOffline(true);
-  await button(page, 'Mood studio').click();
+  await button(page, 'Art studio').click();
   await button(page, 'Paper').click();
   await button(page, 'Done').click();
   await expect(page.locator('.woodcut')).toHaveCSS('opacity', '0');
@@ -129,7 +129,7 @@ test('public art carries into first setup, device comfort and auto light survive
   await expect(html).toHaveAttribute('data-richness', 'paper');
 });
 
-test('art stays decorative, folded hints follow the labels and the timeline works by keyboard', async ({
+test('art stays decorative, the Horizon can be pinned and the timeline works by keyboard', async ({
   page,
 }) => {
   await offlineRates(page);
@@ -140,11 +140,11 @@ test('art stays decorative, folded hints follow the labels and the timeline work
   await range.focus();
   await page.keyboard.press('ArrowRight');
   await expect(range).toHaveValue('1');
-  await expect(page.locator('.rail [title]')).toHaveCount(0);
-  await button(page, 'Collapse sidebar').click();
-  await expect(button(page, 'Dashboard')).toHaveAttribute('title', 'Dashboard');
-  await button(page, 'Expand sidebar').click();
-  await expect(page.locator('.rail [title]')).toHaveCount(0);
+  await button(page, 'Trifena Horizon menu').click();
+  await button(page, 'Pin Horizon Bar').click();
+  await expect(button(page, 'Pin Horizon Bar')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Trifena Horizon menu')).toBeFocused();
   await page.mouse.move(480, 280);
   await expect(page.locator('.woodcut')).toHaveCSS('transform', 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -160,7 +160,7 @@ test('both worlds and all four lights keep the dashboard readable', async ({ pag
   await onboard(page);
   for (const world of ['River valley', 'Open coast'])
     for (const light of ['Morning', 'Golden hour', 'Evening', 'Night']) {
-      await button(page, 'Mood studio').click();
+      await button(page, 'Art studio').click();
       await button(page, world).click();
       await button(page, light).click();
       await button(page, 'Done').click();
@@ -173,7 +173,7 @@ test('the phone grip settles after a small pull and dismisses on a full gesture'
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await onboard(page);
-  await button(page, 'Mood studio').click();
+  await button(page, 'Art studio').click();
   await button(page, 'Open coast').waitFor();
   const grip = button(page, 'Dismiss sheet');
   async function pull(distance: number) {
@@ -190,7 +190,7 @@ test('the phone grip settles after a small pull and dismisses on a full gesture'
   await expect(grip).toBeVisible();
   await pull(96);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(button(page, 'Mood studio')).toBeFocused();
+  await expect(button(page, 'Art studio')).toBeFocused();
 });
 
 test('a thousand tasks still make a short, responsive focus list', async ({ page }) => {
@@ -217,6 +217,7 @@ test('a thousand tasks still make a short, responsive focus list', async ({ page
     await expect(page.locator('.tiles .task-link')).toHaveCount(4);
     await sound(page);
   }
+  await button(page, 'Trifena Horizon menu').click();
   await button(page, 'Toggle Low-Battery Mode').click();
   await expect(page.locator('.tiles .task-link')).toHaveCount(2);
   await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
@@ -231,7 +232,7 @@ test('all elevated surfaces inherit art worlds, phone scripture opens cleanly, a
   await settle(page, life(assertLocalDate('2026-06-18')), 'dark');
   // Switch to Open coast + Evening and verify elevated modules and forged tracker stay sound.
   await page.goto('/');
-  await button(page, 'Mood studio').click();
+  await button(page, 'Art studio').click();
   await button(page, 'Open coast').click();
   await button(page, 'Evening').click();
   await button(page, 'Done').click();

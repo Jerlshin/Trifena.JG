@@ -282,7 +282,7 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
     void workspace.savePreferences({ themeMode: nextMode });
   };
 
-  const renderRouteView = (session: Session) => {
+  const renderRouteView = (session: Session, pathname: string) => {
     if (pathname === '/river') {
       return <River waiting={<PageSkeleton />} />;
     }
@@ -414,20 +414,20 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
           savePreferences={(patch) => workspace.savePreferences(patch)}
         >
           {(session) => (
-            <AppShell
-              currentPath={pathname}
-              profile={profile}
-              preferences={preferences}
-              moduleConfigs={session.configs}
-              onNavigate={navigate}
-              onToggleTheme={handleToggleTheme}
-              onIntent={(path) => void preloadPage(path)}
-            >
-              <SafeView key={pageOf(pathname)} label="this view">
-                {renderRouteView(session)}
-              </SafeView>
+            <>
+              <AppShell
+                currentPath={pathname}
+                profile={profile}
+                preferences={preferences}
+                moduleConfigs={session.configs}
+                onNavigate={navigate}
+                onToggleTheme={handleToggleTheme}
+                onIntent={(path) => void preloadPage(path)}
+              >
+                {(path) => <SafeView label="this view">{renderRouteView(session, path)}</SafeView>}
+              </AppShell>
               <Outlet />
-            </AppShell>
+            </>
           )}
         </Spaces>
       </LazyMotion>

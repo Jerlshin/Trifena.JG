@@ -3,6 +3,7 @@ import { collect } from '@core/data/documents';
 import type { Item } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
 import { type DigestLine, weeklyDigest } from '@core/insights/digest';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { Prose } from '@core/ui/Prose';
@@ -468,6 +469,22 @@ export default function Journal() {
   const [tab, view] = useState<'Day' | 'Week' | 'Year'>('Day');
   const [day, set] = useState(today);
   const showOnThisDay = featureEnabled(context('journal').settings, 'onThisDay', true);
+
+  useRoomVerbs(
+    mine
+      ? [
+          [
+            'Check in',
+            () => {
+              set(today);
+              view('Day');
+            },
+          ],
+          ['Reflect', () => view('Week')],
+          ['Year map', () => view('Year')],
+        ]
+      : [],
+  );
   if (space.circle) return <Questions />;
   if (!mine)
     return (

@@ -1,20 +1,26 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { ArrowDownToLine, X } from 'lucide-react';
 import { m } from 'motion/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Print } from './Print';
 import { motion } from './tokens';
 import { useMedia } from './useMedia';
 
+export const Stow = createContext<(() => void) | undefined>(undefined);
 export function Sheet({
+  stowable = false,
+  almanac = false,
   title,
   close,
   children,
 }: {
+  stowable?: boolean;
+  almanac?: boolean;
   title: string;
   close: () => void;
   children: ReactNode;
 }) {
+  const stow = useContext(Stow);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const opener = useRef<Element | null>(null);
   const start = useRef(0);
@@ -45,6 +51,7 @@ export function Sheet({
         <Dialog.Content
           aria-describedby={undefined}
           className="sheet-frame"
+          data-almanac={almanac}
           style={viewport}
           onOpenAutoFocus={() => {
             opener.current = document.activeElement;
@@ -66,8 +73,14 @@ export function Sheet({
         >
           <m.div
             className="surface-float sheet stack"
-            initial={reduced ? false : { y: 28, opacity: 0.92 }}
-            animate={{ y: offset, opacity: 1 }}
+            initial={
+              reduced
+                ? false
+                : almanac
+                  ? { scaleX: 0.55, scaleY: 0.2, y: 42, opacity: 0.1 }
+                  : { y: 28, opacity: 0.92 }
+            }
+            animate={{ y: offset, opacity: 1, scaleX: 1, scaleY: 1 }}
             transition={motion.sheet}
           >
             <button
@@ -96,6 +109,17 @@ export function Sheet({
             />
             <div className="line sheet-heading">
               <Dialog.Title className="grow">{title}</Dialog.Title>
+              {stowable && stow && (
+                <button
+                  type="button"
+                  className="action ghost"
+                  aria-label="Keep on Draft Shelf"
+                  title="Keep on Draft Shelf"
+                  onClick={stow}
+                >
+                  <ArrowDownToLine size={18} />
+                </button>
+              )}
               <Dialog.Close className="action ghost" aria-label={`Close ${title.toLowerCase()}`}>
                 <X size={18} />
               </Dialog.Close>

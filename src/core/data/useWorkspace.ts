@@ -320,7 +320,7 @@ export function useWorkspace(store: DataStore, user: AuthUser) {
           themeMode,
           artWorld: payload.artWorld,
           accent,
-          mobilePinnedTabs: ['dashboard', ...ids.slice(0, 3)],
+          mobilePinnedTabs: ['dashboard', ...ids.slice(0, 2)],
           bentoLayouts: defaultPluginRegistry.buildStarterBentoLayouts(ids),
         },
         configs: byModule(

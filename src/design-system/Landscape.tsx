@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { useMedia } from './useMedia';
 
 /** The art never owns an event target. One sample per frame moves two painted layers. */
-export function Landscape({ quiet = false }: { quiet?: boolean }) {
+export function Landscape({ quiet = false, warmth = 0 }: { quiet?: boolean; warmth?: number }) {
   const plane = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
@@ -30,7 +30,7 @@ export function Landscape({ quiet = false }: { quiet?: boolean }) {
       y = event.clientY;
       approach(
         event.pointerType === 'mouse' && event.target instanceof Element
-          ? event.target.closest('.capture, .opening .primary')
+          ? event.target.closest('.orb, .opening .primary, .dock .destination')
           : null,
       );
       if (frame) return;
@@ -77,6 +77,7 @@ export function Landscape({ quiet = false }: { quiet?: boolean }) {
   return (
     <div className="landscape" aria-hidden="true" data-still={quiet || reduced}>
       <div ref={plane} className="woodcut" />
+      <div className="day-glow" style={{ opacity: warmth }} />
       <div ref={glow} className="lamplight" />
       <div className="pollen" />
     </div>

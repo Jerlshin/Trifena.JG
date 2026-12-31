@@ -16,7 +16,7 @@ import { Ledger } from '../design-system/Ledger';
 import { Action, Heading, Problem, Recover, Skeleton } from '../design-system/Primitives';
 import { Print } from '../design-system/Print';
 import { Ring } from '../design-system/Ring';
-import { Empty, Sheet, Tabs } from '../design-system/Surface';
+import { Empty, Sheet, Stow, Tabs } from '../design-system/Surface';
 import { SwitchRow } from '../design-system/Switch';
 import { Tick, TickRow } from '../design-system/Tick';
 import { accents } from '../design-system/tokens';
@@ -34,6 +34,9 @@ export default function Workbench() {
   const [accent, pick] = useState<(typeof accents)[number]>('sage');
   const [density, size] = useState<'compact' | 'balanced' | 'spacious'>('balanced');
   const [sheet, open] = useState(false);
+  const [atlas, unfold] = useState(false);
+  const [parked, park] = useState(false);
+  const [name, write] = useState('Morning walk');
   const [done, check] = useState(false);
   const [failed, retry] = useState(true);
   const [errands, note] = useState(['Bread', 'Stamps']);
@@ -221,22 +224,47 @@ export default function Workbench() {
               ))}
             </dl>
           </details>
-          {sheet && (
-            <Sheet title="A small ritual" close={() => open(false)}>
-              <label className="field">
-                Name
-                <input defaultValue="Morning walk" />
-              </label>
+          <div className="line">
+            <Action onClick={() => unfold(true)}>Almanac</Action>
+            {parked && (
               <Action
-                tone="primary"
                 onClick={() => {
-                  check(true);
-                  open(false);
+                  park(false);
+                  open(true);
                 }}
               >
-                Check in
+                Draft Shelf
               </Action>
+            )}
+          </div>
+          {atlas && (
+            <Sheet almanac title="Almanac" close={() => unfold(false)}>
+              <Action onClick={() => unfold(false)}>Home</Action>
             </Sheet>
+          )}
+          {sheet && (
+            <Stow.Provider
+              value={() => {
+                park(true);
+                open(false);
+              }}
+            >
+              <Sheet stowable title="A small ritual" close={() => open(false)}>
+                <label className="field">
+                  Name
+                  <input value={name} onChange={(e) => write(e.target.value)} />
+                </label>
+                <Action
+                  tone="primary"
+                  onClick={() => {
+                    check(true);
+                    open(false);
+                  }}
+                >
+                  Check in
+                </Action>
+              </Sheet>
+            </Stow.Provider>
           )}
         </main>
       </LazyMotion>
