@@ -413,6 +413,30 @@ describe('Forms', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
     expect(read('Inspect Money')).toMatch(/€310, between €220 and €400, Rent, the lowest point$/);
   });
+  it('begins the scale of a runway near its values where zero says nothing', () => {
+    const june = (n: number) => day(`2026-06-${n}`);
+    const lowest = (from?: 'data') => {
+      const { container, unmount } = render(
+        <Runway
+          label="Weight"
+          today={june(18)}
+          format={(v) => String(v)}
+          low={false}
+          from={from}
+          target={{ value: 72, label: 'Target' }}
+          points={[
+            { day: june(18), value: 78 },
+            { day: june(28), value: 72 },
+          ]}
+        />,
+      );
+      const marks = [...container.querySelectorAll('svg text')].map((t) => Number(t.textContent));
+      unmount();
+      return Math.min(...marks.filter(Number.isFinite));
+    };
+    expect(lowest()).toBe(0);
+    expect(lowest('data')).toBeGreaterThanOrEqual(70);
+  });
   it('keeps the plain calendar of its first callers', () => {
     const range = [day('2026-06-01'), day('2026-06-02')];
     render(<Heat range={range} values={[0.5, null]} />);
