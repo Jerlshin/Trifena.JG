@@ -27,7 +27,7 @@ Never fall back to the first row when an id was asked for. `useOpenRecord(model,
 
 A total must come from every record. Check `whole`, or use `await repo.all(path)`, which rejects when something is missing.
 
-On a dashboard `ctx.thrifty` is true, and `everyItem` throws `NotHereYet` for a list this device does not hold in full. One widget once cost 1,983 reads because of this. A widget keeps what it can say from monthly documents and short lists, and names what is still arriving. It never shows a total made from a part.
+On a dashboard `ctx.thrifty` is true, and `everyItem` throws `NotHereYet` for a list this device does not hold in full. When the dashboard's own question did not come back full, one count (one read) decides first: a list of eight or fewer is read after all. One widget once cost 1,983 reads because of this. A widget keeps what it can say from monthly documents and short lists, and names what is still arriving. It never shows a total made from a part.
 
 `useSpace().unseen` lists the modules whose records are not all here yet. `Related` uses it to offer a wider search. A stored result keeps the modules it could not count in `missing` and is made again once one of them has left `unseen`. `weeklyReport` from `@core/insights/digest` returns `{ lines, missing }`. Name what is missing: a number left out without a word looks as if nothing had happened.
 
@@ -125,7 +125,33 @@ const { row, patch, current } = useDraft<Note>(item, path, {
 - Renaming: save `renamed(body, old, new)` and pass `linked(links, target, newTitle, root)` as the earlier links. Otherwise the address can be lost.
 - Suggestions have the role `option`.
 
-## 10. Where the build differs from 00
+## 10. Drawing: `src/design-system`
+
+Import each form from its own file. A form costs nothing until a module uses it. `/design` in the dev server shows all of them with normal, single, missing, extreme and long data.
+
+Every form takes `label`, and unless noted `finding`, `need` and `table`. `finding` is the sentence above the drawing, written out in full. `need` replaces the drawing with words at the same height when there is too little data. The table is built only when someone opens it.
+
+| Form, file | Besides those | For |
+| --- | --- | --- |
+| `Gauge` | `value, format, low?, high?, usualLabel?, min?, max?, target?, second?, vertical?` | one number against its usual range or a limit |
+| `Radar` | `spokes: { id, label, now, usual?, intent? }[], max?, format, names?` | three to eight areas on one scale |
+| `Scatter` | `points: { id, x, y, size?, label, recent?, low?, high? }[], x, y, diagonal?, quadrants?, middle?, open?` | two measures together, calibration, mood and energy |
+| `Runway` | `points: { day, value, low?, high?, label? }[], past?, today, format, floor?, target?, smooth?` | what lies ahead: cash, or a forecast with `smooth` |
+| `Freshness`, `FreshnessBar` | `rows: { id, label, since, every, words?, open? }[]` | things with a rhythm. The bar stands in one row and takes no `finding` |
+| `Shelf` | `spines: { id, title, by?, length?, format, done?, group? }[], unit?, open, most?` | books and other works |
+| `Spans` | `axis: 'minutes'` or `'dates'`, `rows: { id, label, from, to, tone?, kind?, marks? }[], usual?, today?, near?` | nights, trips, goals over months |
+| `WeekGrid` | `days, blocks: { id, day, from, to, title, tone?, kind?, fixed? }[], allDay?, now?, open?, create?, move?` | a week that can be edited. Times in minutes, `to` may pass 1440 |
+| `Month`, `WeekPlaces`, `YearMonths` (`Month.tsx`) | `entries` or `places`, `open?`, `turn?` | a calendar month, meals of a week, renewals of a year |
+| `Trend`, `Columns` (`Charts.tsx`) | `labels, series, format, target?, band?, notes?, shade?, open?`; `scales="own"`; `stacked` | change over time, totals per day or month |
+| `Bars`, `Spark` (`Charts.tsx`) | `rows, format`; `values, label` only | ranked amounts, a small line in a row |
+| `Heat` | `range, values, layout?, steps?, breaks?, marks?, say?, onOpen?` | daily values over weeks or a year |
+
+- `tone` is a fixed series colour, 1 to 4. `kind` is `solid`, `outline` or `hatched`, so nothing depends on colour alone.
+- A path with milestones is a `Trend` with an array as `target` and `notes` of the kind `stone`.
+- One tab stop for each form, then arrow keys, Home and End. In `WeekGrid`, Enter creates or opens, Space lifts and puts down, Shift with an arrow changes the length. There is no dragging by touch, so offer a form as well.
+- At most four series in one chart. Chart rules stay in `charts/*.css`, your layout goes into `life/<module>.css`.
+
+## 11. Where the build differs from 00
 
 | 00 says | Built | Why |
 | --- | --- | --- |

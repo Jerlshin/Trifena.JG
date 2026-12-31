@@ -1,3 +1,4 @@
+@import "./charts.css";
 /* One composition per part of life. Shared rows, dates and controls live in records.css. */
 @import "./life/tasks.css";
 @import "./life/time.css";

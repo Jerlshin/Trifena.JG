@@ -131,3 +131,12 @@ test('a dashboard names what it could not count, and counts it when asked', asyn
   await expect(week.getByText('Tasks finished')).toBeVisible();
   await expect(week.getByText(/^Not counted yet/)).toHaveCount(0);
 });
+
+test('a new account is told nothing is missing, because nothing is', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, []);
+  await page.goto('/');
+  const week = page.locator('.widget').filter({ hasText: 'Last seven days' });
+  await expect(week.getByText('Habits kept')).toBeVisible();
+  await expect(week.getByText(/^Not counted yet/)).toHaveCount(0);
+});

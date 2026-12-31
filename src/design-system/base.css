@@ -410,6 +410,8 @@ button:disabled {
 .plot {
   position: relative;
   min-width: 0;
+  /* Axes read the same way in every script. Labels set their own direction. */
+  direction: ltr;
 }
 .plot svg {
   display: block;
