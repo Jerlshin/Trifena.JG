@@ -19,6 +19,7 @@ import {
   type Filter,
   type Found,
   fits,
+  mentionsOf,
   monthWords,
   type Note,
   opensIn,
@@ -182,10 +183,12 @@ export default function Notes() {
             ],
         ],
   );
-  const shown = useMemo(
-    () => items.filter((n) => fits(n, filter, { today, timezone: profile.timezone })),
-    [items, filter, today, profile.timezone],
-  );
+  const about = items.find((i) => i.id === filter.linked);
+  const shown = useMemo(() => {
+    const mentions =
+      about && new Set(mentionsOf(about.id, about.payload.title, items).map((n) => n.id));
+    return items.filter((n) => fits(n, filter, { today, timezone: profile.timezone, mentions }));
+  }, [items, filter, about, today, profile.timezone]);
   const found = useFound(shown, query);
   const rows: Found[] = query.trim()
     ? (found ?? [])
@@ -212,10 +215,10 @@ export default function Notes() {
       : []),
     ...(filter.linked
       ? [
-          [
-            `Mentions ${items.find((i) => i.id === filter.linked)?.payload.title || 'a note'}`,
-            { ...filter, linked: undefined },
-          ] as [string, Filter],
+          [`Mentions ${about?.payload.title || 'a note'}`, { ...filter, linked: undefined }] as [
+            string,
+            Filter,
+          ],
         ]
       : []),
   ];

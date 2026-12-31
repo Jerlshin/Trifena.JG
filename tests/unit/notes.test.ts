@@ -18,6 +18,7 @@ import {
   fileName,
   fits,
   folders,
+  mentionsOf,
   monthWords,
   moved,
   type Note,
@@ -200,12 +201,12 @@ describe('finding', () => {
     const plan = made({ title: 'Plan', folder: 'Work/Clients', tags: ['x'], pinned: true });
     const other = made({ links: [toNote(plan)], activity: { '2026-04-30': 1 } });
     const at = { today: day('2026-06-20'), timezone: 'Europe/Berlin' };
-    const ids = (filter: Parameters<typeof fits>[1]) =>
-      [plan, other].filter((n) => fits(n, filter, at)).map((n) => n.id);
+    const ids = (filter: Parameters<typeof fits>[1], mentions?: Set<string>) =>
+      [plan, other].filter((n) => fits(n, filter, { ...at, mentions })).map((n) => n.id);
     expect(ids({ folder: 'Work' })).toEqual([plan.id]);
     expect(ids({ tag: 'x' })).toEqual([plan.id]);
     expect(ids({ month: '2026-04' })).toEqual([other.id]);
-    expect(ids({ linked: plan.id })).toEqual([other.id]);
+    expect(ids({ linked: plan.id }, new Set([other.id]))).toEqual([other.id]);
     expect(ids({ shelf: 'pinned' })).toEqual([plan.id]);
     expect(ids({ shelf: 'unsorted' })).toEqual([other.id]);
     expect(ids({ shelf: 'recent' })).toEqual([]);
@@ -277,6 +278,16 @@ describe('links', () => {
     expect(saying([plan, ...says, already], plan.id, 'Plan').map((n) => n.id)).toEqual(
       says.map((n) => n.id),
     );
+  });
+  it('counts a title that was written before its note existed, when only one note has it', () => {
+    const plan = made({ title: 'Plan' });
+    const early = made({ body: 'First [[plan|the idea]], then the rest.' });
+    const longer = made({ body: 'See [[Planning the wedding]].' });
+    const notes = [plan, early, longer];
+    expect(mentionsOf(plan.id, 'Plan', notes)).toEqual([early]);
+    expect(saying(notes, plan.id, 'Plan')).toEqual([early]);
+    // Two notes of one name: nobody can tell which one is meant.
+    expect(mentionsOf(plan.id, 'Plan', [...notes, made({ title: 'plan' })])).toEqual([]);
   });
   it('draws at most twelve notes a side and counts the rest', () => {
     const plan = made({ title: 'Plan' });

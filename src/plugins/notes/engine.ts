@@ -218,20 +218,29 @@ export interface Filter {
   tag?: string;
   /** Notes begun in this month, "2026-05". */
   month?: string;
-  /** Notes that link to the record with this identifier. */
+  /** Notes that mention the note with this identifier. */
   linked?: string;
 }
 export const recentDays = 30;
 export function fits(
   item: Item<Note>,
   { shelf = 'all', folder, tag, month, linked }: Filter,
-  { today, timezone }: { today: LocalDateString; timezone?: string },
+  {
+    today,
+    timezone,
+    mentions,
+  }: {
+    today: LocalDateString;
+    timezone?: string;
+    /** The identifiers of the notes that mention `linked`. */
+    mentions?: ReadonlySet<string>;
+  },
 ) {
   const n = item.payload;
   if (folder && !inFolder(cleanFolder(n.folder), folder)) return false;
   if (tag && !n.tags.includes(tag)) return false;
   if (month && !dayOf(item, timezone).startsWith(month)) return false;
-  if (linked && !n.links.some((l) => l.targetId === linked)) return false;
+  if (linked && !mentions?.has(item.id)) return false;
   if (shelf === 'pinned') return n.pinned;
   if (shelf === 'unsorted') return !cleanFolder(n.folder);
   if (shelf === 'sealed') return sealed(n);
@@ -374,16 +383,39 @@ export function withAliases(index: SearchableItem[], notes: readonly Item<Note>[
     }),
   ];
 }
-/** Notes whose text says the old title in brackets and means this record. */
+const links = /\[\[([^\]|\n]+)(?:\|[^\]\n]*)?\]\]/g;
+/**
+ * Whether a text names a title that nobody stored an address for. That happens when the title was
+ * written before its note existed. With two notes of that name it could mean either, so it counts for
+ * neither.
+ */
+function named(id: string, title: string, notes: readonly Item<Note>[]) {
+  const name = linkable(title).toLowerCase();
+  if (!name) return () => false;
+  const own = ({ payload }: Item<Note>) => linkable(payload.title).toLowerCase() === name;
+  if (notes.some((n) => n.id !== id && own(n))) return () => false;
+  return ({ payload: n }: Item<Note>) =>
+    n.body.includes('[[') &&
+    !n.links.some((l) => l.label.toLowerCase() === name) &&
+    [...n.body.matchAll(links)].some(([, said = '']) => linkable(said).toLowerCase() === name);
+}
+/** Every note that mentions this one, latest first. */
+export function mentionsOf(id: string, title: string, notes: readonly Item<Note>[]) {
+  const inWords = named(id, title, notes);
+  return notes
+    .filter((n) => n.id !== id && (n.payload.links.some((l) => l.targetId === id) || inWords(n)))
+    .sort(newestFirst);
+}
+/** Notes whose text still says the title this note had before. */
 export function saying(notes: readonly Item<Note>[], id: string, oldTitle: string) {
   const was = linkable(oldTitle).toLowerCase();
   if (!was) return [];
+  const inWords = named(id, oldTitle, notes);
   return notes.filter(
-    ({ id: other, payload }) =>
-      other !== id &&
-      payload.links.some(
-        (l) => l.targetPlugin === 'notes' && l.targetId === id && l.label.toLowerCase() === was,
-      ),
+    (n) =>
+      n.id !== id &&
+      (n.payload.links.some((l) => l.targetId === id && l.label.toLowerCase() === was) ||
+        inWords(n)),
   );
 }
 export const sideSize = 12;
@@ -393,17 +425,20 @@ export interface Side {
   more: number;
 }
 /** What a note links to and what mentions it, among notes. */
-export function neighbours(item: Item<Note>, notes: readonly Item<Note>[]) {
+export function neighbours(
+  item: Item<Note>,
+  notes: readonly Item<Note>[],
+  mentions = mentionsOf(item.id, item.payload.title, notes),
+) {
   const byId = new Map(notes.map((n) => [n.id, n]));
-  const toNotes = (n: Item<Note>) =>
-    new Set(n.payload.links.flatMap((l) => (l.targetPlugin === 'notes' ? [l.targetId] : [])));
-  const out = [...toNotes(item)].flatMap((id) => (id === item.id ? [] : (byId.get(id) ?? [])));
-  const into = notes.filter((n) => n.id !== item.id && toNotes(n).has(item.id)).sort(newestFirst);
+  const out = [...new Set(item.payload.links.map((l) => l.targetId))].flatMap((id) =>
+    id === item.id ? [] : (byId.get(id) ?? []),
+  );
   const side = (all: Item<Note>[]): Side => ({
     notes: all.slice(0, sideSize),
     more: Math.max(0, all.length - sideSize),
   });
-  return { links: side(out), mentions: side(into) };
+  return { links: side(out), mentions: side(mentions) };
 }
 
 // ---- Overviews ----

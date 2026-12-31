@@ -1,7 +1,7 @@
 import type { Item } from '@core/data/items';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
-import { type Note, neighbours, type Side } from './engine';
+import { mentionsOf, type Note, neighbours, type Side } from './engine';
 
 const nameOf = (item: Item<Note>) => item.payload.title || 'Untitled';
 const counted = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
@@ -25,7 +25,10 @@ export function Neighbours({
   const [further, go] = useState(false);
   const [plain, asLists] = useState(false);
   const id = useId();
-  const { links, mentions } = neighbours(item, notes);
+  const { title } = item.payload;
+  // Reading every text takes a moment, so it happens when notes change and not for each letter.
+  const all = useMemo(() => mentionsOf(item.id, title, notes), [item.id, title, notes]);
+  const { links, mentions } = neighbours(item, notes, all);
   const [out, into] = [links.notes.length + links.more, mentions.notes.length + mentions.more];
   if (!out && !into) return null;
   const said = [

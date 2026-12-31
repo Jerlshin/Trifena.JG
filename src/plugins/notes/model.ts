@@ -12,6 +12,7 @@ import {
   dayId,
   dayTitle,
   expandTemplate,
+  inFolder,
   moved,
   type Note,
   newestFirst,
@@ -84,10 +85,15 @@ export function useNotes() {
     const target = cleanFolder(to);
     const moving = moved(items, folder, target).filter((m) => model.canEdit(m.item));
     const { pushToast } = useShellStore.getState();
-    const move = async (rows: { item: Item<Note>; folder: string }[]) => {
+    const move = async (rows: { item: Item<Note>; folder: string }[], from?: string) => {
       for (let i = 0; i < rows.length; i += batch)
         await Promise.all(
-          rows.slice(i, i + batch).map((m) => update(m.item, { folder: m.folder })),
+          rows.slice(i, i + batch).map(({ item, folder: next }) => {
+            const now = repo.find<Item<Note>>(`${path}/${item.id}`) ?? item;
+            // Taking it back leaves notes alone that went somewhere else in the meantime.
+            const stays = from !== undefined && !inFolder(cleanFolder(now.payload.folder), from);
+            return stays ? undefined : update(now, { folder: next });
+          }),
         ).catch(() => {});
     };
     if (!moving.length) return 0;
@@ -96,7 +102,10 @@ export function useNotes() {
       message: `${moving.length === 1 ? 'One note' : `${moving.length} notes`} moved to ${target || 'Unsorted'}`,
       undoLabel: 'Undo',
       onUndo: () =>
-        void move(moving.map(({ item }) => ({ item, folder: cleanFolder(item.payload.folder) }))),
+        void move(
+          moving.map(({ item }) => ({ item, folder: item.payload.folder })),
+          target,
+        ),
     });
     return moving.length;
   }
