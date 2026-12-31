@@ -42,21 +42,22 @@ export class MemoryDocuments implements Documents {
     order?: Order,
   ) {
     this.refresh();
+    return structuredClone(this.select(path, filter, after, size, order)) as T[];
+  }
+  private select(path: string, filter: Filter, after: string, size: number, order?: Order) {
     const place = (d: BaseDocument) => (order ? `${field(d, order.by)} ${d.id}` : d.id);
-    return structuredClone(
-      [...this.records]
-        .filter(
-          ([key, data]) =>
-            key === `${path}/${data.id}` &&
-            data.id > after &&
-            // Firestore leaves out documents without the field it sorts by.
-            (!order || field(data, order.by) !== undefined) &&
-            Object.entries(filter).every(([k, v]) => field(data, k) === v),
-        )
-        .map(([, doc]) => doc)
-        .sort((a, b) => (place(a) < place(b) ? -1 : 1))
-        .slice(0, size),
-    ) as T[];
+    return [...this.records]
+      .filter(
+        ([key, data]) =>
+          key === `${path}/${data.id}` &&
+          data.id > after &&
+          // Firestore leaves out documents without the field it sorts by.
+          (!order || field(data, order.by) !== undefined) &&
+          Object.entries(filter).every(([k, v]) => field(data, k) === v),
+      )
+      .map(([, doc]) => doc)
+      .sort((a, b) => (place(a) < place(b) ? -1 : 1))
+      .slice(0, size);
   }
   sweep<T extends BaseDocument>(path: string, after?: string) {
     return this.page<T>(path, {}, after);
@@ -107,9 +108,27 @@ export class MemoryDocuments implements Documents {
     after = '',
     order?: Order,
   ) {
+    // Like the server, this sends what is new in the answer and stays quiet when nothing is.
+    let held: Map<string, { stamp: string; doc: T }> | undefined;
     return this.listen(async (live) => {
-      const items = await this.page<T>(path, filter, after, size, undefined, order);
-      if (live()) receive(items, true);
+      this.refresh();
+      const found = this.select(path, filter, after, size, order);
+      const stampOf = (d: BaseDocument) => `${d.revision} ${d.updatedAt} ${d.syncedAt}`;
+      const news = found.filter((d) => held?.get(d.id)?.stamp !== stampOf(d));
+      if (held && !news.length && held.size === found.length) return;
+      const copies = new Map<string, T>();
+      if (!held || news.length)
+        for (const doc of structuredClone(news) as T[]) copies.set(doc.id, doc);
+      const next = found.flatMap((d) => {
+        const doc = copies.get(d.id) ?? held?.get(d.id)?.doc;
+        return doc ? [[d.id, { stamp: stampOf(d), doc }] as const] : [];
+      });
+      held = new Map(next);
+      if (live())
+        receive(
+          [...held.values()].map((h) => h.doc),
+          true,
+        );
     });
   }
   /** Runs now, after every change made here and after every change made in another tab. */

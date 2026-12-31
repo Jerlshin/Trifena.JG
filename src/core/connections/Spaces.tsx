@@ -505,6 +505,7 @@ export function Spaces({
       metrics,
       records,
       complete: whole,
+      thrifty: mode === 'small',
       settings: configMap.get(p)?.settings ?? {},
       lowBattery,
       lifeAreas: areas,

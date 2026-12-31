@@ -33,7 +33,7 @@ export function people(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         giftIdeas: z.array(z.string()),
         body: z.string(),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 6 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 4 }),
     },
     {
       route: () => import('./People'),

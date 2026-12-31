@@ -36,7 +36,7 @@ export function decisions(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         lessons: z.string().optional(),
         status: z.enum(['Open', 'Reviewed']),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 5 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 4 }),
     },
     {
       route: () => import('./Decisions'),

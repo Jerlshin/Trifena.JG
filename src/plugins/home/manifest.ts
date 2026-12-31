@@ -34,7 +34,7 @@ export function home(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         serial: z.string().optional(),
         body: z.string(),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 6 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 4 }),
     },
     {
       route: () => import('./Home'),

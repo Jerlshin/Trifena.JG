@@ -399,7 +399,8 @@ export class LocalDocuments implements Documents {
     view.shown = next;
     view.version++;
     if (view.mirror) {
-      if (view.stop && view.mirror.own)
+      // A list fetched for one number is kept as well, or the next visit would pay for it again.
+      if (view.mirror.own && (view.stop || view.mirror.gathered))
         this.shelf.keepList(view.path, last ?? [], next, () => ({
           rows: view.shown ?? [],
           state: view.mirror?.state(view.ahead.map((a) => a.change.data.id)),

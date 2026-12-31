@@ -67,6 +67,8 @@ export class Mirror {
     this.unsure = new Set(state.unsure);
     return byId(rows());
   }
+  /** Read in full without a listener. Worth keeping on the device like a followed list. */
+  gathered = false;
   assume(id: string) {
     if (!this.paged) this.unsure.add(id);
   }
@@ -141,6 +143,8 @@ export class Mirror {
   async gather(store: Documents, path: string) {
     if (this.complete || !store.sweep) return;
     this.refused = false;
+    // From its first page on, so that each page reaches the device and not only the last one.
+    this.gathered = true;
     const run = ++this.run;
     await this.fill(store, path, () => run === this.run);
   }

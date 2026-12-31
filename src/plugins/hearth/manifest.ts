@@ -42,7 +42,7 @@ export function hearth(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         revealAt: z.string().optional(),
         body: z.string(),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 8 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 6 }),
     },
     {
       route: () => import('./Hearth'),

@@ -124,6 +124,11 @@ export interface SpaceContext {
   records?: Record<string, import('@shared/schemas/base').BaseDocument[]>;
   /** True when every record of that plugin is loaded, so totals need no further reads. */
   complete?: Record<string, boolean>;
+  /**
+   * True on a dashboard. Numbers there come from what this device has, from monthly documents and
+   * from short lists. Asking for a whole list that is not here yet fails, and the widget says so.
+   */
+  thrifty?: boolean;
   /** Module-specific settings (including `features` sub-feature toggles). */
   settings?: Record<string, unknown>;
   /** True when Energy-Adaptive Low-Battery Mode is active. */

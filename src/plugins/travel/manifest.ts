@@ -42,7 +42,7 @@ export function travel(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         ),
         body: z.string(),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 4 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 3 }),
     },
     {
       route: () => import('./Travel'),

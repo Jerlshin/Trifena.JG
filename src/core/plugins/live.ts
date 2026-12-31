@@ -205,6 +205,8 @@ export function adapters(id: string): {
 }
 /** Totals over weeks or years may rest on an answer this old. What someone just did is always in it. */
 const recent = 300_000;
+/** A list this device does not have in full yet. It arrives when the module opens, or on its own. */
+export class NotHereYet extends Error {}
 /** Every live record of a module. Free while this device follows it, and one read otherwise. */
 export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: string): Promise<T[]> {
   const loaded = c.records?.[id];
@@ -213,6 +215,9 @@ export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: str
   const path = `${rootOf(c)}/modules/${id}/items`;
   const own = c.spaceType === 'circle' || c.spaceId === c.viewerUid;
   const all = Reflect.get(repo, 'all') as ((path: string) => Promise<T[]>) | undefined;
+  const holds = Reflect.get(repo, 'holds') as ((path: string) => boolean) | undefined;
+  if (c.thrifty && holds && !(own && holds.call(repo, path)))
+    throw new NotHereYet('This list has not fully arrived on this device yet.');
   const rows =
     all && own
       ? await all.call(repo, path)

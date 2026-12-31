@@ -36,7 +36,7 @@ export function library(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         finishedOn: z.string().optional(),
         body: z.string(),
       }),
-      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 6 }),
+      dashboardQuery: () => ({ filter: { deletedAt: null }, size: 4 }),
     },
     {
       route: () => import('./Library'),

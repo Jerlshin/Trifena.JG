@@ -11,6 +11,7 @@ import {
 } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/items';
 import { LocalDocuments } from '@core/data/local';
+import { everyItem, NotHereYet } from '@core/plugins/live';
 import type { BaseDocument } from '@shared/schemas/base';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -378,4 +379,34 @@ describe('two people changing one list', () => {
     const theirs = list({ id: 'a', text: 'theirs' });
     expect(rebase(opened, mine, theirs).clashes).toEqual(['text']);
   });
+});
+it('a dashboard never fetches a whole list for one number, and uses one that is here', async () => {
+  const store = new MemoryDocuments();
+  const path = 'users/me/modules/tasks/items';
+  await store.write(
+    Array.from({ length: 120 }, (_, i) => ({
+      path: `${path}/t${String(i).padStart(3, '0')}`,
+      data: {
+        ...makeItem('me', { title: `T${i}`, activity: {} }),
+        id: `t${String(i).padStart(3, '0')}`,
+      },
+    })),
+  );
+  const repo = new LocalDocuments('me', Promise.resolve(store), { status() {}, refused() {} });
+  const ctx = {
+    repo,
+    spaceType: 'personal',
+    spaceId: 'me',
+    viewerUid: 'me',
+    effectiveScope: 'full_edit',
+    readOnly: false,
+  } as const;
+  const sweep = vi.spyOn(store, 'sweep');
+  await expect(everyItem({ ...ctx, thrifty: true }, 'tasks')).rejects.toBeInstanceOf(NotHereYet);
+  expect(sweep).not.toHaveBeenCalled();
+  expect(await everyItem(ctx, 'tasks')).toHaveLength(120);
+  const asked = sweep.mock.calls.length;
+  expect(await everyItem({ ...ctx, thrifty: true }, 'tasks')).toHaveLength(120);
+  expect(sweep.mock.calls.length).toBe(asked);
+  await repo.close(false);
 });

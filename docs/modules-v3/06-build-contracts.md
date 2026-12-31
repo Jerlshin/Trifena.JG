@@ -27,6 +27,8 @@ Never fall back to the first row when an id was asked for. `useOpenRecord(model,
 
 A total must come from every record. Check `whole`, or use `await repo.all(path)`, which rejects when something is missing.
 
+On a dashboard `ctx.thrifty` is true, and `everyItem` throws `NotHereYet` for a list this device does not hold in full. One widget once cost 1,983 reads because of this. A widget keeps what it can say from monthly documents and short lists, and names what is still arriving. It never shows a total made from a part.
+
 ## 2. What a manifest may declare
 
 | Field | Contract | Purpose |
