@@ -1,4 +1,5 @@
-import { companions } from '@core/data/drafts';
+import { companions, reconcilers, type Text } from '@core/data/drafts';
+import { privateTables } from '@core/data/shelf';
 import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
@@ -12,8 +13,25 @@ const page = {
   conflictOf: z.string().optional(),
 };
 const level = z.number().int().min(0).max(5);
+const moment = z.object({
+  id: z.string(),
+  at: z.string(),
+  mood: level.optional(),
+  energy: level.optional(),
+  feelings: z.array(z.string()).optional(),
+  text: z.string().optional(),
+});
+const reply = z.object({ id: z.string(), question: z.string(), text: z.string() });
 export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   companions.set('journal', async () => (await import('./engine')).moodIndex);
+  reconcilers.set('journal', async () => {
+    const { joinPages } = await import('./engine');
+    type Pages = Parameters<typeof joinPages>;
+    return (...versions) =>
+      joinPages(...(versions as unknown as Pages)) as { page: Text; copy?: Text } | undefined;
+  });
+  // The pages of earlier years that were read for today. The name is the one in `memory.ts`.
+  privateTables.add('trifena_rows_journal_');
   return live(
     {
       ...spec,
@@ -28,8 +46,8 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         },
         {
           key: 'compass',
-          label: 'Emotion compass quadrants',
-          description: 'Group nuanced feeling tags into 4 emotional quadrants.',
+          label: 'Feelings in four groups',
+          description: 'Sort the words for feelings into bright, calm, tense and low.',
           defaultEnabled: true,
         },
         {
@@ -41,8 +59,33 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         {
           key: 'onThisDay',
           label: 'On-this-day flashbacks',
-          description: 'Surface entries from 1 month, 6 months, and 1 year ago.',
+          description: 'Show your page of this day in earlier years.',
           defaultEnabled: true,
+        },
+        {
+          key: 'moments',
+          label: 'Moments',
+          description: 'Look in several times a day. Each time stays with its hour.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'feelings',
+          label: 'Words for feelings',
+          description: 'Choose a word or two beside mood and energy.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'questions',
+          label: 'Questions of your own',
+          description: 'One of your own questions for the morning, the evening or Sunday.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'cover',
+          label: 'Cover the page',
+          description:
+            'Fold your words away after five minutes without a touch. This is a cover, not a lock.',
+          defaultEnabled: false,
         },
       ],
       payloadSchema: z.discriminatedUnion('kind', [
@@ -53,9 +96,12 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
           energy: level,
           line: z.string(),
           gratitude: z.array(z.string()),
+          moments: z.array(moment).optional(),
+          answers: z.array(reply).optional(),
         }),
         z.object({ ...page, kind: z.literal('week'), answers: z.array(z.string()) }),
       ]),
+      accepts: ['title', 'body', 'links'],
       standalone: true,
       // Every view asks for the one page it shows, so nothing is loaded ahead of time.
       dashboardQuery: () => ({ filter: {}, size: 0 }),
@@ -65,7 +111,7 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       route: () => import('./Journal'),
       widget: async () => ({ default: (await import('./CheckIn')).Widget }),
       capture: async () => ({ default: (await import('./CheckIn')).Capture }),
-      label: 'Check in',
+      label: 'Add a moment',
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),
     },

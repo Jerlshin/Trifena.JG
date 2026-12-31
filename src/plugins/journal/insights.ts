@@ -1,80 +1,134 @@
-import { type Insights, monthsIn, readOnce, within } from '@core/plugins/live';
-import type { DateRange, SpaceContext } from '@core/plugins/types';
-import { type Moods, moods } from './engine';
+import type { Item } from '@core/data/item';
+import { LocalDocuments } from '@core/data/local';
+import { entityUri, parseEntityUri } from '@core/links/types';
+import { type Insights, monthsIn, readOnce, sum, within } from '@core/plugins/live';
+import type { DateRange, Fact, SpaceContext } from '@core/plugins/types';
+import {
+  assertLocalDate,
+  formatLocalDate as format,
+  isValidLocalDate,
+} from '@shared/dates/localDate';
+import { type Entry, hasPage, type Mark, type Moods, momentsIn, moods } from './engine';
 
-async function marks(c: SpaceContext, r: DateRange) {
-  // Moods are only ever read by the person who recorded them.
-  if (c.spaceType !== 'personal' || c.spaceId !== c.viewerUid) return [];
+/** Pages are only ever read by the person who wrote them, also when a circle asks. */
+const own = (c: SpaceContext) => c.spaceType === 'personal' && c.spaceId === c.viewerUid;
+async function marks(c: SpaceContext, r: DateRange): Promise<[string, Mark][]> {
+  if (!own(c)) return [];
   const docs = await Promise.all(
     monthsIn(r).map((m) => readOnce<Moods>(c, `users/${c.viewerUid}/journalRollups/${m}`)),
   );
-  return docs.flatMap((d) => Object.entries(d?.marks ?? {}));
+  return docs
+    .flatMap((d) => Object.entries(d?.marks ?? {}))
+    .filter(([day, m]) => day >= r.startDate && day <= r.endDate && hasPage(m));
 }
 export const series: Insights['series'] = async (c, r) => {
   const rows = await marks(c, r);
   if (!rows.length) return [];
-  const points = (field: 'mood' | 'energy') =>
-    within(new Map(rows.filter(([, m]) => m[field] > 0).map(([day, m]) => [day, m[field]])), r);
-  const shared = {
+  const points = (value: (m: Mark) => number) =>
+    within(new Map(rows.filter(([, m]) => value(m) > 0).map(([day, m]) => [day, value(m)])), r);
+  const rated = {
     pluginId: 'journal',
     unit: 'of 5',
     aggregation: 'avg' as const,
     correlatable: true,
   };
   return [
-    { ...shared, seriesId: 'journal.mood', label: 'Mood', points: points('mood') },
-    { ...shared, seriesId: 'journal.energy', label: 'Energy', points: points('energy') },
+    { ...rated, seriesId: 'journal.mood', label: 'Mood', points: points((m) => m.mood ?? 0) },
+    { ...rated, seriesId: 'journal.energy', label: 'Energy', points: points((m) => m.energy ?? 0) },
+    {
+      pluginId: 'journal',
+      seriesId: 'journal.moments',
+      label: 'Moments',
+      unit: 'moments',
+      aggregation: 'sum',
+      correlatable: false,
+      scale: 0,
+      points: points(momentsIn),
+    },
   ];
 };
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 export const kpis: Insights['kpis'] = async (_c, _r, rows) =>
   rows
     .filter((s) => s.points.length)
     .map((s) => {
-      const value = mean(s.points.map((p) => p.value));
+      const average = s.aggregation === 'avg';
+      const value = average ? sum(s) / s.points.length : sum(s);
       return {
         id: s.seriesId,
         pluginId: 'journal',
-        label: `Average ${s.label.toLowerCase()}`,
+        label: average ? `Average ${s.label.toLowerCase()}` : s.label,
         value,
         formattedValue: value.toLocaleString(undefined, { maximumFractionDigits: 1 }),
-        unit: 'of 5',
+        unit: s.unit,
       };
     });
-export const digest: Insights['digest'] = async (_c, _r, rows) => {
-  const mood = rows[0]?.points ?? [];
-  if (!mood.length) return { headline: '', highlights: [] };
-  const best = mood.reduce((a, b) => (b.value > a.value ? b : a));
+/** A count and a range. An average would call a week of highs and lows steady. */
+export const digest: Insights['digest'] = async (c, r) => {
+  const rows = await marks(c, r);
+  if (!rows.length) return { headline: '', highlights: [] };
+  const rated = rows.map(([, m]) => m).filter((m) => m.mood);
+  const name = (n: number) => (moods[n - 1] ?? '').toLowerCase();
+  const low = Math.min(...rated.map((m) => m.lo ?? m.mood ?? 0));
+  const high = Math.max(...rated.map((m) => m.hi ?? m.mood ?? 0));
+  const range = low === high ? `Mood: ${name(low)}` : `Mood from ${name(low)} to ${name(high)}`;
   return {
-    headline: `${mood.length} ${mood.length === 1 ? 'check-in' : 'check-ins'}, mostly ${(moods[Math.round(mean(mood.map((p) => p.value))) - 1] ?? 'steady').toLowerCase()}`,
-    highlights: [
-      `Brightest day: ${new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${best.date}T12:00:00Z`))}`,
-    ],
+    headline: `${rows.length} ${rows.length === 1 ? 'day' : 'days'} in your journal`,
+    highlights: rated.length ? [range] : [],
   };
 };
-export const timeline: Insights['timeline'] = async (c, r) => {
-  const rows = await marks(c, r);
-  return rows
-    .filter(([day, m]) => day >= r.startDate && day <= r.endDate && (m.mood > 0 || m.energy > 0))
-    .map(([day, m]) => ({
+const uriOf = (c: SpaceContext, id: string) =>
+  entityUri(`users/${c.viewerUid}`, 'journal', 'items', id);
+/** That a page exists, and never what it says. */
+export const timeline: Insights['timeline'] = async (c, r) =>
+  (await marks(c, r)).map(([day, m]) => {
+    const n = momentsIn(m);
+    return {
       id: day,
-      uri: `trifena://users/${c.viewerUid}/journal/items/${day}`,
+      uri: uriOf(c, day),
       pluginId: 'journal',
-      date: day,
+      date: assertLocalDate(day),
       kind: 'reflection' as const,
-      title: m.mood ? `Mood: ${moods[m.mood - 1] ?? 'Steady'}` : 'Daily check-in',
-      subtitle: m.energy ? `Energy ${m.energy}/5` : undefined,
+      title: 'A page in your journal',
+      subtitle: n > 1 ? `${n} moments` : undefined,
       areaId: 'faith',
-      tone: m.mood >= 4 ? ('positive' as const) : ('neutral' as const),
-      routePath: '/p/journal',
-    }));
-};
+      tone: 'neutral' as const,
+      routePath: `/p/journal/item/${day}`,
+    };
+  });
 
 export const metrics: Insights['metrics'] = async (c) =>
-  c.spaceType === 'personal' ? [{ id: 'days', label: 'Days with a check-in', unit: 'days' }] : [];
+  own(c) ? [{ id: 'days', label: 'Days written', unit: 'days', scale: 0 }] : [];
 export const readMetric: Insights['readMetric'] = async (c, _id, r) => ({
-  value: (await marks(c, r)).filter(
-    ([day, m]) => day >= r.startDate && day <= r.endDate && m.mood > 0,
-  ).length,
+  value: (await marks(c, r)).length,
   asOf: new Date().toISOString(),
 });
+
+/** The mood of a day as one word, and which days link to a record. Only in one's own space. */
+export const facts: Insights['facts'] = async (c, { about }) => {
+  if (!own(c) || 'tag' in about) return [];
+  if ('day' in about) {
+    const { day } = about;
+    const [found] = await marks(c, { startDate: day, endDate: day });
+    const mood = moods[(found?.[1].mood ?? 0) - 1];
+    if (!mood) return [];
+    return [
+      { id: day, pluginId: 'journal', label: 'Mood', formatted: mood, day, uri: uriOf(c, day) },
+    ];
+  }
+  const target = parseEntityUri(about.uri);
+  const path = `users/${c.viewerUid}/modules/journal/items`;
+  // Answered only from pages that are here for the Journal's own search. Nothing is read for it.
+  if (!target || !(c.repo instanceof LocalDocuments) || !c.repo.holds(path)) return [];
+  return (c.repo.peek<Item<Entry>>({ path, whole: true }) ?? []).flatMap(
+    ({ id, deletedAt, payload: p }): Fact[] => {
+      const linked = p.links.some(
+        (l) => l.targetId === target.id && l.targetPlugin === target.pluginId,
+      );
+      if (deletedAt || p.conflictOf || !linked || !isValidLocalDate(p.day)) return [];
+      const label = p.kind === 'week' ? `Week of ${format(p.day)}` : format(p.day);
+      return [
+        { id, pluginId: 'journal', label, formatted: 'Links here', day: p.day, uri: uriOf(c, id) },
+      ];
+    },
+  );
+};
