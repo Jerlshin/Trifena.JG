@@ -828,6 +828,7 @@ export function AppShell({
         {!quiet && !keyboard && (
           <Dial
             left={left}
+            low={!awake}
             verbs={verbs}
             expanded={tray === 'dial'}
             setExpanded={(open) => show(open ? 'dial' : undefined)}

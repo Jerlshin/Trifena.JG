@@ -10,6 +10,8 @@ const button = (page: Page, name: string) =>
 const docked = ['Home', 'Notes', 'Tasks', 'Money', 'Almanac', 'Draft Shelf'];
 async function press(page: Page, name: string) {
   if (docked.includes(name)) await summon(page);
+  // In a room this button waits under the larger one until a pointer comes near.
+  if (name === 'Room actions') await page.locator('.orb').hover();
   await button(page, name).click();
 }
 const dial = (page: Page) => page.getByRole('group', { name: 'Room actions' });

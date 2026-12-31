@@ -8,6 +8,25 @@ The Horizon Bar holds the space switcher, sync state and system controls. The Li
 
 The landscape extends behind the whole workspace. A reflected crop of the active print, a directional glaze and slim rims give the instruments depth. Text sits on stable ink and paper colours. Notes and Scripture share a book layout. Sanctuary sets aside the index and writing tools, and the Journal sets aside its calendar. Figures use tabular lining numerals. The cover, setup and workspace use the same art and light preferences.
 
+## Bars that step back
+
+Since 1 January 2027 the bars make room for the page. [`chrome.ts`](../../src/core/layout/chrome.ts) decides from a few plain events, and [its tests](../../tests/unit/chrome.test.ts) state the rules.
+
+| Moment | Horizon Bar | Living Dock |
+| --- | --- | --- |
+| Top of Home | In view | Open |
+| Arriving in a room | In view | A slim thread |
+| Scrolling down | Leaves | Becomes the thread |
+| Scrolling up | Returns | Stays a thread, and opens on Home when the page rests |
+| Writing in a field | Leaves | Becomes the thread |
+| Pointer at the edge | Returns at the top edge | Opens at the lower edge |
+| Tap, swipe or keyboard | Corner button or **Alt+H** | Tap or pull the thread, Tab into it or press **Alt+L**. **Alt+A** opens the Almanac |
+
+- **Pin** keeps the Horizon Bar in view. *Always open* in Atmosphere & Art Studio keeps the dock open. The default is adaptive.
+- Bars move with `transform` and `opacity`. The page never shifts under someone's hands, and its end keeps enough room for the dock, the dial and the safe area.
+- A hidden control is inert. Focus opens the dock, and Escape returns to where the person was.
+- A press that lands in the first 240 ms after the pointer alone opened the dock counts for the thread, so nobody enters a room by accident. A pull on the thread opens the dock. A longer one goes on to the Almanac.
+
 ## Boundaries and fallbacks
 
 - The Draft Shelf retains active views in React Activity and disconnects their effects while hidden. In-progress forms are local to the current tab and audience. A space, membership or scope change resets that boundary. Disabling a module removes its shortcut and hidden view. The existing device drafts, outbox, revision checks and conflict copies remain responsible for durable edits.

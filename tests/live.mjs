@@ -30,6 +30,8 @@ const files = [
   '/art/bough.webp',
   '/art/pair.webp',
   '/art/book.webp',
+  '/art/mist.webp',
+  '/art/ripples.svg',
   '/fonts/dm-sans.woff2',
   '/fonts/fraunces.woff2',
   '/fonts/fraunces-i.woff2',

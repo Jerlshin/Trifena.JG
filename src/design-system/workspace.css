@@ -734,7 +734,7 @@ body:has(> .veil) .notifications {
   transform-origin: 0 100%;
 }
 /* The dial steps back together with the dock, and comes forward with it. */
-.desk[data-dock="low"] .dial:not([data-open="true"], :hover, :has(:focus-visible)) {
+.dial[data-back="true"] {
   transform: translateY(var(--space-3)) scale(0.78);
 }
 .orb,
@@ -773,7 +773,7 @@ body:has(> .veil) .notifications {
   color: var(--ink-sky);
   background: var(--refraction), var(--bg-elevated);
 }
-.desk[data-dock="low"] .dial:not([data-open="true"], :hover, :has(:focus-visible)) .petal {
+.dial[data-back="true"] > .petal {
   transform: translate(-50%, 70%) scale(0.5);
   opacity: 0;
   pointer-events: none;

@@ -2,7 +2,7 @@
 
 **Trifena is a field journal left open beside a window.** The valley or coast belongs to the room. The marks on the page belong to the person. Opening a wallet, finding a line in a notebook and returning to a habit should feel like reaching across the same desk.
 
-[Implementation](ENGINE.md) · [Prints and prompts](ART.md) · [Continuation brief](HANDOFF.md) · [Verification](../transformation/FINAL-VERIFICATION.md#living-art-branch)
+[Home](HOME.md) · [Implementation](ENGINE.md) · [Prints and prompts](ART.md) · [Continuation brief](HANDOFF.md) · [Verification](../transformation/FINAL-VERIFICATION.md#living-art-branch)
 
 [![Golden light on the coast, with a new account](../../tests/e2e/atmosphere.spec.ts-snapshots/1440-light-coast-darwin.png)](../../tests/e2e/atmosphere.spec.ts-snapshots/1440-light-coast-darwin.png)
 

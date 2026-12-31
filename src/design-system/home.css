@@ -320,6 +320,11 @@
 .seeds > ul:has(> :nth-child(10)) {
   max-width: 46rem;
 }
+@media (max-width: 1050px) {
+  .seeds > ul:has(> :nth-child(7)):not(:has(> :nth-child(9))) {
+    max-width: 30rem;
+  }
+}
 :where(.seeds > ul) > li {
   flex: 0 1 7.2rem;
   min-width: 0;
@@ -369,7 +374,7 @@
   background: var(--border-strong);
 }
 .seed > small {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   font-size: 0.8rem;
 }
 .seed:hover {

@@ -65,12 +65,15 @@ export function sector(i: number, left: boolean) {
 
 export function Dial({
   left,
+  low,
   verbs,
   search,
   expanded,
   setExpanded,
 }: {
   left: boolean;
+  /** The dock stepped back, and the dial with it. */
+  low: boolean;
   verbs: () => Verb[];
   search: () => void;
   expanded: boolean;
@@ -93,6 +96,9 @@ export function Dial({
     }
   }, [expanded]);
   const [hover, aim] = useState(-1);
+  // A mouse or the keyboard brings the second button out again. A finger brings the dock.
+  const [near, approach] = useState(false);
+  const back = low && !near && !expanded;
   const items = expanded ? verbs() : [];
   const more = items.length > slots;
   const visible = items.slice(0, slots).map((_, i) => items[(start + i) % items.length] as Verb);
@@ -152,6 +158,26 @@ export function Dial({
   }, [expanded]);
   useEffect(() => () => window.clearTimeout(gesture.current?.timer), []);
   useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const enter = (e: globalThis.PointerEvent) => e.pointerType === 'mouse' && approach(true);
+    const leave = (e: globalThis.PointerEvent) =>
+      e.pointerType === 'mouse' && !el.contains(document.activeElement) && approach(false);
+    const focus = (e: FocusEvent) =>
+      e.target instanceof Element && e.target.matches(':focus-visible') && approach(true);
+    const blur = (e: FocusEvent) => !el.contains(e.relatedTarget as Node | null) && approach(false);
+    el.addEventListener('pointerenter', enter);
+    el.addEventListener('pointerleave', leave);
+    el.addEventListener('focusin', focus);
+    el.addEventListener('focusout', blur);
+    return () => {
+      el.removeEventListener('pointerenter', enter);
+      el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('focusin', focus);
+      el.removeEventListener('focusout', blur);
+    };
+  }, []);
+  useEffect(() => {
     const dial = root.current;
     if (!dial || !more) return;
     let last = -Infinity;
@@ -176,7 +202,7 @@ export function Dial({
       : -1;
   }
   return (
-    <div className="dial" ref={root} data-open={expanded}>
+    <div className="dial" ref={root} data-open={expanded} data-back={back}>
       {expanded && (
         <fieldset
           className="lens"
@@ -321,6 +347,7 @@ export function Dial({
           className="petal"
           aria-label="Room actions"
           title="Room actions · Alt V"
+          inert={back}
           onClick={() => open(true)}
         >
           <Compass size={18} />

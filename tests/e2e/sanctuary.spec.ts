@@ -215,6 +215,54 @@ test('a press in the moment the dock opens goes nowhere by accident', async ({ p
   expect(new URL(page.url()).pathname).toBe('/p/notes');
 });
 
+test('the room actions are out of reach while hidden, and one step away for every hand', async ({
+  page,
+  browser,
+}) => {
+  const petal = (p: Page) => p.locator('.petal');
+  const arc = (p: Page) => p.getByRole('group', { name: 'Room actions' });
+  await enter(page, lived());
+  await page.goto('/p/tasks');
+  await expect(nav(page)).toHaveAttribute('data-low', 'true');
+  await expect(petal(page)).toHaveAttribute('inert', '');
+  // A mouse near the dial.
+  await page.locator('.orb').hover();
+  await button(page, 'Room actions').click();
+  await expect(arc(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(2, 300);
+  // The keyboard: the larger button first, then this one.
+  await page.locator('.orb').focus();
+  await page.keyboard.press('Tab');
+  await expect(petal(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(arc(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // A finger: the dock brings it along, and touching it does not send both away.
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    timezoneId: zone,
+    locale: 'en-GB',
+    storageState: await page.context().storageState({ indexedDB: true }),
+    baseURL: new URL(page.url()).origin,
+  });
+  const hand = await phone.newPage();
+  await hand.clock.setFixedTime(new Date(instant));
+  await offlineRates(hand);
+  await hand.goto('/p/tasks');
+  await expect(petal(hand)).toHaveAttribute('inert', '');
+  await summon(hand);
+  // It stays, and does not close again on the same tap.
+  await hand.waitForTimeout(400);
+  await expect(nav(hand)).toHaveAttribute('data-low', 'false');
+  await button(hand, 'Room actions').tap();
+  await expect(arc(hand)).toBeVisible();
+  await phone.close();
+});
 test('someone who wants both to stay can have that', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await enter(page, lived());

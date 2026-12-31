@@ -460,9 +460,9 @@
       radial-gradient(ellipse 27% 14% at 58% 25%, var(--paper-sky) 58%, transparent),
       linear-gradient(
         96deg,
-        color-mix(in srgb, var(--paper-sky) 88%, transparent) 4%,
-        color-mix(in srgb, var(--paper-sky) 62%, transparent) 44%,
-        transparent 78%
+        color-mix(in srgb, var(--paper-sky) 90%, transparent) 4%,
+        color-mix(in srgb, var(--paper-sky) 76%, transparent) 56%,
+        transparent 88%
       );
   }
   /* A phone carries less of the weather, so scrolling stays light. */

@@ -129,21 +129,27 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
     };
     const inPage = (node: EventTarget | null) =>
       node instanceof Element && !!node.closest('.room-pages') && node.matches(fields);
+    // The dial came forward with the dock, so going from one to the other sends neither away.
+    const inBars = (node: EventTarget | null) =>
+      node instanceof Element && !!node.closest('.dock, .dial');
     const focus = (e: FocusEvent) => {
       if (inPage(e.target)) turn({ is: 'write' });
-      else if (dock.current?.contains(e.target as Node)) turn({ is: 'call' });
+      // Only the keyboard calls the dock by focus. A finger that lands on the thread focuses it too,
+      // and the thread would be gone before the click that follows could reach it.
+      else if (
+        e.target instanceof Element &&
+        dock.current?.contains(e.target) &&
+        e.target.matches(':focus-visible')
+      )
+        turn({ is: 'call' });
     };
     const blur = (e: FocusEvent) => {
       if (inPage(e.target) && !inPage(e.relatedTarget))
         turn({ is: 'lift', calm: window.scrollY < edge });
-      else if (
-        dock.current?.contains(e.target as Node) &&
-        !dock.current.contains(e.relatedTarget as Node)
-      )
-        turn({ is: 'leave', calm: calm() });
+      else if (inBars(e.target) && !inBars(e.relatedTarget)) turn({ is: 'leave', calm: calm() });
     };
     const press = (e: PointerEvent) => {
-      if (!dock.current?.contains(e.target as Node)) turn({ is: 'leave', calm: calm() });
+      if (!inBars(e.target)) turn({ is: 'leave', calm: calm() });
     };
     window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('pointermove', approach, { passive: true });
