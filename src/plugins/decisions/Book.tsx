@@ -3,7 +3,7 @@ import { Facts } from '@core/facts/Facts';
 import { addressOf } from '@core/links/graph';
 import { Prose } from '@core/ui/Prose';
 import { RecordFoot } from '@core/ui/Record';
-import { addDaysLocalDate as add, formatLocalDate as format } from '@shared/dates/localDate';
+import { addDaysLocalDate as add } from '@shared/dates/localDate';
 import { useEffect, useRef, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
@@ -68,12 +68,12 @@ export function useFollow({ item, model }: Part) {
     if (target) model.jump(target);
   };
 }
-function Head({ item, model, back }: Part & { back: () => void }) {
+function Head({ item, model, picked, back }: Part & { picked: boolean; back: () => void }) {
   const p = item.payload;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Whoever came by a link has not chosen anything here yet, so nothing is marked for them.
-    if (document.activeElement !== document.body) heading.current?.focus({ preventScroll: true });
+    if (picked) heading.current?.focus({ preventScroll: true });
     // Beside its list the book is in view already. On its own it begins at the top.
     if (heading.current && heading.current.getBoundingClientRect().top < 0)
       window.scrollTo({ top: 0 });
@@ -85,11 +85,11 @@ function Head({ item, model, back }: Part & { back: () => void }) {
   const state =
     phase === 'weighing'
       ? p.decideBy
-        ? `Open, to decide by ${format(p.decideBy)}`
+        ? `Open, to decide by ${model.dayOf(p.decideBy)}`
         : 'Open, with no date'
       : phase === 'let_go'
         ? 'Let go'
-        : [`Decided ${day ? format(day) : ''}`, feeling && `feeling ${feeling.toLowerCase()}`]
+        : [`Decided ${day ? model.dayOf(day) : ''}`, feeling && `feeling ${feeling.toLowerCase()}`]
             .filter(Boolean)
             .join(', ');
   return (
@@ -149,8 +149,8 @@ function Left({ item, model }: Part) {
       {inTime && editable && day && (
         <div className="record-block">
           <p className="quiet">
-            You can correct this side until the end of {format(add(day, 1))}. After that it stays as
-            it is.
+            You can correct this side until the end of {model.dayOf(add(day, 1))}. After that it
+            stays as it is.
           </p>
           <Action className="start" onClick={() => model.reopen(item)}>
             Open the question again
@@ -207,12 +207,21 @@ function Right({ item, model }: Part) {
 }
 
 /** Two facing pages: what was thought, and what came of it. */
-export function Book({ item, model, close }: Part & { close: () => void }) {
+export function Book({
+  item,
+  model,
+  picked,
+  close,
+}: Part & {
+  /** Opened by hand from the list, so the keyboard goes along. */
+  picked: boolean;
+  close: () => void;
+}) {
   const [editing, edit] = useState(false);
   const phase = phaseOf(item.payload);
   return (
     <article className="decision-book" aria-label={item.payload.title}>
-      <Head item={item} model={model} back={close} />
+      <Head item={item} model={model} picked={picked} back={close} />
       <div className="facing">
         <Left key={`${item.id} ${phase}`} item={item} model={model} />
         {/* A new phase is a new page. That is what turns when a decision is made. */}

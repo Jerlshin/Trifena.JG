@@ -8,12 +8,8 @@ import type {
   SpaceContext,
 } from '@core/plugins/types';
 import { findDay, findTags, without } from '@shared/capture';
-import {
-  type LocalDateString as Day,
-  formatLocalDate as format,
-  getTodayLocalDate,
-} from '@shared/dates/localDate';
-import { blank, type DecisionEntry } from './engine';
+import { type LocalDateString as Day, getTodayLocalDate } from '@shared/dates/localDate';
+import { blank, type DecisionEntry, dayName } from './engine';
 
 const most = 140;
 /** A question in one line: what it is about, and the day it wants an answer. */
@@ -67,7 +63,7 @@ export function match(raw: string, { today, settings }: CaptureContext): Capture
     previewTitle: title,
     previewChips: [
       { label: 'Open question', tone: 'accent' },
-      { label: decideBy ? `Decide by ${format(decideBy)}` : 'No date' },
+      { label: decideBy ? `Decide by ${dayName(decideBy, today)}` : 'No date' },
       ...tags.map((t) => ({ label: `#${t}` })),
     ],
     parsedPayload: { kind: 'decision', title, tags, ...(decideBy ? { decideBy } : {}) },
@@ -79,13 +75,14 @@ export async function commit(
   parsed: Record<string, unknown>,
 ): Promise<CommitResult> {
   const { kind, title, tags, context, decideBy } = parsed as Partial<DecisionEntry>;
+  const today = getTodayLocalDate(ctx.timezone);
   const principle = kind === 'principle';
   const payload = blank({
     kind: principle ? 'principle' : 'decision',
     title: String(title ?? '').trim(),
     context: context ?? '',
     tags: tags ?? [],
-    activity: { [getTodayLocalDate(ctx.timezone)]: 1 },
+    activity: { [today]: 1 },
     ...(principle ? {} : { phase: 'weighing' as const, ...(decideBy ? { decideBy } : {}) }),
   });
   if (!payload.title) return { ok: false, why: 'Write a few words about it first.' };
@@ -93,6 +90,6 @@ export async function commit(
   return keep(ctx, 'decisions', item, {
     label: principle
       ? `Principle kept: ${payload.title}`
-      : `${payload.title} · ${decideBy ? `decide by ${format(decideBy)}` : 'an open question'}`,
+      : `${payload.title} · ${decideBy ? `decide by ${dayName(decideBy, today)}` : 'an open question'}`,
   });
 }

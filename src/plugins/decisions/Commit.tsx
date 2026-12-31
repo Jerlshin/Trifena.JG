@@ -1,8 +1,4 @@
-import {
-  addMonthsLocalDate as addMonths,
-  formatLocalDate as format,
-  isValidLocalDate,
-} from '@shared/dates/localDate';
+import { addMonthsLocalDate as addMonths, isValidLocalDate } from '@shared/dates/localDate';
 import { type FormEvent, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { casesOf, feelingOf, feelings, nextLook, type Row } from './engine';
@@ -98,7 +94,7 @@ export function Commit({ item, model }: { item: Row; model: Model }) {
       )}
       {looks && (
         <p className="quiet" role="status">
-          This page comes back on {format(looks)}.
+          This page comes back on {model.dayOf(looks)}.
         </p>
       )}
       {looks && when !== 'day' && (

@@ -1,7 +1,7 @@
 import { type Item, makeItem } from '@core/data/items';
 import type { Log } from '@core/data/logs';
 import { expect, type Page, test } from '@playwright/test';
-import { blank, type DecisionEntry, type Happened } from '@plugins/decisions/engine';
+import { blank, type DecisionEntry, type Happened, happenedWords } from '@plugins/decisions/engine';
 import { addDaysLocalDate as add, assertLocalDate as day } from '@shared/dates/localDate';
 import { company } from '../life';
 import { overlaps, scan } from './look';
@@ -41,7 +41,7 @@ const past = (['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'no', 'no', 'partly', '
       emotionalState: i % 2 ? 'Calm' : 'Stretched',
       areaId: i % 3 ? 'home' : 'growth',
       status: 'Reviewed',
-      outcome: 'It happened.',
+      outcome: `${happenedWords[happened]}.`,
       reviews: [{ id: `r${i}`, day: add(today, -10 - i), happened, view: '', lesson: '', by: uid }],
     }),
 );
@@ -293,6 +293,10 @@ test('an address opens what it names, or says that it is gone', async ({ page })
   await page.setViewportSize(desk);
   await enter(page, everything(), '/p/decisions/item/course');
   await expect(page.getByRole('heading', { name: 'Drop the evening course' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Drop the evening course' })).not.toBeFocused();
+  // A page of another year says which.
+  await page.goto('/p/decisions/item/past8');
+  await expect(book(page)).toContainText('Decided 28 Dec 2025');
   await page.goto('/p/decisions/item/sleep');
   await expect(
     page.getByRole('dialog', { name: 'Sleep on anything that costs a month' }),
@@ -382,6 +386,9 @@ for (const theme of ['light', 'dark'] as const)
     test.slow();
     await page.setViewportSize(desk);
     await enter(page, everything(), '/p/decisions', theme);
+    await press(page, 'Module options').click();
+    await page.getByRole('switch', { name: /What matters, with weights/ }).click();
+    await page.keyboard.press('Escape');
     for (const [name, size] of Object.entries({
       desk,
       tablet: { width: 1180, height: 820 },
@@ -404,7 +411,9 @@ for (const theme of ['light', 'dark'] as const)
       await expect(page.locator('.decision').first()).toBeVisible();
       await look('list');
       await page.goto('/p/decisions/item/flat');
-      await expect(book(page)).toBeVisible();
+      await expect(
+        page.getByText(/The scores point to Move across the river, and you lean to Stay a year/),
+      ).toBeVisible();
       await look('open');
       await page.goto('/p/decisions/item/course');
       await expect(book(page)).toBeVisible();

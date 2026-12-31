@@ -2,7 +2,6 @@ import { base, change } from '@core/data/documents';
 import { logKey, useLog } from '@core/data/logs';
 import {
   addDaysLocalDate as add,
-  formatLocalDate as format,
   isValidLocalDate,
   localMidnightMillis,
 } from '@shared/dates/localDate';
@@ -180,7 +179,7 @@ function Sealed({ item, model }: { item: Row; model: Model }) {
   const answers = useAnswers(model, item.id, open ? [...by].sort() : mine ? [uid] : []);
   const cases = casesOf(item.payload).map((c) => c.option);
   const weighing = phaseOf(item.payload) === 'weighing';
-  const day = opensOn ? format(opensOn) : '';
+  const day = opensOn ? model.dayOf(opensOn) : '';
   return (
     <>
       <p className="quiet">

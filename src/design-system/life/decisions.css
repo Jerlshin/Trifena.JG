@@ -211,6 +211,13 @@
   gap: var(--unit);
   overflow-wrap: anywhere;
 }
+/* The graphs of all reviews together. */
+.looking-back {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
 /* One at a time where there is no room for both. */
 @media (max-width: 1099px) {
   .decision-desk[data-open="true"] > .decision-shelf {

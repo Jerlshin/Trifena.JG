@@ -1,8 +1,8 @@
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { useState } from 'react';
-import { Bars } from '../../design-system/Charts';
 import { Dated } from '../../design-system/Dated';
-import { Figure } from '../../design-system/Figure';
+import { Figure, Rows } from '../../design-system/Figure';
+import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { Scatter } from '../../design-system/Scatter';
 import {
@@ -96,7 +96,7 @@ export function Back({ model, open }: { model: Model; open: (id: string) => void
   const found = calibrate(model.decisions);
   const groups = moods(model.decisions);
   return (
-    <div className="stack">
+    <div className="looking-back">
       {reviews && model.on('confidence') && (
         <section className="stack" aria-label="How sure, how often right">
           <h2>How sure, how often it happened</h2>
@@ -132,16 +132,24 @@ export function Back({ model, open }: { model: Model; open: (id: string) => void
                 ? undefined
                 : `This needs ${enough.feeling} decisions with the same feeling that you looked back on.`
             }
+            after={
+              <Rows
+                label="How you felt, and how it went"
+                head={['Feeling', 'Decisions', 'Came as hoped']}
+                rows={() => groups.map((g) => [g.feeling, g.n, percent(g.share * 100)])}
+              />
+            }
           >
-            <Bars
-              rows={groups.map((g) => ({
-                id: g.feeling,
-                label: g.feeling,
-                value: g.share * 100,
-                note: `${g.n} decisions`,
-              }))}
-              format={percent}
-            />
+            <div className="stack">
+              {groups.map((g) => (
+                <Meter
+                  key={g.feeling}
+                  label={g.feeling}
+                  ratio={g.share}
+                  detail={`${percent(g.share * 100)} of ${g.n}`}
+                />
+              ))}
+            </div>
           </Figure>
         </section>
       )}

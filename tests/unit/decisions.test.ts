@@ -9,6 +9,7 @@ import {
   casesOf,
   changedLater,
   type DecisionEntry,
+  dayName,
   decidedDay,
   easilyUndone,
   everything,
@@ -155,6 +156,11 @@ describe('the page that closes', () => {
     expect(mayCorrect(made, today)).toBe(true);
     expect(mayCorrect(made, day('2026-05-21'))).toBe(false);
     expect(mayCorrect(row({ phase: 'weighing' }), today)).toBe(false);
+  });
+  it('names the year of a day that is not in this one', () => {
+    expect(dayName(day('2026-08-18'), today)).not.toContain('2026');
+    expect(dayName(day('2027-05-20'), today)).toContain('2027');
+    expect(dayName(day('2025-12-28'), today)).toContain('2025');
   });
   it('knows the local day an old one was made', () => {
     const made = row({ chosen: 'A' });

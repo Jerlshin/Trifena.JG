@@ -27,11 +27,12 @@ const page = 40;
 
 const inDays = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 /** When this one wants to be seen again, in words that never blame. */
-function badge({ payload: p }: Row, { today, on }: Model) {
+function badge({ payload: p }: Row, model: Model) {
+  const { today, on } = model;
   if (phaseOf(p) === 'weighing') {
     if (!p.decideBy) return '';
     const days = diff(today, p.decideBy);
-    return days < 0 ? `Since ${format(p.decideBy)}` : `Decide ${inDays(days)}`;
+    return days < 0 ? `Since ${model.dayOf(p.decideBy)}` : `Decide ${inDays(days)}`;
   }
   const day = on('reviews') ? reviewDay(p) : undefined;
   if (!day) return '';
@@ -269,7 +270,12 @@ export default function Decisions() {
   const [chosen, view] = useState<Tab>('Decisions');
   const [sieve, sift] = useState<Sieve>(everything);
   const [asking, ask] = useState<'question' | 'principle'>();
-  const { active, open, missing } = useOpenRecord(model, 'decisions');
+  const { active, open: turnTo, missing } = useOpenRecord(model, 'decisions');
+  const [picked, pick] = useState(false);
+  const open = (id: string | undefined) => {
+    pick(!!id);
+    turnTo(id);
+  };
   const tabs: Tab[] = [
     'Decisions',
     'Looking back',
@@ -341,7 +347,7 @@ export default function Decisions() {
               open={open}
               ask={() => ask('question')}
             />
-            {book && <Book key={book.id} item={book} model={model} close={close} />}
+            {book && <Book key={book.id} item={book} model={model} picked={picked} close={close} />}
           </div>
         ) : tab === 'Looking back' ? (
           <Back model={model} open={open} />

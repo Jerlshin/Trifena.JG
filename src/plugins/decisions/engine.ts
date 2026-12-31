@@ -3,6 +3,7 @@ import {
   addDaysLocalDate as add,
   addMonthsLocalDate as addMonths,
   type LocalDateString as Day,
+  formatLocalDate,
   getTodayLocalDate,
 } from '@shared/dates/localDate';
 import { likely } from '../../design-system/geometry';
@@ -136,6 +137,13 @@ export function looked(p: DecisionEntry, look: Look, next?: Day): Partial<Decisi
   };
 }
 
+/** A page is read years later, so a day of another year says which. */
+export const dayName = (day: Day, today: string) =>
+  formatLocalDate(
+    day,
+    undefined,
+    day.slice(0, 4) === today.slice(0, 4) ? undefined : { dateStyle: 'medium' },
+  );
 /** Takes the end off a question. Everything that was thought stays. */
 export const undecided: Partial<DecisionEntry> = {
   phase: 'weighing',

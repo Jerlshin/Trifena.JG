@@ -1,6 +1,6 @@
 import { entryId } from '@core/data/documents';
 import { useShellStore } from '@core/state/shellStore';
-import { formatLocalDate as format, isValidLocalDate } from '@shared/dates/localDate';
+import { isValidLocalDate } from '@shared/dates/localDate';
 import { type FormEvent, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Action } from '../../design-system/Primitives';
@@ -117,7 +117,7 @@ function Compared({ item, model, look, latest }: Part & { look: Seen; latest: bo
   return (
     <section className="record-block" aria-label={`Looked back ${look.day}`}>
       <h3 className="eyebrow">
-        {look.day ? `Seen on ${format(look.day)}` : 'Seen later'}
+        {look.day ? `Seen on ${model.dayOf(look.day)}` : 'Seen later'}
         {model.circle && look.by && ` · ${model.nameOf(look.by)}`}
       </h3>
       <dl className="then-now">
@@ -202,7 +202,7 @@ function NextDay({ item, model }: Part) {
           model.change(
             item,
             { reviewDate: to, status: 'Open' },
-            `This page comes back on ${format(to)}`,
+            `This page comes back on ${model.dayOf(to)}`,
           );
           e.currentTarget.closest('details')?.removeAttribute('open');
         }}
@@ -257,8 +257,8 @@ export function Now({ item, model }: Part) {
           <p className="quiet">
             {day
               ? due
-                ? `This page has been waiting since ${format(day)}. There is no hurry.`
-                : `This side stays open until ${format(day)}.`
+                ? `This page has been waiting since ${model.dayOf(day)}. There is no hurry.`
+                : `This side stays open until ${model.dayOf(day)}.`
               : looks.length
                 ? 'No other look back is planned.'
                 : 'No look back is planned.'}
@@ -281,7 +281,7 @@ export function Now({ item, model }: Part) {
             .map((note) => (
               <blockquote key={note.id} className="remark" dir="auto">
                 <strong>
-                  {format(note.day)}
+                  {model.dayOf(note.day)}
                   {model.circle && ` · ${model.nameOf(note.by)}`}
                 </strong>
                 {note.text}

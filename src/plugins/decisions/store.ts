@@ -4,12 +4,13 @@ import { reference } from '@core/links/graph';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
-import { getTodayLocalDate } from '@shared/dates/localDate';
+import { type LocalDateString as Day, getTodayLocalDate } from '@shared/dates/localDate';
 import {
   blank,
   type Case,
   casesOf,
   type DecisionEntry,
+  dayName,
   isDue,
   type Look,
   looked,
@@ -125,6 +126,7 @@ export function useDecisions() {
         ? reference(target, payload.title, space.root)
         : { targetPlugin: plugin, targetId: id, label: payload.title };
     },
+    dayOf: (day: Day) => dayName(day, today),
     nameOf: (who: string) =>
       who === uid ? 'You' : (model.people.find((p) => p.uid === who)?.label ?? 'Former member'),
   };

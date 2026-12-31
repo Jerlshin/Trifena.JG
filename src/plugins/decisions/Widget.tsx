@@ -1,4 +1,3 @@
-import { formatLocalDate as format } from '@shared/dates/localDate';
 import { Action } from '../../design-system/Primitives';
 import { phaseOf, type Row, reviewDay } from './engine';
 import { type Model, useDecisions } from './store';
@@ -12,10 +11,10 @@ function Line({ item, model }: { item: Row; model: Model }) {
   const when = !day
     ? 'No date'
     : open
-      ? `Decide by ${format(day)}`
+      ? `Decide by ${model.dayOf(day)}`
       : day <= model.today
         ? 'Waiting to be looked at again'
-        : `Look back on ${format(day)}`;
+        : `Look back on ${model.dayOf(day)}`;
   return (
     <li className="entry">
       <button
