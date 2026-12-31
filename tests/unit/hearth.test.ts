@@ -1,6 +1,6 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { type CoreEventPayload, subscribeCoreEvents } from '@core/automations/engine';
-import { change } from '@core/data/documents';
+import { type Change, change } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/item';
 import { LocalDocuments } from '@core/data/local';
 import { type Log, logChange, readLog } from '@core/data/logs';
@@ -286,5 +286,57 @@ describe('what other rooms learn', () => {
     const asked = [...read.mock.calls, ...page.mock.calls].map(([p]) => p);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.some((p) => /claim/i.test(p))).toBe(false);
+  });
+});
+
+describe('two phones', () => {
+  it('keep each other’s ticks and plans, also when one of them was offline', async () => {
+    const server = new MemoryDocuments();
+    // Without a connection a write is not refused. It waits.
+    let connect = () => {};
+    const connected = new Promise<void>((resolve) => {
+      connect = resolve;
+    });
+    const patchy = Object.assign(Object.create(server) as MemoryDocuments, {
+      write: (changes: Change[]) => connected.then(() => server.write(changes)),
+    });
+    const phone = (id: string, store: MemoryDocuments) =>
+      new LocalDocuments(id, Promise.resolve(store), { status() {}, refused: vi.fn() });
+    const [milk, eggs] = [item({ title: 'Milk' }), item({ title: 'Eggs' })];
+    await server.write([change(path, milk), change(path, eggs)]);
+    const at = phone('home', server);
+    const shop = phone('shop', patchy);
+    const buy = (repo: LocalDocuments, row: Item<HearthEntry>) =>
+      repo.post([
+        change(path, {
+          ...row,
+          revision: 2,
+          payload: { ...row.payload, ...ticked(row.payload, true, '2026-06-10', 'me') },
+        }),
+      ]);
+    const planned = (repo: LocalDocuments, key: string, title: string) =>
+      repo.post([
+        logChange<Meal>({ root: 'users/me', plugin: 'hearth', uid: 'me' }, '2026-06-11', key, {
+          title,
+          state: 'planned',
+        }),
+      ]);
+    buy(shop, milk);
+    planned(shop, '2026-06-11_dinner_a', 'Soup');
+    buy(at, eggs);
+    planned(at, '2026-06-11_dinner_b', 'Tart');
+    const both = async () => {
+      const rows = await server.page<Item<HearthEntry>>(path);
+      const [log] = await server.page<Log<Meal>>('users/me/modules/hearth/logs');
+      return [
+        rows.filter((r) => r.payload.checked).length,
+        Object.values(log?.marks ?? {})
+          .map((m) => m.title)
+          .sort(),
+      ];
+    };
+    await vi.waitFor(async () => expect(await both()).toEqual([1, ['Tart']]));
+    connect();
+    await vi.waitFor(async () => expect(await both()).toEqual([2, ['Soup', 'Tart']]));
   });
 });

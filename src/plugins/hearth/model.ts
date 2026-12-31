@@ -140,8 +140,8 @@ export function useHearth() {
     addGoods,
     addLine: (line: string, list?: string) => addGoods(readGoods(line), list),
     canTick: (item: Row) => model.canHelp(item, tickFields),
-    tick: (item: Row, on: boolean) =>
-      model.update(item, ticked(item.payload, on, today, uid) as Partial<HearthEntry>),
+    tick: (item: Row, on: boolean, say?: string) =>
+      model.update(item, ticked(item.payload, on, today, uid) as Partial<HearthEntry>, say),
   };
 }
 export type Model = ReturnType<typeof useHearth>;

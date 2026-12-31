@@ -51,7 +51,12 @@ export function useClaims({ repo, space, uid, profile, today }: Model) {
         const key = `${circle} ${wish.id}`;
         if (asked.current.has(key) || standing(wish, uid, today) === 'secret') continue;
         asked.current.add(key);
-        void read(wish.id).then((claim) => tell((all) => ({ ...all, [wish.id]: claim })));
+        const own = recipientOf(wish) === uid;
+        void read(wish.id).then((claim) => {
+          // The server keeps this back until its day. A copy on this device has to wait as well.
+          const early = own && !!claim && claim.revealAt > Date.now();
+          tell((all) => ({ ...all, [wish.id]: early ? null : claim }));
+        });
       }
     },
     [circle, uid, today, read],

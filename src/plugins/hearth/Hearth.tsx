@@ -45,18 +45,45 @@ const tabOf: Record<HearthEntry['kind'], Tab> = {
 
 export default function Hearth() {
   const model = useHearth();
-  // The log is read only where meals are used.
-  return model.on('meals') ? <WithMeals model={model} /> : <Room model={model} />;
-}
-function WithMeals({ model }: { model: Model }) {
-  return <Room model={model} meals={useMeals(model)} />;
-}
-function Room({ model, meals }: { model: Model; meals?: Meals }) {
-  const { today, recipes } = model;
   const tabs = (Object.keys(parts) as Tab[]).filter((t) => model.on(parts[t]));
   const [chosen, setTab] = useState<Tab>('Groceries');
   const tab = tabs.includes(chosen) ? chosen : tabs[0];
   const [adding, add] = useState<HearthEntry['kind']>();
+  const room = { model, tabs, tab, setTab, add };
+  if (!model.ready) return <Skeleton label="Setting the table…" />;
+  return (
+    <div className="page broad showcase">
+      <Heading title="Hearth" kicker={`${model.space.title} · ${format(model.today)}`}>
+        <ModuleMenu pluginId="hearth" />
+        {model.canAdd && tab && (
+          <Action tone="primary" onClick={() => add(starts[tab])}>
+            {tab === 'Meals' ? 'Add recipe' : tab === 'Wishlists' ? 'Add wish' : 'Add groceries'}
+          </Action>
+        )}
+      </Heading>
+      {/* The log is read only where meals are used. */}
+      {model.on('meals') ? <WithMeals {...room} /> : <Room {...room} />}
+      {adding && (
+        <Sheet stowable title="Add to Hearth" close={() => add(undefined)}>
+          <Form model={model} start={adding} done={() => add(undefined)} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+interface RoomProps {
+  model: Model;
+  meals?: Meals;
+  tabs: Tab[];
+  tab?: Tab;
+  setTab: (tab: Tab) => void;
+  add: (kind: HearthEntry['kind']) => void;
+}
+function WithMeals(props: RoomProps) {
+  return <Room {...props} meals={useMeals(props.model)} />;
+}
+function Room({ model, meals, tabs, tab, setTab, add }: RoomProps) {
+  const { today, recipes } = model;
   const [editing, edit] = useState(false);
   const [shopping, shop] = useState(false);
   const [week, turn] = useState<Day>(today);
@@ -81,7 +108,6 @@ function Room({ model, meals }: { model: Model; meals?: Meals }) {
     if (wish) ask([wish]);
   }, [ask, wishes, wish, model.uid]);
 
-  const start = () => add(tab ? starts[tab] : undefined);
   const canCook = model.on('cook');
   const cookIt = (item: Row, meal?: Planned, eat = meal?.eat ?? item.payload.servings ?? 1) =>
     cook({ item, meal, eat });
@@ -115,17 +141,8 @@ function Room({ model, meals }: { model: Model; meals?: Meals }) {
     t: !!meals && (() => turn(today)),
     '/': () => focusOn('.page input[type="search"], .page .quick-add input'),
   });
-  if (!model.ready) return <Skeleton label="Setting the table…" />;
   return (
-    <div className="page broad showcase">
-      <Heading title="Hearth" kicker={`${model.space.title} · ${format(today)}`}>
-        <ModuleMenu pluginId="hearth" />
-        {model.canAdd && tabs.length > 0 && (
-          <Action tone="primary" onClick={start}>
-            {tab === 'Meals' ? 'Add recipe' : tab === 'Wishlists' ? 'Add wish' : 'Add groceries'}
-          </Action>
-        )}
-      </Heading>
+    <>
       <div className="page-stock">
         {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
         {!cooking && <TimerBar timers={timers} />}
@@ -170,11 +187,6 @@ function Room({ model, meals }: { model: Model; meals?: Meals }) {
         )}
       </div>
 
-      {adding && (
-        <Sheet stowable title="Add to Hearth" close={() => add(undefined)}>
-          <Form model={model} start={adding} done={() => add(undefined)} />
-        </Sheet>
-      )}
       {seat && meals && (
         <SeatSheet
           model={model}
@@ -200,16 +212,17 @@ function Room({ model, meals }: { model: Model; meals?: Meals }) {
           timers={timers}
           done={
             meals?.may && cooking.meal?.state !== 'cooked'
-              ? () =>
-                  meals.cooked(
-                    cooking.meal ?? {
+              ? (eat) =>
+                  meals.cooked({
+                    ...(cooking.meal ?? {
                       day: today,
                       slot: 'dinner',
                       title: cooking.item.payload.title,
                       recipe: cooking.item.id,
                       state: 'planned',
-                    },
-                  )
+                    }),
+                    eat: eat === cooking.item.payload.servings ? undefined : eat,
+                  })
               : undefined
           }
           close={() => cook(undefined)}
@@ -250,7 +263,7 @@ function Room({ model, meals }: { model: Model; meals?: Meals }) {
           )}
         </Sheet>
       )}
-    </div>
+    </>
   );
 }
 function Record({

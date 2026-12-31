@@ -53,7 +53,8 @@ export function GroceryRow({
       disabled={!model.canTick(item)}
       set={(on) => {
         ticked?.(item, on);
-        void model.tick(item, on);
+        // Where a ticked row leaves at once, a notice offers the way back.
+        void model.tick(item, on, ticked ? undefined : `Bought ${item.payload.title}`);
       }}
     />
   );
@@ -220,7 +221,7 @@ export function Groceries({
           <summary>In the basket · {basket.length}</summary>
           <div>
             {basket.map(({ row }) => (
-              <GroceryRow key={row.id} model={model} item={row} open={open} />
+              <GroceryRow key={row.id} model={model} item={row} open={open} ticked={ticked} />
             ))}
           </div>
         </details>

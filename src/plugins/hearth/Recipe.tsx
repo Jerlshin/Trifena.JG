@@ -213,7 +213,7 @@ export function Cook({
   eat: number;
   timers: Timers;
   /** Missing when this person may not write in the log. */
-  done?: () => void;
+  done?: (eat: number) => void;
   close: () => void;
 }) {
   const p = item.payload;
@@ -291,7 +291,7 @@ export function Cook({
             <Action
               tone="primary"
               onClick={() => {
-                done();
+                done(eat);
                 close();
               }}
             >
