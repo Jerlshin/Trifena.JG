@@ -83,8 +83,8 @@ test('two years of records cost little to open and next to nothing to open again
   expect(again.dashboard).toBeLessThanOrEqual(30);
   // The Journal reads a day, its month and that day in five earlier years. Time shows what every
   // module says about a day: one question for each list, and two months of those kept by month.
-  // Money and Insights still read their months again. Both belong at 5 once they are rebuilt.
-  const allowed: Record<string, number> = { journal: 7, rhythm: 24, money: 16, analytics: 22 };
+  // Insights still reads its months again. It belongs at 5 once it is rebuilt.
+  const allowed: Record<string, number> = { journal: 7, rhythm: 24, money: 5, analytics: 22 };
   for (const room of rooms)
     expect([room, (again[room] ?? 99) <= (allowed[room] ?? 5)]).toEqual([room, true]);
 });

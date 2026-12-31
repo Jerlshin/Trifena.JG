@@ -77,19 +77,19 @@
   height: 0.5rem;
 }
 .month-dots i,
-.month-day li > i {
+.month-day > ul > li > i {
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
   background: var(--tone);
 }
-:is(.month-dots, .month-day li) i[data-kind="outline"],
-.month-day li[data-kind="outline"] > i {
+:is(.month-dots, .month-day > ul > li) i[data-kind="outline"],
+.month-day > ul > li[data-kind="outline"] > i {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--tone);
 }
 .month-dots i[data-kind="hatched"],
-.month-day li[data-kind="hatched"] > i {
+.month-day > ul > li[data-kind="hatched"] > i {
   border-radius: 0;
 }
 .month-day {
@@ -99,14 +99,23 @@
   border-top: var(--rule);
   justify-items: start;
 }
+.month[data-beside="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+.month[data-beside="true"] > .month-day {
+  border-top: 0;
+}
 .month-day h3,
 .places-table h3 {
   font: 480 1.15rem / 1.3 var(--font-display);
 }
-.month-day ul {
+.month-day > ul {
   width: 100%;
 }
-.month-day li {
+.month-day > ul > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -116,14 +125,14 @@
   overflow-wrap: anywhere;
 }
 /* A long title takes the line for itself, and the time moves below it. */
-.month-day li > :is(button, span) {
+.month-day > ul > li > :is(button, span) {
   flex: 1 1 auto;
   max-width: calc(100% - var(--space-6));
 }
-.month-day li > button {
+.month-day > ul > li > button {
   min-height: var(--touch);
   text-align: left;
 }
-.month-day li > small {
+.month-day > ul > li > small {
   color: var(--text-secondary);
 }

@@ -3,6 +3,7 @@ import { base, change, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
 import { useShellStore } from '@core/state/shellStore';
 import { Prose } from '@core/ui/Prose';
+import { dropVersions } from '@core/writing/versions';
 import {
   addDaysLocalDate as addDays,
   addMonthsLocalDate as addMonths,
@@ -14,7 +15,7 @@ import {
 } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { useEffect, useState } from 'react';
-import type { Note } from './engine';
+import { type Note, sealedWords } from './engine';
 
 /** The hidden text of one note. Written once when sealing and never changed. */
 interface Capsule extends BaseDocument {
@@ -28,6 +29,7 @@ const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 /** Moves the text out of the note in one write, so there is never a moment with two copies. */
 export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null> }) {
   const { repo, space, profile } = useSpace();
+  const path = `${space.root}/modules/notes/items`;
   const today = getTodayLocalDate(profile.timezone);
   const [date, set] = useState<string>(addMonths(today, 12));
   const [error, fail] = useState('');
@@ -60,14 +62,18 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
         body: '',
         links: [],
         capsule: { unlockDate: date, unlockAt, timezone: profile.timezone, opened: false },
+        // This save goes past the usual one, which would work the day out.
+        soon: date,
       },
     });
     try {
       await repo.write([
         change(`${space.root}/capsules`, capsule),
-        change(`${space.root}/modules/notes/items`, next, note.revision),
+        change(path, next, note.revision),
       ]);
-      useShellStore.getState().pushToast({ message: `Sealed until ${format(date)}` });
+      // How the words were before is still on this device. A sealed letter leaves none of it behind.
+      void dropVersions(profile.uid, path, note.id);
+      useShellStore.getState().pushToast({ message: sealedWords(date, !!space.circle) });
     } catch {
       fail('This note could not be sealed. Reconnect and try again.');
     }
@@ -77,8 +83,10 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
       <summary>Seal as a time capsule</summary>
       <div className="stack">
         <p className="quiet">
-          The words are put away until the morning of the day you choose, in your timezone. The
-          title stays visible so you know it is there.
+          {space.circle
+            ? 'The words are put away until midnight at the start of the day you choose. Until then the server opens them for nobody else.'
+            : 'The words are hidden until midnight at the start of the day you choose. This is a promise to yourself, not a lock: a full backup still contains them.'}{' '}
+          The title stays visible, so you know it is there.
         </p>
         <div className="chips">
           {presets.map(([label, day]) => (
@@ -117,8 +125,11 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
 export function Sealed({
   item,
   model,
+  close,
 }: {
   item: Item<Note>;
+  /** Back to the list, once the letter is in Trash. */
+  close: () => void;
   model: {
     canEdit: (item: Item<Note>) => boolean;
     update: (item: Item<Note>, patch: Partial<Note>) => Promise<void> | undefined;
@@ -192,7 +203,9 @@ export function Sealed({
               <p className="quiet">Only its owner can open it.</p>
             )
           ) : (
-            <p className="quiet">Until then its words stay out of search and out of sight.</p>
+            <p className="quiet">
+              {sealedWords(capsule.unlockDate, !!space.circle)}. Search does not find its words.
+            </p>
           )}
         </div>
       )}
@@ -202,7 +215,14 @@ export function Sealed({
         </p>
       )}
       {model.canEdit(item) && (
-        <button type="button" className="action" onClick={() => model.trash(item)}>
+        <button
+          type="button"
+          className="action"
+          onClick={() => {
+            model.trash(item);
+            close();
+          }}
+        >
           Move to Trash
         </button>
       )}

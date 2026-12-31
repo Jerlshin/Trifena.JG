@@ -5,6 +5,7 @@ import {
   formatLocalDate as formatDay,
 } from '@shared/dates/localDate';
 import {
+  type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -80,6 +81,11 @@ export interface WeekGridProps extends Told {
   /** `to` may pass 1440 when it ends on the next day. */
   create?: (day: Day, from: number, to: number) => void;
   move?: (id: string, day: Day, from: number, to: number) => void;
+  /**
+   * What is being dragged here from outside the grid, such as a task to plan. It is drawn at its
+   * length where it would land. Offer the same by keyboard next to where the drag begins.
+   */
+  arriving?: { title: string; minutes: number; place: (day: Day, from: number) => void };
 }
 /**
  * Up to seven days side by side with the hours down the side. Things at the same time stand next to
@@ -180,6 +186,7 @@ function Grid({
   open,
   create,
   move,
+  arriving,
   turn,
   column,
 }: WeekGridProps & {
@@ -205,7 +212,9 @@ function Grid({
     ? blocks.map((b) => (b.id === held.id ? { ...b, ...held, id: b.id } : b))
     : blocks;
   const drafted: Block[] =
-    held && !held.id ? [...shown, { ...held, id: '', title: 'New', kind: 'outline' }] : shown;
+    held && !held.id
+      ? [...shown, { ...held, id: '', title: arriving?.title ?? 'New', kind: 'outline' }]
+      : shown;
   const cuts = pieces(drafted, days);
 
   // The hours come from what is saved, not from what is in the hand, so the grid never jumps.
@@ -283,7 +292,7 @@ function Grid({
     move?.(h.id, h.day, h.from, end);
     tell(`${was.title} is now on ${place(h)}`);
   }
-  function minuteAt(e: PointerEvent) {
+  function minuteAt(e: { clientX: number; clientY: number }) {
     const cells = body.current?.querySelector('td')?.getBoundingClientRect();
     const area = body.current?.getBoundingClientRect();
     if (!cells || !area || !first) return 0;
@@ -320,6 +329,15 @@ function Grid({
         to: p.start.from + Math.max(other, other < 0 ? 0 : least),
       });
     }
+  }
+  /** Where something from outside would land. It never begins past the last quarter of a day. */
+  function arrive(e: DragEvent) {
+    if (!arriving || !first) return;
+    e.preventDefault();
+    const at = clamp(snap(minuteAt(e)), 0, days.length * whole - least);
+    const next = { day: add(first, Math.floor(at / whole)), from: at % whole };
+    if (held?.day === next.day && held.from === next.from) return;
+    hold({ ...next, to: next.from + Math.max(least, arriving.minutes), by: 'pointer' });
   }
   function drop() {
     if (press.current && moved.current && held) commit(held);
@@ -575,6 +593,19 @@ function Grid({
                   edge: false,
                 };
               }
+            }}
+            onDragEnter={arrive}
+            onDragOver={arrive}
+            onDragLeave={(e) => {
+              const next = e.relatedTarget;
+              if (arriving && !(next instanceof Node && e.currentTarget.contains(next)))
+                hold(undefined);
+            }}
+            onDrop={(e) => {
+              if (!arriving || !held) return;
+              e.preventDefault();
+              hold(undefined);
+              arriving.place(held.day, held.from);
             }}
             onPointerMove={drag}
             onPointerUp={drop}

@@ -49,7 +49,7 @@ it('quick capture posts on the local day without fetching rates for a domestic e
   vi.setSystemTime(new Date('2026-12-31T19:00:00Z'));
   const load = vi.spyOn(rates, 'loadRates').mockResolvedValue(null);
   const { ctx, post, read } = await capture();
-  await post(ctx, { currency: 'USD', amountText: '12.34' });
+  await post(ctx, { currency: 'USD', minorUnits: 1234 });
   expect(await read()).toMatchObject([
     { day: '2027-01-01', amount: -1234, homeAmount: -1234, tz: 'Asia/Kolkata' },
   ]);
@@ -58,10 +58,11 @@ it('quick capture posts on the local day without fetching rates for a domestic e
 it('a missing rate on either currency leg never silently becomes parity', async () => {
   vi.spyOn(rates, 'loadRates').mockResolvedValue(null);
   const { ctx, post, read } = await capture();
-  await expect(post(ctx, { currency: 'EUR', amountText: '12' })).rejects.toThrow('Exchange rate');
-  await expect(
-    post({ ...ctx, currency: 'INR' }, { currency: 'USD', amountText: '12' }),
-  ).rejects.toThrow('Exchange rate');
+  const refused = { ok: false, why: expect.stringContaining('exchange rate') };
+  expect(await post(ctx, { currency: 'EUR', minorUnits: 1200 })).toEqual(refused);
+  expect(await post({ ...ctx, currency: 'INR' }, { currency: 'USD', minorUnits: 1200 })).toEqual(
+    refused,
+  );
   expect(await read()).toEqual([]);
 });
 it('older preferences remain valid and the new optical controls have bounded values', () => {
@@ -85,7 +86,10 @@ it('never posts personal quick expenses in a circle or a shared profile', async 
     { ...ctx, spaceId: 'other' },
     { ...ctx, readOnly: true },
   ]) {
-    await expect(post(other, { currency: 'USD', amountText: '10' })).rejects.toThrow('own ledger');
+    expect(await post(other, { currency: 'USD', minorUnits: 1000 })).toEqual({
+      ok: false,
+      why: expect.stringContaining('own ledger'),
+    });
   }
   expect(await read()).toEqual([]);
 });

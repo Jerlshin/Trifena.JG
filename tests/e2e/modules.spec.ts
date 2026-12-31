@@ -46,7 +46,8 @@ test('money: first wallet, an expense abroad, an undo and books that add up', as
   await expect(page.getByText('€994.92').first()).toBeVisible();
   await button(page, 'Activity').click();
   await page.getByRole('button', { name: /Nasi goreng/ }).click();
-  await button(page, /Undo/).click();
+  // The toast after saving offers Undo as well, so this one is asked for by its place.
+  await sheet.getByRole('button', { name: 'Undo entry' }).click();
   await button(page, 'Wallets').click();
   await expect(page.getByText('€1,000.00').first()).toBeVisible();
   await button(page, 'Check now').click();

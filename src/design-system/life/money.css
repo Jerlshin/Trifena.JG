@@ -1,0 +1,113 @@
+/* A statement from a private bank: ruled, exact, silent. */
+.money-desk {
+  display: grid;
+  gap: var(--inset);
+  align-items: start;
+}
+.money-side,
+.money-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+  min-width: 0;
+}
+.money :is(.money-side, .money-main) .amount {
+  white-space: nowrap;
+}
+.plan-row {
+  display: block;
+  width: 100%;
+  padding-block: var(--space-2);
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+.plan-row:hover {
+  background: var(--accent-soft);
+}
+/* The month, line by line. A double rule closes a total. */
+.month-statement .ledger .sum {
+  display: inline-block;
+  font-weight: 640;
+  color: var(--text-primary);
+}
+.month-statement .ledger [data-role="figure"] .sum {
+  padding-bottom: var(--micro);
+  border-bottom: var(--unit) double var(--border-strong);
+}
+.month-statement .ledger td[data-role="figure"] {
+  white-space: nowrap;
+}
+.share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.share > i {
+  height: var(--space-2);
+  min-width: 1px;
+  max-width: calc(100% - 3rem);
+  border-radius: var(--radius-pill);
+  background: var(--water);
+}
+/* Money going out is woven, so nothing depends on colour. */
+.share > i[data-kind="out"] {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--series-2) 0 var(--micro),
+    transparent var(--micro) var(--unit)
+  );
+  outline: 1px solid var(--series-2);
+  outline-offset: -1px;
+}
+.owes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The form that opens with the number pad. Saving stays in reach above it. */
+.amount-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-3);
+}
+.action.chip svg {
+  flex: none;
+}
+.form-end {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  padding-block: var(--space-3);
+  background: var(--bg-surface);
+  border-top: var(--rule);
+}
+@media (min-width: 768px) {
+  .money-desk {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+  .money-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .money-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .month-statement .ledger :is(td, th) {
+    padding-block: var(--unit);
+  }
+  .month-statement .ledger td {
+    height: 2.5rem;
+  }
+}
+@media (max-width: 767px) {
+  .month-statement .ledger tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .month-statement .ledger td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

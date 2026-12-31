@@ -1,39 +1,197 @@
-/* Tasks */
-.tasks .task-compose {
-  max-width: 44rem;
-}
-.task-link {
-  flex: 1;
+/* Tasks: a clear desk with one sheet of paper on it. */
+
+/* What is typed first */
+.task-compose {
   display: grid;
-  min-width: 0;
-  min-height: var(--touch);
-  text-align: left;
+  gap: var(--space-2);
 }
-.focus-timer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
+.task-said:empty {
+  display: none;
 }
-.sheet .focus-timer {
-  padding: var(--space-4);
+
+/* One line on the sheet */
+.task-row {
+  position: relative;
+  border-bottom: var(--rule);
+}
+.entries > :where(:last-child) > .task-row,
+.dated-body > :where(:last-child) > .task-row {
+  border-bottom: 0;
+}
+.task-row > .entry {
+  min-height: var(--space-12);
+  padding-block: 0;
+  gap: var(--unit) var(--space-2);
+  border-bottom: 0;
+  touch-action: pan-y;
+}
+.task-row > :where(.entry) > .action {
+  padding-inline: var(--space-2);
+}
+/* Weight stands in the margin, in ink. The words in the line say it too. */
+.task-row[data-priority="high"]::before {
+  content: "!" / "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--tight));
+  top: var(--breath);
+  font: 760 var(--body) / 1.5 var(--font-sans);
+}
+.task-row[data-current="true"] {
   background: var(--accent-soft);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
-.focus-well {
+.task-row[data-pulled="true"] {
+  background: var(--bg-surface-hover);
+  border-radius: var(--radius-sm);
+}
+.task-main :where(.task-row .entry-name) > :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-main :where(.lane .entry-name) > :is(strong, small) {
+  white-space: normal;
+}
+.task-row :where(.entry-name) > strong {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+}
+.task-steps svg {
+  transition: transform var(--tap) var(--ease-calm);
+}
+.task-steps:where([aria-expanded="true"]) svg {
+  transform: rotate(180deg);
+}
+.task-unfolded {
+  padding-inline-start: calc(var(--touch) + var(--space-2));
+  padding-bottom: var(--space-2);
+}
+.task-choose {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: var(--space-3);
+  flex: none;
+}
+.task-carry[data-dragging] {
+  position: relative;
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-row:where([data-leaving="true"]) :where(.entry-name) > strong {
+    text-decoration: none;
+  }
+  .task-row:where([data-leaving="true"]) :where(.entry-name) > strong::after {
+    content: "";
+    position: absolute;
+    inset: 52% 0 auto;
+    border-top: 1.5px solid currentColor;
+    transform-origin: left;
+    animation: task-strike var(--tap) var(--ease-calm) backwards;
+  }
+  .task-row[data-leaving="true"] {
+    animation: task-fold var(--reveal) var(--ease-calm) calc(var(--draw) - var(--beat)) forwards;
+  }
+}
+@keyframes task-strike {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes task-fold {
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2)));
+  }
+}
+
+/* The desk: filters, the sheet, and the task that is open */
+.task-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  align-items: start;
+}
+.task-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+  min-width: 0;
+}
+/* A name is never squeezed by the buttons beside it. */
+.task-main :where(.chapter-line) > h2 {
+  flex: 1 0 auto;
+}
+.task-search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.task-search > svg {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  color: var(--text-secondary);
+}
+.task-search > .input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: var(--space-8);
+}
+.task-rail,
+.task-filters {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.task-rail {
+  gap: var(--space-5);
+}
+.task-filters > select + select {
+  margin-top: var(--space-2);
+}
+.task-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding-inline: var(--space-3);
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-sm);
+}
+.task-filter > small {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.task-filter:hover {
+  background: var(--bg-surface-hover);
+}
+.task-filter[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 640;
+}
+.task-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim), var(--shadow-paper);
+}
+.task-open > :where(.sheet-heading) > h2 {
+  font-size: var(--subtitle);
+}
+.task-glance {
   background: var(--grain), linear-gradient(155deg, var(--accent-soft) 18%, var(--card-stock));
   border-radius: var(--deckle);
   box-shadow: var(--rim);
-}
-.leaf .focus-timer > * {
-  flex-basis: 100%;
-}
-.leaf .focus-timer .amount {
-  font: 420 clamp(3rem, 6vw, 4.6rem) / 1 var(--font-display);
-  letter-spacing: -0.04em;
-}
-.tasks .entry[data-priority="high"] .tick-box::before {
-  border-color: var(--status-warning);
 }
 .task-inbox {
   max-width: 52rem;
@@ -43,7 +201,7 @@
   gap: var(--inset);
 }
 .task-days .dated-body {
-  padding: var(--breath) var(--inset);
+  padding: var(--space-2) var(--inset);
   border-radius: var(--radius-sm) var(--deckle) var(--deckle);
   background: var(--card-stock);
 }
@@ -51,6 +209,156 @@
   font-style: italic;
   color: var(--water);
 }
+
+/* The next seven days */
+.task-week {
+  display: grid;
+  gap: var(--space-3);
+}
+.task-days-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--unit);
+}
+.task-days-strip > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: var(--touch);
+  padding-block: var(--tight);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--label);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.task-days-strip > [data-over="true"] {
+  background: var(--accent-soft);
+  outline: var(--focus-ring);
+}
+
+/* Several at once */
+.task-bulk {
+  position: sticky;
+  bottom: var(--safe-dock);
+  z-index: var(--layer-tip);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-elevated);
+  border-radius: var(--deckle);
+  box-shadow: var(--shadow-float), var(--rim);
+}
+.task-bulk-row {
+  flex-basis: 100%;
+}
+.task-bulk-row .input {
+  width: auto;
+}
+
+/* An open task */
+.task-step {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  min-width: 0;
+}
+.task-step > .action {
+  padding-inline: var(--tight);
+}
+.task-step > .input {
+  min-width: 0;
+}
+.task-rule {
+  display: grid;
+  gap: var(--space-3);
+  grid-column: 1 / -1;
+  padding: var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.task-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.task-choices > .action {
+  display: grid;
+  justify-items: center;
+}
+
+/* Focus: one task on a quiet page */
+.task-running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.task-running small {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.task-focus > * {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.task-focus > .start {
+  width: auto;
+  margin-inline: 0;
+}
+.task-clock {
+  font: 420 clamp(4rem, 14vw, 8rem) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+/* A heading takes the focus when its page opens. Nothing can be done with it, so no ring. */
+:where(.task-focus > h1, .task-plan h2, .task-open h2):focus {
+  outline: none;
+}
+
+/* Plan today: what could be, and what will be */
+.task-plan {
+  display: grid;
+  gap: var(--space-4);
+}
+.task-plan-sides {
+  display: grid;
+  gap: var(--inset);
+  align-items: start;
+}
+.task-plan .entry {
+  padding-block: 0;
+}
+.task-plan .entry-name:where(:focus-visible) {
+  background: var(--accent-soft);
+}
+.task-sheet {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim), var(--shadow-paper);
+}
+.task-sheet-body {
+  display: grid;
+  gap: var(--inset);
+  align-items: start;
+}
+@media (hover: none) {
+  .task-keys {
+    display: none;
+  }
+}
+
+/* The board */
 .lanes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -82,7 +390,7 @@
 .lane article {
   display: flex;
   align-items: start;
-  padding: var(--unit) var(--space-3) var(--unit) 0;
+  padding: var(--unit) var(--space-2) var(--unit) 0;
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-paper), var(--rim);
@@ -92,17 +400,86 @@
   color: var(--text-muted);
   padding-inline: 0;
 }
-.lane .entry {
+.lane .task-row {
   flex: 1;
+  border-bottom: 0;
+  min-width: 0;
+}
+.lane .entry {
   flex-wrap: wrap;
-  gap: var(--unit);
-  padding-block: 0;
-  border: 0;
+  gap: 0;
 }
 .lane .entry-name {
   flex-basis: 6rem;
   align-content: start;
   padding-block: var(--space-2);
+}
+
+/* On the dashboard */
+.task-link {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: var(--touch);
+  text-align: left;
+}
+.task-card {
+  border-bottom: var(--rule);
+}
+.task-count > strong {
+  display: block;
+  font: 420 var(--headline) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.task-week-days {
+  display: grid;
+  gap: var(--space-2);
+}
+.task-week-days > li {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-week-days > li > small {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 768px) {
+  .task-desk[data-open="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .task-plan-sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .task-sheet-body:has(> .figure) {
+    grid-template-columns: minmax(0, 1fr) 11rem;
+  }
+  .task-week-days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .task-week-days > li + li {
+    padding-inline-start: var(--space-2);
+    border-inline-start: var(--rule);
+  }
+  .task-compose {
+    max-width: 44rem;
+  }
+}
+@media (min-width: 1024px) {
+  .task-desk,
+  .task-desk[data-open="true"] {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+  }
+  .task-desk:has(> :is(.task-glance, .task-open)) {
+    grid-template-columns: 11.5rem minmax(0, 1fr) minmax(18rem, 23rem);
+  }
+  .task-open {
+    position: sticky;
+    top: var(--sky-clearance);
+    max-height: calc(100dvh - var(--sky-clearance) - var(--safe-dock));
+    overflow-y: auto;
+  }
 }
 @media (max-width: 1023px) {
   .lanes {
@@ -116,15 +493,29 @@
     flex: 0 0 min(86%, 21rem);
     scroll-snap-align: start;
   }
-  .today > .leaf {
-    order: -1;
-  }
 }
 @media (max-width: 767px) {
-  .tasks > .page-stock > .tabs {
+  /* The field stays within reach of a thumb, also under a short list. */
+  .page-stock:has(> .task-compose) {
+    min-height: calc(100dvh - 13.5rem - var(--safe-dock));
+  }
+  .page-stock > .task-compose {
+    position: sticky;
+    margin-top: auto;
+    bottom: var(--safe-dock);
+    z-index: var(--layer-tip);
+    padding: var(--space-2);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-float), var(--rim);
+  }
+  .desk[data-keyboard="true"] .page-stock > .task-compose {
+    bottom: var(--space-2);
+  }
+  .task-main > .tabs {
     gap: 0;
   }
-  .tasks > .page-stock > .tabs button {
+  .task-main > .tabs button {
     padding-inline: var(--space-2);
     font-size: 0.82rem;
   }

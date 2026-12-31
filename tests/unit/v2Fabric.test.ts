@@ -26,7 +26,7 @@ import { effectiveGoal, scheduled } from '@plugins/habits/engine';
 import { freshnessScore } from '@plugins/home/Home';
 import { annualBillCost, byTag } from '@plugins/money/engine';
 import { warmthRatio } from '@plugins/people/People';
-import { exportIcs, parseIcsEvents } from '@plugins/rhythm/engine';
+import { exportEvents, readFile } from '@plugins/rhythm/calendar';
 import { maskVerseText, scheduleMemory } from '@plugins/scripture/engine';
 import { parse } from '@plugins/tasks/engine';
 import { assertLocalDate } from '@shared/dates/localDate';
@@ -216,10 +216,12 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
       links: [],
       activity: {},
     });
-    const ics = exportIcs([item]);
+    const ics = exportEvents([item], 'Trifena');
     expect(ics).toContain('BEGIN:VEVENT');
-    const parsed = parseIcsEvents(ics);
-    expect(parsed).toEqual([{ title: 'Kyoto Flight', date: '2027-04-10', body: 'Terminal 2' }]);
+    const { incoming } = readFile(ics, [], { home: 'Europe/Berlin', root: 'users/u1' });
+    expect(incoming.map(({ payload: { title, date, body } }) => ({ title, date, body }))).toEqual([
+      { title: 'Kyoto Flight', date: '2027-04-10', body: 'Terminal 2' },
+    ]);
 
     expect(
       warmthRatio(

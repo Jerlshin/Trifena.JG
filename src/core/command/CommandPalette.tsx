@@ -155,6 +155,7 @@ export function CommandPalette({
           weekStart,
           spaceType: space.circle ? 'circle' : 'personal',
           index,
+          held: (collection) => session.repo.held(`${space.root}/${collection}`),
         },
         (id) => moduleConfigs.find((c) => c.pluginId === id)?.settings,
       ),
