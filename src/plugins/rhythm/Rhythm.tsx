@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { change } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
@@ -413,7 +412,6 @@ export default function Rhythm() {
             </aside>
           </div>
         )}
-        <LoadMoreBar pluginId="rhythm" />
       </div>
 
       {adding && (

@@ -16,6 +16,7 @@ import { Current } from '../../design-system/Current';
 import { Dated } from '../../design-system/Dated';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Tabs } from '../../design-system/Surface';
+import { useDays } from './gather';
 import { byDay, Story } from './Story';
 
 const spans = [14, 30, 90] as const;
@@ -23,7 +24,7 @@ const spans = [14, 30, 90] as const;
 /** Every dated moment from the modules that are on, newest first. */
 export default function River() {
   const session = useSpace();
-  const { configs, registry, context, profile, preferences, space, navigate } = session;
+  const { configs, registry, profile, preferences, space, navigate } = session;
   const setInspectorItem = useShellStore((s) => s.setInspectorItem);
   const today = getTodayLocalDate(profile.timezone);
   const [view, setView] = useState<'Stream' | 'Story Mode'>('Stream');
@@ -32,42 +33,14 @@ export default function River() {
   const [pluginFilter, setPluginFilter] = useState('');
   const [areaFilter, setAreaFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
-  const [events, setEvents] = useState<TimelineEvent[] | null>(null);
 
   const startDate = addDays(today, 1 - span);
   const endDate = addDays(today, 14); // What is coming up belongs here too.
 
-  const enabledKey = configs
-    .filter((c) => c.enabled)
-    .map((c) => c.pluginId)
-    .join(',');
-
-  useEffect(() => {
-    let live = true;
-    setEvents(null);
-    scrub(0);
-    const activePlugins = configs
-      .filter((c) => c.enabled)
-      .map((c) => registry.getById(c.pluginId))
-      .filter((p): p is NonNullable<typeof p> => Boolean(p?.timelineProvider));
-
-    void Promise.all(
-      activePlugins.map((p) =>
-        p.timelineProvider
-          ?.projectTimeline(context(p.id), { startDate, endDate })
-          .catch(() => [] as TimelineEvent[]),
-      ),
-    ).then((groups) => {
-      if (!live) return;
-      const flat = groups
-        .flatMap((g) => g ?? [])
-        .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
-      setEvents(flat);
-    });
-    return () => {
-      live = false;
-    };
-  }, [space.root, enabledKey, startDate, endDate]);
+  const gathered = useDays({ startDate, endDate });
+  const events = gathered?.events ?? null;
+  // Another stretch of days starts from its newest one again.
+  useEffect(() => scrub(0), [space.root, span]);
 
   const areas = resolveLifeAreas(preferences.lifeAreas);
   const allTags = useMemo(
@@ -223,6 +196,11 @@ export default function River() {
             )}
           </details>
         </div>
+        {!!gathered?.missing.length && (
+          <p className="notice" role="status">
+            {gathered.missing.join(', ')} could not answer just now, so their moments are not here.
+          </p>
+        )}
         {events === null ? (
           <Skeleton label="Gathering your days…" shape="ledger" />
         ) : (view === 'Stream' ? days : past).length === 0 ? (
@@ -263,6 +241,7 @@ export default function River() {
                           <strong>{ev.title}</strong>
                           <small>
                             {[
+                              ev.at,
                               manifest?.displayName,
                               ev.subtitle,
                               ...(ev.tags ?? []).slice(0, 2).map((t) => `#${t}`),

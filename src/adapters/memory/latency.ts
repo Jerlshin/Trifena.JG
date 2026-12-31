@@ -19,34 +19,43 @@ function farDocuments(near: Documents, trip: number): Documents {
     await travel(trip / 2);
     return answer;
   };
+  /** A listener whose question and answers each travel half the way. */
+  const later = <T>(
+    receive: (docs: T[], settled: boolean) => void,
+    open: (send: (docs: T[], settled: boolean) => void) => (() => void) | undefined,
+  ) => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void travel(trip / 2).then(() => {
+      if (!live) return;
+      stop = open((docs, settled) => {
+        void travel(trip / 2).then(() => {
+          if (live) receive(docs, settled);
+        });
+      });
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  };
   return {
     read: (path) => ask(() => near.read(path)),
-    page: (path, filter, after, size) => ask(() => near.page(path, filter, after, size)),
+    page: (path, filter, after, size, age, order) =>
+      ask(() => near.page(path, filter, after, size, age, order)),
+    sweep:
+      near.sweep && ((path, after) => ask(async () => (await near.sweep?.(path, after)) ?? [])),
+    count:
+      near.count && ((path, stretch) => ask(async () => (await near.count?.(path, stretch)) ?? 0)),
+    changes:
+      near.changes &&
+      ((path, since, receive, closed) =>
+        later(receive, (send) => near.changes?.(path, since, send, closed))),
     trash: (path, size) => ask(() => near.trash(path, size)),
     write: (changes) => ask(() => near.write(changes)),
     remove: (paths) => ask(async () => near.remove?.(paths)),
-    watch(path, filter, receive, size, after) {
-      let live = true;
-      let stop: (() => void) | undefined;
-      void travel(trip / 2).then(() => {
-        if (!live) return;
-        stop = near.watch(
-          path,
-          filter,
-          (docs: Parameters<typeof receive>[0], settled) => {
-            void travel(trip / 2).then(() => {
-              if (live) receive(docs, settled);
-            });
-          },
-          size,
-          after,
-        );
-      });
-      return () => {
-        live = false;
-        stop?.();
-      };
-    },
+    watch: (path, filter, receive, size, after, order) =>
+      later(receive, (send) => near.watch(path, filter, send, size, after, order)),
   };
 }
 function farStore(near: DataStore, trip: number): DataStore {

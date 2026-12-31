@@ -37,7 +37,10 @@ export const BaseDocumentSchema = z.object({
   purgeAfter: z.string().datetime().nullable().default(null),
 });
 
-export type BaseDocument = z.infer<typeof BaseDocumentSchema>;
+export type BaseDocument = z.infer<typeof BaseDocumentSchema> & {
+  /** When the server took the last change, in milliseconds. Set by the store and never by the app. */
+  syncedAt?: number;
+};
 
 export const BentoWidgetPlacementSchema = z.object({
   instanceId: z.string().min(1),
@@ -94,6 +97,8 @@ export const AutomationRuleSchema = z.object({
       'session.first_open_today',
     ]),
     pluginId: z.string().max(40).optional(),
+    /** A finer event, such as `book.finished`. New names go here: an unknown `event` is refused. */
+    on: z.string().max(40).optional(),
   }),
   conditions: z
     .array(
@@ -276,3 +281,12 @@ export const BackupArchiveV4Schema = BackupArchiveV2Schema.extend({
   }),
 });
 export type BackupArchiveV4 = z.infer<typeof BackupArchiveV4Schema>;
+
+/** Version 5 adds the yearly logs of modules and the monthly net worth. The layout is the same. */
+export const BackupArchiveV5Schema = BackupArchiveV4Schema.extend({
+  format: z.literal('trifena-backup-v5'),
+  schemaVersion: z.literal(5),
+});
+export type BackupArchiveV5 = z.infer<typeof BackupArchiveV5Schema>;
+/** The version this app writes. */
+export type BackupArchive = BackupArchiveV5;

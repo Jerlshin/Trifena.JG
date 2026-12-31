@@ -36,7 +36,7 @@ async function capture() {
       }),
     ),
   ]);
-  const post = await createDefaultPluginRegistry().getById('money')?.captureMatcher?.lazyCommit();
+  const post = (await createDefaultPluginRegistry().getById('money')?.omnibox?.())?.commit;
   if (!post) throw new Error('Missing Money capture');
   return {
     ctx,

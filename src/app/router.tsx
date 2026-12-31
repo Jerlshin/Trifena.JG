@@ -67,6 +67,7 @@ const routeTree = rootRoute.addChildren(
     '/scene/$sceneId',
     '/connections',
     '/plugins',
+    '/capture',
     '/settings',
     '/settings/$tab',
     '/p/$pluginId',

@@ -86,8 +86,8 @@ describe('Zero-Data-Loss plain JSON backup & verified round-trip import', () => 
     // 1. Export plain JSON snapshot
     const archive = await exportPersonalBackupJson(store, registry, uid);
     const serialized = JSON.stringify(archive);
-    expect(archive.format).toBe('trifena-backup-v4');
-    expect(archive.schemaVersion).toBe(4);
+    expect(archive.format).toBe('trifena-backup-v5');
+    expect(archive.schemaVersion).toBe(5);
     expect(archive.sha256Checksum).toMatch(/^[a-f0-9]{64}$/);
 
     // 2. Wipe workspace completely

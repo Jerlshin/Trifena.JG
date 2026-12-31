@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { makeItem, useItems } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
 import { useRoomVerbs } from '@core/layout/instruments';
@@ -331,7 +330,6 @@ export default function Notes() {
               </button>
             ))}
           </div>
-          <LoadMoreBar pluginId="notes" />
         </div>
         {item ? (
           <div className="stack">

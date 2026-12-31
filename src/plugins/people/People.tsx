@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
@@ -451,7 +450,6 @@ export default function People() {
             )}
           </Empty>
         )}
-        <LoadMoreBar pluginId="people" />
       </div>
 
       {adding && (

@@ -1,5 +1,4 @@
 import { emitCoreEvent } from '@core/automations/engine';
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
@@ -558,7 +557,6 @@ export default function Travel() {
             </div>
           </section>
         )}
-        <LoadMoreBar pluginId="travel" />
       </div>
       {adding && (
         <Sheet stowable title="New trip" close={() => setAdding(false)}>

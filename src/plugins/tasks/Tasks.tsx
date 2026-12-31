@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
@@ -755,7 +754,6 @@ export default function Tasks() {
             </aside>
           </div>
         )}
-        <LoadMoreBar pluginId="tasks" />
       </div>
       {current && model.items.some((i) => i.id === current.id) && (
         <Detail key={current.id} item={current} model={model} close={() => open(undefined)} />

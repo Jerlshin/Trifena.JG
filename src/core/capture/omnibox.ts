@@ -1,33 +1,55 @@
-import type { CaptureCandidate, TrifenaPluginManifest } from '@core/plugins/types';
-import type { LocalDateString } from '@shared/dates/localDate';
+import type {
+  CaptureCandidate,
+  CaptureContext,
+  Omnibox,
+  TrifenaPluginManifest,
+} from '@core/plugins/types';
+import { findDay } from '@shared/capture';
 
-export interface OmniboxContext {
-  today: LocalDateString;
-  currency: string;
-  spaceType: 'personal' | 'circle';
+export interface Reader {
+  plugin: Pick<TrifenaPluginManifest, 'id' | 'displayName'>;
+  omnibox: Omnibox;
 }
-
 export interface ScoredCandidate extends CaptureCandidate {
   pluginName: string;
 }
-
+/** Matchers arrive with the capture sheet. One that cannot be fetched leaves the others working. */
+export async function loadReaders(manifests: readonly TrifenaPluginManifest[]): Promise<Reader[]> {
+  const found = await Promise.all(
+    manifests.map(async (plugin) => {
+      const omnibox = await plugin.omnibox?.().catch(() => undefined);
+      return omnibox ? [{ plugin, omnibox }] : [];
+    }),
+  );
+  return found.flat();
+}
+function ask({ plugin, omnibox }: Reader, text: string, ctx: CaptureContext) {
+  try {
+    const found = omnibox.match(text, ctx);
+    return found && found.confidence > 0 ? [{ ...found, pluginName: plugin.displayName }] : [];
+  } catch {
+    // One module that stumbles over a word must not take the line away from the others.
+    return [];
+  }
+}
 /**
- * Pure synchronous intent router (< 2 ms). Scores natural human text against every enabled
- * module that declares a lightweight `captureMatcher`. Zero network calls, zero listener fan-out.
+ * What a line of text could become, best guess first. Text that no module recognises becomes a task
+ * when it names a day and a note otherwise, so nothing typed is ever dropped.
  */
 export function scoreOmnibox(
   raw: string,
-  manifests: readonly TrifenaPluginManifest[],
-  ctx: OmniboxContext,
+  readers: readonly Reader[],
+  ctx: CaptureContext,
 ): ScoredCandidate[] {
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-  const results: ScoredCandidate[] = [];
-  for (const m of manifests) {
-    const candidate = m.captureMatcher?.scoreInput(trimmed, ctx);
-    if (candidate && candidate.confidence > 0) {
-      results.push({ ...candidate, pluginName: m.displayName });
-    }
+  const text = raw.trim();
+  if (!text) return [];
+  const found = readers.flatMap((reader) => ask(reader, text, ctx));
+  if (found.length) return found.sort((a, b) => b.confidence - a.confidence);
+  const order = findDay(text, ctx.today) ? ['tasks', 'notes'] : ['notes', 'tasks'];
+  for (const id of order) {
+    const reader = readers.find((r) => r.plugin.id === id);
+    const plain = reader && ask(reader, `${id === 'tasks' ? 'task' : 'note'} ${text}`, ctx);
+    if (plain?.length) return plain.map((c) => ({ ...c, confidence: 0.1 }));
   }
-  return results.sort((a, b) => b.confidence - a.confidence);
+  return [];
 }

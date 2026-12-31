@@ -1,17 +1,32 @@
 import type { BaseDocument } from '@shared/schemas/base';
 
 export type Filter = Record<string, string | boolean | null>;
+/** What a short list may be sorted by instead of its identifier. A closed list: each needs an index. */
+export interface Order {
+  by: 'payload.soon';
+}
 export interface Change {
   path: string;
   data: BaseDocument;
   baseRevision?: number;
-  /** Merge only `data.marks[mergeKey]`, so devices can add marks to one document concurrently. */
+  /**
+   * Replace only `data.marks[mergeKey]`, so devices can add marks to one document concurrently. A
+   * mark that is null or missing in `data` is removed.
+   */
   mergeKey?: string;
+  /** With `mergeKey`: send only the fields named in that mark and leave its others. Null removes one. */
+  patch?: boolean;
   /** Atomically add these integers to `marks`. Commutative, so it is safe to queue offline. */
   add?: Record<string, number>;
 }
 /** Told about writes the server refused after the interface had already moved on. */
 export const lateWrites = { failed: (_error: unknown) => {} };
+/** Identifiers after one and up to another, or everything written since a moment. */
+export interface Stretch {
+  after?: string;
+  until?: string;
+  since?: string;
+}
 export interface Documents {
   /** `maxAge` is how old an answer already on this device may be, in milliseconds. Zero asks again. */
   read<T extends BaseDocument>(path: string, maxAge?: number): Promise<T | null>;
@@ -21,6 +36,7 @@ export interface Documents {
     after?: string,
     size?: number,
     maxAge?: number,
+    order?: Order,
   ): Promise<T[]>;
   /** `settled` is false while the rows are only what this device remembers from before. */
   watch<T extends BaseDocument>(
@@ -29,7 +45,25 @@ export interface Documents {
     receive: (docs: T[], settled: boolean) => void,
     size?: number,
     after?: string,
+    order?: Order,
   ): () => void;
+  /** Up to fifty documents by identifier. From the server only: rejects when it cannot be reached. */
+  sweep?<T extends BaseDocument>(path: string, after?: string): Promise<T[]>;
+  /**
+   * Everything the server stamped at or after a moment, then whatever changes from now on. Each call
+   * to `receive` holds only what is new. `closed` means access ended.
+   */
+  changes?<T extends BaseDocument>(
+    path: string,
+    since: number,
+    receive: (docs: T[], settled: boolean) => void,
+    closed: () => void,
+  ): () => void;
+  /**
+   * How many documents lie in a stretch, up to fifty. The rules cannot tell a count from a list, so a
+   * longer list is counted in stretches. Each costs one read.
+   */
+  count?(path: string, stretch: Stretch): Promise<number>;
   /** Most recently deleted records first. */
   trash<T extends BaseDocument>(path: string, size?: number): Promise<T[]>;
   /** Resolves once the server accepts, or once the change is queued on this device when offline. */
@@ -48,6 +82,32 @@ export interface Documents {
   remove?(paths: string[]): Promise<void>;
 }
 export class RevisionConflict extends Error {}
+/** Documents the server stamps with its own time, so another device can ask what is new. */
+export const stamped = /\/(modules\/[^/]+\/(items|logs)|ledgerMonths)\/[^/]+$/;
+type Fields = Record<string, unknown>;
+const nested = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
+export const marksOf = (doc?: BaseDocument | null) =>
+  ((doc && Reflect.get(doc, 'marks')) ?? {}) as Fields;
+const fieldsOf = (value: unknown) => (nested(value) ? value : {});
+/** The marks a document holds after a change. Every store follows these rules. */
+export function marked(old: BaseDocument | undefined, change: Change): Fields {
+  const { data, mergeKey, patch, add } = change;
+  const marks = { ...marksOf(old) };
+  if (mergeKey) {
+    const next = marksOf(data)[mergeKey];
+    if (next === null || next === undefined) delete marks[mergeKey];
+    else if (patch && nested(next)) {
+      const mark: Fields = { ...fieldsOf(marks[mergeKey]) };
+      for (const [name, value] of Object.entries(next))
+        if (value === null) delete mark[name];
+        else mark[name] = value;
+      marks[mergeKey] = mark;
+    } else marks[mergeKey] = next;
+  }
+  for (const [key, value] of Object.entries(add ?? {}))
+    marks[key] = Number(marks[key] ?? 0) + value;
+  return marks;
+}
 /** Saves without making anyone wait for the server, wherever the store allows it. */
 export async function put(repo: Documents, changes: Change[]) {
   if (repo.post) repo.post(changes);
@@ -82,11 +142,53 @@ export function base(id: string = crypto.randomUUID()): BaseDocument {
 export function revise<T extends BaseDocument>(doc: T, patch: Partial<T>): T {
   return { ...doc, ...patch, updatedAt: new Date().toISOString(), revision: doc.revision + 1 };
 }
-type Fields = Record<string, unknown>;
-const nested = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Worked out from other fields, so two versions of them are not two opinions. */
-const derived = ['activity', 'links', 'updatedAt', 'revision'];
+const derived = ['activity', 'links', 'updatedAt', 'revision', 'soon', 'syncedAt'];
+
+type Entry = Fields & { id: string };
+/** A list whose every entry has an identifier of its own, such as subtasks or a packing list. */
+const entries = (v: unknown): v is Entry[] =>
+  Array.isArray(v) &&
+  v.every((e) => nested(e) && typeof e.id === 'string') &&
+  new Set(v.map((e) => (e as Entry).id)).size === v.length;
+/** An identifier for one entry of a list inside a record. */
+export const entryId = () => crypto.randomUUID().slice(0, 8);
+
+/**
+ * Two versions of a list, entry by entry. Someone ticking one line and someone adding another both
+ * win. An entry removed on one side stays removed, unless the other side changed it meanwhile.
+ */
+function mergeEntries(before: Entry[], after: Entry[], latest: Entry[], clashes: string[]) {
+  const find = (list: Entry[], id: string) => list.find((e) => e.id === id);
+  const kept = latest.flatMap((theirs) => {
+    const was = find(before, theirs.id);
+    const mine = find(after, theirs.id);
+    if (!mine) return was && same(was, theirs) ? [] : [theirs];
+    return [was ? (merge(was, mine, theirs, clashes) as Entry) : theirs];
+  });
+  const news = after.filter((mine) => {
+    if (find(latest, mine.id)) return false;
+    const was = find(before, mine.id);
+    return !was || !same(was, mine);
+  });
+  // This person's order wins only when they changed it. What the other side added goes last.
+  const order = (list: Entry[]) => list.map((e) => e.id);
+  const shared = (list: Entry[], other: Entry[]) =>
+    order(list).filter((id) => order(other).includes(id));
+  const next = [...kept];
+  if (!same(shared(before, after), shared(after, before))) {
+    const place = order(after);
+    const at = (e: Entry) => (place.includes(e.id) ? place.indexOf(e.id) : place.length);
+    next.sort((a, b) => at(a) - at(b));
+  }
+  for (const entry of news) {
+    const ahead = order(after).slice(0, order(after).indexOf(entry.id)).reverse();
+    const near = ahead.map((id) => next.findIndex((e) => e.id === id)).find((i) => i >= 0);
+    next.splice(near === undefined ? (ahead.length ? next.length : 0) : near + 1, 0, entry);
+  }
+  return next;
+}
 
 function merge(before: Fields, after: Fields, latest: Fields, clashes: string[]): Fields {
   const next = { ...latest };
@@ -95,6 +197,8 @@ function merge(before: Fields, after: Fields, latest: Fields, clashes: string[])
     if (same(mine, was)) continue;
     if (nested(was) && nested(mine) && nested(theirs))
       next[key] = merge(was, mine, theirs, derived.includes(key) ? [] : clashes);
+    else if (entries(was) && entries(mine) && entries(theirs))
+      next[key] = mergeEntries(was, mine, theirs, clashes);
     else {
       if (!same(theirs, was) && !same(theirs, mine) && !derived.includes(key)) clashes.push(key);
       if (mine === undefined) delete next[key];

@@ -7,7 +7,7 @@ import {
   exportPersonalBackupJson,
 } from '@core/backup/backupService';
 import { createCircle } from '@core/connections/model';
-import { base, change, collect } from '@core/data/documents';
+import { base, change, collect, type Documents } from '@core/data/documents';
 import { saveRevision } from '@core/data/drafts';
 import { makeItem } from '@core/data/items';
 import { loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
@@ -96,7 +96,9 @@ it('round trips paginated records, rollups, links and historical circles without
   expect(summary.pluginRecords.toInsert).toBe(55);
   expect(await fresh.getUserProfile(uid)).toBeNull();
   await commitImportPersonalBackup(fresh, uid, archive, 'skip_existing');
-  expect(await collect(fresh.documents, path)).toEqual(await collect(repo, path));
+  const unstamped = async (from: Documents) =>
+    (await collect(from, path)).map(({ syncedAt: _, ...doc }) => doc);
+  expect(await unstamped(fresh.documents)).toEqual(await unstamped(repo));
   expect(await fresh.documents.read('users/A/habitRollups/2026-12')).toEqual(mark);
   expect(await collect(fresh.documents, 'memberships')).toHaveLength(0);
   const restored = await exportPersonalBackupJson(fresh, defaultPluginRegistry, uid);
@@ -204,7 +206,11 @@ it('restores complete v2 domain records including tombstones with the original m
     expect(again.data.plugins[id]?.records).toEqual(archive.data.plugins[id]?.records);
   expect(again.data.history).toEqual(archive.data.history);
   expect(await fresh.documents.read('grants/A_B')).toBeNull();
-  expect(await fresh.documents.read(`users/A/modules/tasks/items/${t.id}`)).toEqual(t);
+  // The server stamps what it takes. Everything else comes back as it was.
+  expect(await fresh.documents.read(`users/A/modules/tasks/items/${t.id}`)).toEqual({
+    ...t,
+    syncedAt: expect.any(Number),
+  });
   expect(again.data.profile).toEqual(archive.data.profile);
   expect(again.data.preferences).toEqual(archive.data.preferences);
   expect(again.data.moduleConfigs).toEqual(archive.data.moduleConfigs);

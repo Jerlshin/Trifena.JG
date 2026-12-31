@@ -42,10 +42,13 @@ export const EntrySchema = z
     foreign: z.object({ currency, amount: units, fx }).optional(),
     split: z.object({ paidBy: z.string(), shares: z.record(units) }).optional(),
     clears: z.record(units).optional(),
+    note: z.string().max(2000).optional(),
+    tags: z.array(z.string()).optional(),
     bill: z.string().optional(),
     reverses: z.string().optional(),
   })
-  .strict();
+  // A posted entry never changes, so a field from a newer app is kept as it is.
+  .passthrough();
 
 const months = (c: SpaceContext, root: string) =>
   collect<MonthDoc>(repository(c), `${root}/ledgerMonths`);
@@ -74,11 +77,18 @@ export async function importEntries(
   apply: boolean,
 ) {
   const rows = payload.records.transactions ?? [];
-  if (!rows.length) return { added: 0, kept: 0 };
+  if (!rows.length) return { added: 0, kept: 0, warnings: [] };
   const known = new Set((await months(c, root)).flatMap((m) => Object.keys(m.marks)));
+  const warnings: string[] = [];
   const missing = rows
     .filter((r) => !known.has(r.id))
-    .map((r) => ({ id: r.id, entry: EntrySchema.parse(r.payload.entry) as Entry }))
+    .flatMap((r) => {
+      const read = EntrySchema.safeParse(r.payload.entry);
+      if (read.success) return [{ id: r.id, entry: read.data as Entry }];
+      const { title, day } = (r.payload.entry ?? {}) as { title?: unknown; day?: unknown };
+      warnings.push(`Money: “${title ?? r.id}”${day ? ` of ${day}` : ''} could not be read.`);
+      return [];
+    })
     // A reversal needs the entry it reverses to exist first.
     .sort(
       (a, b) =>
@@ -88,7 +98,7 @@ export async function importEntries(
   if (apply)
     for (const { id, entry } of missing)
       await repository(c).write(posting(root, id, { ...entry, by: c.viewerUid }));
-  return { added: missing.length, kept: rows.length - missing.length };
+  return { added: missing.length, kept: rows.length - missing.length, warnings };
 }
 export async function exportCsv(c: SpaceContext, root: string) {
   const [ledger, items] = await Promise.all([

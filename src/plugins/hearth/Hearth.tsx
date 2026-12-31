@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
@@ -581,7 +580,6 @@ export default function Hearth() {
             <p>Every part of this module is hidden. Your records are safe.</p>
           </Empty>
         )}
-        <LoadMoreBar pluginId="hearth" />
       </div>
 
       {adding && (

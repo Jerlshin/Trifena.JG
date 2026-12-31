@@ -21,6 +21,18 @@ const openPage: RouteHandlerCallback = async ({ event, request }) => {
   return answer?.ok ? answer : kept;
 };
 
+/** What another app shares stays on this device: the words move into the part nobody is sent. */
+const receiveShare: RouteHandlerCallback = async ({ request }) => {
+  const sent = new URLSearchParams();
+  try {
+    for (const [name, value] of await request.formData())
+      if (typeof value === 'string' && value) sent.set(name, value.slice(0, 2_000));
+  } catch {
+    // An empty capture line is still better than an error page.
+  }
+  return Response.redirect(`/capture#${sent}`, 303);
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -39,6 +51,18 @@ export default defineConfig({
         orientation: 'any',
         start_url: '/',
         scope: '/',
+        // Both open the capture line. Nothing is saved until the person confirms it.
+        shortcuts: [
+          { name: 'Capture a thought', short_name: 'Capture', url: '/capture' },
+          { name: 'Today', url: '/' },
+          { name: 'The River', url: '/river' },
+        ],
+        share_target: {
+          action: '/capture',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
         icons: [
           {
             src: '/icons/icon-192.svg',
@@ -66,6 +90,11 @@ export default defineConfig({
         navigateFallback: null,
         directoryIndex: null,
         runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname === '/capture',
+            handler: receiveShare,
+            method: 'POST',
+          },
           // Optional worlds travel only after the visitor chooses or previews them.
           {
             urlPattern: ({ sameOrigin, url }) =>

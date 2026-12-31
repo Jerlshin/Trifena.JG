@@ -1,0 +1,73 @@
+import { type Session, useSpace } from '@core/connections/Spaces';
+import type { DateRange, TimelineEvent } from '@core/plugins/types';
+import { useEffect, useState } from 'react';
+
+export interface Days {
+  /** Newest day first. Within a day by time, then by title. */
+  events: TimelineEvent[];
+  /** Modules that could not answer. A screen names them instead of showing a quiet day. */
+  missing: string[];
+}
+const kept = new Map<string, Days>();
+const timeOf = (e: TimelineEvent) => e.at ?? '99';
+/** What every module that is on says about a stretch of days. The same answer for every screen. */
+export async function gatherDays(
+  {
+    configs,
+    registry,
+    context,
+    space,
+  }: Pick<Session, 'configs' | 'registry' | 'context' | 'space'>,
+  range: DateRange,
+): Promise<Days> {
+  const asked = configs.flatMap((c) => {
+    const manifest = c.enabled ? registry.getById(c.pluginId) : undefined;
+    return manifest?.timelineProvider ? [manifest] : [];
+  });
+  const missing: string[] = [];
+  const groups = await Promise.all(
+    asked.map((m) =>
+      Promise.resolve(m.timelineProvider?.projectTimeline(context(m.id), range)).catch(() => {
+        missing.push(m.displayName);
+        return [] as TimelineEvent[];
+      }),
+    ),
+  );
+  const events = groups
+    .flatMap((g) => g ?? [])
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        timeOf(a).localeCompare(timeOf(b)) ||
+        a.title.localeCompare(b.title),
+    );
+  const days = { events, missing };
+  if (kept.size > 20) kept.clear();
+  kept.set(`${space.root} ${range.startDate} ${range.endDate}`, days);
+  return days;
+}
+/**
+ * The days a page wants to draw. What another screen gathered earlier is there at once, and a newer
+ * answer takes its place when something changed. Undefined until anything is known.
+ */
+export function useDays({ startDate, endDate }: DateRange): Days | undefined {
+  const session = useSpace();
+  const key = `${session.space.root} ${startDate} ${endDate}`;
+  const [found, set] = useState<{ key: string; days: Days }>();
+  const on = session.configs.flatMap((c) => (c.enabled ? [c.pluginId] : [])).join();
+  useEffect(() => {
+    let live = true;
+    void gatherDays(session, { startDate, endDate }).then((days) => {
+      if (live) set({ key, days });
+    });
+    return () => {
+      live = false;
+    };
+    // `index` changes with every record on screen, so an edit made here shows here.
+  }, [key, on, session.index]);
+  return found?.key === key ? found.days : kept.get(key);
+}
+/** Forgets what was gathered, for when someone signs out. */
+export function forgetDays() {
+  kept.clear();
+}

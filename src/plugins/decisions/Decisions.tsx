@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
@@ -467,7 +466,6 @@ export default function Decisions() {
             )}
           </Empty>
         )}
-        <LoadMoreBar pluginId="decisions" />
       </div>
 
       {adding && (

@@ -21,6 +21,7 @@ import { useShellStore } from '@core/state/shellStore';
 import { useThemeSync } from '@core/theme/useTheme';
 import { whenIdle } from '@core/ui/idle';
 import { type Loadable, loadable } from '@core/ui/loadable';
+import { Missing, Unreadable } from '@core/ui/Unreadable';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -170,6 +171,19 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
     }
     void appRouter.navigate({ to: '/', replace: true });
   }, [pathname, workspace.data?.preferences.activeSceneId]);
+
+  // Shortcuts, tags and the share sheet bring words along, in the part of an address that never
+  // reaches a server. They open the line and save nothing.
+  useEffect(() => {
+    if (pathname !== '/capture' || !workspace.data) return;
+    const sent = new URLSearchParams(location.hash.slice(1));
+    const words = ['title', 'text', 'url'].flatMap((k) => sent.get(k)?.trim() || []);
+    const module = sent.get('to') ?? '';
+    void appRouter.navigate({ to: '/', replace: true });
+    const shell = useShellStore.getState();
+    if (words.length) shell.captureWords([...new Set(words)].join(' ').slice(0, 2_000));
+    else shell.setQuickCaptureOpen(true, module);
+  }, [pathname, !!workspace.data, appRouter]);
 
   // Local Automations ("Rhythms & Triggers") event bus subscription
   useEffect(() => {
@@ -351,14 +365,20 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
       const PluginView = cfg?.enabled ? pageView(pluginId) : null;
       if (PluginView) {
         return (
-          <PluginView
-            waiting={
-              <PageSkeleton
-                shape={pluginId === 'notes' ? 'reading' : pluginId === 'money' ? 'ledger' : 'page'}
-              />
-            }
-            context={session.context(pluginId)}
-          />
+          <>
+            <Missing pluginId={pluginId} />
+            <PluginView
+              waiting={
+                <PageSkeleton
+                  shape={
+                    pluginId === 'notes' ? 'reading' : pluginId === 'money' ? 'ledger' : 'page'
+                  }
+                />
+              }
+              context={session.context(pluginId)}
+            />
+            <Unreadable records={session.broken[pluginId] ?? []} />
+          </>
         );
       }
       return (

@@ -1,0 +1,381 @@
+import { MemoryDocuments } from '@adapters/memory/documents';
+import {
+  base,
+  type Change,
+  change,
+  type Documents,
+  marked,
+  marksOf,
+  rebase,
+  revise,
+} from '@core/data/documents';
+import { type Item, makeItem } from '@core/data/items';
+import { LocalDocuments } from '@core/data/local';
+import type { BaseDocument } from '@shared/schemas/base';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Note = Item<{ title: string; soon?: string }>;
+const own = 'users/me/modules/notes/items';
+const circle = 'circles/us/modules/notes/items';
+const realTimeout = globalThis.setTimeout;
+const pause = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+const report = { status: vi.fn(), refused: vi.fn() };
+const note = (n: number, title = `Note ${n}`): Note => ({
+  ...(makeItem('me', { title }) as Note),
+  id: `n${String(n).padStart(4, '0')}`,
+});
+const many = (count: number) => Array.from({ length: count }, (_, i) => note(i));
+/** Counts what a real server would bill. */
+class Server extends MemoryDocuments {
+  reads = 0;
+  down = false;
+  override async sweep<T extends BaseDocument>(path: string, after?: string) {
+    if (this.down) throw Error('unavailable');
+    const rows = await super.sweep<T>(path, after);
+    this.reads += Math.max(1, rows.length);
+    return rows;
+  }
+  override changes<T extends BaseDocument>(
+    path: string,
+    since: number,
+    receive: (docs: T[], settled: boolean) => void,
+    _closed?: () => void,
+  ) {
+    return super.changes<T>(path, since, (docs, settled) => {
+      this.reads += Math.max(1, docs.length);
+      receive(docs, settled);
+    });
+  }
+}
+const open: LocalDocuments[] = [];
+function device(server: Documents) {
+  const repo = new LocalDocuments('me', Promise.resolve(server), report);
+  open.push(repo);
+  return repo;
+}
+const whole = (path: string) => ({ path, whole: true });
+const seed = (server: Documents, path: string, rows: Note[]) =>
+  server.write(rows.map((row) => change(path, row)));
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+afterEach(async () => {
+  for (const repo of open.splice(0)) await repo.close(false);
+});
+
+describe('a list that holds everything', () => {
+  it('shows record 51, and every one after it', async () => {
+    const server = new Server();
+    await seed(server, own, many(130));
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    const { rows, whole: all, settled } = repo.rows<Note>(whole(own));
+    expect(rows).toHaveLength(130);
+    expect([all, settled]).toEqual([true, true]);
+    expect(rows?.at(-1)?.id).toBe('n0129');
+  });
+  it('keeps a new record on screen whatever its identifier', async () => {
+    const server = new Server();
+    await seed(server, own, many(60));
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    repo.post([change(own, { ...note(0), id: 'zz' })]);
+    expect(repo.rows<Note>(whole(own)).rows?.at(-1)?.id).toBe('zz');
+    await pause();
+    expect(repo.rows<Note>(whole(own)).rows).toHaveLength(61);
+  });
+  it('asks only for what is new when it is opened again', async () => {
+    const server = new Server();
+    // An import gives every record the same stamp.
+    await seed(server, own, many(120));
+    const repo = device(server);
+    const visit = async () => {
+      server.reads = 0;
+      const stop = repo.follow(whole(own), () => {});
+      await pause();
+      stop();
+      repo.quiet('users/me/');
+      return server.reads;
+    };
+    expect(await visit()).toBeGreaterThanOrEqual(120);
+    const later = Date.now() + 120_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => later);
+    // Those stamps may still have been settling. This is the last time they are read.
+    await visit();
+    expect(await visit()).toBe(1);
+    await seed(server, own, [note(500, 'From my phone')]);
+    expect(await visit()).toBe(1);
+    expect(repo.rows<Note>(whole(own)).rows).toHaveLength(121);
+    vi.restoreAllMocks();
+  });
+  it('notices once a week what no listener can see', async () => {
+    const server = new Server();
+    await seed(server, own, many(120));
+    const repo = device(server);
+    const visit = async () => {
+      const stop = repo.follow(whole(own), () => {});
+      await pause();
+      stop();
+      repo.quiet('users/me/');
+      return repo.rows<Note>(whole(own)).rows ?? [];
+    };
+    await visit();
+    // Purged elsewhere, in the middle of the list.
+    await server.remove([`${own}/n0060`]);
+    expect(await visit()).toHaveLength(120);
+    const real = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'], now: real + 8 * 86_400_000 });
+    const wait = vi.spyOn(globalThis, 'setTimeout');
+    wait.mockImplementation(((run: () => void, ms?: number) => {
+      const start = ms === 5_000 ? 0 : ms;
+      return realTimeout(run, start);
+    }) as typeof setTimeout);
+    const stop = repo.follow(whole(own), () => {});
+    await new Promise((resolve) => realTimeout(resolve, 60));
+    expect(repo.rows<Note>(whole(own)).rows).toHaveLength(119);
+    stop();
+    wait.mockRestore();
+    vi.useRealTimers();
+  });
+  it('sees a change from another device, and a deletion', async () => {
+    const server = new Server();
+    const first = note(1);
+    await seed(server, circle, [first, note(2)]);
+    const repo = device(server);
+    repo.follow(whole(circle), () => {});
+    await pause();
+    const deleted = revise(first, { deletedAt: new Date().toISOString(), deletedBy: 'other' });
+    await server.write([change(circle, deleted)]);
+    await pause();
+    expect(repo.rows<Note>(whole(circle)).rows?.map((r) => !!r.deletedAt)).toEqual([true, false]);
+  });
+  it('never calls a part of a list the whole of it', async () => {
+    const server = new Server();
+    await seed(server, own, many(70));
+    server.down = true;
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    expect(repo.rows(whole(own)).whole).toBe(false);
+    await expect(repo.all(own, 0, 30)).rejects.toThrow('Not everything');
+    server.down = false;
+    dispatchEvent(new Event('online'));
+    await pause();
+    expect(await repo.all(own, 0, 30)).toHaveLength(70);
+  });
+  it('puts back what the server holds after a late refusal', async () => {
+    const server = new Server();
+    const first = note(1);
+    await seed(server, own, [first]);
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    // A queue on this device takes the change and says so, and the server refuses it afterwards.
+    const write = vi.spyOn(server, 'write').mockResolvedValueOnce();
+    repo.post([change(own, revise(first, { payload: { title: 'Refused later' } }))]);
+    await pause();
+    expect(repo.rows<Note>(whole(own)).rows?.[0]?.payload.title).toBe('Refused later');
+    write.mockRestore();
+    repo.doubt();
+    await pause();
+    expect(repo.rows<Note>(whole(own)).rows?.[0]?.payload.title).toBe('Note 1');
+  });
+  it('closes when access ends', async () => {
+    const server = new Server();
+    await seed(server, circle, [note(1)]);
+    let end = () => {};
+    server.changes = (_path, _since, receive, closed = () => {}) => {
+      end = closed;
+      receive([], true);
+      return () => {};
+    };
+    const repo = device(server);
+    repo.follow(whole(circle), () => {});
+    await pause();
+    expect(repo.rows(whole(circle)).rows).toHaveLength(1);
+    end();
+    expect(repo.rows(whole(circle)).rows).toEqual([]);
+  });
+  it('follows every page of someone else’s shared records', async () => {
+    const server = new Server();
+    const path = 'users/other/modules/notes/items';
+    const rows = many(110).map((n, i) => ({ ...n, shared: i % 2 === 0 || i > 40 }));
+    await seed(server, path, rows);
+    const repo = device(server);
+    const query = { path, filter: { shared: true }, whole: true };
+    repo.follow(query, () => {});
+    await pause(40);
+    const count = rows.filter((r) => r.shared).length;
+    expect(repo.rows(query).rows).toHaveLength(count);
+    const [first] = rows;
+    if (first) await server.write([change(path, revise(first, { shared: false }))]);
+    await pause(40);
+    expect(repo.rows(query).rows).toHaveLength(count - 1);
+  });
+  it('answers a single read without asking when it knows everything', async () => {
+    const server = new Server();
+    await seed(server, own, [note(1)]);
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    const read = vi.spyOn(server, 'read');
+    expect(await repo.read(`${own}/n0001`)).toMatchObject({ id: 'n0001' });
+    expect(await repo.read(`${own}/gone`)).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('a short list sorted by what comes next', () => {
+  const query = {
+    path: own,
+    filter: { deletedAt: null },
+    size: 3,
+    order: { by: 'payload.soon' as const },
+  };
+  const due = (n: number, soon?: string) => ({ ...note(n), payload: { title: `${n}`, soon } });
+  it('brings the soonest first and leaves out what has no day', async () => {
+    const server = new Server();
+    await seed(server, own, [
+      due(1, '2026-05-09'),
+      due(2),
+      due(3, '2026-05-01'),
+      due(4, '2026-05-03'),
+      due(5, '2026-05-02'),
+    ]);
+    const repo = device(server);
+    repo.follow(query, () => {});
+    await pause();
+    const titles = () => repo.rows<Note>(query).rows?.map((r) => r.payload.title);
+    expect(titles()).toEqual(['3', '5', '4']);
+    // In the same call, long before the server answers.
+    const [first] = repo.rows<Note>(query).rows ?? [];
+    if (first)
+      repo.post([change(own, revise(first, { payload: { title: '3', soon: '2026-05-02' } }))]);
+    expect(titles()).toEqual(['3', '5', '4']);
+    repo.post([change(own, due(6, '2026-04-30'))]);
+    expect(titles()).toEqual(['6', '3', '5']);
+  });
+});
+
+describe('marks in one document', () => {
+  const doc = (marks: Record<string, unknown>) => ({ ...base('2026-05'), marks });
+  const table: [string, Record<string, unknown>, Partial<Change>, Record<string, unknown>][] = [
+    ['replaces a mark whole', { a: { x: 1, y: 2 } }, { mergeKey: 'a' }, { a: { x: 3 } }],
+    [
+      'patches only named fields',
+      { a: { x: 1, y: 2 } },
+      { mergeKey: 'a', patch: true },
+      { a: { x: 3, y: 2 } },
+    ],
+    ['starts a mark by patching', {}, { mergeKey: 'a', patch: true }, { a: { x: 3 } }],
+    ['leaves other marks alone', { b: 1 }, { mergeKey: 'a' }, { b: 1, a: { x: 3 } }],
+  ];
+  it.each(table)('%s, in every store', async (_, before, how, after) => {
+    const path = 'users/me/bodyRollups';
+    const posted: Change = { ...change(path, doc({ a: { x: 3 } })), ...how };
+    expect(marked(doc(before), posted)).toEqual(after);
+    const server = new MemoryDocuments();
+    await server.write([change(path, doc(before))]);
+    const repo = device(server);
+    repo.follow({ path }, () => {});
+    await pause();
+    repo.post([posted]);
+    expect(marksOf(repo.rows({ path }).rows?.[0])).toEqual(after);
+    await pause();
+    expect(marksOf(await server.read(`${path}/2026-05`))).toEqual(after);
+  });
+  it('removes a field, and a whole mark, by naming it null', () => {
+    const old = doc({ a: { x: 1, y: 2 }, b: 1 });
+    const of = (marks: Record<string, unknown>, how: Partial<Change>): Change => ({
+      ...change('users/me/bodyRollups', doc(marks)),
+      ...how,
+    });
+    expect(marked(old, of({ a: { y: null } }, { mergeKey: 'a', patch: true }))).toEqual({
+      a: { x: 1 },
+      b: 1,
+    });
+    expect(marked(old, of({}, { mergeKey: 'a' }))).toEqual({ b: 1 });
+  });
+  it('keeps both glasses of water poured on two devices before either heard of the other', async () => {
+    const server = new MemoryDocuments();
+    const path = 'users/me/bodyRollups';
+    const patch = (fields: Record<string, unknown>): Change => ({
+      ...change(path, doc({ '01': fields })),
+      mergeKey: '01',
+      patch: true,
+    });
+    await server.write([patch({ sleep: 430 })]);
+    await server.write([patch({ water: 1 })]);
+    expect(marksOf(await server.read(`${path}/2026-05`))).toEqual({
+      '01': { sleep: 430, water: 1 },
+    });
+  });
+});
+
+describe('two people changing one list', () => {
+  type List = BaseDocument & { payload: { lines: { id: string; text: string; done?: boolean }[] } };
+  const line = (id: string, done = false) => ({ id, text: id, done });
+  const list = (...lines: { id: string; text: string; done?: boolean }[]): List => ({
+    ...base('list'),
+    payload: { lines },
+  });
+  const ids = (l: List) => l.payload.lines.map((x) => `${x.id}${x.done ? '✓' : ''}`).join(' ');
+  const cases: [string, List, List, List, string][] = [
+    [
+      'two ticks',
+      list(line('a'), line('b')),
+      list(line('a', true), line('b')),
+      list(line('a'), line('b', true)),
+      'a✓ b✓',
+    ],
+    [
+      'a tick and a new line',
+      list(line('a')),
+      list(line('a', true)),
+      list(line('a'), line('b')),
+      'a✓ b',
+    ],
+    [
+      'two new lines',
+      list(line('a')),
+      list(line('a'), line('b')),
+      list(line('a'), line('c')),
+      'a b c',
+    ],
+    [
+      'a removal and a tick elsewhere',
+      list(line('a'), line('b')),
+      list(line('b')),
+      list(line('a'), line('b', true)),
+      'b✓',
+    ],
+    [
+      'a removal of a line just ticked',
+      list(line('a'), line('b')),
+      list(line('b')),
+      list(line('a', true), line('b')),
+      'a✓ b',
+    ],
+    [
+      'a line dragged while another is ticked',
+      list(line('a'), line('b'), line('c')),
+      list(line('c'), line('a'), line('b')),
+      list(line('a', true), line('b'), line('c')),
+      'c a✓ b',
+    ],
+  ];
+  it.each(cases)('%s', (_, opened, mine, theirs, result) => {
+    const { next, clashes } = rebase(opened, mine, theirs);
+    expect(ids(next)).toBe(result);
+    expect(clashes).toEqual([]);
+  });
+  it('still says so when both changed the same words', () => {
+    const opened = list(line('a'));
+    const mine = list({ id: 'a', text: 'mine' });
+    const theirs = list({ id: 'a', text: 'theirs' });
+    expect(rebase(opened, mine, theirs).clashes).toEqual(['text']);
+  });
+});

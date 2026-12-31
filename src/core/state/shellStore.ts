@@ -1,4 +1,4 @@
-import type { SearchableItem } from '@core/plugins/types';
+import type { HandoffDraft, SearchableItem } from '@core/plugins/types';
 import { create } from 'zustand';
 
 export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'error';
@@ -40,6 +40,9 @@ interface ShellStoreState {
   commandPaletteOpen: boolean;
   quickCaptureOpen: boolean;
   quickCaptureTarget: string;
+  /** What another module handed over, or a line of text that came in through an address. */
+  captureDraft?: HandoffDraft;
+  captureText?: string;
   customizeCanvas: boolean;
   lowBattery: boolean;
   scenesOpen: boolean;
@@ -52,7 +55,10 @@ interface ShellStoreState {
   setSyncStatus: (status: SyncStatus) => void;
   setIsOnline: (online: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
-  setQuickCaptureOpen: (open: boolean, target?: string) => void;
+  setQuickCaptureOpen: (open: boolean, target?: string, draft?: HandoffDraft) => void;
+  /** Opens the capture line with words in it. Saving them still takes a tap. */
+  captureWords: (text: string) => void;
+  heardWords: () => void;
   setCustomizeCanvas: (customizing: boolean) => void;
   setLowBattery: (low: boolean) => void;
   setScenesOpen: (open: boolean) => void;
@@ -96,11 +102,14 @@ export const useShellStore = create<ShellStoreState>((set) => ({
         : 'offline',
     })),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
-  setQuickCaptureOpen: (quickCaptureOpen, target) =>
+  setQuickCaptureOpen: (quickCaptureOpen, target, captureDraft) =>
     set((state) => ({
       quickCaptureOpen,
       quickCaptureTarget: target !== undefined ? target : state.quickCaptureTarget,
+      captureDraft,
     })),
+  captureWords: (captureText) => set({ quickCaptureOpen: true, captureText }),
+  heardWords: () => set({ captureText: undefined }),
   setCustomizeCanvas: (customizeCanvas) => set({ customizeCanvas }),
   setLowBattery: (lowBattery) => set({ lowBattery }),
   setScenesOpen: (scenesOpen) => set({ scenesOpen }),
@@ -117,7 +126,7 @@ export const useShellStore = create<ShellStoreState>((set) => ({
       set((state) => ({
         toasts: state.toasts.filter((t) => t.id !== id),
       }));
-    }, 5000);
+    }, 6000);
     return id;
   },
 

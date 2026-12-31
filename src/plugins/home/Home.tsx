@@ -1,6 +1,6 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
+import { addressOf } from '@core/links/address';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
@@ -436,7 +436,6 @@ export default function Home() {
             <p>Both parts of this module are hidden. Your records are safe.</p>
           </Empty>
         )}
-        <LoadMoreBar pluginId="home" />
       </div>
 
       {adding && (
@@ -499,7 +498,7 @@ export default function Home() {
                   <div className="line">
                     <span className="qr">
                       <QRCodeSVG
-                        value={`${location.origin}/p/home/item/${active.id}`}
+                        value={addressOf(model.space, 'home', active.id)}
                         size={132}
                         marginSize={2}
                       />

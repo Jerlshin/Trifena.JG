@@ -350,15 +350,18 @@ export function AppShell({
         }
         return;
       }
-      if (
-        target?.matches('input,textarea,select') ||
-        target?.isContentEditable ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        quiet
-      )
+      const typing = target?.matches('input,textarea,select') || target?.isContentEditable;
+      // In a text field the browser undoes the typing. Everywhere else this takes back the last tap.
+      if ((e.metaKey || e.ctrlKey) && key === 'z' && !e.shiftKey && !e.altKey && !typing) {
+        const { toasts, dismissToast } = useShellStore.getState();
+        const last = toasts.findLast((t) => t.onUndo);
+        if (!last) return;
+        e.preventDefault();
+        last.onUndo?.();
+        dismissToast(last.id);
         return;
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || quiet) return;
       if (chord === 'g') {
         chord = '';
         window.clearTimeout(timer);

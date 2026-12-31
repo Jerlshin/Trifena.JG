@@ -32,6 +32,18 @@ class LocalSecondaryIndex {
   /** Rows to store and addresses to forget, written together when nothing else is happening. */
   private pending = new Map<string, IndexedEntity | null>();
   private planned?: () => void;
+  private changes = 0;
+  private listeners = new Set<() => void>();
+  /** For screens that show titles. The number changes whenever a title might have. */
+  readonly version = () => this.changes;
+  readonly subscribe = (tell: () => void) => {
+    this.listeners.add(tell);
+    return () => this.listeners.delete(tell);
+  };
+  private changed() {
+    this.changes++;
+    for (const tell of [...this.listeners]) tell();
+  }
 
   private openDb(uid: string): Promise<IDBDatabase | null> {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -64,11 +76,18 @@ class LocalSecondaryIndex {
         const req = tx.objectStore(STORE).getAll();
         req.onsuccess = () => {
           for (const item of (req.result as IndexedEntity[]) ?? []) {
+            // Earlier versions kept titles from shared spaces here. They do not belong on disk.
+            if (item.spaceRoot !== `users/${uid}`) {
+              this.pending.set(item.uri, null);
+              continue;
+            }
             // Whatever a screen has delivered meanwhile is newer than the stored copy.
             if (!this.rows.has(item.uri) && this.pending.get(item.uri) !== null)
               this.rows.set(item.uri, item);
           }
           db.close();
+          this.plan();
+          this.changed();
           resolve();
         };
         req.onerror = () => {
@@ -92,12 +111,16 @@ class LocalSecondaryIndex {
   upsertMany(uid: string, items: IndexedEntity[]): void {
     if (!items.length) return;
     if (this.uid !== uid) this.switchTo(uid);
+    let news = false;
     for (const item of items) {
       const known = this.rows.get(item.uri);
       this.rows.set(item.uri, item);
-      if (known?.updatedAt !== item.updatedAt) this.pending.set(item.uri, item);
+      if (known?.updatedAt === item.updatedAt) continue;
+      this.pending.set(item.uri, item);
+      news = true;
     }
     this.plan();
+    if (news) this.changed();
   }
 
   removeSpacePluginMissing(
@@ -107,13 +130,16 @@ class LocalSecondaryIndex {
     keepUris: Set<string>,
   ): void {
     if (this.uid !== uid) return;
+    let news = false;
     for (const [uri, row] of this.rows) {
       if (row.spaceRoot === spaceRoot && row.pluginId === pluginId && !keepUris.has(uri)) {
         this.rows.delete(uri);
         this.pending.set(uri, null);
+        news = true;
       }
     }
     this.plan();
+    if (news) this.changed();
   }
 
   private plan(): void {

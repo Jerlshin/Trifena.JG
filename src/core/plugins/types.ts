@@ -31,6 +31,9 @@ export interface TimelineEvent {
   date: string;
   endDate?: string;
   timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'all_day';
+  /** A real time on that day, such as "14:00", and how long it takes. */
+  at?: string;
+  minutes?: number;
   kind: 'log' | 'milestone' | 'schedule' | 'memory' | 'finance' | 'reflection';
   title: string;
   subtitle?: string;
@@ -53,16 +56,64 @@ export interface CaptureCandidate {
   parsedPayload: Record<string, unknown>;
 }
 
-export interface PluginCaptureMatcher {
-  scoreInput(
-    raw: string,
-    ctx: {
-      today: import('@shared/dates/localDate').LocalDateString;
-      currency: string;
-      spaceType: 'personal' | 'circle';
-    },
-  ): CaptureCandidate | null;
-  lazyCommit: () => Promise<(ctx: SpaceContext, parsed: Record<string, unknown>) => Promise<void>>;
+/** What a matcher may know. `index` holds the titles of every record, for matching names. */
+export interface CaptureContext {
+  today: import('@shared/dates/localDate').LocalDateString;
+  timezone: string;
+  currency: string;
+  spaceType: 'personal' | 'circle';
+  weekStart: 'monday' | 'sunday';
+  index: readonly SearchableItem[];
+}
+export type CommitResult =
+  | {
+      ok: true;
+      uri: string;
+      /** What was really stored, for the notice: "Lunch · €12.00 · Cash". */
+      label: string;
+      undo?: () => void;
+    }
+  | { ok: false; why: string };
+/** Reads one line of text for a module. Loaded with the capture sheet, never before. */
+export interface Omnibox {
+  match(raw: string, ctx: CaptureContext): CaptureCandidate | null;
+  commit(ctx: SpaceContext, parsed: Record<string, unknown>): Promise<CommitResult>;
+}
+
+/** What one module hands to another. Nothing is written until the person confirms it there. */
+export interface HandoffDraft {
+  title?: string;
+  body?: string;
+  day?: string;
+  endDay?: string;
+  at?: string;
+  minutes?: number;
+  minorUnits?: number;
+  currency?: string;
+  tags?: string[];
+  links?: import('@core/links/types').Reference[];
+  url?: string;
+  /** The record it came from. The new one links back to it. */
+  from?: import('@core/links/types').Reference;
+}
+
+/** A question to every other module. Whoever knows something answers. */
+export type FactSubject =
+  { tag: string } | { uri: string } | { day: import('@shared/dates/localDate').LocalDateString };
+export interface FactQuery {
+  about: FactSubject;
+  range?: DateRange;
+}
+export interface Fact {
+  id: string;
+  pluginId: string;
+  label: string;
+  formatted: string;
+  value?: number;
+  minorUnits?: number;
+  currency?: string;
+  day?: string;
+  uri?: string;
 }
 
 export interface SpaceContext {
@@ -86,6 +137,8 @@ export interface SpaceContext {
   viewerUid: string;
   effectiveScope: PermissionScope;
   readOnly: boolean;
+  /** The module this context belongs to. */
+  manifest?: TrifenaPluginManifest;
 }
 
 export interface PluginRouteDefinition {
@@ -126,6 +179,7 @@ export interface QuickCaptureAction {
       context: SpaceContext;
       onComplete: () => void;
       onCancel: () => void;
+      draft?: HandoffDraft;
     }>;
   }>;
 }
@@ -160,7 +214,14 @@ export interface NormalizedTimeSeries {
   aggregation: 'sum' | 'avg' | 'rate' | 'last';
   points: NormalizedTimeSeriesPoint[];
   correlatable: boolean;
+  better?: Better;
+  scale?: Scale;
+  usual?: number;
 }
+/** Which way is good news, if any. Without it a change is only described. */
+export type Better = 'more' | 'less' | 'steady';
+/** Values are whole numbers. With 1 or 2, that many of their last digits are decimals. */
+export type Scale = 0 | 1 | 2;
 
 export interface DateRange {
   startDate: string;
@@ -181,6 +242,10 @@ export interface GoalMetricOption {
   label: string;
   unit: string;
   currency?: string;
+  better?: Better;
+  scale?: Scale;
+  /** The person's own median, for a sensible first target. */
+  usual?: number;
 }
 export interface GoalMetricReading {
   /** A whole number, or minor units when the option carries a currency. */
@@ -232,6 +297,7 @@ export interface PluginImportAdapter {
     payload: BackupPluginPayload,
     mode: 'skip_existing' | 'merge_newer' | 'replace',
   ): Promise<ImportDryRunResult>;
+  /** Checks everything again and writes what can be read. */
   commitImport(
     context: SpaceContext,
     payload: BackupPluginPayload,
@@ -275,6 +341,7 @@ export type PluginIconName =
 export interface FeedQuery {
   filter: import('@core/data/documents').Filter;
   size: number;
+  order?: import('@core/data/documents').Order;
 }
 
 export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
@@ -295,7 +362,7 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   payloadSchema?: z.ZodType;
   /** What the dashboard needs. A size of 0 loads nothing until the module opens. */
   dashboardQuery?: (day: string) => FeedQuery;
-  /** Replaces the default unfiltered pages when a module keeps a long, dated history. */
+  /** For a module without records of its own to load: a size of 0. Others load every record. */
   fullQuery?: (day: string) => FeedQuery;
   /** Opening this module does not need other modules' records for links. */
   standalone?: boolean;
@@ -307,8 +374,22 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   defaultAreaId?: string;
   /** Capability tier enforced in generalized Firestore rules. */
   sharingTier?: SharingTier;
-  /** Lightweight synchronous Omnibox intent scorer + lazy commit handler. */
-  captureMatcher?: PluginCaptureMatcher;
+  /** Reads one line of text for this module. Loads with the capture sheet. */
+  omnibox?: () => Promise<Omnibox>;
+  /**
+   * The next day this record wants to be seen, or undefined. Works from the record and today's date,
+   * and is stored with it so a dashboard can ask for the few that come first.
+   */
+  soon?: (payload: never, today: string) => string | undefined;
+  /** True only when a record was just finished. */
+  finished?: (before: never, after: never) => boolean;
+  /** Finer events than created and finished, such as `book.finished`. */
+  happened?: (before: never, after: never) => string[];
+  /** Fields someone may change on another person's record in a circle. Matches the rules (R-3). */
+  helps?: (payload: never, uid: string) => readonly string[];
+  /** Draft fields its capture sheet can take over from another module. */
+  accepts?: readonly (keyof HandoffDraft)[];
+  factsProvider?: { facts(context: SpaceContext, query: FactQuery): Promise<Fact[]> };
   /** Projects dated events onto The River & Rhythm calendar without cross-plugin imports. */
   timelineProvider?: PluginTimelineProvider;
   /** Optional redacted slice for opt-in client BYOK reflection. */

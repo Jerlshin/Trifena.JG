@@ -1,6 +1,4 @@
-import { change, put } from '@core/data/documents';
-import { makeItem } from '@core/data/items';
-import { contentFields, live, rootOf } from '@core/plugins/live';
+import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { z } from 'zod';
@@ -37,47 +35,13 @@ export function home(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         body: z.string(),
       }),
       dashboardQuery: () => ({ filter: { deletedAt: null }, size: 6 }),
-      captureMatcher: {
-        scoreInput(raw, { today }) {
-          const m = /^(?:chore|maintenance|clean|home):?\s+(.+)$/i.exec(raw.trim());
-          if (!m) return null;
-          const title = (m[1] ?? '').trim();
-          return {
-            pluginId: 'home',
-            actionId: 'add-chore',
-            confidence: 0.9,
-            previewTitle: title,
-            previewChips: [{ label: 'Home upkeep', tone: 'accent' }, { label: 'Every 14d' }],
-            parsedPayload: { title, today },
-          };
-        },
-        lazyCommit: async () => async (ctx, parsed) => {
-          if (!ctx.repo) return;
-          const day = String(parsed.today ?? new Date().toISOString().slice(0, 10));
-          const item = makeItem(
-            ctx.viewerUid,
-            {
-              kind: 'chore',
-              title: String(parsed.title ?? 'Home upkeep'),
-              room: 'General',
-              cadenceDays: 14,
-              lastDone: day,
-              body: '',
-              tags: [],
-              links: [],
-              activity: { [day]: 1 },
-            },
-            ctx.spaceType === 'circle',
-          );
-          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/home/items`, item)]);
-        },
-      },
     },
     {
       route: () => import('./Home'),
       widget: async () => ({ default: (await import('./Home')).Widget }),
       capture: async () => ({ default: (await import('./Home')).Capture }),
       label: 'Add chore or asset',
+      omnibox: () => import('./capture'),
       insights: () => import('./insights'),
     },
   );

@@ -1,4 +1,4 @@
-import { scoreOmnibox } from '@core/capture/omnibox';
+import { loadReaders, type Reader, scoreOmnibox } from '@core/capture/omnibox';
 import { useSpace } from '@core/connections/Spaces';
 import { localIndex } from '@core/index/localIndex';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
@@ -55,6 +55,9 @@ export function CommandPalette({
   const lowBattery = useShellStore((s) => s.lowBattery);
   const setLowBattery = useShellStore((s) => s.setLowBattery);
   const pushToast = useShellStore((s) => s.pushToast);
+  const draft = useShellStore((s) => s.captureDraft);
+  const words = useShellStore((s) => s.captureText);
+  const heardWords = useShellStore((s) => s.heardWords);
 
   const enabledManifests = defaultPluginRegistry.getEnabledManifests(moduleConfigs);
 
@@ -82,6 +85,8 @@ export function CommandPalette({
   const [query, type] = useState('');
   const [omniText, setOmniText] = useState('');
   const [omniChoice, setOmniChoice] = useState(0);
+  const [refusal, refuse] = useState('');
+  const [readers, setReaders] = useState<Reader[]>([]);
   const [results, show] = useState<SearchableItem[]>([]);
 
   useEffect(() => {
@@ -111,47 +116,64 @@ export function CommandPalette({
   const close = () => {
     setOmniText('');
     setOmniChoice(0);
+    refuse('');
     setQuickCaptureOpen(false);
   };
+  const { survey } = session;
+  const writable = actions.map((m) => m.id).join();
+  useEffect(() => {
+    if (!quickCaptureOpen && !open) return;
+    // Names of people, trips and habits help to understand a line, also in a shared space.
+    survey();
+    let live = true;
+    void loadReaders(actions).then((found) => {
+      if (live) setReaders(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [quickCaptureOpen, open, writable]);
+  useEffect(() => {
+    if (words === undefined) return;
+    setOmniText(words);
+    setOmniChoice(0);
+    heardWords();
+  }, [words, heardWords]);
 
   const today = getTodayLocalDate(session.profile.timezone);
+  const { index, weekStart, space } = session;
+  const { displayCurrency: currency, timezone } = session.profile;
   const candidates = useMemo(
     () =>
-      scoreOmnibox(omniText, actions, {
+      scoreOmnibox(omniText, readers, {
         today,
-        currency: session.profile.displayCurrency,
-        spaceType: session.space.circle ? 'circle' : 'personal',
+        timezone,
+        currency,
+        weekStart,
+        spaceType: space.circle ? 'circle' : 'personal',
+        index,
       }),
-    [omniText, actions, today, session.profile.displayCurrency, session.space.circle],
+    [omniText, readers, today, timezone, currency, weekStart, space.circle, index],
   );
-  const winning = candidates[omniChoice] ?? candidates[0];
+  const chosen = omniChoice < candidates.length ? omniChoice : 0;
+  const winning = candidates[chosen];
 
   async function commitOmnibox() {
-    if (!winning) return;
-    const manifest = defaultPluginRegistry.getById(winning.pluginId);
-    const matcher = manifest?.captureMatcher;
-    if (!matcher) return;
-    const text = omniText;
-    const context = session.context(winning.pluginId);
-    // The sheet makes way at once. Should this fail, the words come back with one tap.
-    close();
+    const reader = readers.find((r) => r.plugin.id === winning?.pluginId);
+    if (!winning || !reader) return;
     try {
-      const commitFn = await matcher.lazyCommit();
-      await commitFn(context, winning.parsedPayload);
+      const context = session.context(winning.pluginId);
+      const result = await reader.omnibox.commit(context, winning.parsedPayload);
+      // The words stay in the line, so nothing has to be typed again.
+      if (!result.ok) return refuse(result.why);
+      close();
       pushToast({
-        message: `Saved to ${winning.pluginName}: ${winning.previewTitle}`,
+        message: `Saved to ${winning.pluginName}: ${result.label}`,
         tone: 'positive',
+        ...(result.undo ? { undoLabel: 'Undo', onUndo: result.undo } : {}),
       });
     } catch {
-      pushToast({
-        message: `“${text}” was not saved.`,
-        tone: 'warning',
-        undoLabel: 'Open it again',
-        onUndo: () => {
-          setOmniText(text);
-          setQuickCaptureOpen(true);
-        },
-      });
+      refuse('This was not saved. Check your connection and try again.');
     }
   }
 
@@ -329,7 +351,8 @@ export function CommandPalette({
                       value={`${i.id} ${i.title} ${i.subtitle ?? ''} ${i.tags.join(' ')}`}
                       onSelect={() => runAndClose(() => session.jump(i))}
                     >
-                      {i.title} · {i.pluginId}
+                      {i.title} ·{' '}
+                      {defaultPluginRegistry.getById(i.pluginId)?.displayName ?? i.pluginId}
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -455,7 +478,7 @@ export function CommandPalette({
               {current && Capture ? (
                 <>
                   {/* Universal Omnibox ("Speak in Human") — 2ms deterministic intent routing */}
-                  {actions.some((a) => a.captureMatcher) && (
+                  {actions.some((a) => a.omnibox) && (
                     <form
                       className="stack tight"
                       onSubmit={(e) => {
@@ -468,10 +491,22 @@ export function CommandPalette({
                           className="input grow"
                           aria-label="Universal quick capture"
                           placeholder="Try “Call dentist fri !high”, “14.50 ramen #food”, “Ps 23:1”…"
+                          aria-invalid={refusal ? true : undefined}
+                          aria-describedby="capture-answer"
                           value={omniText}
                           onChange={(e) => {
                             setOmniText(e.target.value);
                             setOmniChoice(0);
+                            refuse('');
+                          }}
+                          onKeyDown={(e) => {
+                            const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+                            const digit = e.altKey ? /^Digit([1-3])$/.exec(e.code)?.[1] : undefined;
+                            if (!candidates.length || (!step && !digit)) return;
+                            e.preventDefault();
+                            const last = Math.min(3, candidates.length);
+                            if (digit) setOmniChoice(Math.min(last, Number(digit)) - 1);
+                            else if (step) setOmniChoice((chosen + step + last) % last);
                           }}
                         />
                         {winning && (
@@ -480,13 +515,19 @@ export function CommandPalette({
                           </button>
                         )}
                       </div>
-                      {winning && (
-                        <div className="chips" role="status">
+                      {refusal && (
+                        <p className="notice" role="alert" id="capture-answer">
+                          {refusal}
+                        </p>
+                      )}
+                      {winning && !refusal && (
+                        <div className="chips" role="status" id="capture-answer">
                           {candidates.slice(0, 3).map((c, idx) => (
                             <button
                               key={`${c.pluginId}:${c.actionId}`}
                               type="button"
-                              className={`action ${idx === (omniChoice < candidates.length ? omniChoice : 0) ? 'tonal' : 'ghost'}`}
+                              className={`action ${idx === chosen ? 'tonal' : 'ghost'}`}
+                              aria-pressed={idx === chosen}
                               onClick={() => setOmniChoice(idx)}
                             >
                               {c.pluginName}: {c.previewTitle}
@@ -511,7 +552,10 @@ export function CommandPalette({
                   />
                   <Capture
                     waiting={<Skeleton shape="widget" label="Opening…" />}
+                    // A draft handed over from elsewhere starts a fresh form.
+                    key={draft ? JSON.stringify(draft) : current.id}
                     context={session.context(current.id)}
+                    draft={draft}
                     onComplete={close}
                     onCancel={close}
                   />

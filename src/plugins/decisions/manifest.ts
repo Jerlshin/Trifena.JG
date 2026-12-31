@@ -1,8 +1,6 @@
-import { change, put } from '@core/data/documents';
-import { makeItem } from '@core/data/items';
-import { contentFields, live, rootOf } from '@core/plugins/live';
+import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
-import { addDaysLocalDate, isValidLocalDate } from '@shared/dates/localDate';
+import { isValidLocalDate } from '@shared/dates/localDate';
 import { z } from 'zod';
 
 export function decisions(spec: TrifenaPluginManifest): TrifenaPluginManifest {
@@ -39,57 +37,13 @@ export function decisions(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         status: z.enum(['Open', 'Reviewed']),
       }),
       dashboardQuery: () => ({ filter: { deletedAt: null }, size: 5 }),
-      captureMatcher: {
-        scoreInput(raw, { today }) {
-          const m = /^(?:decide|decision|principle):?\s+(.+)$/i.exec(raw.trim());
-          if (!m) return null;
-          const title = (m[1] ?? '').trim();
-          const isPrinciple = /^principle/i.test(raw.trim());
-          return {
-            pluginId: 'decisions',
-            actionId: 'add-decision',
-            confidence: 0.92,
-            previewTitle: title,
-            previewChips: [
-              { label: isPrinciple ? 'Principle' : 'Decision', tone: 'accent' },
-              ...(isPrinciple ? [] : [{ label: '90d review' }]),
-            ],
-            parsedPayload: { title, kind: isPrinciple ? 'principle' : 'decision', today },
-          };
-        },
-        lazyCommit: async () => async (ctx, parsed) => {
-          if (!ctx.repo) return;
-          const day = String(parsed.today ?? new Date().toISOString().slice(0, 10));
-          const kind = parsed.kind === 'principle' ? 'principle' : 'decision';
-          const reviewDate =
-            kind === 'decision' && isValidLocalDate(day) ? addDaysLocalDate(day, 90) : undefined;
-          const item = makeItem(
-            ctx.viewerUid,
-            {
-              kind,
-              title: String(parsed.title ?? 'Decision'),
-              context: '',
-              options: [],
-              chosen: '',
-              assumptions: '',
-              emotionalState: 'Calm',
-              ...(reviewDate ? { reviewDate } : {}),
-              status: 'Open',
-              tags: [],
-              links: [],
-              activity: { [day]: 1 },
-            },
-            ctx.spaceType === 'circle',
-          );
-          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/decisions/items`, item)]);
-        },
-      },
     },
     {
       route: () => import('./Decisions'),
       widget: async () => ({ default: (await import('./Decisions')).Widget }),
       capture: async () => ({ default: (await import('./Decisions')).Capture }),
       label: 'Log a decision',
+      omnibox: () => import('./capture'),
       insights: () => import('./insights'),
     },
   );

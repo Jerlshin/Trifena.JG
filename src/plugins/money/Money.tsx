@@ -756,20 +756,19 @@ function BillForm({ model, done }: { model: Model; done: () => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!amount || !isValidLocalDate(due)) return;
-        void model
-          .add({
-            kind: 'bill',
-            title: title.trim(),
-            category,
-            currency,
-            amount: amount.minorUnits,
-            wallet,
-            every,
-            due,
-            anchor: Number(due.slice(8)),
-            active: true,
-          })
-          .saved.then(done);
+        const { saved } = model.add({
+          kind: 'bill',
+          title: title.trim(),
+          category,
+          currency,
+          amount: amount.minorUnits,
+          wallet,
+          every,
+          due,
+          anchor: Number(due.slice(8)),
+          active: true,
+        });
+        if (saved) done();
       }}
     >
       <label className="field">

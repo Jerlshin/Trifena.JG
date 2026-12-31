@@ -4,6 +4,8 @@ export type CoreEventType = AutomationRule['trigger']['event'];
 
 export interface CoreEventPayload {
   event: CoreEventType;
+  /** The finer name, such as `book.finished`. Rules ask for it with `trigger.on`. */
+  on?: string;
   pluginId?: string;
   itemId?: string;
   day?: string;
@@ -147,6 +149,8 @@ export function evaluateAutomations(
   const fired: AutomationRule[] = [];
   for (const rule of rules) {
     if (!rule.enabled) continue;
+    // An app from before `on` existed drops it and hears the broader event. That was its behaviour.
+    if (rule.trigger.on ? rule.trigger.on !== payload.on : payload.on) continue;
     if (rule.trigger.event !== payload.event) continue;
     if (rule.trigger.pluginId && rule.trigger.pluginId !== payload.pluginId) continue;
     const data = payload.data ?? {};

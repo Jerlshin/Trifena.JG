@@ -1,10 +1,13 @@
-import { change, collect, type Documents } from '@core/data/documents';
+import { logged } from '@core/connections/model';
+import { change, collect, type Documents, marksOf } from '@core/data/documents';
 import { addDaysLocalDate, assertLocalDate, shiftMonth } from '@shared/dates/localDate';
 import type { BackupPluginPayload, BaseDocument, PluginRecord } from '@shared/schemas/base';
 import { z } from 'zod';
 import type {
   DashboardWidgetDefinition,
   DateRange,
+  Fact,
+  FactQuery,
   GoalMetricOption,
   GoalMetricReading,
   NormalizedKPI,
@@ -30,6 +33,8 @@ export const contentFields = {
   ),
   activity: z.record(z.number().finite()),
   areaId: z.string().optional(),
+  /** The next day this record wants to be seen. Filled in on every save from the module's `soon`. */
+  soon: z.string().optional(),
 };
 export function rootOf(c: SpaceContext) {
   return (c.spaceType === 'circle' ? 'circles/' : 'users/') + c.spaceId;
@@ -43,6 +48,7 @@ export const extraCollections: Record<string, string[]> = {
   body: ['bodyRollups'],
   people: ['peopleRollups'],
   home: ['homeRollups'],
+  money: ['netWorthRollups'],
 };
 
 /** Helper to read a module's sub-feature flag cleanly from SpaceContext.settings. */
@@ -64,6 +70,7 @@ export function buckets(c: SpaceContext, p: string): Collections {
   const extra = c.spaceType === 'personal' ? (extraCollections[p] ?? []) : [];
   return {
     items: `${root}/modules/${p}/items`,
+    ...(logged.includes(p) ? { logs: `${root}/modules/${p}/logs` } : {}),
     ...Object.fromEntries(extra.map((name) => [name, `${root}/${name}`])),
   };
 }
@@ -81,8 +88,10 @@ export function pack(
     deletedBy,
     purgeAfter,
     revision,
+    // The server stamps a restored record itself.
+    syncedAt: _,
     ...payload
-  } = raw as PluginRecord;
+  } = raw as PluginRecord & BaseDocument;
   return {
     id,
     schemaVersion,
@@ -105,6 +114,17 @@ export function repository(c: SpaceContext): Documents {
   if (!c.repo) throw Error('Missing data store');
   return c.repo;
 }
+/** The marks of a document here and in a backup together. The same object when nothing is new. */
+function combined(old: BaseDocument, saved: BaseDocument, mode: string) {
+  const here = marksOf(old);
+  const there = marksOf(saved);
+  const prefers = mode === 'replace' || (mode === 'merge_newer' && saved.updatedAt > old.updatedAt);
+  const next = prefers ? { ...here, ...there } : { ...there, ...here };
+  const same = Object.entries(next).every(
+    ([key, mark]) => key in here && JSON.stringify(mark) === JSON.stringify(here[key]),
+  );
+  return same ? here : next;
+}
 export function adapters(id: string): {
   exportAdapter: PluginExportAdapter;
   importAdapter: PluginImportAdapter;
@@ -126,6 +146,17 @@ export function adapters(id: string): {
       const existing = new Map((await collect(repo, path)).map((d) => [d.id, d]));
       for (const rec of records) {
         const old = existing.get(rec.id);
+        const both = old && 'marks' in rec.payload ? combined(old, unpack(rec), mode) : undefined;
+        if (old && both) {
+          // A month holds many days. The ones missing here come back even when the month exists.
+          if (both === marksOf(old)) toSkip++;
+          else {
+            toUpdate++;
+            const next = { ...unpack(rec), marks: both, revision: old.revision + 1 };
+            if (apply) await repo.write([change(path, next, old.revision)]);
+          }
+          continue;
+        }
         if (
           old &&
           (written.has(kind) ||
@@ -174,11 +205,18 @@ export function adapters(id: string): {
 }
 /** Totals over weeks or years may rest on an answer this old. What someone just did is always in it. */
 const recent = 300_000;
-/** Every live record of a module. Uses what is already loaded, otherwise pages once per five minutes. */
+/** Every live record of a module. Free while this device follows it, and one read otherwise. */
 export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: string): Promise<T[]> {
   const loaded = c.records?.[id];
   if (loaded && c.complete?.[id]) return loaded.filter((d) => !d.deletedAt) as T[];
-  const rows = await collect<T>(repository(c), `${rootOf(c)}/modules/${id}/items`, {}, recent);
+  const repo = repository(c);
+  const path = `${rootOf(c)}/modules/${id}/items`;
+  const own = c.spaceType === 'circle' || c.spaceId === c.viewerUid;
+  const all = Reflect.get(repo, 'all') as ((path: string) => Promise<T[]>) | undefined;
+  const rows =
+    all && own
+      ? await all.call(repo, path)
+      : await collect<T>(repo, path, own ? {} : { shared: true }, recent);
   return rows.filter((d) => !d.deletedAt);
 }
 /** One read serves every number on a page that needs the same monthly document. */
@@ -227,6 +265,7 @@ export interface Insights {
   metrics?(c: SpaceContext): Promise<GoalMetricOption[]>;
   readMetric?(c: SpaceContext, id: string, r: DateRange): Promise<GoalMetricReading | null>;
   timeline?(c: SpaceContext, r: DateRange): Promise<import('./types').TimelineEvent[]>;
+  facts?(c: SpaceContext, query: FactQuery): Promise<Fact[]>;
   exportCsv?: PluginExportAdapter['exportCsv'];
 }
 type Loader<T> = () => Promise<T>;
@@ -236,6 +275,7 @@ export interface Views {
   widgets?: Omit<DashboardWidgetDefinition, 'supportedSizes' | 'minRequiredScope'>[];
   capture?: NonNullable<TrifenaPluginManifest['quickCaptureAction']>['lazySheetComponent'];
   label?: string;
+  omnibox?: TrifenaPluginManifest['omnibox'];
   insights?: Loader<Insights>;
 }
 export function sum(series: NormalizedTimeSeries | undefined) {
@@ -283,7 +323,15 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
       minRequiredScope: 'contribute',
       lazySheetComponent: views.capture,
     },
+    omnibox: views.omnibox,
     goalMetricProvider,
+    factsProvider: insights && {
+      async facts(c, query) {
+        // What someone keeps to themselves never answers in a shared space.
+        if (!readable(c)) return [];
+        return (await (await insights()).facts?.(c, query)) ?? [];
+      },
+    },
     timelineProvider: insights && {
       async projectTimeline(c, r) {
         if (!readable(c)) return [];

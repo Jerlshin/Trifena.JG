@@ -477,17 +477,7 @@ export function DailyVerse() {
       <div className="line">
         <Action
           onClick={() =>
-            verse
-              ? jump({
-                  id: verse.id,
-                  pluginId: 'scripture',
-                  entityType: 'items',
-                  title: verse.payload.title,
-                  tags: [],
-                  routePath: '/p/scripture',
-                  updatedAt: verse.updatedAt,
-                })
-              : navigate('/p/scripture')
+            verse ? jump({ id: verse.id, pluginId: 'scripture' }) : navigate('/p/scripture')
           }
         >
           {verse ? 'Reflect' : 'Open scripture'}

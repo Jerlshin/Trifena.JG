@@ -1,6 +1,6 @@
 import type { BaseDocument } from '@shared/schemas/base';
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
-import type { Documents, Filter } from './documents';
+import type { Documents, Filter, Order } from './documents';
 import { LocalDocuments, type Query } from './local';
 
 export interface Rows<T> {
@@ -24,12 +24,20 @@ export function useRows<T extends BaseDocument>(
   filter: Filter = {},
   size = 50,
   after?: string,
+  order?: Order,
 ): Rows<T> {
   const local = localOf(repo);
   const serialized = JSON.stringify(filter);
+  const by = order?.by;
   const query = useCallback(
-    (): Query => ({ path, filter: JSON.parse(serialized) as Filter, size, after }),
-    [path, serialized, size, after],
+    (): Query => ({
+      path,
+      filter: JSON.parse(serialized) as Filter,
+      size,
+      after,
+      order: by && { by },
+    }),
+    [path, serialized, size, after, by],
   );
   const follow = useCallback(
     (changed: () => void) => (path ? local.follow(query(), changed) : () => {}),

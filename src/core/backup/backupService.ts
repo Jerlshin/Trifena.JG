@@ -1,6 +1,7 @@
 import {
   effective,
   grantable,
+  logged,
   type Member,
   modules,
   permits,
@@ -14,11 +15,12 @@ import type { PluginRegistry } from '@core/plugins/registry';
 import type { SpaceContext } from '@core/plugins/types';
 import type { BaseDocument } from '@shared/schemas/base';
 import {
+  type BackupArchive,
   BackupArchiveV1Schema,
   BackupArchiveV2Schema,
   BackupArchiveV3Schema,
-  type BackupArchiveV4,
   BackupArchiveV4Schema,
+  BackupArchiveV5Schema,
   type BackupPluginPayload,
 } from '@shared/schemas/base';
 
@@ -40,6 +42,8 @@ export interface BackupCommitResult {
   restoredModuleConfigs: number;
   restoredPluginRecords: number;
   skippedPluginRecords: number;
+  /** Records left out because this version could not read them. */
+  warnings: string[];
 }
 
 function stableStringify(value: unknown, legacy = false): string {
@@ -76,11 +80,11 @@ function context(repo: Documents, uid: string): SpaceContext {
     readOnly: false,
   };
 }
-type History = BackupArchiveV4['data']['history'][number];
+type History = BackupArchive['data']['history'][number];
 async function history(repo: Documents, uid: string) {
   const stored = await collect<History>(repo, `users/${uid}/archive`);
   const rows = new Map(stored.map((r) => [r.source, r]));
-  async function retain(path: string, doc: BaseDocument) {
+  async function retain(path: string, { syncedAt: _, ...doc }: BaseDocument) {
     const source = `${path}/${doc.id}`;
     const id = await computeSha256Hex(source);
     rows.set(source, { ...doc, id, source, document: { ...doc } });
@@ -126,6 +130,7 @@ async function history(repo: Documents, uid: string) {
     for (const p of modules.filter((p) => p !== 'journal')) {
       const path = `${root}/modules/${p}/items`;
       const items = await capture(path);
+      if (logged.includes(p)) await capture(`${root}/modules/${p}/logs`);
       if (summarized.includes(p) && p !== 'habits') await capture(`${root}/modules/${p}/summaries`);
       for (const i of items) await capture(`${path}/${i.id}/comments`);
     }
@@ -142,7 +147,7 @@ export async function exportPersonalBackupJson(
   store: DataStore,
   registry: PluginRegistry,
   uid: string,
-): Promise<BackupArchiveV4> {
+): Promise<BackupArchive> {
   const [profile, preferences, moduleConfigs] = await Promise.all([
     store.getUserProfile(uid),
     store.getUserPreferences(uid),
@@ -167,7 +172,7 @@ export async function exportPersonalBackupJson(
       plugins[m.id] = await m.exportAdapter.exportJson(context(store.documents, uid));
     }
   }
-  const data = BackupArchiveV4Schema.shape.data.parse({
+  const data = BackupArchiveV5Schema.shape.data.parse({
     profile,
     preferences,
     moduleConfigs,
@@ -176,29 +181,29 @@ export async function exportPersonalBackupJson(
     legacy,
     history: await history(store.documents, uid),
   });
-  return BackupArchiveV4Schema.parse({
-    format: 'trifena-backup-v4',
-    schemaVersion: 4,
-    appVersion: '2.0.0',
+  return BackupArchiveV5Schema.parse({
+    format: 'trifena-backup-v5',
+    schemaVersion: 5,
+    appVersion: '3.0.0',
     scope: { spaceType: 'personal', spaceId: uid },
     exportedAt,
     data,
     sha256Checksum: await computeSha256Hex(stableStringify(data)),
   });
 }
-/** Older archives (v1, v2, v3) are checked against their own checksum first, then losslessly upgraded to v4. */
+/** Older archives are checked against their own checksum first, then upgraded without loss. */
 export async function parseAndVerifyBackupJson(rawJson: string) {
   const raw = JSON.parse(rawJson);
   const verify = async (archive: { sha256Checksum: string; data: unknown }, legacy = false) =>
     archive.sha256Checksum === (await computeSha256Hex(stableStringify(archive.data, legacy)));
   const upgrade = async (
-    older: Omit<BackupArchiveV4, 'format' | 'schemaVersion'>,
+    older: Omit<BackupArchive, 'format' | 'schemaVersion'>,
     verified: boolean,
   ) => ({
-    archive: BackupArchiveV4Schema.parse({
+    archive: BackupArchiveV5Schema.parse({
       ...older,
-      format: 'trifena-backup-v4',
-      schemaVersion: 4,
+      format: 'trifena-backup-v5',
+      schemaVersion: 5,
       sha256Checksum: verified
         ? await computeSha256Hex(stableStringify(older.data))
         : older.sha256Checksum,
@@ -225,18 +230,28 @@ export async function parseAndVerifyBackupJson(rawJson: string) {
     const v3 = BackupArchiveV3Schema.parse(raw);
     return upgrade({ ...v3, data: { ...v3.data, customPlugins: {} } }, await verify(v3));
   }
-  const archive = BackupArchiveV4Schema.parse(raw);
+  if (raw.format === 'trifena-backup-v4') {
+    const v4 = BackupArchiveV4Schema.parse(raw);
+    return upgrade(v4, await verify(v4));
+  }
+  const archive = BackupArchiveV5Schema.parse(raw);
   return { archive, checksumVerified: await verify(archive) };
 }
 /** Record types a module may restore. Anything else in a file is refused before a write happens. */
 function kinds(plugin: string) {
   return [
     'items',
+    ...(logged.includes(plugin) ? ['logs'] : []),
     ...(extraCollections[plugin] ?? []),
     ...(plugin === 'money' ? ['transactions'] : []),
   ];
 }
-function validate(archive: BackupArchiveV4, uid: string) {
+/**
+ * Checks a whole archive before the first write. A file that is not what it says is refused. One
+ * record that cannot be read is named and left out, and the rest is returned.
+ */
+function validate(archive: BackupArchive, uid: string) {
+  const warnings: string[] = [];
   const { profile, preferences, moduleConfigs, plugins, customPlugins, legacy, history } =
     archive.data;
   if (
@@ -260,27 +275,34 @@ function validate(archive: BackupArchiveV4, uid: string) {
       const manifest = defaultPluginRegistry.getById(p);
       if (!manifest || p !== payload.pluginId || payload.schemaVersion !== manifest.schemaVersion)
         throw Error('Unknown module version');
+      const sound: BackupPluginPayload['records'] = {};
       for (const [kind, rows] of Object.entries(payload.records)) {
         if (isPluginBag && !kinds(p).includes(kind)) throw Error('Unsupported record type');
         for (const r of rows) {
           if (!valid(r.id) || r.pluginId !== p || r.entityType !== kind || r.schemaVersion !== 1)
             throw Error('Invalid record');
-          if (isPluginBag && kind === 'items') {
-            if (
-              (manifest.payloadSchema &&
-                !manifest.payloadSchema.safeParse(r.payload.payload).success) ||
-              typeof r.payload.author !== 'string' ||
-              typeof r.payload.shared !== 'boolean' ||
-              !['view_only', 'comment', 'contribute', 'full_edit'].includes(String(r.payload.cap))
-            )
-              throw Error(
-                `Nothing was restored. In ${manifest.displayName}, the record ${r.id} could not be read.`,
-              );
-          }
         }
+        sound[kind] = rows.filter((r) => {
+          if (!isPluginBag || kind !== 'items') return true;
+          const { payload: content, author, shared, cap } = r.payload;
+          const read = manifest.payloadSchema?.safeParse(content).success ?? true;
+          const levels = ['view_only', 'comment', 'contribute', 'full_edit'];
+          if (
+            read &&
+            typeof author === 'string' &&
+            typeof shared === 'boolean' &&
+            levels.includes(String(cap))
+          )
+            return true;
+          const { title } = (content ?? {}) as { title?: unknown };
+          warnings.push(`${manifest.displayName}: “${title ?? r.id}” could not be read.`);
+          return false;
+        });
       }
+      bag[p] = { ...payload, records: sound };
     }
   }
+  return warnings;
 }
 function decide(
   old: { updatedAt: string } | null | undefined,
@@ -295,14 +317,25 @@ function decide(
 async function restore(
   store: DataStore,
   uid: string,
-  archive: BackupArchiveV4,
+  archive: BackupArchive,
   mode: ImportMode,
   apply: boolean,
   verified: boolean,
 ) {
-  validate(archive, uid);
+  // The lists below are changed, so the archive handed in stays as it was read.
+  const { data } = archive;
+  const checked = {
+    ...archive,
+    data: {
+      ...data,
+      plugins: { ...data.plugins },
+      customPlugins: { ...data.customPlugins },
+      legacy: { ...data.legacy },
+    },
+  };
+  const unread = validate(checked, uid);
   const { profile, preferences, moduleConfigs, plugins, customPlugins, legacy, history } =
-    archive.data;
+    checked.data;
   const [a, b, configs] = await Promise.all([
     store.getUserProfile(uid),
     store.getUserPreferences(uid),
@@ -313,12 +346,12 @@ async function restore(
     valid: verified,
     checksumVerified: verified,
     archiveExportedAt: archive.exportedAt,
-    archiveSchemaVersion: 4,
+    archiveSchemaVersion: archive.schemaVersion,
     profileChange: decide(a, profile, mode),
     preferencesChange: decide(b, preferences, mode),
     moduleConfigs: counts(),
     pluginRecords: counts(),
-    warnings: verified ? [] : ['Checksum mismatch. Restore is blocked.'],
+    warnings: verified ? unread : ['Checksum mismatch. Restore is blocked.'],
   };
   const changes = moduleConfigs.filter((c) => {
     const action = decide(
@@ -331,6 +364,23 @@ async function restore(
     ]++;
     return action !== 'skip';
   });
+  const allPluginBags = { ...plugins, ...customPlugins };
+  const c = context(store.documents, uid);
+  const adapterOf = (p: string) => {
+    const adapter = defaultPluginRegistry.getById(p)?.importAdapter;
+    if (!adapter) throw Error('Unknown module');
+    return adapter;
+  };
+  // Every module looks at its part before anything is written, so a problem never leaves half a restore.
+  const planned = new Map<
+    string,
+    Awaited<ReturnType<ReturnType<typeof adapterOf>['dryRunImport']>>
+  >();
+  for (const [p, payload] of Object.entries(allPluginBags)) {
+    const plan = await adapterOf(p).dryRunImport(c, payload, mode);
+    planned.set(p, plan);
+    if (verified) summary.warnings.push(...plan.warnings);
+  }
   if (apply) {
     if (summary.profileChange !== 'skip') await store.saveUserProfile(profile);
     if (summary.preferencesChange !== 'skip') await store.saveUserPreferences(preferences);
@@ -350,20 +400,16 @@ async function restore(
       if (apply) await store.savePluginRecord(uid, r);
     }
   }
-  const allPluginBags = { ...plugins, ...(customPlugins ?? {}) };
   for (const [p, payload] of Object.entries(allPluginBags)) {
-    const adapter = defaultPluginRegistry.getById(p)?.importAdapter;
-    if (!adapter) throw Error('Unknown module');
-    const c = context(store.documents, uid);
     if (apply) {
-      const r = await adapter.commitImport(c, payload, mode);
+      const r = await adapterOf(p).commitImport(c, payload, mode);
       stats.toInsert += r.imported;
       stats.toSkip += r.skipped;
     } else {
-      const r = await adapter.dryRunImport(c, payload, mode);
-      stats.toInsert += r.toInsert;
-      stats.toUpdate += r.toUpdate;
-      stats.toSkip += r.toSkip;
+      const plan = planned.get(p);
+      stats.toInsert += plan?.toInsert ?? 0;
+      stats.toUpdate += plan?.toUpdate ?? 0;
+      stats.toSkip += plan?.toSkip ?? 0;
     }
   }
   const path = `users/${uid}/archive`;
@@ -392,7 +438,7 @@ export async function dryRunImportPersonalBackup(
 export async function commitImportPersonalBackup(
   store: DataStore,
   uid: string,
-  archive: BackupArchiveV4,
+  archive: BackupArchive,
   mode: ImportMode,
 ): Promise<BackupCommitResult> {
   const verified = await parseAndVerifyBackupJson(JSON.stringify(archive));
@@ -402,6 +448,7 @@ export async function commitImportPersonalBackup(
     restoredModuleConfigs: summary.moduleConfigs.toInsert + summary.moduleConfigs.toUpdate,
     restoredPluginRecords: summary.pluginRecords.toInsert + summary.pluginRecords.toUpdate,
     skippedPluginRecords: summary.pluginRecords.toSkip,
+    warnings: summary.warnings,
   };
 }
 

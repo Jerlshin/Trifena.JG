@@ -223,15 +223,16 @@ function documentsOf(uid: string): Documents {
   const ready = async () => (await connected(uid)).store.documents;
   return {
     read: async (path) => (await ready()).read(path),
-    page: async (path, filter, after, size) => (await ready()).page(path, filter, after, size),
+    page: async (path, filter, after, size, age, order) =>
+      (await ready()).page(path, filter, after, size, age, order),
     trash: async (path, size) => (await ready()).trash(path, size),
     write: async (changes) => (await ready()).write(changes),
     remove: async (paths) => (await ready()).remove?.(paths),
-    watch(path, filter, receive, size, after) {
+    watch(path, filter, receive, size, after, order) {
       let live = true;
       let stop: (() => void) | undefined;
       void ready().then((documents) => {
-        if (live) stop = documents.watch(path, filter, receive, size, after);
+        if (live) stop = documents.watch(path, filter, receive, size, after, order);
       });
       return () => {
         live = false;
@@ -322,5 +323,6 @@ export const account: AuthAdapter = {
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     await auth.signOut();
+    (await import('@core/river/gather')).forgetDays();
   },
 };

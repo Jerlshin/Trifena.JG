@@ -1,10 +1,17 @@
 import type { Documents, Filter } from '@core/data/documents';
+import type { Item } from '@core/data/item';
 import type { LocalDocuments, Query } from '@core/data/local';
+import { dateRecords, fillWhileIdle } from '@core/data/upkeep';
 import { useListening, useRows } from '@core/data/useRows';
 import { type IndexedEntity, localIndex } from '@core/index/localIndex';
 import { entityUri, type Reference } from '@core/links/graph';
 import type { PluginRegistry } from '@core/plugins/registry';
-import type { NormalizedTimeSeriesPoint, SearchableItem, SpaceContext } from '@core/plugins/types';
+import type {
+  FeedQuery,
+  NormalizedTimeSeriesPoint,
+  SearchableItem,
+  SpaceContext,
+} from '@core/plugins/types';
 import { resolveActiveLayouts } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
@@ -25,6 +32,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { ZodTypeAny } from 'zod';
 import { Sheet } from '../../design-system/Surface';
@@ -79,14 +87,22 @@ export interface Session {
   settled: boolean;
   /** The same as `ready`, for each module by itself. */
   loaded: Record<string, boolean>;
+  /** Every record of the module is here, not only those a dashboard asked for. */
+  whole: Record<string, boolean>;
+  /** Records this version cannot read. They are listed plainly and never dropped. */
+  broken: Record<string, BaseDocument[]>;
   /** Loads a module's records a moment before someone opens it. */
   warm: (plugin: string) => void;
   records: Record<string, BaseDocument[]>;
+  /** Titles of every record in this space that this device knows. */
   index: SearchableItem[];
-  focus?: SearchableItem;
+  /** Fetches the titles of modules nobody has opened yet, for links and search. */
+  survey: () => void;
+  /** The record an address or a search asked for. It may not exist any more. */
+  focus?: Pick<SearchableItem, 'id' | 'pluginId'>;
   /** Counts jumps, so asking for the same record twice opens it twice. */
   visit: number;
-  jump: (item: SearchableItem) => void;
+  jump: (item: Pick<SearchableItem, 'id' | 'pluginId'>) => void;
   repo: LocalDocuments;
   profile: UserProfile;
   preferences: UserPreferences;
@@ -97,8 +113,6 @@ export interface Session {
   spaces: Space[];
   space: Space;
   mine: boolean;
-  overflow: Record<string, boolean>;
-  loadMore: (pluginId: string) => void;
   updateModuleSettings?: (pluginId: string, settings: Record<string, unknown>) => Promise<unknown>;
   savePreferences?: (patch: Partial<UserPreferences>) => Promise<unknown>;
   select: (root: string) => void;
@@ -111,6 +125,7 @@ interface Digest {
   plugin: string;
   schema?: ZodTypeAny;
   docs: Indexed[];
+  broken: Indexed[];
   index: SearchableItem[];
   points: NormalizedTimeSeriesPoint[];
 }
@@ -127,7 +142,9 @@ const digests = new WeakMap<Indexed[], Digest>();
 function digest(plugin: string, rows: Indexed[], schema?: ZodTypeAny): Digest {
   const known = digests.get(rows);
   if (known?.plugin === plugin && known.schema === schema) return known;
-  const docs = rows.filter((row) => valid(row, schema));
+  const docs: Indexed[] = [];
+  const broken: Indexed[] = [];
+  for (const row of rows) (valid(row, schema) ? docs : broken).push(row);
   const index: SearchableItem[] = [];
   const totals = new Map<string, number>();
   for (const d of docs) {
@@ -150,7 +167,7 @@ function digest(plugin: string, rows: Indexed[], schema?: ZodTypeAny): Digest {
   const points = Array.from(totals, ([date, value]) => ({ date, value })).sort((a, b) =>
     a.date.localeCompare(b.date),
   );
-  const made = { plugin, schema, docs, index, points };
+  const made = { plugin, schema, docs, broken, index, points };
   digests.set(rows, made);
   return made;
 }
@@ -161,62 +178,55 @@ interface Feed {
   /** Undefined while nothing at all is known. */
   rows?: Indexed[];
   settled: boolean;
-  /** Nothing follows the last page that was loaded. */
-  all: boolean;
-  /** Every live record belongs to this list, not only those a dashboard asked for. */
-  unfiltered: boolean;
-  more: boolean;
+  /** Every live record is in there. */
+  whole: boolean;
 }
-const joined = new WeakMap<BaseDocument[], { parts: BaseDocument[][]; rows: Indexed[] }>();
-/** Several pages as one list that stays the same object while its pages do. */
-function join(parts: Indexed[][]) {
-  const [only] = parts;
-  if (parts.length === 1 && only) return only;
-  const last = parts.at(-1);
-  if (!last) return [];
-  const known = joined.get(last);
-  if (known?.parts.length === parts.length && parts.every((p, i) => p === known.parts[i]))
-    return known.rows;
-  const rows = parts.flat();
-  joined.set(last, { parts, rows });
+const joined = new WeakMap<BaseDocument[], { second: BaseDocument[]; rows: Indexed[] }>();
+/** Two short lists as one that stays the same object while both do. */
+function join(first: Indexed[], second: Indexed[]) {
+  const known = joined.get(first);
+  if (known?.second === second) return known.rows;
+  const seen = new Set(first.map((r) => r.id));
+  const rows = [...first, ...second.filter((r) => !seen.has(r.id))];
+  joined.set(first, { second, rows });
   return rows;
 }
-/** Reads what is known now and works out which pages to listen to. Nothing here waits. */
-function gather(
+/** All records of a module. After the first time this costs one read. */
+function everything(repo: LocalDocuments, plugin: string, path: string, filter: Filter): Feed {
+  const query = { path, filter, whole: true };
+  const { rows, settled, whole } = repo.rows<Indexed>(query);
+  return { plugin, queries: [query], rows, settled, whole };
+}
+/** Only what a dashboard needs. Reads what is known now and works out what to listen to. */
+function few(
   repo: LocalDocuments,
   plugin: string,
   path: string,
-  options: { filter: Filter; size: number } | undefined,
-  restricted: boolean,
-  pages: number,
+  { size, order, ...options }: FeedQuery,
+  shared: Filter,
 ): Feed {
-  const filter = { ...options?.filter, ...(restricted ? { shared: true } : {}) };
-  const size = options?.size ?? 50;
-  const queries: Query[] = [];
-  const parts: Indexed[][] = [];
-  let settled = true;
-  let all = false;
-  let after: string | undefined;
-  for (let n = 0; n < (options ? 1 : pages); n++) {
-    const query = { path, filter, size, after };
-    queries.push(query);
-    const known = repo.rows<Indexed>(query);
-    settled &&= known.settled;
-    if (!known.rows) break;
-    parts.push(known.rows);
-    all = known.rows.length < size;
-    if (all) break;
-    after = known.rows.at(-1)?.id;
-  }
-  const names = Object.keys(options?.filter ?? {});
+  const filter = { ...options.filter, ...shared };
+  const first = { path, filter, size, order };
+  const { rows, settled } = repo.rows<Indexed>(first);
+  // A list that is not full has shown everything there is, unless it asked for some kinds only.
+  const plain = Object.keys(filter).every((name) => name === 'deletedAt' || name === 'shared');
+  // Records from before they carried a day are missing in that order. A few more fill the gap.
+  if (!order || !rows || (rows.length >= size && settled))
+    return {
+      plugin,
+      queries: [first],
+      rows,
+      settled,
+      whole: plain && !order && settled && !!rows && rows.length < size,
+    };
+  const second = { path, filter, size };
+  const more = repo.rows<Indexed>(second);
   return {
     plugin,
-    queries,
-    rows: parts.length ? join(parts) : undefined,
-    settled,
-    all,
-    unfiltered: names.every((n) => n === 'deletedAt' && options?.filter.deletedAt === null),
-    more: !options && parts.length > 0 && !all,
+    queries: [first, second],
+    rows: more.rows ? join(rows, more.rows) : rows.length ? rows : undefined,
+    settled: settled && more.settled,
+    whole: plain && more.settled && !!more.rows && more.rows.length < size,
   };
 }
 /** Keeps the same array while its members are the same, so memoised work below is not repeated. */
@@ -306,13 +316,10 @@ export function Spaces({
   ).filter((m) => m.active);
 
   const activeIdentity = space.root + space.join + JSON.stringify(space.scopes) + space.role;
-  const [focus, focusOn] = useState<SearchableItem>();
+  const [focus, focusOn] = useState<Session['focus']>();
   const [visit, arrive] = useState(0);
-  const [paged, setPages] = useState<{ of: string; counts: Record<string, number> }>({
-    of: '',
-    counts: {},
-  });
-  const pageCounts = paged.of === activeIdentity ? paged.counts : {};
+  /** The space whose titles were asked for beyond the modules on screen. */
+  const [surveyed, survey] = useState('');
   const previous = useRef(activeIdentity);
 
   useEffect(() => {
@@ -322,10 +329,14 @@ export function Spaces({
     }
   }, [activeIdentity]);
 
-  // Sync deep-link URL `/p/$pluginId/item/$itemId` into focus automatically.
-  const deepMatch = /^\/p\/([^/]+)\/item\/([^/]+)/.exec(route);
-  const deepPlugin = deepMatch?.[1];
-  const deepId = deepMatch?.[2];
+  // An address names a record and the space it lives in. It grants nothing: the rules still decide.
+  const [, deepPlugin, deepId] = /^\/p\/([^/]+)\/item\/([^/]+)/.exec(route) ?? [];
+  const deepCircle = deepId ? new URLSearchParams(location.search).get('in') : null;
+  const deepRoot =
+    deepCircle && members.some((m) => m.circle === deepCircle) ? `circles/${deepCircle}` : '';
+  useEffect(() => {
+    if (deepId) set(deepRoot);
+  }, [deepId, deepRoot]);
 
   const day = getTodayLocalDate(profile.timezone);
   // An owner can edit every *eligible* room. A circle never gains a private room
@@ -359,89 +370,129 @@ export function Spaces({
     ),
   );
 
-  const enabled = configs
-    .filter((c) => {
-      const plugin = registry.getById(c.pluginId);
-      if (!c.enabled || !plugin?.dashboardQuery || !permits(reach(c.pluginId), 'view_only')) {
-        return false;
-      }
-      if (alone && c.pluginId !== current) return false;
-      if (onDashboard && scenePluginIds.size > 0 && !scenePluginIds.has(c.pluginId)) {
-        // Still allow quick-capture target if open
-        if (!(quickCaptureOpen && quickCaptureTarget === c.pluginId)) return false;
-      }
-      return true;
-    })
-    .map((c) => c.pluginId);
-
   const pathOf = (p: string) => `${space.root}/modules/${p}/items`;
-  const restricted = !mine && !space.circle;
-  const queryOf = (p: string) => {
+  const shared: Filter = !mine && !space.circle ? { shared: true } : {};
+  const open = configs.flatMap(({ pluginId: p, enabled }) => {
     const plugin = registry.getById(p);
-    if (quickCaptureOpen && quickCaptureTarget === p && !current) return plugin?.fullQuery?.(day);
-    return mode === 'small' ? plugin?.dashboardQuery?.(day) : plugin?.fullQuery?.(day);
-  };
-  const open = (p: string, options: ReturnType<typeof queryOf>) =>
-    gather(repo, p, pathOf(p), options, restricted, pageCounts[p] ?? 1);
-
+    return enabled && plugin?.dashboardQuery && permits(reach(p), 'view_only') ? [p] : [];
+  });
   // Pages without records of their own, such as Settings, look at what is here but ask for nothing.
-  const feeds =
-    mode === 'hidden'
-      ? mine
-        ? enabled.map((p) => {
-            const plugin = registry.getById(p);
-            const full = open(p, plugin?.fullQuery?.(day));
-            return full.rows ? full : open(p, plugin?.dashboardQuery?.(day));
-          })
-        : []
-      : enabled.filter((p) => queryOf(p)?.size !== 0).map((p) => open(p, queryOf(p)));
-  useListening(repo, mode === 'hidden' ? none : feeds.flatMap((f) => f.queries));
-
-  const shown = useSame(
-    feeds.flatMap((f) =>
-      f.rows ? [digest(f.plugin, f.rows, registry.getById(f.plugin)?.payloadSchema)] : [],
-    ),
+  const wanted = open.filter((p) => {
+    const capturing = quickCaptureOpen && quickCaptureTarget === p;
+    if (mode === 'full')
+      return p === current || capturing || (surveyed === activeIdentity && !alone);
+    if (mode === 'small') return scenePluginIds.size === 0 || scenePluginIds.has(p) || capturing;
+    return mine || surveyed === activeIdentity;
+  });
+  // A dashboard keeps the short lists it opened with. Changing over midway would read them again.
+  const brief = useRef({ of: '', plugins: new Set<string>() });
+  const visitOf = `${activeIdentity} ${mode}`;
+  if (brief.current.of !== visitOf) brief.current = { of: visitOf, plugins: new Set() };
+  const isBrief = (p: string) => {
+    if (repo.holds(pathOf(p)) && !brief.current.plugins.has(p)) return false;
+    brief.current.plugins.add(p);
+    return true;
+  };
+  const feeds = wanted.flatMap((p) => {
+    const plugin = registry.getById(p);
+    const short = plugin?.dashboardQuery?.(day);
+    const path = pathOf(p);
+    const none = plugin?.fullQuery?.(day)?.size === 0;
+    const capturing = quickCaptureOpen && quickCaptureTarget === p;
+    if (none) return [];
+    if (mode !== 'small' || capturing || surveyed === activeIdentity || !isBrief(p))
+      return [everything(repo, p, path, shared)];
+    return short?.size ? [few(repo, p, path, short, shared)] : [];
+  });
+  useListening(
+    repo,
+    mode === 'hidden' && surveyed !== activeIdentity ? none : feeds.flatMap((f) => f.queries),
   );
-  const { records, index, metrics } = useMemo(
-    () => ({
+
+  const digestOf = (plugin: string, rows: Indexed[]) =>
+    digest(plugin, rows, registry.getById(plugin)?.payloadSchema);
+  const shown = useSame(feeds.flatMap((f) => (f.rows ? [digestOf(f.plugin, f.rows)] : [])));
+  // Rooms visited earlier are still in memory. Their titles serve links without asking again.
+  const visited = useSame(
+    open.flatMap((p) => {
+      if (feeds.some((f) => f.plugin === p && f.whole)) return [];
+      const rows = repo.peek<Indexed>({ path: pathOf(p), filter: shared, whole: true });
+      return rows ? [digestOf(p, rows)] : [];
+    }),
+  );
+  const titles = useSyncExternalStore(localIndex.subscribe, localIndex.version);
+  const { records, broken, index, metrics } = useMemo(() => {
+    const digests = new Map(shown.map((d) => [d.plugin, d]));
+    for (const d of visited) digests.set(d.plugin, d);
+    const here = [...digests.values()].flatMap((d) => d.index);
+    // Everything else this device has seen of someone's own records. Never those of another space.
+    const known = new Set(here.map((i) => `${i.pluginId}/${i.id}`));
+    const rest = mine
+      ? localIndex
+          .listSpace(home.root, new Set(open))
+          .filter((i) => !known.has(`${i.pluginId}/${i.id}`))
+      : [];
+    return {
       records: Object.fromEntries(shown.map((d) => [d.plugin, d.docs])) as Record<
         string,
         Indexed[]
       >,
-      index: shown.flatMap((d) => d.index),
+      broken: Object.fromEntries(
+        shown.map((d) => [d.plugin, d.broken.filter((r) => !r.deletedAt)]),
+      ) as Record<string, BaseDocument[]>,
+      index: [...here, ...rest],
       metrics: Object.fromEntries(shown.map((d) => [d.plugin, d.points])),
-    }),
-    [shown],
-  );
+    };
+  }, [shown, visited, titles, mine, open.join()]);
   const areas = useMemo(() => resolveLifeAreas(preferences.lifeAreas), [preferences.lifeAreas]);
   const loaded = Object.fromEntries(feeds.map((f) => [f.plugin, !!f.rows]));
-  const complete = Object.fromEntries(
-    feeds.map((f) => [f.plugin, !!f.rows && f.all && f.unfiltered]),
-  );
-  const overflow = Object.fromEntries(feeds.map((f) => [f.plugin, f.more]));
-
-  // The search index on this device follows along whenever nothing else is happening. No reads.
-  const whole = feeds
-    .filter((f) => f.all && f.settled && !registry.getById(f.plugin)?.fullQuery && mode === 'full')
+  const whole = Object.fromEntries(feeds.map((f) => [f.plugin, !!f.rows && f.whole]));
+  // The search index on this device follows along whenever nothing else is happening. No reads. It
+  // stays on disk, so it holds a person's own records and never those of a shared space.
+  const complete = feeds
+    .filter((f) => f.whole)
     .map((f) => f.plugin)
     .join();
-  const { root: spaceRoot } = space;
+  const { root: ownRoot } = home;
+  useEffect(() => {
+    if (!mine) return;
+    return whenIdle(() => {
+      for (const { plugin, docs } of shown) {
+        const entities = docs.flatMap((d) => entityOf(ownRoot, plugin, d));
+        localIndex.upsertMany(uid, entities);
+        if (complete.split(',').includes(plugin))
+          localIndex.removeSpacePluginMissing(
+            uid,
+            ownRoot,
+            plugin,
+            new Set(entities.map((e) => e.uri)),
+          );
+      }
+    });
+  }, [uid, mine, ownRoot, shown, complete]);
+  // Records from before they carried a day get one, a few at a time, by whoever may change them.
+  const undated = feeds.filter((f) => f.whole && f.settled).map((f) => f.plugin);
+  const settledIn = undated.join();
+  useEffect(() => {
+    if (!settledIn || (!mine && space.role === 'viewer')) return;
+    return whenIdle(() => {
+      for (const { plugin, docs } of shown)
+        if (settledIn.split(',').includes(plugin) && permits(reach(plugin), 'contribute'))
+          void dateRecords(repo, pathOf(plugin), docs as unknown as Item<unknown>[], {
+            manifest: registry.getById(plugin),
+            uid,
+            today: day,
+            every: permits(reach(plugin), 'full_edit'),
+          });
+    }, 20_000);
+  }, [repo, settledIn, shown, day]);
+  // The other rooms of one's own space fill up while nothing happens, so search knows everything.
+  const rooms = mine
+    ? open.filter((p) => registry.getById(p)?.fullQuery?.(day)?.size !== 0).join()
+    : '';
   useEffect(
-    () =>
-      whenIdle(() => {
-        for (const { plugin, docs } of shown) {
-          const entities = docs.flatMap((d) => entityOf(spaceRoot, plugin, d));
-          localIndex.upsertMany(uid, entities);
-          if (whole.split(',').includes(plugin))
-            localIndex.removeSpacePluginMissing(
-              uid,
-              spaceRoot,
-              plugin,
-              new Set(entities.map((e) => e.uri)),
-            );
-        }
-      }),
-    [uid, spaceRoot, shown, whole],
+    () => (rooms ? fillWhileIdle(repo, rooms.split(',').map(pathOf)) : undefined),
+    [repo, rooms],
   );
 
   const configMap = new Map(configs.map((c) => [c.pluginId, c]));
@@ -453,7 +504,7 @@ export function Spaces({
       index,
       metrics,
       records,
-      complete,
+      complete: whole,
       settings: configMap.get(p)?.settings ?? {},
       lowBattery,
       lifeAreas: areas,
@@ -464,34 +515,30 @@ export function Spaces({
       viewerUid: uid,
       effectiveScope: scope,
       readOnly: !permits(scope, 'contribute'),
+      manifest: registry.getById(p),
     };
   };
-
-  const resolvedFocus =
-    (deepPlugin && deepId
-      ? index.find((i) => i.pluginId === deepPlugin && i.id === deepId)
-      : undefined) ?? index.find((i) => i.id === focus?.id && i.pluginId === focus.pluginId);
 
   const session: Session = {
     registry,
     ready: feeds.every((f) => !!f.rows),
     settled: feeds.every((f) => f.settled),
     loaded,
+    whole,
+    broken,
     warm: (p) => {
-      const plugin = registry.getById(p);
-      const options = plugin?.fullQuery?.(day);
-      if (!plugin?.dashboardQuery || options?.size === 0) return;
-      if (!permits(reach(p), 'view_only') || !configMap.get(p)?.enabled) return;
-      for (const query of open(p, options).queries) repo.follow(query, () => {})();
+      if (!open.includes(p) || registry.getById(p)?.fullQuery?.(day)?.size === 0) return;
+      repo.follow({ path: pathOf(p), filter: shared, whole: true }, () => {})();
     },
     records,
     index,
-    focus: resolvedFocus,
+    survey: () => survey(activeIdentity),
+    focus: deepPlugin && deepId ? { pluginId: deepPlugin, id: deepId } : focus,
     visit,
-    jump: (item) => {
+    jump: ({ id, pluginId }) => {
       arrive((n) => n + 1);
-      focusOn(item);
-      navigate(item.routePath);
+      focusOn({ id, pluginId });
+      navigate(`/p/${pluginId}`);
     },
     repo,
     profile,
@@ -506,15 +553,6 @@ export function Spaces({
     spaces,
     space,
     mine,
-    overflow,
-    loadMore: (pluginId) =>
-      setPages((old) => {
-        const counts = old.of === activeIdentity ? old.counts : {};
-        return {
-          of: activeIdentity,
-          counts: { ...counts, [pluginId]: (counts[pluginId] ?? 1) + 1 },
-        };
-      }),
     updateModuleSettings,
     savePreferences,
     select: (nextRoot) => {
@@ -554,17 +592,6 @@ function entityOf(root: string, plugin: string, d: Indexed): IndexedEntity[] {
       updatedAt: d.updatedAt,
     },
   ];
-}
-
-export function LoadMoreBar({ pluginId }: { pluginId: string }) {
-  const { overflow, loadMore, registry } = useSpace();
-  if (!overflow[pluginId]) return null;
-  const label = registry.getById(pluginId)?.displayName ?? pluginId;
-  return (
-    <button type="button" className="action tonal" onClick={() => loadMore(pluginId)}>
-      Load more {label}
-    </button>
-  );
 }
 
 export function Switcher() {

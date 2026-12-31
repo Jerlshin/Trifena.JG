@@ -1,6 +1,4 @@
-import { change, put } from '@core/data/documents';
-import { makeItem } from '@core/data/items';
-import { contentFields, live, rootOf } from '@core/plugins/live';
+import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { z } from 'zod';
@@ -76,50 +74,6 @@ export function scripture(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       ]),
       // The daily card reads one verse by itself, so the dashboard needs no listener.
       dashboardQuery: () => ({ filter: {}, size: 0 }),
-      captureMatcher: {
-        scoreInput(raw) {
-          const text = raw.trim();
-          const m = /^([1-3]?\s*[a-z]{2,15})\.?\s+(\d{1,3}):(\d{1,3})(?:[-–](\d{1,3}))?$/i.exec(
-            text,
-          );
-          if (!m) return null;
-          return {
-            pluginId: 'scripture',
-            actionId: 'keep-verse',
-            confidence: 0.94,
-            previewTitle: `Keep ${text}`,
-            previewChips: [{ label: 'Scripture', tone: 'accent' }],
-            parsedPayload: { raw: text },
-          };
-        },
-        lazyCommit: async () => async (ctx, parsed) => {
-          if (!ctx.repo) return;
-          const { parsePassage, label } = await import('./engine');
-          const passage = parsePassage(String(parsed.raw ?? ''));
-          if (!passage) return;
-          const today = new Date().toISOString().slice(0, 10);
-          const item = makeItem(
-            ctx.viewerUid,
-            {
-              ...passage,
-              kind: 'verse',
-              title: label(passage),
-              translation:
-                typeof localStorage !== 'undefined'
-                  ? (localStorage.getItem('trifena.translation') ?? '')
-                  : '',
-              text: '',
-              body: '',
-              codes: [],
-              tags: [],
-              links: [],
-              activity: { [today]: 1 },
-            },
-            ctx.spaceType === 'circle',
-          );
-          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/scripture/items`, item)]);
-        },
-      },
       commands: async () => ({ default: (await import('./Verses')).Commands }),
     },
     {
@@ -136,6 +90,7 @@ export function scripture(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       ],
       capture: async () => ({ default: (await import('./Verses')).Capture }),
       label: 'Keep a verse',
+      omnibox: () => import('./capture'),
       insights: () => import('./insights'),
     },
   );

@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
@@ -368,7 +367,6 @@ export default function Scripture() {
                     );
                   })}
                 </div>
-                <LoadMoreBar pluginId="scripture" />
               </div>
               {item ? (
                 <VersePage key={item.id} item={item} model={model} />

@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
@@ -427,7 +426,6 @@ export function createCustomRoute(def: CustomModuleDefinition) {
                     </Dated>
                   ))
                 )}
-                <LoadMoreBar pluginId={def.id} />
               </div>
               <Measure def={def} items={items} today={today} />
             </div>

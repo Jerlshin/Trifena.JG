@@ -3,7 +3,7 @@ import type { AuthUser, DataStore } from '@core/data/types';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
-import type { BackupArchiveV4, UserPreferences, UserProfile } from '@shared/schemas/base';
+import type { BackupArchive, UserPreferences, UserProfile } from '@shared/schemas/base';
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
@@ -68,7 +68,7 @@ export function BackupPanel({
   const [locked, unlock] = useState('');
   const [opening, open] = useState('');
   const [text, load] = useState('');
-  const [preview, show] = useState<{ archive: BackupArchiveV4; summary: BackupDryRunSummary }>();
+  const [preview, show] = useState<{ archive: BackupArchive; summary: BackupDryRunSummary }>();
   const [error, fail] = useState('');
   const today = getTodayLocalDate(profile.timezone);
 
@@ -317,6 +317,20 @@ export function BackupPanel({
                 {preview.summary.moduleConfigs.toInsert + preview.summary.moduleConfigs.toUpdate}
               </dd>
             </dl>
+            {preview.summary.valid && preview.summary.warnings.length > 0 && (
+              <details className="disclosure">
+                <summary>
+                  {preview.summary.warnings.length === 1
+                    ? 'One record will be left out'
+                    : `${preview.summary.warnings.length} records will be left out`}
+                </summary>
+                <ul>
+                  {preview.summary.warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <div className="filters">
               <Action
                 tone="primary"

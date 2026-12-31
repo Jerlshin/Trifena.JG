@@ -44,6 +44,16 @@ export const modules = [
   'decisions',
   'hearth',
 ] as const;
+/** Modules that keep a yearly log beside their records. The rules hold the same list. */
+export const logged: readonly string[] = [
+  'goals',
+  'scripture',
+  'decisions',
+  'library',
+  'people',
+  'home',
+  'hearth',
+];
 /**
  * Personal ledgers, journals, body/health logs, and personal decisions can never be opened
  * to another person, not even by a grant.

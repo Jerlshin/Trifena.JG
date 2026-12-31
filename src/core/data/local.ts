@@ -1,13 +1,27 @@
 import type { BaseDocument } from '@shared/schemas/base';
-import { type Change, type Documents, type Filter, RevisionConflict, rebase } from './documents';
+import {
+  type Change,
+  type Documents,
+  type Filter,
+  marked,
+  marksOf,
+  type Order,
+  RevisionConflict,
+  rebase,
+} from './documents';
+import { Mirror } from './mirror';
 import { abandoned, leftovers, stash, unstash, type Waiting } from './outbox';
-import { Shelf } from './shelf';
+import { type KeptList, Shelf } from './shelf';
 
 export interface Query {
   path: string;
   filter?: Filter;
   size?: number;
   after?: string;
+  /** Sorts a short list by this field. Documents without it are left out. */
+  order?: Order;
+  /** Every document there is, however many. `size`, `after` and `order` do not apply. */
+  whole?: boolean;
 }
 interface Posted {
   changes: Change[];
@@ -21,12 +35,15 @@ interface Ahead {
   /** The store took it, but the answer this view is waiting for may be older than that. */
   landed?: boolean;
 }
-interface View {
+export interface View {
   key: string;
   path: string;
   filter: Filter;
   size: number;
   after?: string;
+  order?: Order;
+  /** Set for a list that holds every document. It knows how to stay that way. */
+  mirror?: Mirror;
   /** The last answer from the store, before anything posted here since. */
   rows?: BaseDocument[];
   /** What screens see: `rows` with this device's own changes on top. */
@@ -58,48 +75,64 @@ const cut = (path: string) => {
   const slash = path.lastIndexOf('/');
   return [path.slice(0, slash), path.slice(slash + 1)] as const;
 };
-const field = (doc: BaseDocument, name: string) =>
+export const field = (doc: BaseDocument, name: string) =>
   name
     .split('.')
     .reduce<unknown>(
       (value, part) => (value && typeof value === 'object' ? Reflect.get(value, part) : undefined),
       doc,
     );
-const fits = (filter: Filter, doc: BaseDocument) =>
-  Object.entries(filter).every(([name, value]) => field(doc, name) === value);
-const marksOf = (doc?: BaseDocument) =>
-  ((doc && Reflect.get(doc, 'marks')) ?? {}) as Record<string, unknown>;
+/** Where a document stands in a list: by the field asked for, then by identifier. */
+const before = (a: BaseDocument, b: BaseDocument, order?: Order) => {
+  const [x, y] = order ? [String(field(a, order.by)), String(field(b, order.by))] : ['', ''];
+  return x === y ? a.id < b.id : x < y;
+};
+const fits = ({ filter, order }: Pick<View, 'filter' | 'order'>, doc: BaseDocument) =>
+  Object.entries(filter).every(([name, value]) => field(doc, name) === value) &&
+  (!order || field(doc, order.by) !== undefined);
 
 /** Whether an answer from the store already contains this change. */
-export function included(row: BaseDocument | undefined, { data, mergeKey, add }: Change) {
+export function included(row: BaseDocument | undefined, change: Change) {
+  const { data, mergeKey, add } = change;
   if (!row || row.updatedAt < data.updatedAt) return false;
   if (add) return true;
-  if (mergeKey)
-    return JSON.stringify(marksOf(row)[mergeKey]) === JSON.stringify(marksOf(data)[mergeKey]);
+  if (mergeKey) return sorted(marksOf(row)[mergeKey]) === sorted(marked(row, change)[mergeKey]);
   return row.revision >= data.revision;
 }
+/** The same text for the same content. A store may hand back the fields of a mark in any order. */
+const sorted = (value: unknown) =>
+  JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
 /** The document a store would hold afterwards. Follows the same merge rules as the adapters. */
-function merged(old: BaseDocument | undefined, { data, mergeKey, add }: Change): BaseDocument {
+function merged(old: BaseDocument | undefined, change: Change): BaseDocument {
+  const { data, mergeKey, add } = change;
   if (!mergeKey && !add) return data;
-  const marks = { ...marksOf(old) };
-  if (mergeKey) marks[mergeKey] = marksOf(data)[mergeKey];
-  for (const [key, value] of Object.entries(add ?? {}))
-    marks[key] = Number(marks[key] ?? 0) + value;
-  return { ...old, ...data, revision: (old?.revision ?? 0) + 1, marks } as BaseDocument;
+  const revision = (old?.revision ?? 0) + 1;
+  return { ...old, ...data, revision, marks: marked(old, change) } as BaseDocument;
 }
 function apply(view: View, rows: BaseDocument[], change: Change) {
   const { id } = change.data;
   const at = rows.findIndex((r) => r.id === id);
   if (included(rows[at], change)) return rows;
   const next = merged(rows[at], change);
-  const belongs = fits(view.filter, next);
-  if (at >= 0) return rows.flatMap((row, i) => (i !== at ? [row] : belongs ? [next] : []));
-  // Pages are sorted by id. A later id belongs to the page after this one.
-  const last = rows.at(-1);
-  if (!belongs || (view.after !== undefined && id <= view.after)) return rows;
-  if (rows.length >= view.size && last && id > last.id) return rows;
-  const place = rows.findIndex((r) => r.id > id);
-  return place < 0 ? [...rows, next] : [...rows.slice(0, place), next, ...rows.slice(place)];
+  const belongs = fits(view, next);
+  // In a list sorted by a field the record may have moved. Elsewhere it keeps its place.
+  if (at >= 0 && !view.order)
+    return rows.flatMap((row, i) => (i !== at ? [row] : belongs ? [next] : []));
+  const others = at >= 0 ? rows.filter((_, i) => i !== at) : rows;
+  if (!belongs) return others;
+  // A page ends somewhere. What sorts after its last row belongs to the page after this one.
+  const last = others.at(-1);
+  if (view.after !== undefined && id <= view.after) return others;
+  if (rows.length >= view.size && last && !before(next, last, view.order)) return others;
+  const place = others.findIndex((r) => before(next, r, view.order));
+  const grown =
+    place < 0 ? [...others, next] : [...others.slice(0, place), next, ...others.slice(place)];
+  // A page by identifier may hold one more for a moment. Cutting it would hide a record.
+  return view.order ? grown.slice(0, view.size) : grown;
 }
 /** Keeps the objects that did not change, so a screen only draws what did. */
 function adopt(before: BaseDocument[] | undefined, after: BaseDocument[]) {
@@ -122,6 +155,8 @@ export class LocalDocuments implements Documents {
   private source: Promise<Documents>;
   private open?: Documents;
   private waiting = new Map<Posted, Sent>();
+  /** Whole lists kept from an earlier visit and not read yet. Most screens need only a few. */
+  private known = new Map<string, KeptList>();
   private unsent: { one: Waiting<Posted>; post: Posted }[] = [];
   private flying = 0;
   private closed = false;
@@ -143,6 +178,7 @@ export class LocalDocuments implements Documents {
     this.remembered = Promise.all([shelved, unsent])
       .then(([kept, found]) => {
         for (const { key, rows } of kept) this.recall(key, rows);
+        for (const list of this.shelf.lists.values()) this.known.set(list.path, list);
         this.unsent = found.map((one) => ({ one, post: this.hold(one.value) }));
       })
       .catch(() => {});
@@ -158,8 +194,9 @@ export class LocalDocuments implements Documents {
 
   // ---- What screens see, without waiting ----
 
-  private keyOf({ path, filter = {}, size = 50, after = '' }: Query) {
-    return JSON.stringify([path, filter, size, after]);
+  private keyOf({ path, filter = {}, size = 50, after = '', order, whole }: Query) {
+    if (whole) return JSON.stringify([path, filter, 'whole']);
+    return JSON.stringify([path, filter, size, after, ...(order ? [order.by] : [])]);
   }
   private view(query: Query, key = this.keyOf(query)): View {
     const known = this.views.get(key);
@@ -168,8 +205,9 @@ export class LocalDocuments implements Documents {
       key,
       path: query.path,
       filter: query.filter ?? {},
-      size: query.size ?? 50,
+      size: query.whole ? Number.POSITIVE_INFINITY : (query.size ?? 50),
       after: query.after || undefined,
+      order: query.order,
       settled: false,
       at: 0,
       version: 0,
@@ -177,27 +215,73 @@ export class LocalDocuments implements Documents {
       watchers: new Set(),
     };
     this.views.set(key, view);
+    if (query.whole) this.reflect(view);
     // A screen opened a moment after a change shows it too, even if its answer was already on the way.
     for (const post of this.waiting.keys())
       for (const change of post.changes)
         if (this.touches(view, change)) view.ahead.push({ change, post });
+    if (view.rows) this.render(view);
     if (this.views.size > 500) this.tidyUp();
     return view;
+  }
+  /** Prepares a list that holds everything, starting from whatever this device already has. */
+  private reflect(view: View) {
+    const own = view.path.startsWith(`users/${this.uid}/`) && !Object.keys(view.filter).length;
+    const kept = own ? this.known.get(view.path) : undefined;
+    this.known.delete(view.path);
+    view.mirror = new Mirror(own, {
+      update: (change, settled) => {
+        view.rows = change(view.rows ?? []);
+        if (settled) view.at = Date.now();
+        const news = settled && !view.settled;
+        view.settled ||= settled;
+        this.catchUp(view);
+        this.render(view, news);
+      },
+      rows: () => view.rows ?? [],
+      busy: () => view.ahead.length > 0,
+    });
+    if (kept) view.rows = view.mirror.recall(kept);
+    // Pages seen by an earlier version are better than an empty screen until the rest is here.
+    if (!view.rows) {
+      const seen = new Map<string, BaseDocument>();
+      for (const other of this.views.values())
+        if (other !== view && other.path === view.path && !other.key.startsWith('doc:'))
+          for (const row of other.shown ?? []) {
+            const same = seen.get(row.id);
+            if (fits(view, row) && (!same || same.revision < row.revision)) seen.set(row.id, row);
+          }
+      if (seen.size) view.rows = [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+    }
+  }
+  /** Whether every record of a list is on this device, so nothing smaller needs to be asked for. */
+  holds(path: string) {
+    const view = this.views.get(this.keyOf({ path, whole: true }));
+    return view ? !!view.mirror?.complete : !!this.known.get(path)?.complete;
   }
   private tidyUp() {
     for (const [key, view] of this.views) {
       if (this.views.size <= 400) return;
-      if (!view.stop && !view.ahead.length && !view.loading) this.views.delete(key);
+      if (!view.stop && !view.mirror && !view.ahead.length && !view.loading) this.views.delete(key);
     }
   }
   /** Undefined until something is known, which is different from knowing there is nothing. */
   rows<T extends BaseDocument>(query: Query) {
-    const view = this.views.get(this.keyOf(query));
+    const key = this.keyOf(query);
+    const view =
+      this.views.get(key) ??
+      (query.whole && this.known.has(query.path) ? this.view(query, key) : undefined);
     return {
       rows: view?.shown as T[] | undefined,
       settled: !!view?.settled,
+      /** For a whole list: nothing is missing. */
+      whole: !!view?.mirror?.complete,
       version: view?.version ?? 0,
     };
+  }
+  /** What a list held when it was last on screen. Never unpacks, asks or listens. */
+  peek<T extends BaseDocument>(query: Query) {
+    return this.views.get(this.keyOf(query))?.shown as T[] | undefined;
   }
   /** The newest copy of one document known here, including changes still on their way. */
   find<T extends BaseDocument>(path: string) {
@@ -251,15 +335,18 @@ export class LocalDocuments implements Documents {
     void this.source.then(
       (store) => {
         if (!live) return;
-        stop = store.watch(
-          view.path,
-          view.filter,
-          (rows, settled = true) => {
-            if (live) this.receive(view, rows, settled);
-          },
-          view.size,
-          view.after,
-        );
+        stop = view.mirror
+          ? view.mirror.follow(store, view.path, view.filter)
+          : store.watch(
+              view.path,
+              view.filter,
+              (rows, settled = true) => {
+                if (live) this.receive(view, rows, settled);
+              },
+              view.size,
+              view.after,
+              view.order,
+            );
       },
       () => {},
     );
@@ -289,13 +376,16 @@ export class LocalDocuments implements Documents {
     view.ahead.forEach(({ change, landed }, i) => {
       const row = view.rows?.find((r) => r.id === change.data.id);
       const plain = !change.mergeKey && !change.add;
-      const gone = !row && plain && view.settled && !fits(view.filter, change.data);
+      const gone = !row && plain && view.settled && !fits(view, change.data);
       if (landed || gone || included(row, change)) done.set(change.path, i);
     });
     if (!done.size) return;
     const past = (a: Ahead, i: number) => i <= (done.get(a.change.path) ?? -1);
     for (const [i, a] of view.ahead.entries())
-      if (past(a, i) && a.landed) view.rows = apply(view, view.rows, a.change);
+      if (past(a, i) && a.landed) {
+        view.rows = apply(view, view.rows, a.change);
+        view.mirror?.assume(a.change.data.id);
+      }
     view.ahead = view.ahead.filter((a, i) => !past(a, i));
   }
   private render(view: View, force = false) {
@@ -305,9 +395,16 @@ export class LocalDocuments implements Documents {
       view.ahead.reduce((rows, { change }) => apply(view, rows, change), view.rows),
     );
     if (next === view.shown && !force) return;
+    const last = view.shown;
     view.shown = next;
     view.version++;
-    if (this.keeps(view)) this.shelf.keep(view.key, () => JSON.stringify(view.shown));
+    if (view.mirror) {
+      if (view.stop && view.mirror.own)
+        this.shelf.keepList(view.path, last ?? [], next, () => ({
+          rows: view.shown ?? [],
+          state: view.mirror?.state(view.ahead.map((a) => a.change.data.id)),
+        }));
+    } else if (this.keeps(view)) this.shelf.keep(view.key, () => JSON.stringify(view.shown));
     for (const tell of [...view.watchers]) tell();
   }
   /** Only someone's own records and the list of their circles stay behind, never a shared space. */
@@ -322,8 +419,14 @@ export class LocalDocuments implements Documents {
   }
   private recall(key: string, rows: string) {
     try {
-      const [path, filter, size, after] = JSON.parse(key) as [string, Filter, number, string];
-      const view = this.view({ path, filter, size, after }, key);
+      const [path, filter, size, after, by] = JSON.parse(key) as [
+        string,
+        Filter,
+        number,
+        string,
+        Order['by']?,
+      ];
+      const view = this.view({ path, filter, size, after, order: by && { by } }, key);
       if (view.rows) return;
       view.rows = JSON.parse(rows) as BaseDocument[];
       this.catchUp(view);
@@ -341,8 +444,9 @@ export class LocalDocuments implements Documents {
     receive: (docs: T[], settled: boolean) => void,
     size = 50,
     after?: string,
+    order?: Order,
   ) {
-    const query = { path, filter, size, after };
+    const query = { path, filter, size, after, order };
     const tell = () => {
       const { rows, settled } = this.rows<T>(query);
       if (rows) receive(rows, settled);
@@ -393,10 +497,36 @@ export class LocalDocuments implements Documents {
     after?: string,
     size = 50,
     maxAge = 10_000,
+    order?: Order,
   ) {
-    const view = this.view({ path, filter, size, after });
-    const ask = (store: Documents) => store.page(path, filter, after, size);
+    const view = this.view({ path, filter, size, after, order });
+    const ask = (store: Documents) => store.page(path, filter, after, size, undefined, order);
     return (await this.load(view, ask, maxAge)) as T[];
+  }
+  /**
+   * Every document of a list. Costs nothing when this device already follows it. Rejects when some are
+   * missing and cannot be fetched now, because a total made from part of a list is wrong.
+   */
+  async all<T extends BaseDocument>(path: string, age = 300_000, patience = 15_000): Promise<T[]> {
+    await this.remembered;
+    const query = { path, whole: true };
+    const view = this.view(query);
+    if (!view.mirror?.complete && !view.stop) {
+      // A total needs the list once. Listening on would cost another read for every module.
+      const run = this.source.then((store) => view.mirror?.gather(store, path));
+      await Promise.race([run, view.mirror?.arrival(patience)]);
+      await view.mirror?.arrival(patience);
+    } else if (view.stop || Date.now() - view.at > age) {
+      const stop = this.follow(query, () => {});
+      try {
+        if (!view.mirror?.complete) await view.mirror?.arrival(patience);
+        // Kept from an earlier visit: a moment for what is new, and never longer.
+        else await this.arrival(view);
+      } finally {
+        stop();
+      }
+    }
+    return (view.shown ?? []) as T[];
   }
   async read<T extends BaseDocument>(path: string, maxAge = 10_000) {
     const [dir, id] = cut(path);
@@ -405,6 +535,7 @@ export class LocalDocuments implements Documents {
         if (view.path !== dir || !view.stop || !view.settled) continue;
         const row = view.shown?.find((r) => r.id === id);
         if (row) return row as T;
+        if (view.mirror?.complete && !Object.keys(view.filter).length) return null;
         const { id: only, ...rest } = view.filter;
         if (only === id && !Object.keys(rest).length) return null;
       }
@@ -585,13 +716,19 @@ export class LocalDocuments implements Documents {
 
   /** A queued change was refused after all. Answers built on it are asked for again. */
   doubt() {
-    for (const view of this.views.values()) if (!view.stop) view.at = 0;
+    for (const view of this.views.values()) {
+      if (!view.stop) view.at = 0;
+      view.mirror?.doubt();
+    }
   }
   /** After a restore everything may have changed behind this copy. */
   refresh() {
+    this.known.clear();
+    this.shelf.dropLists();
     for (const [key, view] of this.views) {
       this.disconnect(view);
       view.at = 0;
+      view.mirror?.reset();
       if (view.watchers.size) this.connect(view);
       else if (!view.ahead.length && !view.loading) this.views.delete(key);
     }
@@ -601,6 +738,7 @@ export class LocalDocuments implements Documents {
     this.closed = true;
     for (const view of this.views.values()) this.disconnect(view);
     this.views.clear();
+    this.known.clear();
     if (erase) await this.shelf.destroy();
   }
 }

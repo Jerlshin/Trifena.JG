@@ -1,4 +1,3 @@
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
@@ -447,7 +446,6 @@ export default function Habits() {
                     {featureEnabled(model.context('habits').settings, 'matrix', true) && (
                       <Matrix model={model} date={date} />
                     )}
-                    <LoadMoreBar pluginId="habits" />
                   </>
                 ) : (
                   <Empty motif="sprig">

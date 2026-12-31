@@ -121,7 +121,7 @@ export function Sealed({
   item: Item<Note>;
   model: {
     canEdit: (item: Item<Note>) => boolean;
-    update: (item: Item<Note>, patch: Partial<Note>) => Promise<void>;
+    update: (item: Item<Note>, patch: Partial<Note>) => Promise<void> | undefined;
     trash: (item: Item<Note>) => void;
   };
 }) {

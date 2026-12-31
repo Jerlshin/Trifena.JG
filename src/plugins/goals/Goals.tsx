@@ -1,5 +1,4 @@
 import { emitCoreEvent } from '@core/automations/engine';
-import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { Related } from '@core/links/Related';
@@ -665,7 +664,6 @@ export default function Goals() {
             ))}
           </div>
         )}
-        <LoadMoreBar pluginId="goals" />
       </div>
       {active && tab !== 'Active' && tab === found && (
         <GoalSheet item={active} model={model} close={() => open(undefined)} />

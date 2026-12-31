@@ -11,7 +11,7 @@ import {
   buildPrintableLifeBookHtml,
   buildZipArchive,
 } from '@core/backup/sovereignExport';
-import { scoreOmnibox } from '@core/capture/omnibox';
+import { loadReaders, scoreOmnibox } from '@core/capture/omnibox';
 import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import { loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
@@ -29,8 +29,9 @@ import { warmthRatio } from '@plugins/people/People';
 import { exportIcs, parseIcsEvents } from '@plugins/rhythm/engine';
 import { maskVerseText, scheduleMemory } from '@plugins/scripture/engine';
 import { parse } from '@plugins/tasks/engine';
+import { assertLocalDate } from '@shared/dates/localDate';
 import { REFERENCE_EUR_RATES_MICROS, sameCurrency, withinReferenceBands } from '@shared/money/fx';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => {
   it('fixes Habits Weekdays schedule and applies Low-Battery MVH scaling cleanly', () => {
@@ -72,29 +73,38 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
     expect(in3.due).toBe('2027-01-02');
   });
 
-  it('routes Omnibox intents synchronously across enabled modules with confidence sorting', () => {
-    const registry = createDefaultPluginRegistry();
-    const all = registry.getAll();
-    const expense = scoreOmnibox('spent 18.50 EUR coffee #kyoto', all, {
-      today: '2026-12-30',
+  it('routes a line to the right module and never drops one', async () => {
+    const all = await loadReaders(createDefaultPluginRegistry().getAll());
+    const ctx = {
+      today: assertLocalDate('2026-12-30'),
+      timezone: 'Europe/Berlin',
       currency: 'EUR',
       spaceType: 'personal',
-    });
+      weekStart: 'monday',
+      index: [],
+    } as const;
+    const expense = scoreOmnibox('spent 18.50 EUR coffee #kyoto', all, ctx);
     expect(expense[0]?.pluginId).toBe('money');
 
-    const sleep = scoreOmnibox('slept 7.5h', all, {
-      today: '2026-12-30',
-      currency: 'EUR',
-      spaceType: 'personal',
-    });
+    const sleep = scoreOmnibox('slept 7.5h', all, ctx);
     expect(sleep[0]?.pluginId).toBe('body');
 
-    const book = scoreOmnibox('read Designing Data-Intensive Applications', all, {
-      today: '2026-12-30',
-      currency: 'EUR',
-      spaceType: 'personal',
-    });
+    const book = scoreOmnibox('read Designing Data-Intensive Applications', all, ctx);
     expect(book[0]?.pluginId).toBe('library');
+
+    // Nothing recognises these, so a day makes a task and everything else a note.
+    expect(scoreOmnibox('umbrella on friday', all, ctx)[0]?.pluginId).toBe('tasks');
+    expect(scoreOmnibox('constructor', all, ctx)[0]?.pluginId).toBe('notes');
+    const broken = {
+      plugin: { id: 'x', displayName: 'X' },
+      omnibox: {
+        match: () => {
+          throw Error();
+        },
+        commit: vi.fn(),
+      },
+    };
+    expect(scoreOmnibox('slept 7.5h', [broken, ...all], ctx)[0]?.pluginId).toBe('body');
   });
 
   it('evaluates Local Automations with condition checks and cooldown protection', () => {
@@ -248,7 +258,7 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
     expect(freshnessScore('2026-12-23', 14, '2026-12-30').pct).toBe(50);
   });
 
-  it('validates 32-currency FX bands, BYOK redaction, Forge runtime & Sovereign v4 exports', async () => {
+  it('validates 32-currency FX bands, BYOK redaction, Forge runtime & Sovereign v5 exports', async () => {
     const goodTable = {
       date: '2026-12-30',
       asOf: '2026-12-30',
@@ -279,7 +289,7 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
     const manifest = createCustomPluginManifest(def);
     expect(manifest.id).toBe('custom_espresso');
 
-    // Full v4 Forge backup + restore + Obsidian ZIP + Life Book HTML
+    // Full v5 Forge backup + restore + Obsidian ZIP + Life Book HTML
     const store = new InMemoryDataStore({ persistToBrowserStorage: false });
     const registry = createDefaultPluginRegistry();
     const uid = 'forge-user';
@@ -308,7 +318,7 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
     ]);
 
     const archive = await exportPersonalBackupJson(store, registry, uid);
-    expect(archive.format).toBe('trifena-backup-v4');
+    expect(archive.format).toBe('trifena-backup-v5');
     expect(archive.data.customPlugins.custom_espresso?.records.items).toHaveLength(1);
 
     const vaultFiles = buildMarkdownVaultFiles(archive);

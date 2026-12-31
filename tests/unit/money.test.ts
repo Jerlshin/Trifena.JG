@@ -226,10 +226,12 @@ describe('ledger', () => {
     expect(await importEntries(context(to), 'users/a', payload, true)).toEqual({
       added: 2,
       kept: 0,
+      warnings: [],
     });
     expect(await importEntries(context(to), 'users/a', payload, true)).toEqual({
       added: 0,
       kept: 2,
+      warnings: [],
     });
     const read = async (repo: MemoryDocuments) =>
       entriesOf(await collect<MonthDoc>(repo, 'users/a/ledgerMonths'));

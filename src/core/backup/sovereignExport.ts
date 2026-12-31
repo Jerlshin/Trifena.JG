@@ -1,4 +1,4 @@
-import type { BackupArchiveV4 } from '@shared/schemas/base';
+import type { BackupArchive } from '@shared/schemas/base';
 import lifeBookStyle from '../../design-system/life-book.css?raw';
 
 /** Pure-JS CRC32 table for zero-dependency store-mode ZIP creation (Obsidian Markdown Vault export). */
@@ -94,7 +94,7 @@ function safeName(raw: string): string {
 
 /** Converts a full Trifena archive into an Obsidian-compatible Markdown Vault with preserved [[wikilinks]]. */
 export function buildMarkdownVaultFiles(
-  archive: BackupArchiveV4,
+  archive: BackupArchive,
 ): Array<{ path: string; content: string }> {
   const files: Array<{ path: string; content: string }> = [
     {
@@ -153,7 +153,7 @@ function escapeHtml(text: string): string {
 }
 
 /** Generates a 2050-proof standalone printable HTML editorial Life Book (works with Browser Print → PDF). */
-export function buildPrintableLifeBookHtml(archive: BackupArchiveV4): string {
+export function buildPrintableLifeBookHtml(archive: BackupArchive): string {
   const sections: string[] = [];
   const allPlugins = { ...archive.data.plugins, ...(archive.data.customPlugins ?? {}) };
 

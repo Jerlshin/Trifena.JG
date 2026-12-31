@@ -181,7 +181,7 @@ async function filled() {
   return store;
 }
 const registry = createDefaultPluginRegistry();
-describe('backup v4', () => {
+describe('backup v5', () => {
   it('carries all sixteen built-in modules through an empty account without losing a field', async () => {
     const store = await filled();
     const archive = await exportPersonalBackupJson(store, registry, uid);
@@ -261,7 +261,7 @@ describe('backup v4', () => {
     const openedV2 = await parseAndVerifyBackupJson(JSON.stringify(olderV2));
     expect(openedV2).toMatchObject({
       checksumVerified: true,
-      archive: { format: 'trifena-backup-v4' },
+      archive: { format: 'trifena-backup-v5' },
     });
     const olderV3 = {
       ...archive,
@@ -274,11 +274,87 @@ describe('backup v4', () => {
     const openedV3 = await parseAndVerifyBackupJson(JSON.stringify(olderV3));
     expect(openedV3).toMatchObject({
       checksumVerified: true,
-      archive: { format: 'trifena-backup-v4' },
+      archive: { format: 'trifena-backup-v5' },
     });
     const edited = structuredClone(olderV2);
     edited.data.profile.displayName = 'Someone else';
     expect((await parseAndVerifyBackupJson(JSON.stringify(edited))).checksumVerified).toBe(false);
+  });
+  it('still opens a version 4 archive', async () => {
+    const { archive } = await parseAndVerifyBackupJson(
+      JSON.stringify(await exportPersonalBackupJson(await filled(), registry, uid)),
+    );
+    const v4 = { ...archive, format: 'trifena-backup-v4', schemaVersion: 4 };
+    expect(await parseAndVerifyBackupJson(JSON.stringify(v4))).toMatchObject({
+      checksumVerified: true,
+      archive: { format: 'trifena-backup-v5', data: archive.data },
+    });
+  });
+  it('carries logs, and brings back missing days of a month that exists already', async () => {
+    const store = await filled();
+    const logs = `${root}/modules/people/logs`;
+    const month = `${root}/habitRollups`;
+    const year = { ...base('2026'), last: 'a', marks: { a: { by: uid, day: '2026-02-01' } } };
+    await store.documents.write([
+      change(logs, year),
+      change(month, { ...base('2025-03'), marks: { h_2025_03_01: 1, h_2025_03_02: 1 } } as never),
+    ]);
+    const archive = await exportPersonalBackupJson(store, registry, uid);
+    const fresh = new InMemoryDataStore({ persistToBrowserStorage: false });
+    // Someone started again and ticked something before they found their backup.
+    await fresh.documents.write([
+      change(month, { ...base('2025-03'), marks: { h_2025_03_02: 5 } } as never),
+      change(logs, { ...year, marks: { b: { by: uid, day: '2026-03-01' } }, last: 'b' } as never),
+    ]);
+    await commitImportPersonalBackup(fresh, uid, archive, 'skip_existing');
+    expect(await fresh.documents.read(`${month}/2025-03`)).toMatchObject({
+      marks: { h_2025_03_01: 1, h_2025_03_02: 5 },
+    });
+    const { marks } = (await fresh.documents.read(`${logs}/2026`)) as unknown as {
+      marks: Record<string, unknown>;
+    };
+    expect(Object.keys(marks).sort()).toEqual(['a', 'b']);
+  });
+  it('restores entries with a note and tags, names what it cannot read and restores the rest', async () => {
+    const store = await filled();
+    const archive = await exportPersonalBackupJson(store, registry, uid);
+    const { money, notes } = archive.data.plugins;
+    const [first] = money?.records.transactions ?? [];
+    const [note] = notes?.records.items ?? [];
+    if (!first || !note || !money || !notes) throw Error('Missing records');
+    const entry = { ...(first.payload.entry as object), note: 'Window seat', tags: ['lisbon'] };
+    first.payload = { ...first.payload, entry };
+    money.records.transactions?.push({
+      ...first,
+      id: 'odd',
+      payload: { ...first.payload, entry: { ...entry, title: 'Half a coin', amount: 0.5 } },
+    });
+    const read = notes.records.items?.length ?? 0;
+    notes.records.items?.push({
+      ...note,
+      id: 'broken',
+      payload: { ...note.payload, payload: { title: 'Torn page' } },
+    });
+    // The checksum belongs to the changed file here, as if a newer app had written it.
+    const sorted = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(sorted)
+        : value && typeof value === 'object'
+          ? Object.fromEntries(
+              Object.entries(value)
+                .sort(([a], [b]) => (a < b ? -1 : 1))
+                .map(([k, v]) => [k, sorted(v)]),
+            )
+          : value;
+    archive.sha256Checksum = await computeSha256Hex(JSON.stringify(sorted(archive.data)));
+    const fresh = new InMemoryDataStore({ persistToBrowserStorage: false });
+    const { warnings } = await commitImportPersonalBackup(fresh, uid, archive, 'skip_existing');
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join()).toContain('Torn page');
+    expect(warnings.join()).toContain('Half a coin');
+    const again = await exportPersonalBackupJson(fresh, registry, uid);
+    expect(again.data.plugins.notes?.records.items).toHaveLength(read);
+    expect(JSON.stringify(again.data.plugins.money)).toContain('Window seat');
   });
   it('refuses record types and accounts that do not belong', async () => {
     const store = await filled();

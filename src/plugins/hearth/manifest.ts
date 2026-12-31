@@ -1,6 +1,4 @@
-import { change, put } from '@core/data/documents';
-import { makeItem } from '@core/data/items';
-import { contentFields, live, rootOf } from '@core/plugins/live';
+import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { z } from 'zod';
 
@@ -45,49 +43,13 @@ export function hearth(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         body: z.string(),
       }),
       dashboardQuery: () => ({ filter: { deletedAt: null }, size: 8 }),
-      captureMatcher: {
-        scoreInput(raw, { today }) {
-          const m = /^(?:buy|grocery|groceries|wishlist|wish):?\s+(.+)$/i.exec(raw.trim());
-          if (!m) return null;
-          const title = (m[1] ?? '').trim();
-          const isWish = /^wish/i.test(raw.trim());
-          return {
-            pluginId: 'hearth',
-            actionId: 'add-hearth',
-            confidence: 0.92,
-            previewTitle: title,
-            previewChips: [{ label: isWish ? 'Wishlist' : 'Groceries', tone: 'shared' }],
-            parsedPayload: { title, kind: isWish ? 'wishlist' : 'grocery', today },
-          };
-        },
-        lazyCommit: async () => async (ctx, parsed) => {
-          if (!ctx.repo) return;
-          const day = String(parsed.today ?? new Date().toISOString().slice(0, 10));
-          const kind = parsed.kind === 'wishlist' ? 'wishlist' : 'grocery';
-          const item = makeItem(
-            ctx.viewerUid,
-            {
-              kind,
-              title: String(parsed.title ?? 'Item'),
-              ...(kind === 'grocery'
-                ? { aisle: 'Pantry', checked: false }
-                : { recipientUid: ctx.viewerUid }),
-              body: '',
-              tags: [],
-              links: [],
-              activity: { [day]: 1 },
-            },
-            ctx.spaceType === 'circle',
-          );
-          await put(ctx.repo, [change(`${rootOf(ctx)}/modules/hearth/items`, item)]);
-        },
-      },
     },
     {
       route: () => import('./Hearth'),
       widget: async () => ({ default: (await import('./Hearth')).Widget }),
       capture: async () => ({ default: (await import('./Hearth')).Capture }),
       label: 'Add grocery, meal or wish',
+      omnibox: () => import('./capture'),
       insights: () => import('./insights'),
     },
   );
