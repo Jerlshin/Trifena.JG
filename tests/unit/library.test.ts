@@ -43,6 +43,7 @@ import {
   standingFor,
   standingIn,
   standingOf,
+  timeKey,
   timesOf,
   unitsOf,
   unitsRead,
@@ -137,6 +138,10 @@ it('says finished once, and never for an edit, an undo or a reading of years ago
   expect(finished(reading, { ...reading, status: 'Finished' })).toBe(true);
 });
 
+it('puts what is written in one moment in the order it was written', () => {
+  const keys = Array.from({ length: 40 }, () => timeKey('dune', 'me'));
+  expect([...keys].sort()).toEqual(keys);
+});
 describe('the log', () => {
   const marks: Record<string, Mark<Entry>> = {
     [`dune_me_2026-05-18_${at(1)}abc`]: { by: 'me', from: 0, to: 30 },

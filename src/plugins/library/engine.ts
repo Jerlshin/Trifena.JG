@@ -175,7 +175,12 @@ export interface Past {
 export const nothing: Past = { reads: [], times: [] };
 
 /** Sorts by the moment it was written and never repeats, also when two people write at once. */
-const stamp = () => Date.now().toString(36) + entryId().slice(0, 3);
+let latest = 0;
+function stamp() {
+  // Two entries of one moment, a last page and the end, still have an order.
+  latest = Math.max(Date.now(), latest + 1);
+  return latest.toString(36) + entryId().slice(0, 3);
+}
 export const readKey = (work: string, uid: string, day: string) => logKey(work, uid, day, stamp());
 export const timeKey = (work: string, uid: string) => logKey(work, uid, `f${stamp()}`);
 const parts = /^(.+)_([^_]+)_(?:(\d{4}-\d{2}-\d{2})_([^_]+)|f([^_]+))$/;
