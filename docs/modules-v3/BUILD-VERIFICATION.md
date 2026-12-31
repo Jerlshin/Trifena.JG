@@ -81,4 +81,13 @@ Known roughness for them: on a phone, board cards in Tasks are narrow and break 
 
 ## Release
 
-Not released yet. The plan asks for a backup of the live account by its owner first (05, A.6). After that: merge to `main`, push, `npm run deploy:rules`, wait for the indexes, `npm run deploy:firebase`, then check the live site.
+Released on 31 December 2026 from `main` at `752c25d`, on the owner's instruction. Whether a backup of the live account was made first was not confirmed.
+
+Rules and indexes went first. The app followed once all six indexes were ready. Seen on https://trifena-life.web.app right after:
+
+- HTTP/2 200, with the security headers of `firebase.json`, and the page of this build
+- Firestore answers 403 without sign-in for users, circles, memberships, rates and wallets
+- A missing file answers 404, and files of the previous release are still there
+- Headless Chromium at 1440 and 390 pixels: no console, page, network or CSP errors on the welcome page
+
+Not checked live: anything behind sign-in. That needs the owner's account.
