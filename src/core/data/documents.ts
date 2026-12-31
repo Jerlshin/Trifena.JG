@@ -228,8 +228,9 @@ function merge(
     if (same(mine, was)) continue;
     if (nested(was) && nested(mine) && nested(theirs))
       next[key] = merge(was, mine, theirs, derived.includes(key) ? [] : clashes, yields);
-    else if (entries(was) && entries(mine) && entries(theirs))
-      next[key] = mergeEntries(was, mine, theirs, clashes, yields);
+    // A record from before it had such a list. Two people who both begin one keep both entries.
+    else if (entries(was ?? []) && entries(mine) && entries(theirs))
+      next[key] = mergeEntries((was ?? []) as Entry[], mine, theirs, clashes, yields);
     else {
       const both = !same(theirs, was) && !same(theirs, mine) && !derived.includes(key);
       if (both) clashes.push(key);

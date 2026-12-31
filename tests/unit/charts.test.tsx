@@ -329,6 +329,16 @@ describe('Forms', () => {
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     expect(document.querySelectorAll('.too-few')).toHaveLength(7);
   });
+  it('says the size of a work on a shelf in its own words', () => {
+    const spines = [
+      { id: 'a', title: 'Tide Tables', format: 'Book', length: 90 },
+      { id: 'b', title: 'Glass Garden', format: 'Series', size: '12 episodes' },
+      { id: 'c', title: 'Untold', format: 'Book' },
+    ];
+    render(<Shelf label="Works" spines={spines} open={() => {}} />);
+    for (const name of [/90 pages$/, /12 episodes$/, /length not known$/])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
   it('puts a gauge into words, with both parts of a day', () => {
     render(
       <Gauge

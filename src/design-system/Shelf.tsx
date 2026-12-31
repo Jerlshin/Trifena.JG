@@ -11,6 +11,8 @@ export interface Spine {
   by?: string;
   /** Pages, minutes or chapters. Without one the spine is thin, and the words say so. */
   length?: number | null;
+  /** Said in place of the length, for a work that is measured in something else than `unit`. */
+  size?: string;
   /** Decides height and colour, for instance "Paperback". The key names each one once. */
   format: string;
   /** Part already read, filling the spine from the bottom. */
@@ -55,6 +57,7 @@ export function Shelf({
   const thick = (s: Spine) =>
     `${clamp(1.75 + ((s.length ?? 0) / longest) * 3.25, 1.75, 5).toFixed(2)}rem`;
   const long = (s: Spine) => {
+    if (s.size) return s.size;
     if (!s.length) return `length not known`;
     return s.done === undefined ? `${s.length} ${unit}` : `${s.done} of ${s.length} ${unit}`;
   };
