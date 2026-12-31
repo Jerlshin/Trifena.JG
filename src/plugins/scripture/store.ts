@@ -133,6 +133,11 @@ export function useWidgetDesk() {
   const { circle, today, ctx, items } = model;
   // A plan someone else began holds no place of mine, so the log is asked in every circle.
   const wanted = circle && model.on('plans');
+  // The list is a new array on every render. Only a changed plan is a reason to ask again.
+  const seen = items
+    .filter(isPlan)
+    .map((p) => `${p.id} ${p.revision}`)
+    .join();
   useEffect(() => {
     if (!wanted) return;
     let live = true;
@@ -143,7 +148,7 @@ export function useWidgetDesk() {
     return () => {
       live = false;
     };
-  }, [wanted, today, items, turn]);
+  }, [wanted, today, seen, turn]);
   return {
     ...model,
     ready: model.ready && (!wanted || !!marks),
