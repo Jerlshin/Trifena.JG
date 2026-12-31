@@ -305,3 +305,14 @@ it('counts each reading once, for charts, goals and the days', async () => {
   expect(await facts({ tag: 'hope' })).toEqual([['A verse on this', 'Romans 8:1']]);
   expect(await facts({ tag: 'garden' })).toEqual([]);
 });
+it('looks up no plan to answer for another measure', async () => {
+  await seed('luke', plan());
+  here = await device(server);
+  const asked = vi.spyOn(here.repo, 'page');
+  const ids = async (only?: string) =>
+    ((await insights.metrics?.(context(), only)) ?? []).map((m) => m.id);
+  expect(await ids('scripture.chapters')).not.toContain('plan:luke');
+  expect(asked).not.toHaveBeenCalled();
+  expect(await ids('plan:luke')).toContain('plan:luke');
+  expect(await ids()).toEqual(['all', 'scripture.chapters', 'plan:luke']);
+});

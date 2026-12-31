@@ -91,8 +91,10 @@ export const digest: Insights['digest'] = async (c, r, rows) => {
 const inside = (day: string | undefined, r: DateRange) =>
   !!day && day >= r.startDate && day <= r.endDate;
 
-export const metrics: Insights['metrics'] = async (c) => {
-  const plans = featureEnabled(c.settings, 'plans') ? (await load(c)).filter(isPlan) : [];
+export const metrics: Insights['metrics'] = async (c, only) => {
+  // Only a plan has to be looked up. The other two are always the same.
+  const wanted = featureEnabled(c.settings, 'plans') && (!only || only.startsWith('plan:'));
+  const plans = wanted ? (await load(c)).filter(isPlan) : [];
   return [
     { id: 'all', label: 'Passages kept or read', unit: 'passages', better: 'more' },
     ...(recorded(c)
