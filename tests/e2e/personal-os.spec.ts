@@ -1,13 +1,19 @@
 import { expect, type Page, test } from '@playwright/test';
 import { assertLocalDate } from '@shared/dates/localDate';
-import { screens, sound } from './look';
+import { lookUp, screens, sound, summon } from './look';
 import { company, life, offlineRates, settle, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const instant = '2026-06-18T09:30:00.000Z';
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: name !== 'Draft Shelf' });
-const press = (page: Page, name: string) => button(page, name).click();
+const docked = ['Home', 'Notes', 'Tasks', 'Money', 'Almanac', 'Draft Shelf'];
+async function press(page: Page, name: string) {
+  if (docked.includes(name)) await summon(page);
+  // In a room this button waits under the larger one until a pointer comes near.
+  if (name === 'Room actions') await page.locator('.orb').hover();
+  await button(page, name).click();
+}
 const dial = (page: Page) => page.getByRole('group', { name: 'Room actions' });
 async function ready(page: Page, theme = 'light') {
   await page.clock.setFixedTime(new Date(instant));
@@ -157,6 +163,7 @@ test('drag the dock, hold and turn the dial, flick to an action, and return home
   page,
 }) => {
   await ready(page);
+  await summon(page);
   const dock = await button(page, 'Almanac').boundingBox();
   if (!dock) throw Error('missing Almanac');
   const x = dock.x + dock.width / 2;
@@ -220,6 +227,9 @@ test.describe('One-handed touch', () => {
       }
       await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
+    // A short pull on the thread brings the dock, a longer one on the dock opens the Almanac.
+    await swipe('Show Living Dock', 0, -40);
+    await expect(page.locator('.dock')).toHaveAttribute('data-low', 'false');
     await swipe('Home', 0, -95);
     const atlas = page.getByRole('dialog', { name: 'Almanac' });
     await atlas.getByRole('button', { name: 'Habits', exact: true }).tap();
@@ -255,6 +265,7 @@ test('changing audience removes personal drafts and room verbs from the active s
   await page.keyboard.press('n');
   await page.getByLabel('Universal quick capture').fill('Private unsubmitted reflection');
   await press(page, 'Keep on Draft Shelf');
+  await lookUp(page);
   await page.getByRole('button', { name: /Switch space, Mine/ }).click();
   await page.getByRole('button', { name: /Garden · Circle/ }).click();
   await expect(button(page, 'Return to Mine')).toBeVisible();

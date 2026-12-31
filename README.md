@@ -10,8 +10,8 @@
 
 | Instrument | How to use it |
 |---|---|
-| Horizon Bar | Open the Trifena mark or press **Alt+H**. Pin the bar, change Scenes, manage rooms and connections, or open Settings, Backup and Trash. The space switcher shows who can see the work. |
-| Living Dock | Home and the current Scene’s rooms stay within reach. Swipe up, choose Almanac or press **Alt+A** to open all enabled rooms, including tools made in Forge. |
+| Horizon Bar | It leaves while you read or write and returns when you scroll up, touch the top edge or press **Alt+H**. Open the Trifena mark for more. Pin the bar, change Scenes, manage rooms and connections, or open Settings, Backup and Trash. The space switcher shows who can see the work. |
+| Living Dock | Home and the current Scene’s rooms stay within reach. In a room it rests as a slim thread. Tap it, pull it up, move the pointer there or press **Alt+L**. Atmosphere & Art Studio can keep it open. Swipe up, choose Almanac or press **Alt+A** to open all enabled rooms, including tools made in Forge. |
 | Draft Shelf | Type in a room or use **Keep on Draft Shelf** in a supported sheet. Come back via the feather. Parked forms stay in the current tab and space. Switching audiences clears the shelf. Notes and Journal also keep their independent device drafts. |
 | Radial Dial | Tap the orb or use **Cmd/Ctrl+K** to search and capture. Hold, flick, tap the compass, or press **Alt+V** for room actions. Trace or scroll the arc, use the previous and next controls, or press the arrow keys and Enter. |
 | Sanctuary | Press **Alt+S** or tap the focus icon. Use **Esc**, the leaf, or the top edge to bring the instruments back. |

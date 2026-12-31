@@ -25,8 +25,29 @@ export async function settle(page: Page, docs: [string, unknown][], theme = 'lig
     await off.first().click();
     await expect(off).toHaveCount(left - 1);
   }
-  await page.evaluate((rows) => {
+  // These records come without the server's stamp, so an app that already read its lists as empty
+  // would never hear of them. It is left first, and forgets what it knew about the modules.
+  await page.goto('/healthz');
+  await page.evaluate(async (rows) => {
     localStorage.setItem('trifena.sandbox.documents', JSON.stringify(rows));
+    const name = 'trifena_rows_v1_local-sandbox-owner';
+    if (!(await indexedDB.databases()).some((d) => d.name === name)) return;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const table = db.transaction('lists', 'readwrite');
+      const lists = table.objectStore('lists');
+      const keys = lists.getAllKeys();
+      keys.onsuccess = () => {
+        for (const key of keys.result) if (String(key).includes('/modules/')) lists.delete(key);
+      };
+      table.oncomplete = () => resolve();
+      table.onerror = () => reject(table.error);
+    });
+    db.close();
   }, docs);
 }
 /** Exchange rates never leave the test: the page gets a fixed table instead of the internet. */

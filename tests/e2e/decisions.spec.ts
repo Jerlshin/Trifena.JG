@@ -4,7 +4,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { blank, type DecisionEntry, type Happened, happenedWords } from '@plugins/decisions/engine';
 import { addDaysLocalDate as add, assertLocalDate as day } from '@shared/dates/localDate';
 import { company } from '../life';
-import { overlaps, scan } from './look';
+import { overlaps, scan, summon } from './look';
 import { offlineRates, settle, uid, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
@@ -131,6 +131,7 @@ test('a phone: a question is held in one line, and decided with four taps', asyn
   await page.setViewportSize(phone);
   await enter(page, []);
   await expect(page.getByRole('heading', { name: 'What are you weighing up?' })).toBeVisible();
+  await summon(page);
   await press(page, 'Home').click();
   await page.keyboard.press('n');
   await page.getByLabel('Universal quick capture').fill('decide: new laptop by friday');

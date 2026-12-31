@@ -181,3 +181,33 @@ The final `npm run verify:release` exited 0 using Node 26.3.0, Temurin 25.0.5.1 
 | Playwright | 385 app tests and 9 isolated speed tests, all passing, 306 reference images in total |
 | Homepage | No axe WCAG 2.1 A or AA violations, clipping or horizontal overflow in the 24-view matrix |
 | Estimated dashboard reads | 67 first, 25 repeat |
+
+## Home sanctuary and receding bars · 1 January 2027
+
+[Home](../living-art/HOME.md) · [Bars that step back](../personal-os/RELEASE-REPORT.md#bars-that-step-back) · [Browser checks](../../tests/e2e/sanctuary.spec.ts)
+
+The change covers the signed-in Home, its widgets and the navigation bars. The signed-out page, schemas, rules, indexes, adapters, server and hosting policy are unchanged. A pixel comparison of all module references with the previous release found differences only where the bars are. The exceptions are the Journal year key and the Library ribbon, whose references predated a colour change already in the previous release.
+
+Every stage of `verify:release` exited 0 on the released code with Node 26.3.0, Temurin 25 and the host’s Indian English locale. Independent stages ran side by side and the speed suite ran alone.
+
+| Local gate | Observed |
+| --- | --- |
+| TypeScript, Biome and dependency boundaries | Zero errors and warnings, 692 checked files, 511 modules and 3,565 dependencies with zero violations |
+| Design contract | 223 tokens and 991 classes |
+| Vitest | 2,337 tests in 98 files |
+| Firestore rules and real adapter | 60 rules tests in 6 files and 10 browser tests against the emulators |
+| Playwright | 423 app tests and 9 isolated speed tests, 342 reference images, threshold still 0.0007 |
+| Eager JavaScript | 154,653 gzip bytes against 160,000. Precache 103 entries, 3,392.72 KiB |
+| Estimated dashboard reads | 67 first, 25 repeat |
+| First press on Home | Tick a habit 27 ms, undo 10 ms |
+
+Contrast was also measured on the painted pixels behind 5,128 lines of text on Home, full and empty, at three sizes, in four lights and both worlds. The lowest ratios were 4.59∶1 for ordinary and 8.64∶1 for large text. Scrolling held 60 frames a second in headless Chromium, also with the processor slowed four times.
+
+Found and fixed on the way:
+
+- A tap on the dock thread opened the dock and closed it again on touch screens. Focus calls the dock only from the keyboard now.
+- The room actions were announced while hidden under the orb. They are inert until the dock, a mouse or the keyboard brings them out.
+- The drifting light had grown as tall as the page and delayed the first press to 53–60 ms.
+- A continuity test failed under load, on the previous release as well. The helper planted unstamped records while the app was running. It now leaves the app first.
+
+Physical touch, safe areas, on-screen keyboards, battery use, assistive technology and signing in with a real Google account remain manual checks.

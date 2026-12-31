@@ -1,6 +1,6 @@
 import type { DashboardWidgetDefinition } from '@core/plugins/types';
 import { formatLocalDate as format } from '@shared/dates/localDate';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import { weekDays } from './engine';
 import { GroceryRow } from './Groceries';
 import { type Model, useHearth, useMeals } from './model';
@@ -22,22 +22,17 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
   const model = useHearth();
   const list = model.on('groceries');
   const table = model.on('meals');
-  const open = <Action onClick={() => model.navigate('/p/hearth')}>Open hearth</Action>;
   if (!list && !table)
     return (
       <div className="widget stack">
-        <span className="eyebrow">Hearth</span>
-        <h2>The kitchen table</h2>
-        {open}
+        <Head model={model} title="The kitchen table" />
       </div>
     );
   const words = toBuyWords({ ...model, manifestSize: brief });
   if (size === '1x1')
     return (
       <div className="widget stack">
-        <span className="eyebrow">Hearth</span>
-        <h2>{list ? words : 'The table'}</h2>
-        {open}
+        <Head model={model} title={list ? words : 'The table'} />
       </div>
     );
   const wide = size === '4x1' || size === '4x2';
@@ -48,18 +43,19 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
     );
   return (
     <div className="widget stack">
-      <span className="eyebrow">Hearth</span>
-      <h2>{list ? words : 'The table'}</h2>
+      <Head model={model} title={list ? words : 'The table'} />
       {list && <Few model={model} most={size === '2x1' ? 4 : brief} />}
-      {open}
     </div>
   );
 }
+const Head = ({ model, title }: { model: Model; title: string }) => (
+  <Crest kicker="Hearth" title={title} door="Open hearth" go={() => model.navigate('/p/hearth')} />
+);
 function Few({ model, most }: { model: Model; most: number }) {
   if (!model.toBuy.length)
     return <p className="quiet">The list is clear. Add what the kitchen needs from anywhere.</p>;
   return (
-    <div>
+    <div className="linen-list">
       {model.toBuy.slice(0, most).map((item) => (
         <GroceryRow key={item.id} model={model} item={item} />
       ))}
@@ -84,8 +80,10 @@ function Laid({
   const week = weekDays(today, weekStart);
   return (
     <div className="widget stack">
-      <span className="eyebrow">Hearth</span>
-      <h2 dir="auto">{tonight ? `Tonight: ${tonight.title}` : 'Nothing planned for tonight'}</h2>
+      <Head
+        model={model}
+        title={tonight ? `Tonight: ${tonight.title}` : 'Nothing planned for tonight'}
+      />
       {wide && (
         <ol className="evenings">
           {week.map((day) => {
@@ -101,7 +99,6 @@ function Laid({
       )}
       {words && <p className="quiet">{words}</p>}
       {words && rows && <Few model={model} most={wide ? 6 : 3} />}
-      <Action onClick={() => model.navigate('/p/hearth')}>Open hearth</Action>
     </div>
   );
 }

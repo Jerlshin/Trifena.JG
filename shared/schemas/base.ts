@@ -185,6 +185,8 @@ export const UserPreferencesSchema = BaseDocumentSchema.extend({
   glass: z.enum(['auto', 'light', 'full']).optional(),
   leftHand: z.boolean().optional(),
   horizonPinned: z.boolean().optional(),
+  /** Whether the Living Dock steps back while someone works. It does unless this says otherwise. */
+  dock: z.enum(['adaptive', 'expanded']).optional(),
   richness: z.enum(['paper', 'wash', 'full']).optional(),
   accent: AccentTokenSchema.default('sage'),
   surfaceStyle: SurfaceStyleSchema.default('linen'),

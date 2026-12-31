@@ -1,5 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import { Shelf } from '../../design-system/Shelf';
 import { byLastRead, count, endOf, glance, placeWords, type Shelved } from './engine';
 import { Far, PlaceForm } from './Place';
@@ -10,7 +10,7 @@ function Open({ model, shelved, form }: { model: Shelves; shelved: Shelved; form
   const { item, now } = shelved;
   const p = item.payload;
   return (
-    <div className="stack tight">
+    <div className="open-book">
       <button
         type="button"
         className="entry-name"
@@ -64,8 +64,12 @@ function Frame({ model, size }: { model: Shelves; size: string }) {
   const wide = size.startsWith('4x');
   return (
     <div className="widget stack">
-      <span className="eyebrow">Library</span>
-      <h2>{wide ? 'This year’s shelf' : 'On your bedside table'}</h2>
+      <Crest
+        kicker="Library"
+        title={wide ? 'This year’s shelf' : 'On your bedside table'}
+        door="Open library"
+        go={() => model.navigate('/p/library')}
+      />
       {wide ? (
         <Year model={model} />
       ) : reading.length ? (
@@ -77,7 +81,6 @@ function Frame({ model, size }: { model: Shelves; size: string }) {
           {model.ready ? 'Nothing is open right now.' : 'Still arriving on this device.'}
         </p>
       )}
-      <Action onClick={() => model.navigate('/p/library')}>Open library</Action>
     </div>
   );
 }

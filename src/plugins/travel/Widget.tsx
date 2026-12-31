@@ -1,6 +1,6 @@
 import { addDaysLocalDate as add } from '@shared/dates/localDate';
-import { Meter, Stat } from '../../design-system/Figures';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
+import { Meter } from '../../design-system/Figures';
 import {
   nextMoment,
   packedShare,
@@ -39,48 +39,67 @@ function Next({ model, row }: { model: Travel; row: Row }) {
     </div>
   );
 }
+/** What the stub of the ticket says: one number, and what it counts. */
+function Stub({ model, row }: { model: Travel; row: Row }) {
+  const t = row.payload;
+  const stage = model.stage(row);
+  const { phase, left, nth, of } = stage;
+  const [before, value, after] =
+    phase === 'Active'
+      ? ['Day', String(nth), `of ${of}`]
+      : left > 0
+        ? ['', String(left), left === 1 ? 'day to go' : 'days to go']
+        : ['', whenWords(t, stage), ''];
+  return (
+    <p className="stub">
+      {before && <small>{before} </small>}
+      <strong data-long={value.length > 4 || undefined}>{value}</strong>
+      {after && <small> {after}</small>}
+    </p>
+  );
+}
 function Face({ model, row, size }: { model: Travel; row: Row; size: string }) {
   const t = row.payload;
   const stage = model.stage(row);
   const things = packingOf(t);
   const booked = model.on('bookings') && t.bookings.length > 0;
-  if (size === '1x1') {
-    const { phase, left, nth, of } = stage;
-    if (phase === 'Active') return <Stat label={t.title} value={`Day ${nth}`} note={`of ${of}`} />;
-    if (left < 1) return <Stat label={t.title} value={whenWords(t, stage)} />;
-    return (
-      <Stat label={t.title} value={String(left)} note={left === 1 ? 'day to go' : 'days to go'} />
-    );
-  }
-  if (size.startsWith('4x'))
-    return (
-      <>
-        <p className="lead">{whenWords(t, stage)}</p>
-        <JourneyLine
-          model={model}
-          row={row}
-          table={false}
-          open={() => model.jump({ pluginId: 'travel', id: row.id })}
-        />
-      </>
-    );
+  const wide = size.startsWith('4x');
   return (
-    <>
-      <p className="lead">{whenWords(t, stage)}</p>
-      {size === '2x2' && (
-        <p className="quiet">
-          {span(t)}. {placeWords(t, stage)}
-        </p>
-      )}
-      {booked ? (
-        <Next model={model} row={row} />
-      ) : (
-        size !== '2x2' && <p className="quiet">{placeWords(t, stage)}</p>
-      )}
-      {size === '2x2' && model.on('packing') && things.length > 0 && stage.phase === 'Planning' && (
-        <Meter label="Packing" ratio={packedShare(things)} detail={packingWords(things)} />
-      )}
-    </>
+    <div className="boarding">
+      <div className="fare">
+        <svg className="flight" viewBox="0 0 320 54" aria-hidden="true">
+          <circle cx="8" cy="44" r="4" />
+          <path d="M12 41Q160 -26 306 40" pathLength="100" />
+          <path className="flight-goes" d="M150 1L164 7.6L150 14L153.4 7.6Z" />
+          <circle cx="311" cy="44" r="5" />
+        </svg>
+        {size !== '1x1' && (
+          <>
+            {booked && !wide && <Next model={model} row={row} />}
+            {wide ? (
+              <JourneyLine
+                model={model}
+                row={row}
+                table={false}
+                open={() => model.jump({ pluginId: 'travel', id: row.id })}
+              />
+            ) : (
+              <p className="quiet">
+                {size === '2x2' && `${span(t)}. `}
+                {placeWords(t, stage)}
+              </p>
+            )}
+            {size === '2x2' &&
+              model.on('packing') &&
+              things.length > 0 &&
+              stage.phase === 'Planning' && (
+                <Meter label="Packing" ratio={packedShare(things)} detail={packingWords(things)} />
+              )}
+          </>
+        )}
+      </div>
+      <Stub model={model} row={row} />
+    </div>
   );
 }
 export function Widget({ size = '2x1' }: { size?: string }) {
@@ -89,13 +108,12 @@ export function Widget({ size = '2x1' }: { size?: string }) {
   useDepartures(model);
   return (
     <div className="widget stack">
-      <span className="eyebrow">Travel</span>
-      {size !== '1x1' && <h2>{first ? first.payload.title : 'Where next?'}</h2>}
-      {first && size !== '1x1' && (
-        <span className="phase-stamp start" data-phase={model.stage(first).phase}>
-          {phaseLabels[model.stage(first).phase]}
-        </span>
-      )}
+      <Crest
+        kicker={first ? phaseLabels[model.stage(first).phase] : 'Travel'}
+        title={first ? first.payload.title : 'Where next?'}
+        door={first ? 'Open trip' : 'Open travel'}
+        go={() => (first ? jump({ pluginId: 'travel', id: first.id }) : navigate('/p/travel'))}
+      />
       {first ? (
         <Face model={model} row={first} size={size} />
       ) : (
@@ -105,11 +123,6 @@ export function Widget({ size = '2x1' }: { size?: string }) {
             : 'Still arriving on this device.'}
         </p>
       )}
-      <Action
-        onClick={() => (first ? jump({ pluginId: 'travel', id: first.id }) : navigate('/p/travel'))}
-      >
-        {first ? 'Open trip' : 'Open travel'}
-      </Action>
     </div>
   );
 }

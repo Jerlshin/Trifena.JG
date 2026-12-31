@@ -194,6 +194,10 @@ export interface DashboardWidgetDefinition<TConfig = Record<string, unknown>> {
   supportedSizes: WidgetSize[];
   defaultSize: WidgetSize;
   minRequiredScope: PermissionScope;
+  /** Useful before anything was written, so it never waits among the quiet rooms. */
+  instrument?: boolean;
+  /** Opens the day: the first of these stands in the sky over Home, without a frame. */
+  sky?: boolean;
   configSchema?: z.ZodType<TConfig>;
   lazyComponent: () => Promise<{
     default: ComponentType<{

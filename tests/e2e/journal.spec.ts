@@ -8,7 +8,7 @@ import {
   type Moods,
   moodIndex,
 } from '../../src/plugins/journal/engine';
-import { screens, sound } from './look';
+import { lookUp, screens, sound } from './look';
 import { company, offlineRates, settle, uid, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
@@ -417,6 +417,8 @@ test('a circle sees questions and never a page', async ({ page }) => {
   await open(page, [...spring(), ...(company(today) as [string, unknown][])]);
   await line(page).fill('For nobody else');
   await expect.poll(async () => (await pageOf(page))?.line).toBe('For nobody else');
+  // The bar went away while the line was written.
+  await lookUp(page);
   await page.getByRole('button', { name: /Switch space/ }).click();
   await page
     .getByRole('dialog')

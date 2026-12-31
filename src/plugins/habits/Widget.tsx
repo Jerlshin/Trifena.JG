@@ -1,14 +1,13 @@
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
 import { useRef } from 'react';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import { Ring } from '../../design-system/Ring';
 import { Empty } from '../../design-system/Surface';
 import { anchorOf, days, type Entry, groups, tally, upNext } from './engine';
 import { Lead } from './Lead';
-import { Row } from './Row';
+import { Stone } from './Stone';
 import { Cheers, Pulse } from './Together';
-import { beadsOf, Tray } from './Tray';
 import { type Model, useDay, useHabits } from './useHabits';
 
 /**
@@ -97,45 +96,52 @@ export default function Widget({
         </>
       );
     }
-    const list = shown.map((h) => <Row key={h.id} h={h} d={today} model={model} open={open} />);
+    const next = upNext(asks, today, marks, frame, now);
+    const stones = (some: Entry[]) => (
+      <ul className="stones">
+        {some.map((h) => (
+          <Stone key={h.id} h={h} model={model} open={open} />
+        ))}
+      </ul>
+    );
     return (
       <>
-        <div className="line one-row habit-sum">
-          <Tray
-            beads={beadsOf({ ...model, active: rows })}
-            next={upNext(asks, today, marks, frame, now)?.id}
-            ratio={day.ratio ?? 0}
-            size={60}
-          />
-          <p className="grow">
-            {day.total
-              ? day.kept === day.total
-                ? 'That is today.'
-                : `${day.kept} of ${day.total} kept`
-              : 'Nothing is planned today.'}
-            {day.resting > 0 && <small className="quiet">{day.resting} resting</small>}
-          </p>
-        </div>
+        <p className="tide-line">
+          {day.total ? (
+            day.kept === day.total ? (
+              <strong>That is today.</strong>
+            ) : (
+              <>
+                <strong>
+                  {day.kept} of {day.total} kept
+                </strong>
+                {next && size === '2x2' && <span> Next, {next.payload.title}.</span>}
+              </>
+            )
+          ) : (
+            'Nothing is planned today.'
+          )}
+          {day.resting > 0 && <small> {day.resting} resting</small>}
+        </p>
         {size === '2x2' && model.on('anchors')
           ? groups(shown, now).map((g) => (
               <section key={g.anchor} aria-label={g.anchor}>
                 <h3 className="eyebrow">{g.anchor}</h3>
-                {list.filter((_, i) => g.rows.includes(shown[i] as Entry))}
+                {stones(g.rows)}
               </section>
             ))
-          : list.length > 0 && <div>{list}</div>}
+          : shown.length > 0 && stones(shown)}
       </>
     );
   }
   return (
     <div className="widget stack tracking-widget">
-      <h2>{title}</h2>
+      <Crest title={title} door="Open habits" go={go} />
       {body()}
       {mine && partner && size !== '1x1' && (
         <Pulse model={model} root={partner.root} title={partner.title} />
       )}
       {mine && size !== '1x1' && <Cheers model={model} />}
-      <Action onClick={go}>Open habits</Action>
     </div>
   );
 }

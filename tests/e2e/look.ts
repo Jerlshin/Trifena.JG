@@ -43,6 +43,28 @@ export async function sound(page: Page) {
   expect(await overlaps(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
+/**
+ * Inside a room the dock is only a thread at the edge. This brings it forward the way a person
+ * does: with a mouse that comes near, or a tap on the thread.
+ */
+export async function summon(page: Page) {
+  const nav = page.getByRole('navigation', { name: 'Living Dock' });
+  if ((await nav.getAttribute('data-low')) !== 'true') return;
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0))
+    await page.getByRole('button', { name: 'Show Living Dock' }).tap();
+  else await page.mouse.move(width / 2, height - 8);
+  await expect(nav).toHaveAttribute('data-low', 'false');
+  // A press right after it opened still counts for the thread.
+  await page.waitForTimeout(260);
+}
+/** The Horizon Bar goes away while someone reads or writes. The top edge calls it back. */
+export async function lookUp(page: Page) {
+  const bar = page.locator('.horizon');
+  if ((await bar.getAttribute('data-tucked')) !== 'true') return;
+  await page.mouse.move((page.viewportSize()?.width ?? 0) / 2, 4);
+  await expect(bar).toHaveAttribute('data-tucked', 'false');
+}
 export const screens = (
   [
     [1440, 900],

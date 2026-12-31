@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { assertLocalDate } from '@shared/dates/localDate';
-import { screens, sound } from './look';
+import { screens, sound, summon } from './look';
 import { life, offlineRates, onboard, settle, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
@@ -258,8 +258,10 @@ test('all elevated surfaces inherit art worlds, phone scripture opens cleanly, a
   await expect(page.locator('html')).toHaveAttribute('data-light', 'evening');
   await sound(page);
   // Open Inspector drawer from The River (via SPA navigation so session index is warm) and confirm Escape restores focus.
+  await summon(page);
   await button(page, 'Tasks').click();
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await summon(page);
   await button(page, 'The River').click();
   const moment = page.locator('.moment .entry-name', { hasText: 'Call the dentist' }).first();
   await moment.click();

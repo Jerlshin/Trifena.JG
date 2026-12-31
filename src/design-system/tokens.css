@@ -487,6 +487,115 @@
   }
 }
 
+/* Home is one painted scroll: sky, hills, their reflection in still water, and the near bank. */
+:root {
+  --mist: url("/art/mist.webp");
+  --ripples: url("/art/ripples.svg");
+  --land: clamp(38rem, 50vw, 62rem);
+  --shoreline: calc(var(--land) * 0.8);
+  --near-bank: clamp(17rem, 27vw, 32rem);
+  --sun-x: 74.8%;
+  --sun-y: 36%;
+  --voyage: 170s;
+  --tide: 15s;
+  --fall: 26s;
+  --ease-tide: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  --fog: color-mix(in srgb, var(--shade) 90%, var(--lagoon-tint));
+  --thin-fog: color-mix(in srgb, var(--shade) 62%, transparent);
+  --drifting: color-mix(in srgb, var(--shade) 94%, var(--pearl));
+  --lagoon-tint: color-mix(in srgb, var(--water) 9%, var(--shade));
+  --drift-ink: #e9a58d;
+  --gold-leaf: #a8641c;
+  --gilded: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--gold-leaf) 62%, transparent) 14% 58%,
+    transparent
+  );
+  /* What a widget is made of. Text stands on these, so each is dense enough to read on. */
+  --stone-face:
+    radial-gradient(circle at 34% 22%, var(--pearl), transparent 46%),
+    linear-gradient(
+      155deg,
+      var(--bg-elevated),
+      color-mix(in srgb, var(--accent-soft) 66%, var(--shade))
+    );
+  --stone-rest: 0 11px 18px -9px rgb(14 40 34 / 0.42), 0 2px 5px -2px rgb(14 40 34 / 0.26);
+  --pool: linear-gradient(
+    178deg,
+    color-mix(in srgb, var(--water) 13%, var(--shade)),
+    color-mix(in srgb, var(--water) 27%, var(--shade))
+  );
+  --pool-edge: inset 0 1px 0 var(--pearl), inset 0 14px 34px -18px var(--pearl);
+  --letter-sheet: color-mix(in srgb, var(--bg-elevated) 95%, var(--glint));
+  --letter-rule: color-mix(in srgb, var(--water) 19%, transparent);
+  --letter-fall: 0 1px 2px rgb(31 29 14 / 0.13), 0 20px 34px -22px rgb(31 29 14 / 0.46);
+  --ember: color-mix(in srgb, var(--sun) 22%, var(--card-stock));
+  --mood-ink: var(--halo);
+  --shoulder: 5rem;
+  --arch: 50% 50% var(--radius-md) var(--radius-md) / 8rem 8rem var(--radius-md) var(--radius-md);
+  --low-arch:
+    50% 50% var(--radius-md) var(--radius-md) / 3.4rem 3.4rem var(--radius-md) var(--radius-md);
+  --ticket-stub: 7.4rem;
+  --ruled: 2rem;
+  --leaf-gutter: clamp(2rem, 4.4vw, 4.6rem);
+  --leaf-gap: clamp(2.2rem, 3.6vw, 3.6rem);
+  --opening-height: clamp(23rem, 27vw, 31rem);
+  --verse: clamp(1.4rem, 2.05vw, 2rem);
+  --verse-long: clamp(1.12rem, 1.45vw, 1.36rem);
+  --greeting: clamp(2.7rem, 5vw, 5.3rem);
+  --figure-size: clamp(2.5rem, 3.5vw, 3.7rem);
+  /* The dock as a drop of water, and what is left of it while someone works. */
+  --brook: linear-gradient(
+    176deg,
+    color-mix(in srgb, var(--bg-elevated) 96%, transparent),
+    color-mix(in srgb, var(--shade) 95%, transparent)
+  );
+  --surface-tension: cubic-bezier(0.2, 1.32, 0.34, 1);
+  --brook-edge:
+    inset 0 1px 0 color-mix(in srgb, var(--pearl) 82%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--pearl) 26%, transparent),
+    0 16px 38px -22px rgb(14 40 34 / 0.5);
+  --whisper-height: 1.5rem;
+}
+:root[data-theme="dark"] {
+  --drifting: color-mix(in srgb, var(--water) 26%, var(--shade));
+  --drift-ink: #ffd894;
+  --gold-leaf: #f0c078;
+  --stone-face:
+    radial-gradient(circle at 34% 20%, var(--pearl), transparent 40%),
+    linear-gradient(155deg, var(--bg-surface-hover), var(--bg-surface));
+  --stone-rest: 0 12px 22px -8px rgb(0 8 15 / 0.7), 0 2px 6px -2px rgb(0 8 15 / 0.5);
+  --pool: linear-gradient(
+    178deg,
+    color-mix(in srgb, var(--water) 6%, var(--shade)),
+    color-mix(in srgb, var(--water) 19%, var(--shade))
+  );
+  --pool-edge: inset 0 1px 0 rgb(214 236 255 / 0.2), inset 0 18px 40px -30px rgb(214 236 255 / 0.5);
+  --letter-sheet: color-mix(in srgb, var(--bg-elevated) 97%, var(--moon));
+  --letter-fall: 0 1px 2px rgb(0 8 15 / 0.4), 0 22px 36px -20px rgb(0 8 15 / 0.75);
+}
+:root[data-world="coast"] {
+  --sun-x: 73.6%;
+  --sun-y: 28%;
+}
+@media (max-width: 1050px) {
+  :root {
+    --land: 45rem;
+    --near-bank: 21rem;
+    --leaf-gutter: 2.2rem;
+    --opening-height: 25rem;
+  }
+}
+@media (max-width: 767px) {
+  :root {
+    --land: 36rem;
+    --near-bank: 17rem;
+    --opening-height: 22rem;
+    --leaf-gap: 2.6rem;
+  }
+}
+
 /* The signed-out print. The water, sky and reading surfaces follow the selected plate. */
 :where(:root) .welcome {
   --vellum: color-mix(in srgb, var(--shade) 88%, var(--paper-sky));

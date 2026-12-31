@@ -15,6 +15,7 @@ import {
 import type { CustomField, CustomModuleDefinition } from '@shared/schemas/base';
 import { type FormEvent, useId, useState } from 'react';
 import { Columns, Trend } from '../../design-system/Charts';
+import { Crest } from '../../design-system/Crest';
 import { Dated } from '../../design-system/Dated';
 import { Action, Heading, Problem } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
@@ -281,8 +282,12 @@ export function createCustomWidget(def: CustomModuleDefinition) {
     const recent = newest(model.items).slice(0, 3);
     return (
       <div className="widget stack">
-        <span className="eyebrow">{def.displayName}</span>
-        <h2>{recent.length ? 'Latest entries' : 'Nothing logged yet'}</h2>
+        <Crest
+          kicker={def.displayName}
+          title={recent.length ? 'Latest entries' : 'Nothing logged yet'}
+          door={`Open ${def.displayName}`}
+          go={() => model.navigate(`/p/${def.id}`)}
+        />
         {recent.length ? (
           <div className="entries">
             {recent.map((item) => (
@@ -301,9 +306,6 @@ export function createCustomWidget(def: CustomModuleDefinition) {
         ) : (
           def.shortDescription && <p className="quiet">{def.shortDescription}</p>
         )}
-        <Action className="start" onClick={() => model.navigate(`/p/${def.id}`)}>
-          Open {def.displayName}
-        </Action>
       </div>
     );
   };

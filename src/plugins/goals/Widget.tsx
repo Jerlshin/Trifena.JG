@@ -1,7 +1,7 @@
 import { Totals } from '@core/ui/Sharing';
 import type { WidgetSize } from '@shared/schemas/base';
+import { Crest } from '../../design-system/Crest';
 import { Meter } from '../../design-system/Figures';
-import { Action } from '../../design-system/Primitives';
 import {
   isCounted,
   isKept,
@@ -53,7 +53,7 @@ function Far({
   const known = live || !goal.metric || (!!on && !isPast(c, goal, today));
   const old = !!goal.metric && !!reading && !live && on && on < today;
   return (
-    <div className="stack tight">
+    <div className="ascent" data-lead={next || undefined}>
       {next && (
         <Hill
           as="tile"
@@ -115,7 +115,7 @@ export function Widget({
   const heading = text('label') || (size === '1x1' ? 'Next Goal' : 'Active Goals');
   return (
     <div className="widget stack">
-      <h2>{heading}</h2>
+      <Crest title={heading} door="Open goals" go={() => model.navigate('/p/goals')} />
       {!shown.length ? (
         <p className="quiet">
           {model.whole || !model.items.length
@@ -142,7 +142,6 @@ export function Widget({
           />
         ))
       )}
-      <Action onClick={() => model.navigate('/p/goals')}>Open goals</Action>
     </div>
   );
 }

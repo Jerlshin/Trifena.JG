@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Crest } from '../../design-system/Crest';
 import { Action } from '../../design-system/Primitives';
 import {
   coming,
@@ -21,20 +22,26 @@ function next(model: Friends): Friend[] {
         .sort((a, b) => left(a) - left(b) || byName(a, b))
     : [];
 }
-function Hello({ model, friend }: { model: Friends; friend: Friend }) {
+function Portrait({ friend }: { friend: Friend }) {
   const { title, relationship } = friend.item.payload;
+  const { since } = friend.now;
+  return (
+    <span
+      className="portrait"
+      data-group={relationships.indexOf(relationship)}
+      data-recent={since !== null && since <= 7}
+      aria-hidden="true"
+    >
+      {initials(title)}
+    </span>
+  );
+}
+function Hello({ model, friend }: { model: Friends; friend: Friend }) {
+  const { title } = friend.item.payload;
   const { left = 0, since } = friend.now;
   return (
-    <div className="entry">
-      <span
-        className="portrait"
-        data-small="true"
-        data-group={relationships.indexOf(relationship)}
-        data-recent={since !== null && since <= 7}
-        aria-hidden="true"
-      >
-        {initials(title)}
-      </span>
+    <div className="hello">
+      <Portrait friend={friend} />
       <button
         type="button"
         className="entry-name"
@@ -63,6 +70,8 @@ function Face({ model, size }: { model: Friends; size: string }) {
   const people = next(model);
   const large = size === '2x2' || size === '4x2';
   const shown = people.slice(0, large ? 3 : 1);
+  // Those who come after them look over their shoulder.
+  const beside = size === '2x1' ? people.slice(1, 5) : [];
   const rows = friends.map((f) => f.item);
   const dates = coming(rows, today, model.on('remembrance'));
   // Quiet days are there on their day. Before it nothing leads up to them.
@@ -100,6 +109,18 @@ function Face({ model, size }: { model: Friends; size: string }) {
           ))}
         </div>
       )}
+      {beside.length > 0 && (
+        <ul className="company">
+          {beside.map((f) => (
+            <li key={f.item.id}>
+              <button type="button" onClick={() => open(f.item.id)}>
+                <Portrait friend={f} />
+                <span>{f.item.payload.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {(large || !shown.length) && near.length > 0 && (
         <div className="people-widget-dates">
           {near.slice(0, large ? 3 : 1).map((d) => (
@@ -119,10 +140,13 @@ function Face({ model, size }: { model: Friends; size: string }) {
 function Frame({ model, size }: { model: Friends; size: string }) {
   return (
     <div className="widget stack">
-      <span className="eyebrow">People</span>
-      <h2>{size.startsWith('4x') ? 'A year of dates' : 'Stay close'}</h2>
+      <Crest
+        kicker="People"
+        title={size.startsWith('4x') ? 'A year of dates' : 'Stay close'}
+        door="Open people"
+        go={() => model.navigate('/p/people')}
+      />
       <Face model={model} size={size} />
-      <Action onClick={() => model.navigate('/p/people')}>Open people</Action>
     </div>
   );
 }

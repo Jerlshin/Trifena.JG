@@ -259,6 +259,9 @@ const widget = async (size: string, features?: Record<string, boolean>) => {
   await here.show(<Widget size={size} />);
   await settle(80);
 };
+/** The questions themselves. The ways each one is choosing between are a list of their own. */
+const questions = () =>
+  screen.getAllByRole('listitem').filter((li) => !li.closest('[aria-label="Options"]'));
 it('shows what comes next in every size', async () => {
   await seed('course', { ...old, soon: add(today, -4) });
   await seed('flat', { phase: 'weighing', decideBy: add(today, 3), soon: add(today, 3) });
@@ -268,16 +271,16 @@ it('shows what comes next in every size', async () => {
   cleanup();
   await here?.close();
   await widget('2x1');
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
-  expect(screen.getByRole('listitem')).toHaveTextContent('Drop the evening course');
+  expect(questions()).toHaveLength(1);
+  expect(questions()[0]).toHaveTextContent('Drop the evening course');
   cleanup();
   await here?.close();
   await widget('2x2');
-  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(questions()).toHaveLength(2);
   cleanup();
   await here?.close();
   await widget('2x2', { reviews: false });
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(questions()).toHaveLength(1);
 });
 
 // ---- Numbers checked by hand ----

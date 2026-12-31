@@ -1,4 +1,6 @@
 .desk {
+  overflow-x: clip;
+  position: relative;
   isolation: isolate;
   min-height: 100dvh;
 }
@@ -204,7 +206,7 @@ body:has(> .veil) .notifications {
   pointer-events: auto;
 }
 .island,
-.dock,
+.berth,
 .detents,
 .return-sky {
   display: flex;
@@ -214,14 +216,16 @@ body:has(> .veil) .notifications {
   box-shadow: var(--lens-edge), var(--drop);
   isolation: isolate;
 }
+/* The bars take their pigment from the sky and the water around them. */
 .island,
-.dock {
+.berth {
   position: relative;
   padding: var(--unit);
   gap: var(--unit);
+  background: var(--brook);
+  box-shadow: var(--brook-edge);
 }
 .island {
-  box-shadow: var(--lens-edge), var(--shadow-paper);
   min-width: 0;
 }
 .island:last-of-type {
@@ -293,193 +297,6 @@ body:has(> .veil) .notifications {
   padding-inline: var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--small);
-}
-.daily {
-  display: flex;
-  flex-direction: column;
-  gap: var(--inset);
-}
-.panorama {
-  color: var(--ink-sky);
-  min-height: var(--horizon);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  position: relative;
-  isolation: isolate;
-}
-.panorama .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: inherit;
-}
-.panorama .eyebrow::before {
-  content: "";
-  width: var(--space-3);
-  height: var(--space-3);
-  background: var(--sun);
-  border-radius: 50%;
-}
-.panorama h1 {
-  max-width: 62%;
-  font: 425 clamp(2.6rem, 4.35vw, 4.8rem) / 1.05 var(--font-display);
-  letter-spacing: -0.044em;
-  overflow-wrap: anywhere;
-}
-.panorama em {
-  font-weight: 380;
-  margin-left: var(--unit);
-}
-.panorama .line {
-  gap: var(--space-2);
-}
-.panorama .action:where(:not(.primary, [aria-pressed="true"])) {
-  background: var(--card-stock);
-  box-shadow: var(--shadow-paper);
-}
-.daily .notice {
-  border-radius: var(--radius-md);
-}
-.daily > .empty {
-  background: var(--card-stock);
-  max-width: 32rem;
-  box-shadow: var(--binding);
-}
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
-  column-gap: var(--tile-gutter);
-}
-.tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--breath);
-  min-width: 0;
-  overflow-wrap: anywhere;
-  background: var(--grain), linear-gradient(133deg, var(--bg-surface) 30%, var(--card-stock));
-  padding: var(--inset);
-  border-radius: var(--deckle);
-  box-shadow: var(--binding);
-  margin-bottom: var(--tile-gutter);
-}
-.tile > .cut {
-  width: min(calc((100% - 2 * var(--inset)) * 0.21), 6.4rem);
-  position: absolute;
-  right: var(--inset);
-  top: var(--space-3);
-  pointer-events: none;
-}
-.tile .widget > :is(.eyebrow, h2) {
-  max-width: 78%;
-}
-.tile:where(:has(.drag)) > .cut,
-.tile:where(:not(:has(> .widget > h2:first-child, > .widget > .eyebrow:first-child + h2))) > .cut {
-  display: none;
-}
-.tile:has(.tracking-widget) {
-  background:
-    var(--grain),
-    linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--card-stock) 65%, var(--accent-soft)),
-      var(--bg-surface) 65%
-    );
-  border-top-left-radius: var(--radius-sm);
-}
-.tile:has(.notebook-widget) {
-  background: var(--grain), linear-gradient(100deg, var(--card-stock), var(--bg-surface));
-  border-bottom-right-radius: var(--radius-sm);
-}
-.tile:is(.tile-2x1, .tile-2x2) {
-  grid-column: span 2;
-}
-.tile:is(.tile-4x1, .tile-4x2) {
-  grid-column: span 4;
-}
-.tile .empty {
-  border: 0;
-  padding: var(--space-3) 0;
-}
-.tile .empty .cut {
-  display: none;
-}
-.tile .widget {
-  display: flex;
-  flex-direction: column;
-}
-.tile .widget h2 {
-  font-size: var(--subtitle);
-}
-.tile .widget > .action:last-child {
-  align-self: start;
-  background: none;
-  color: var(--accent);
-  justify-content: start;
-  padding-inline: var(--unit);
-}
-.tile .widget > .action:last-child::after {
-  content: "↗" / "";
-  font-size: var(--body);
-}
-.tile .widget > .action:last-child:hover {
-  background: var(--accent-soft);
-}
-.tile .widget .panel {
-  border: 0;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-.widget-controls {
-  border-bottom: var(--rule);
-  padding-bottom: var(--space-2);
-}
-.widget-controls button {
-  padding-inline: var(--space-2);
-}
-[data-dragging="true"] {
-  box-shadow: var(--shadow-float);
-  z-index: var(--layer-tip);
-  outline: var(--focus-ring);
-}
-@media (min-width: 768px) {
-  .tiles[data-packed] {
-    grid-auto-rows: var(--grid-step);
-  }
-}
-@media (max-width: 1199px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tiles .tile {
-    grid-column: span 1;
-  }
-  .tiles .tile:is(.tile-4x1, .tile-4x2) {
-    grid-column: span 2;
-  }
-}
-@media (max-width: 767px) {
-  .tiles {
-    align-items: stretch;
-    display: flex;
-    flex-direction: column;
-  }
-  .panorama {
-    padding: var(--space-2);
-    gap: var(--space-3);
-  }
-  .panorama h1 {
-    max-width: 68%;
-    font-size: clamp(2.15rem, 8vw, 3rem);
-  }
-  .panorama em {
-    display: block;
-    margin: 0;
-  }
 }
 .guide {
   flex-wrap: nowrap;
@@ -603,13 +420,44 @@ body:has(> .veil) .notifications {
 .sky-menu kbd {
   margin-left: auto;
 }
-.horizon[data-tucked="true"]:not(:focus-within) .island {
-  transform: translateY(calc(-100% + var(--space-3) - env(safe-area-inset-top)));
-  opacity: 0.36;
-}
-/* Only a strip of glass stays in sight. Words in it would be too faint to read. */
-.horizon[data-tucked="true"]:not(:focus-within) .island > * {
+/* Out of sight it leaves nothing behind but a ribbon, like the one in a book. */
+.horizon[data-tucked="true"]:not(:has(:focus-visible)) .island {
+  transform: translateY(calc(-100% - var(--space-12) - env(safe-area-inset-top)));
   opacity: 0;
+  pointer-events: none;
+}
+.ribbon {
+  position: fixed;
+  z-index: var(--layer-nav);
+  top: env(safe-area-inset-top);
+  left: calc(var(--ledge) + var(--unit));
+  width: var(--touch);
+  height: var(--space-8);
+  outline-offset: calc(-1 * var(--unit));
+}
+.ribbon::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto var(--space-4);
+  width: 0.7rem;
+  height: 1.55rem;
+  background: linear-gradient(var(--scope), color-mix(in srgb, var(--scope) 74%, var(--sun)));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  opacity: 0.86;
+}
+@media (max-width: 767px) {
+  .ribbon {
+    left: 0;
+  }
+  .ribbon::before {
+    left: var(--unit);
+    width: 0.55rem;
+  }
+}
+.ribbon[data-out="false"] {
+  transform: translateY(-110%);
+  opacity: 0;
+  pointer-events: none;
 }
 .desk[data-quiet="true"] .horizon {
   transform: translateY(-150%);
@@ -646,8 +494,65 @@ body:has(> .veil) .notifications {
   margin-inline: auto;
   width: fit-content;
   max-width: calc(100vw - var(--orb) * 2 - var(--space-12));
-  padding: var(--compact-inset);
   touch-action: none;
+}
+/* While the dock is open the page dissolves under it. */
+.dock::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  left: calc(50% - 50vw);
+  bottom: calc(-1 * var(--mooring));
+  width: 100vw;
+  height: calc(var(--mooring) + 6.5rem);
+  background: linear-gradient(transparent, var(--fog) 82%);
+  opacity: 0.94;
+  pointer-events: none;
+}
+.dock[data-low="true"]::before {
+  opacity: 0;
+}
+.berth {
+  transform-origin: 50% 100%;
+}
+/* Like a drop that is drawn back into the water. What stays is a thread to pull it out by. */
+.dock[data-low="true"] {
+  pointer-events: none;
+}
+.dock[data-low="true"] .berth {
+  transform: translateY(46%) scale(0.36, 0.1);
+  opacity: 0;
+}
+.whisper {
+  position: absolute;
+  left: calc(50% - 4rem);
+  bottom: calc(env(safe-area-inset-bottom) - var(--mooring) + var(--micro));
+  width: 8rem;
+  height: var(--whisper-height);
+  border-radius: var(--radius-pill);
+  pointer-events: auto;
+  touch-action: none;
+}
+.whisper::before {
+  content: "";
+  position: absolute;
+  inset: var(--tight) var(--space-4);
+  border-radius: inherit;
+  background: var(--brook);
+  box-shadow: var(--brook-edge);
+}
+.whisper::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - var(--micro)) var(--space-10);
+  border-radius: inherit;
+  background: var(--scope);
+  opacity: 0.72;
+}
+.dock[data-low="false"] .whisper {
+  transform: scale(3.4, 2.6);
+  opacity: 0;
+  pointer-events: none;
 }
 .dock .destination {
   position: relative;
@@ -677,14 +582,12 @@ body:has(> .veil) .notifications {
   width: 1.34rem;
 }
 .dock .destination[aria-current] {
-  background: var(--scope);
-  color: var(--text-on-accent);
-  box-shadow: var(--lens-edge), var(--shadow-tap);
+  background: color-mix(in srgb, var(--scope-bg) 86%, transparent);
+  color: var(--scope);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--scope) 22%, transparent);
 }
 .dock .destination.atlas {
   color: var(--ink-sky);
-  background: var(--duplex);
-  box-shadow: var(--lens-edge);
 }
 .destination .dew {
   position: absolute;
@@ -711,11 +614,12 @@ body:has(> .veil) .notifications {
   transform: translateY(155%);
   opacity: 0;
 }
+/* Pulled up, it opens into the Almanac. */
 .desk[data-tray="almanac"] .dock {
-  transform: scaleY(0.34) scaleX(1.08);
+  transform: translateY(-40%) scale(1.18, 2.2);
   opacity: 0;
 }
-.desk[data-glass="full"] :is(.dock, .island)::before {
+.desk[data-glass="full"] :is(.berth, .island)::before {
   content: "";
   position: absolute;
   inset: var(--unit);
@@ -726,8 +630,8 @@ body:has(> .veil) .notifications {
   pointer-events: none;
   z-index: var(--layer-art);
 }
-.desk[data-glass="light"] :is(.dock, .island) {
-  background: var(--card-stock);
+.desk[data-glass="light"] :is(.berth, .island) {
+  background: color-mix(in srgb, var(--card-stock) 95%, transparent);
 }
 .directory {
   display: grid;
@@ -822,10 +726,16 @@ body:has(> .veil) .notifications {
   bottom: calc(var(--mooring) + var(--space-2));
   z-index: var(--layer-nav);
   touch-action: none;
+  transform-origin: 100% 100%;
 }
 [data-left="true"] .dial {
   right: auto;
   left: var(--ledge);
+  transform-origin: 0 100%;
+}
+/* The dial steps back together with the dock, and comes forward with it. */
+.dial[data-back="true"] {
+  transform: translateY(var(--space-3)) scale(0.78);
 }
 .orb,
 .petal {
@@ -857,11 +767,16 @@ body:has(> .veil) .notifications {
   content: "";
 }
 .petal {
-  bottom: calc(100% + var(--space-2));
+  bottom: calc(100% - var(--space-3));
   left: 50%;
   transform: translateX(-50%);
   color: var(--ink-sky);
   background: var(--refraction), var(--bg-elevated);
+}
+.dial[data-back="true"] > .petal {
+  transform: translate(-50%, 70%) scale(0.5);
+  opacity: 0;
+  pointer-events: none;
 }
 .lens {
   position: absolute;
@@ -979,9 +894,10 @@ body:has(> .veil) .notifications {
   }
   .dock {
     max-width: calc(100vw - var(--orb) - var(--space-8));
-    padding: var(--unit);
-    gap: 0;
     inset-inline: var(--ledge) calc(var(--orb) + var(--space-4));
+  }
+  .berth {
+    gap: 0;
   }
   [data-left="true"] .dock {
     inset-inline: calc(var(--orb) + var(--space-4)) var(--ledge);
@@ -1047,11 +963,31 @@ body:has(> .veil) .notifications {
   .island,
   .horizon,
   .orb,
+  .petal,
+  .dial,
+  .ribbon,
   .sector > span,
   .dock svg:first-child {
     transition:
       transform var(--reveal) var(--spring),
       opacity var(--reveal) var(--ease-calm);
+  }
+  .dock::before,
+  .berth,
+  .whisper {
+    transition:
+      transform var(--draw) var(--surface-tension),
+      opacity var(--reveal) var(--ease-calm);
+  }
+  /* The labels rise a beat after the glass has opened. */
+  .berth > * {
+    transition:
+      transform var(--draw) var(--surface-tension) var(--beat),
+      opacity var(--reveal) var(--ease-calm) var(--beat);
+  }
+  .dock[data-low="true"] .berth > * {
+    transform: translateY(var(--space-4));
+    opacity: 0;
   }
   .sky-menu,
   .lens,
@@ -1067,7 +1003,7 @@ body:has(> .veil) .notifications {
   .desk > .landscape {
     animation: arrive var(--unfold) var(--ease-calm);
   }
-  .dock:has(.drafts) {
+  .berth:has(.drafts) {
     animation: ripple var(--reveal) var(--spring);
   }
   .letter[open] > div {
@@ -1098,14 +1034,6 @@ body:has(> .veil) .notifications {
   }
 }
 
-.desk:not([data-quiet="true"], [data-keyboard="true"])::after {
-  position: fixed;
-  content: "";
-  inset: auto 0 0;
-  height: var(--safe-dock);
-  background: linear-gradient(transparent, color-mix(in srgb, var(--shade) 55%, transparent));
-  pointer-events: none;
-}
 @media screen {
   .desk:is([data-room="journal"], [data-room="decisions"]) .showcase {
     max-width: 69rem;

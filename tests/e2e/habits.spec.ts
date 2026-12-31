@@ -338,7 +338,7 @@ test('the dashboard keeps what was ticked in sight until the next ones have thei
 }) => {
   await arrive(page, some);
   await page.goto('/');
-  const names = page.locator('.tracking-widget .habit-row .entry-name strong');
+  const names = page.locator('.tracking-widget .stone-name strong');
   await expect(names).toHaveText(['Morning walk', 'Drink water', 'Run']);
   await button(page, 'Check Morning walk').click();
   await expect(button(page, 'Check Morning walk')).toHaveAttribute('aria-pressed', 'true');

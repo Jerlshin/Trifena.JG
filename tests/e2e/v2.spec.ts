@@ -7,9 +7,13 @@ test.use({ timezoneId: zone, locale: 'en-GB' });
 async function audit(page: Page) {
   // Colours count once a page has faded in. Axe measures them halfway on a busy computer.
   await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+    document.getAnimations().every(
+      (a) =>
+        // A page that rises with the scroll follows the finger, not the clock, and never ends.
+        a.timeline !== document.timeline ||
+        a.playState !== 'running' ||
+        a.effect?.getTiming().iterations === Infinity,
+    ),
   );
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

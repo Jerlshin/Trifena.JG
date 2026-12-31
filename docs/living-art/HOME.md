@@ -1,0 +1,49 @@
+# Home, one painted scroll
+
+The signed-in Home is a single picture that a person walks down. It opens in the sky, passes the hills and still water, and ends on the near bank. What somebody keeps lies in that landscape, each thing on the material it belongs to.
+
+[Bars and dock](../personal-os/RELEASE-REPORT.md#bars-that-step-back) · [Engine](ENGINE.md) · [Verification](../transformation/FINAL-VERIFICATION.md#home-sanctuary-and-receding-bars--1-january-2027) · [Tests](../../tests/e2e/sanctuary.spec.ts)
+
+## The picture
+
+[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. One print serves twice: upright as the land, and mirrored below the shoreline as its reflection. Mist, ripples, birds and petals are separate layers. `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
+
+Movement uses `transform` and `opacity` only. Scroll-linked depth uses CSS scroll timelines where the browser has them and stands still elsewhere. Reduced motion, Low-Battery Mode and Quiet richness stop all of it.
+
+## The opening
+
+The greeting, the hour and one verse stand in the open sky without a box. The verse is the person's own, from Scripture. When there is none, [`blessingFor`](../../src/core/canvas/blessings.ts) gives a short original line that changes with the day and the light. The app never supplies a Bible text.
+
+## One hand, many materials
+
+Every widget starts with a [`Crest`](../../src/design-system/Crest.tsx): an eyebrow, a title in Fraunces and one way in. Below that it follows its room.
+
+| Rooms | Material | What a person can do there |
+| --- | --- | --- |
+| Habits | Smooth stones in a tide pool, each with its ring | Keep a habit or take Grace in one tap |
+| Tasks | An ink stroke on the open page | Finish a task, or write one on the line below |
+| Body | A glass vessel and last night's sleep | Add 250 ml |
+| Journal | A wash of colour that takes the chosen mood | Check in, then write one line |
+| Notes | A ruled leaf with a turned corner | Write. It saves by itself |
+| Money, Insights | A gold horizon line and set figures | Read, or count what is missing |
+| Goals | An arched window with a path to the next milestone | Open the goal |
+| Time | A dial that shows how near the day is | Open the event |
+| People | Portraits with a warm glow when a hello is due | Note that you spoke |
+| Travel | A ticket with a stub | Open the journey |
+| Upkeep | A stem whose leaf shows how fresh the work is | Mark it done |
+| Library | An open book with a ribbon | Set the page |
+| Hearth | A laid table with a linen edge | Tick the list |
+| Decisions | A fork in the path | Open the question |
+
+The forms live in [`home.css`](../../src/design-system/home.css) under `data-form`. A widget never styles itself. Forge tools take the form `crafted`. Every widget holds its form at all five sizes.
+
+## Quiet rooms
+
+An enabled room without records takes no space on the page. [`standingOf`](../../src/core/canvas/quiet.ts) decides from the index already on the device, so it costs no read. While the answer is unknown the widget stays where it is. A quiet room appears as a seed on the near bank. One tap opens its first form, and the saved record brings the widget onto the page. Instruments such as the scratchpad are useful while empty and never become seeds. In Customize all widgets return to the grid.
+
+## Rules for the next change
+
+- Put text on the open page only within its pool of mist. Measure contrast on the painted pixels in all four lights and both worlds. Axe cannot read a picture.
+- Keep the first screen free of anything that waits.
+- Give a new room its own material in `home.css`, and an `instrument` flag only if it is useful with nothing in it.
+- Check a widget at 1×1, 2×1, 2×2, 4×1 and 4×2, full and empty, on all three target sizes.
