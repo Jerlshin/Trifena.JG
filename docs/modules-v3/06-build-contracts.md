@@ -27,7 +27,7 @@ Never fall back to the first row when an id was asked for. `useOpenRecord(model,
 
 A total must come from every record. Check `whole`, or use `await repo.all(path)`, which rejects when something is missing.
 
-On a dashboard `ctx.thrifty` is true, and `everyItem` throws `NotHereYet` for a list this device does not hold in full. One widget once cost 1,983 reads because of this. A widget keeps what it can say from monthly documents and short lists, and names what is still arriving. It never shows a total made from a part.
+On a dashboard `ctx.thrifty` is true, and `everyItem` throws `NotHereYet` for a list this device does not hold in full. When the dashboard's own question did not come back full, one count (one read) decides first: a list of eight or fewer is read after all. One widget once cost 1,983 reads because of this. A widget keeps what it can say from monthly documents and short lists, and names what is still arriving. It never shows a total made from a part.
 
 `useSpace().unseen` lists the modules whose records are not all here yet. `Related` uses it to offer a wider search. A stored result keeps the modules it could not count in `missing` and is made again once one of them has left `unseen`. `weeklyReport` from `@core/insights/digest` returns `{ lines, missing }`. Name what is missing: a number left out without a word looks as if nothing had happened.
 
