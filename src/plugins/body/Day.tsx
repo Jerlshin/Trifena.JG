@@ -418,8 +418,8 @@ export function Readings({ diary, prefs }: Part) {
   );
 }
 export function Bleeding({ diary }: { diary: Diary }) {
-  const { noted, save, days, day } = diary;
-  const last = cycles(new Map([...days].filter(([d]) => d <= day))).at(-1);
+  const { noted, save, days, day, since: first } = diary;
+  const last = cycles(new Map([...days].filter(([d]) => d <= day)), first).at(-1);
   const since = last ? diff(last.start, day) + 1 : 0;
   return (
     <Vital

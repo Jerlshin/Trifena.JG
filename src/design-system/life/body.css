@@ -165,6 +165,15 @@
 .doctor .facts > div {
   display: contents;
 }
+@media (max-width: 1023px) {
+  .body-day {
+    gap: 0;
+  }
+  .body-day > .vital-list + .vital-list > :first-child {
+    border-top: var(--rule);
+    padding-top: var(--space-4);
+  }
+}
 @media (min-width: 1024px) {
   .body-day,
   .look-more {
@@ -191,6 +200,10 @@
 }
 /* Black on white, whatever the room looks like. */
 @media print {
+  :root:has(.doctor) {
+    --bg-canvas: var(--print-paper);
+  }
+  .desk:has(.doctor) > .horizon,
   .body-page > .chapter-head {
     display: none;
   }

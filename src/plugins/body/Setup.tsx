@@ -78,7 +78,7 @@ export function Setup({
     close();
   }
   return (
-    <Sheet stowable title="Your own names and sizes" close={close}>
+    <Sheet stowable title="Names and sizes" close={close}>
       <div className="stack">
         {feature('hydration') && (
           <>

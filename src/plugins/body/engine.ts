@@ -494,8 +494,11 @@ export function lastDone(days: Days, id: string, item: Pick<Care, 'activity'>, u
 // ---- Cycle ----
 
 const pause = 7;
-/** Where each bleeding began and how long until the next one began. Nothing is ever predicted. */
-export function cycles(days: Days) {
+/**
+ * Where each bleeding began and how long until the next one began. Nothing is ever predicted. One
+ * that was under way when the days since `since` begin has an unknown beginning, so it is left out.
+ */
+export function cycles(days: Days, since?: Day) {
   const bled = [...days].flatMap(([day, d]) => ((d.flow ?? 0) > 0 ? [day] : [])).sort();
   const starts: { start: Day; last: Day; days: number }[] = [];
   for (const day of bled) {
@@ -505,8 +508,9 @@ export function cycles(days: Days) {
       now.days++;
     } else starts.push({ start: day, last: day, days: 1 });
   }
-  return starts.map(({ start, days: count }, i) => {
-    const next = starts[i + 1];
+  const sure = starts.filter(({ start }) => !since || diff(since, start) > pause);
+  return sure.map(({ start, days: count }, i) => {
+    const next = sure[i + 1];
     return { start, days: count, length: next ? diff(start, next.start) : null };
   });
 }

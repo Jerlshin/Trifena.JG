@@ -111,7 +111,7 @@ export function dayWords(
   ].filter(Boolean);
 }
 /** "71.4 kg on average, 0.3 less than a month ago." */
-export function weightFinding(
+export function averageFinding(
   label: string,
   now: number | null,
   before: number | null,
@@ -120,6 +120,6 @@ export function weightFinding(
   if (now === null) return `No number for ${label.toLowerCase()} in the last seven days.`;
   const start = `${say(now)} on average over seven days`;
   if (before === null) return `${start}.`;
-  if (now === before) return `${start}, the same as a month ago.`;
+  if (say(now) === say(before)) return `${start}, the same as a month ago.`;
   return `${start}, ${say(Math.abs(now - before))} ${now < before ? 'less' : 'more'} than a month ago.`;
 }

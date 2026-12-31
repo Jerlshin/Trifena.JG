@@ -350,7 +350,8 @@ test('the page for the doctor holds only what was picked, in black on white', as
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
   await expect(page.getByRole('heading', { name: 'A page for the doctor' })).toBeHidden();
   await expect(sheet.locator('td').first()).toHaveCSS('color', 'rgb(17, 17, 17)');
-  await expect(page.locator('.page-stock')).toHaveCSS('background-image', 'none');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.horizon')).toBeHidden();
   if (process.env.SHOTS)
     await page.screenshot({ path: `${process.env.SHOTS}/print.png`, fullPage: true });
 });

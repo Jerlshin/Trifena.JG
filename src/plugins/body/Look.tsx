@@ -26,7 +26,7 @@ import {
 import { type Dates, Nights, short } from './Nights';
 import { measures as catalog, type Measure, type Prefs } from './prefs';
 import { useBody, type usePrefs } from './useBody';
-import { distance, kilos, length, plain, pressed, title, weightFinding } from './words';
+import { averageFinding, distance, kilos, length, plain, pressed, title } from './words';
 
 export const ranges = ['14 days', '30 days', 'A year'] as const;
 export type Range = (typeof ranges)[number];
@@ -155,10 +155,12 @@ function MeasureChart({ measure, days, range, today }: View & { measure: Measure
   }
   const line = averages(days, range, get);
   const usual = usualOf(days, today, get);
+  // An average of a week is no more exact than a tenth of a kilogram.
+  const said = measure === 'weight' ? (v: number) => `${plain(Math.round(v / 10), 1)} kg` : say;
   return (
     <Trend
       label={label}
-      finding={weightFinding(label, line.at(-1) ?? null, monthAgo(days, today, get), say)}
+      finding={averageFinding(label, line.at(-1) ?? null, monthAgo(days, today, get), said)}
       need={need}
       from="data"
       labels={labels}
@@ -271,8 +273,8 @@ function Compare({ days, range, prefs, allowed }: View & { prefs: Prefs; allowed
     </section>
   );
 }
-function PastCycles({ days, year }: View) {
-  const all = cycles(days);
+function PastCycles({ days, year, since }: View & { since: Day }) {
+  const all = year ? cycles(days, since) : [];
   const past = all.filter((c) => c.length !== null);
   const sizes = past.map((c) => c.length ?? 0);
   return (
@@ -292,7 +294,7 @@ function PastCycles({ days, year }: View) {
             rowKey={(c) => c.start}
             columns={[
               { label: 'Began', role: 'lead', cell: (c) => dated(c.start) },
-              { label: 'Days noted', cell: (c) => String(c.days) },
+              { label: 'Noted', cell: (c) => `${c.days} ${c.days === 1 ? 'day' : 'days'} noted` },
               {
                 label: 'Length',
                 role: 'figure',
@@ -326,7 +328,7 @@ export function LookBack({
 }) {
   const { prefs, feature } = settings;
   const size = lengths[chosen];
-  const { days, full } = useBody(today, { span: Math.max(size, 35) - 1 });
+  const { days, full, since } = useBody(today, { span: Math.max(size, 35) - 1 });
   const range = useMemo(() => listDays(add(today, 1 - size), today), [today, size]);
   const view = { days, range, today, year: size > 31 };
   const allowed: Result[] = [
@@ -349,7 +351,7 @@ export function LookBack({
           prefs.measures.map((m) => <MeasureChart key={m} measure={m} {...view} />)}
       </div>
       {feature('care') && <Compare {...view} prefs={prefs} allowed={allowed} />}
-      {feature('cycle') && <PastCycles {...view} />}
+      {feature('cycle') && <PastCycles {...view} since={since} />}
     </div>
   );
 }

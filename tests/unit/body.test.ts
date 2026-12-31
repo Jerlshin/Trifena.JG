@@ -29,6 +29,7 @@ import {
 import { dayChange } from '@plugins/body/marks';
 import { has, nameOf, prefsOf, standard } from '@plugins/body/prefs';
 import {
+  averageFinding,
   besideUsual,
   dayWords,
   distance,
@@ -339,6 +340,10 @@ describe('workouts and cycles', () => {
       { start: '2026-11-28', days: 1, length: null },
     ]);
     expect(cycles(new Map())).toEqual([]);
+    // Seen only from its second day on, a beginning would be a day too late.
+    const cut = new Map([...days].filter(([day]) => day > '2026-10-01'));
+    expect(cycles(cut, '2026-10-02')).toEqual(cycles(days).slice(1));
+    expect(cycles(days, '2026-09-01')).toHaveLength(3);
   });
 });
 
@@ -399,6 +404,15 @@ describe('words and settings', () => {
     expect(nightsFinding(week.slice(0, 1), usual)).toBe('Usually 23:20 to 6:50.');
     expect(nightsFinding(week, null)).toBe('2 of 2 nights are noted.');
     expect(nightsFinding(week, { ...usual, n: 6 })).toBe('2 of 2 nights are noted.');
+  });
+  it('compares two averages by the numbers it shows', () => {
+    const say = (v: number) => `${(v / 100).toFixed(1)} kg`;
+    expect(averageFinding('Weight', 7140, 7170, say)).toBe(
+      '71.4 kg on average over seven days, 0.3 kg less than a month ago.',
+    );
+    expect(averageFinding('Weight', 7141, 7142, say)).toMatch(/the same as a month ago\.$/);
+    expect(averageFinding('Weight', 7141, null, say)).toBe('71.4 kg on average over seven days.');
+    expect(averageFinding('Weight', null, 7141, say)).toMatch(/^No number for weight/);
   });
   it('says of private parts only that they exist, and nothing when they are off', () => {
     const d = read({

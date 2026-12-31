@@ -133,6 +133,8 @@ export function useBody(
     noted: shown,
     raw,
     ready,
+    /** The first day that can be here at all. Before it nothing is known. */
+    since: `${wanted[0] ?? day.slice(0, 7)}-01` as Day,
     /** Every month that was asked for has answered. */
     full: seen.slice(-asked.length).every((s) => s.rows !== undefined),
     mine: !!mine,
