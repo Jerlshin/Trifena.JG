@@ -79,6 +79,22 @@ it('hands over the way back to the record, and nothing without one', () => {
   ]);
   expect(draftOf({ event: 'goal.reached' })).toEqual({});
 });
+it('a suggestion about a cost brings the amount along', () => {
+  const event = { event: 'record.completed', on: 'chore.cost', pluginId: 'home' } as const;
+  const about = (cost: unknown) =>
+    draftOf({ ...event, itemId: 'boiler', root: 'users/me', data: { title: 'Service', cost } });
+  const cost = { minor: 8900, currency: 'EUR', day: '2026-06-10', tags: ['boiler'] };
+  expect(about(cost)).toMatchObject({
+    title: 'Service',
+    minorUnits: 8900,
+    currency: 'EUR',
+    day: '2026-06-10',
+    tags: ['boiler'],
+    from: { targetId: 'boiler' },
+  });
+  for (const other of [undefined, 'high', { minor: 1.5, currency: 'EUR' }, { minor: 5 }])
+    expect(Object.keys(about(other))).toEqual(['from']);
+});
 it('asks one thing at a time and forgets none', () => {
   const { setAutomationBanner: show } = useShellStore.getState();
   const banner = (id: string) => ({ id, title: id, body: '', ctaLabel: 'Open', onAction() {} });
