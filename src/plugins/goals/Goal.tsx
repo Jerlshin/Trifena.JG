@@ -418,7 +418,7 @@ export function GoalPage({
           {active && parts.forecast && counted && !kept && !reached && now !== undefined && (
             <Ahead model={model} way={way} />
           )}
-          {editable && !goal.links.length && !goal.metric && (
+          {editable && active && !goal.links.length && !goal.metric && (
             <section aria-label="What moves this" className="record-block">
               <h3 className="eyebrow">What moves this</h3>
               <p className="quiet">

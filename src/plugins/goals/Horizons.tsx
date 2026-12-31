@@ -1,10 +1,19 @@
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { type Span, Spans } from '../../design-system/Spans';
 import { useMedia } from '../../design-system/useMedia';
-import { type Goal, grouped, isKept, percent, reachedOn, standing } from './engine';
+import {
+  type Goal,
+  grouped,
+  isCounted,
+  isKept,
+  percent,
+  reachedOn,
+  stampedOn,
+  standing,
+} from './engine';
 import { stateWords } from './Goal';
 import { short } from './Path';
-import { isPast, type Row } from './reading';
+import { isNow, isPast, type Row } from './reading';
 import type { Lookup, Model } from './useGoals';
 
 /** How far it is, or that nobody knows yet. */
@@ -12,9 +21,13 @@ export function farWords(model: Model, row: Row, lookup: Lookup) {
   const { payload: goal } = row;
   const reading = lookup(row);
   if (goal.state === 'Reached' && !goal.finish) return '';
+  if (!isCounted(goal) && !goal.milestones.length) return '';
   if (goal.metric && !goal.progress.asOf && reading?.how !== 'live') return 'No number yet';
   if (isPast(model.c, goal, model.today) && reading?.how !== 'live') return '';
-  return standing(goal, reading?.value ?? goal.progress.value);
+  const on = stampedOn(goal, model.zone);
+  const old = goal.metric && goal.state === 'Active' && reading && !isNow(reading) && on;
+  const far = standing(goal, reading?.value ?? goal.progress.value);
+  return old && on < model.today ? `${far} on ${short(on)}` : far;
 }
 const spanOf = (goal: Goal, today: Day): Pick<Span<Day>, 'from' | 'to'> => {
   if (goal.state === 'Reached') return { from: goal.start, to: reachedOn(goal) ?? goal.due };
@@ -108,7 +121,11 @@ export function List({
       {rows.map((row) => {
         const { payload: goal } = row;
         const reading = lookup(row);
-        const known = goal.state !== 'Reached' && !isKept(goal) && (reading || goal.progress.asOf);
+        const known =
+          goal.state !== 'Reached' &&
+          !isKept(goal) &&
+          (goal.progress.asOf || (reading && isNow(reading))) &&
+          (isCounted(goal) || goal.milestones.length > 0);
         return (
           <li key={row.id} className="entry">
             <button type="button" className="entry-name" data-row onClick={() => open(row.id)}>
