@@ -6,6 +6,7 @@ import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
   diffDaysLocalDate as diff,
+  formatLocalDate,
   getTodayLocalDate,
   isValidLocalDate,
   getWeekStartLocalDate as startOfWeek,
@@ -168,6 +169,15 @@ export function warmthRatio(p: Person, today: Day): number {
   return Math.max(0, Math.min(1, 1 - elapsed / Math.max(1, p.cadenceDays)));
 }
 
+export const shortDay = (day: Day, today: Day) =>
+  formatLocalDate(day, undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  });
+export const longDay = (day: Day) =>
+  formatLocalDate(day, undefined, { day: 'numeric', month: 'long' });
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** Days the way people say them: 9 days, 3 weeks, 5 months, 2 years. */
 export function stretch(days: number): string {
@@ -202,6 +212,18 @@ export const spokeWords = (how: How | undefined, name: string) =>
     letter: `Wrote a letter to ${name}`,
     message: `Wrote to ${name}`,
   })[how as How] ?? `Spoke with ${name}`;
+/** "Sam called Grandma on Tuesday", for a page several people keep together. */
+export function toldWords(who: string, talk: Talk, name: string, today: Day): string {
+  const days = diff(talk.day, today);
+  const said = spokeWords(talk.how, name);
+  const when =
+    days <= 0
+      ? 'today'
+      : days === 1
+        ? 'yesterday'
+        : `on ${formatLocalDate(talk.day, undefined, days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' })}`;
+  return `${who} ${said.charAt(0).toLowerCase()}${said.slice(1)} ${when}`;
+}
 /** Where someone stands in their rhythm. It describes a distance and never a failing. */
 export function warmthWords({ left, resting }: Standing, say: (day: Day) => string): string {
   if (resting) return `Resting until ${say(resting)}`;
@@ -336,6 +358,12 @@ export function yearsWords({ kind, years }: Pick<Coming, 'kind' | 'years'>): str
   if (kind === 'birthday') return `turns ${years}`;
   return kind === 'quiet' ? `${plural(years, 'year')} ago` : plural(years, 'year');
 }
+/** What stands beside a date. A quiet day says how long ago, and never how soon. */
+export const dateWords = (c: Coming) =>
+  (c.kind === 'quiet' ? [c.label, yearsWords(c)] : [inDays(c.in), yearsWords(c)])
+    .filter(Boolean)
+    .join(' · ');
+
 /** For the calendar of a phone, which can ring. Exporting again updates the same entries. */
 export function calendarOf(
   rows: readonly Row[],
@@ -384,6 +412,14 @@ export const plainName = (name: string) =>
     .toLocaleLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+/** Two letters at most, from the first and last word of a name. */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return [words[0], words.length > 1 ? words.at(-1) : '']
+    .map((w) => Array.from(w ?? '')[0] ?? '')
+    .join('')
+    .toLocaleUpperCase();
+}
 /** The letter someone stands under. Names that begin with something else come last. */
 export function letterOf(name: string): string {
   const [first = ''] = name.trim().normalize('NFD');

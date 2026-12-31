@@ -196,9 +196,8 @@ export function usePeople(years = 2) {
   const { uid, profile } = model;
   const { pushToast } = useShellStore.getState();
   /** Others may correct what somebody wrote only where they may change everything. */
-  const mine = (talk: Talk) => talk.by === uid;
   const canCorrect = ({ item }: Friend, talk: Talk) =>
-    talk.key ? mine(talk) || permits(model.scope, 'full_edit') : model.canEdit(item);
+    talk.key ? talk.by === uid || permits(model.scope, 'full_edit') : model.canEdit(item);
   const payload = (item: Row) => (model.items.find((i) => i.id === item.id) ?? item).payload;
   /** Rewrites the numbers older apps read, where this person may. */
   function settle({ item, talks }: Friend, gone: Talk, next?: Day) {
@@ -238,7 +237,7 @@ export function usePeople(years = 2) {
     if (day !== talk.day) settle(friend, talk, day);
     pushToast({ message: 'Changed' });
   }
-  return { ...model, log, canCorrect, mine, forget, correct };
+  return { ...model, log, canCorrect, forget, correct };
 }
 export type People = ReturnType<typeof usePeople>;
 export type Friends = ReturnType<typeof useFriends>;

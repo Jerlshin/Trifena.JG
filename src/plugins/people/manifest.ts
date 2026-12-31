@@ -99,8 +99,8 @@ export function people(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       route: () => import('./People'),
-      widget: async () => ({ default: (await import('./People')).Widget }),
-      capture: async () => ({ default: (await import('./People')).Capture }),
+      widget: async () => ({ default: (await import('./Widget')).Widget }),
+      capture: async () => ({ default: (await import('./Forms')).Capture }),
       label: 'Add a person',
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),

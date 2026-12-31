@@ -1,32 +1,42 @@
-/* People */
+/* People: an address book with letters in it */
 .birthday-note {
   padding: var(--space-3) var(--space-4);
   background: var(--accent-soft);
   border-radius: var(--radius-lg);
 }
 .portrait {
+  --tone: var(--swatch-slate);
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
-  background: var(--bg-surface-subtle);
-  color: var(--text-secondary);
-  font: 560 1.05rem / 1 var(--font-display);
+  border: 2px solid transparent;
+  background: color-mix(in srgb, var(--tone) 20%, var(--bg-surface));
+  color: var(--text-primary);
+  font: 560 1rem / 1 var(--font-display);
 }
-.portrait[data-warm="mid"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+.portrait[data-group="0"] {
+  --tone: var(--swatch-clay);
 }
-.portrait[data-warm="high"] {
-  background: var(--accent);
-  color: var(--text-on-accent);
+.portrait[data-group="1"] {
+  --tone: var(--swatch-ochre);
+}
+.portrait[data-group="2"] {
+  --tone: var(--swatch-plum);
+}
+.portrait[data-group="3"] {
+  --tone: var(--swatch-pine);
+}
+/* Warm for a week after you spoke, paper afterwards. The words beside it say the same. */
+.portrait[data-recent="true"] {
+  border-color: var(--tone);
 }
 .portrait[data-large="true"] {
-  width: 4.25rem;
-  height: 4.25rem;
-  font-size: 1.7rem;
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.6rem;
 }
 .person-name {
   font: 440 clamp(1.9rem, 3vw, 2.6rem) / 1.05 var(--font-display);
@@ -41,7 +51,9 @@
   background: var(--accent-soft);
   border-radius: var(--radius-md);
   box-shadow: inset 3px 0 var(--accent);
-  padding-inline: var(--space-3);
+}
+.people .entry-name {
+  flex-basis: 6rem;
 }
 .person-folio {
   background: var(--grain), linear-gradient(155deg, var(--bg-surface) 35%, var(--card-stock));
@@ -49,12 +61,143 @@
   border: 0;
   box-shadow: var(--rim);
 }
-@media (min-width: 1024px) {
+.hold {
+  display: grid;
+  flex: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.letter-group {
+  scroll-margin-top: calc(var(--sky-clearance) + var(--space-3));
+}
+.letter-group > h2 {
+  font: 440 1.35rem / 1.2 var(--font-display);
+  color: var(--accent);
+  border-bottom: var(--rule);
+  padding-bottom: var(--unit);
+}
+.letters {
+  display: flex;
+  flex-wrap: wrap;
+}
+.letters button {
+  min-width: 2rem;
+  min-height: var(--touch);
+  border-radius: var(--radius-md);
+  font-weight: 620;
+  color: var(--accent);
+}
+.letters button:hover {
+  background: var(--accent-soft);
+}
+.start-names {
+  width: min(100%, 20rem);
+}
+.year-day {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(5.5rem, 0.7fr);
+  gap: var(--space-2);
+  align-items: end;
+}
+.year-day > .field > :is(input, select) {
+  width: 100%;
+  min-height: var(--control);
+}
+.reach-line {
+  display: grid;
+  grid-template-columns: minmax(5rem, 0.6fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.reach-line > p {
+  grid-column: 1 / -1;
+}
+.bring-list {
+  max-height: 45dvh;
+  overflow-y: auto;
+  border-block: var(--rule);
+}
+.date-number {
+  flex: none;
+  min-width: 2.2rem;
+  text-align: right;
+  font: 430 1.7rem / 1 var(--font-display);
+  letter-spacing: -0.04em;
+  color: var(--accent);
+}
+.date-line[data-quiet="true"] .date-number {
+  color: var(--text-secondary);
+}
+.date-line[data-quiet="true"] strong {
+  font-weight: 450;
+}
+
+/* Three rings around the reader */
+.rings {
+  position: relative;
+  margin-inline: auto;
+}
+.rings circle {
+  fill: none;
+  stroke: var(--border-subtle);
+}
+.ring-stone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: 0;
+  height: 0;
+}
+.ring-stone > span {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  font: 560 0.75rem / 1 var(--font-sans);
+}
+.ring-stone[data-due="true"] > span {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.ring-stone > small {
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+.ring-stone:focus-visible {
+  outline: 0;
+}
+.ring-stone:focus-visible > span {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (min-width: 768px) {
   .people {
-    grid-template-columns: minmax(18rem, 0.8fr) minmax(0, 1fr);
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1fr);
+    gap: var(--space-6);
   }
   .people > .leaf {
     position: sticky;
     top: calc(var(--sky-clearance) + var(--space-5));
+  }
+}
+/* A new mark is stamped once. */
+@media (prefers-reduced-motion: no-preference) {
+  .postage[data-stamp="true"] svg > g:last-of-type > rect + rect {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stamp var(--tap) var(--ease-calm);
+  }
+}
+@keyframes stamp {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
   }
 }
