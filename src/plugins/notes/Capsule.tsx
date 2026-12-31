@@ -24,6 +24,8 @@ interface Capsule extends BaseDocument {
   body: string;
   links: Note['links'];
 }
+/** The letter sealed a moment ago. Only that one closes before the eyes of whoever sealed it. */
+let justSealed = '';
 const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 
 /** Moves the text out of the note in one write, so there is never a moment with two copies. */
@@ -66,6 +68,7 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
         soon: date,
       },
     });
+    justSealed = note.id;
     try {
       await repo.write([
         change(`${space.root}/capsules`, capsule),
@@ -75,13 +78,23 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
       void dropVersions(profile.uid, path, note.id);
       useShellStore.getState().pushToast({ message: sealedWords(date, !!space.circle) });
     } catch {
+      justSealed = '';
       fail('This note could not be sealed. Reconnect and try again.');
     }
   }
   return (
     <details className="letter">
-      <summary>Seal as a time capsule</summary>
-      <div className="stack">
+      <summary>
+        <WaxMark />
+        Seal as a time capsule
+      </summary>
+      <div className="letter-desk">
+        <Envelope state="open" />
+        <p className="letter-date" role="status">
+          {ready && isValidLocalDate(date)
+            ? `To be opened on ${format(date, undefined, longDate)}`
+            : 'Choose a day after today.'}
+        </p>
         <p className="quiet">
           {space.circle
             ? 'The words are put away until midnight at the start of the day you choose. Until then the server opens them for nobody else.'
@@ -115,7 +128,12 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
             {error}
           </p>
         )}
-        <button type="button" className="action" disabled={!ready} onClick={() => void seal()}>
+        <button
+          type="button"
+          className="action primary"
+          disabled={!ready}
+          onClick={() => void seal()}
+        >
           Seal this note
         </button>
       </div>
@@ -141,6 +159,10 @@ export function Sealed({
   const [now, tick] = useState(Date.now);
   const [content, reveal] = useState<Capsule>();
   const [error, fail] = useState('');
+  const [fresh] = useState(() => justSealed === item.id);
+  useEffect(() => {
+    justSealed = '';
+  }, []);
   const unlockAt = capsule?.unlockAt ?? 0;
   const ready = now >= unlockAt;
   useEffect(() => {
@@ -161,9 +183,10 @@ export function Sealed({
     }
   }
   return (
-    <section className="manuscript stack">
+    <section className="manuscript capsule-page stack" aria-label={title || 'Untitled'}>
       {content ? (
-        <>
+        <div className="unsealed stack">
+          <Envelope state="open" />
           <span className="eyebrow">
             Written {format(day(content.createdAt), undefined, longDate)}
           </span>
@@ -184,10 +207,10 @@ export function Sealed({
               Return it to my notes
             </button>
           )}
-        </>
+        </div>
       ) : (
-        <div className="seal">
-          <SealMark open={ready} />
+        <div className="seal" data-ready={ready} data-fresh={fresh}>
+          <Envelope state={ready ? 'ready' : 'sealed'} />
           <h2>{title}</h2>
           <p>
             {ready
@@ -217,7 +240,7 @@ export function Sealed({
       {model.canEdit(item) && (
         <button
           type="button"
-          className="action"
+          className="action ghost capsule-away"
           onClick={() => {
             model.trash(item);
             close();
@@ -232,21 +255,44 @@ export function Sealed({
 function day(iso: string) {
   return getTodayLocalDate(undefined, new Date(iso));
 }
-function SealMark({ open }: { open: boolean }) {
+/** The back of an envelope. The flap and the wax are parts of their own, so they can move. */
+function Envelope({ state }: { state: 'open' | 'sealed' | 'ready' }) {
   return (
-    <svg
-      aria-hidden="true"
-      width="92"
-      height="64"
-      viewBox="0 0 92 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    >
-      <rect x="6" y="16" width="80" height="44" rx="5" />
-      <path d={open ? 'M6 20L46 2L86 20' : 'M6 20L46 42L86 20'} />
-      <circle cx="46" cy={open ? 38 : 40} r="8" fill="var(--accent)" stroke="none" />
+    <svg aria-hidden="true" className="capsule-envelope" data-state={state} viewBox="0 0 240 200">
+      <path className="envelope-back" d="M12 72H228V182Q228 192 218 192H22Q12 192 12 182Z" />
+      {state === 'open' && (
+        <>
+          <path className="envelope-flap" d="M12 72L112 8Q120 3 128 8L228 72Z" />
+          <path className="envelope-letter" d="M30 44H210V150H30Z" />
+          <path className="envelope-lines" d="M48 64H164M48 80H186M48 96H142" />
+        </>
+      )}
+      <path
+        className="envelope-front"
+        d="M12 72L104 132Q120 142 136 132L228 72V182Q228 192 218 192H22Q12 192 12 182Z"
+      />
+      <path className="envelope-lines" d="M16 189L98 129M224 189L142 129" />
+      {state !== 'open' && (
+        <>
+          <path className="envelope-flap" d="M12 72H228L130 146Q120 153 110 146Z" />
+          <g className="envelope-wax">
+            <path d="M120 118C132 116 144 124 145 136C147 149 137 162 123 162C108 164 96 153 95 141C94 128 106 118 120 118Z" />
+            <circle className="envelope-press" cx="120" cy="140" r="16.5" />
+            <path
+              className="envelope-press"
+              d="M120 151V130M120 143C113 143 110 139 110 134C116 134 120 137 120 143ZM120 138C127 138 130 134 130 129C124 129 120 132 120 138Z"
+            />
+          </g>
+        </>
+      )}
+    </svg>
+  );
+}
+function WaxMark() {
+  return (
+    <svg aria-hidden="true" className="wax-mark" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="9" />
+      <circle className="envelope-press" cx="10" cy="10" r="5.5" />
     </svg>
   );
 }

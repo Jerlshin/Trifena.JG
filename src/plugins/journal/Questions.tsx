@@ -58,12 +58,16 @@ export function Question({ day }: { day: LocalDateString }) {
       {custom && <p className="quiet">Asked by {name(custom.author)}</p>}
       {answered ? (
         <>
-          {receipts.map((r) => (
-            <div className="remark memory" key={r.id}>
-              <strong>{name(r.author)}</strong>
-              {answers[r.author]?.body ?? 'Waiting for this answer to arrive…'}
-            </div>
-          ))}
+          <div className="voices">
+            {receipts.map((r) => (
+              <div className="voice" key={r.id} data-here={!!answers[r.author]}>
+                <strong>{name(r.author)}</strong>
+                <p className="pre" dir="auto">
+                  {answers[r.author]?.body ?? 'Waiting for this answer to arrive…'}
+                </p>
+              </div>
+            ))}
+          </div>
           {others.length === 0 && (
             <p className="quiet">
               Your answer is in. The others see it once they have written theirs.
@@ -86,11 +90,20 @@ export function Question({ day }: { day: LocalDateString }) {
               .finally(() => send(false));
           }}
         >
-          <p className="quiet">
-            {others.length
-              ? `${others.map((r) => name(r.author)).join(' and ')} already answered. Write yours to read it.`
-              : 'Nobody sees an answer until they have written their own.'}
-          </p>
+          <div className="folded-line">
+            {others.length > 0 && (
+              <div className="folded-answers" aria-hidden="true">
+                {others.map((r) => (
+                  <i key={r.id} />
+                ))}
+              </div>
+            )}
+            <p className="quiet">
+              {others.length
+                ? `${others.map((r) => name(r.author)).join(' and ')} already answered. Write yours to read it.`
+                : 'Nobody sees an answer until they have written their own.'}
+            </p>
+          </div>
           <textarea
             className="paper"
             aria-label="Your answer"
@@ -99,7 +112,7 @@ export function Question({ day }: { day: LocalDateString }) {
             onChange={(e) => set(e.target.value)}
           />
           {error && <Problem>{error}</Problem>}
-          <Action type="submit" tone="primary" disabled={!text.trim() || sending}>
+          <Action type="submit" tone="primary" className="start" disabled={!text.trim() || sending}>
             {sending ? 'Sending…' : 'Answer'}
           </Action>
         </form>

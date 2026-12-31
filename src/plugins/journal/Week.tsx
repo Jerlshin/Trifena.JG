@@ -119,12 +119,15 @@ export function Week({
               aria-label={`${format(d, undefined, { weekday: 'short', ...short })}, ${describe(marks[d])}`}
               onClick={() => open(d)}
             >
+              <span className="thread-stone">
+                <i
+                  className="mood-ink"
+                  data-mood={marks[d]?.mood || undefined}
+                  data-energy={marks[d]?.energy || undefined}
+                  data-blank={!marks[d]?.mood && !hasWords(marks[d])}
+                />
+              </span>
               <small>{format(d, undefined, { weekday: 'short' })}</small>
-              <i
-                className="dot mood-ink"
-                data-mood={marks[d]?.mood || undefined}
-                data-written={hasWords(marks[d]) && !marks[d]?.mood}
-              />
             </button>
           </li>
         ))}

@@ -12,6 +12,7 @@ import {
 } from '@shared/dates/localDate';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
+import { Print } from '../../design-system/Print';
 import { Empty, Tabs } from '../../design-system/Surface';
 import { Turn } from './Calendar';
 import { DayView } from './Day';
@@ -51,6 +52,7 @@ function Cover({ on, children }: { on: boolean; children: ReactNode }) {
     <>
       {down && (
         <section className="journal-cover" aria-label="Covered page">
+          <Print motif="hill" />
           <p>Your page is covered. Nothing is locked.</p>
           <Action
             tone="primary"

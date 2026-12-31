@@ -449,3 +449,45 @@ it('shows what was going on that day, and in a circle nothing of one’s own', a
   expect(screen.getByRole('article', { name: 'move' })).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('For Anna');
 });
+
+// ---- What the marks say in words ----
+
+const flat: Partial<DecisionEntry> = {
+  phase: 'weighing',
+  cases: [{ id: 'a', option: 'Move', for: ['Trees'], against: [], undo: 'no' }],
+  options: ['Move'],
+  expect: 'We walk to work',
+  sure: 70,
+};
+it('shows how sure somebody is as steps, and one press moves them', async () => {
+  await seed('flat', flat);
+  await open('flat');
+  const steps = within(screen.getByRole('group', { name: 'How sure are you?' }));
+  const pressed = () =>
+    steps.getAllByRole('button').map((b) => [b.textContent, b.dataset.on, b.ariaPressed]);
+  expect(pressed().filter(([, on]) => on === 'true')).toHaveLength(3);
+  fireEvent.click(steps.getByRole('button', { name: '90%' }));
+  await settle();
+  expect(await payloadOf('flat')).toMatchObject({ sure: 90 });
+  expect(pressed().filter(([, , on]) => on === 'true')).toEqual([['90%', 'true', 'true']]);
+  // The same step again takes the answer back.
+  fireEvent.click(steps.getByRole('button', { name: '90%' }));
+  await settle();
+  expect((await payloadOf('flat'))?.sure).toBeUndefined();
+});
+it('says what cannot be undone beside its mark, and leaves the mark out for a screen reader', async () => {
+  await seed('flat', flat);
+  await open('flat');
+  const mark = document.querySelector('.door');
+  expect(mark).toHaveAttribute('aria-hidden', 'true');
+  expect(mark?.parentElement).toHaveTextContent('Cannot be undone');
+});
+it('keeps the numbers out of the ledger when they are switched off', async () => {
+  await seed('flat', flat);
+  await open();
+  expect(screen.getByRole('button', { name: /^flat.*70%\s*sure/ })).toBeInTheDocument();
+  cleanup();
+  await here?.close();
+  await open('', { confidence: false });
+  expect(screen.queryByText(/70%/)).toBeNull();
+});

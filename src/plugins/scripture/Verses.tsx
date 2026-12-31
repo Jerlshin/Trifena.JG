@@ -4,6 +4,7 @@ import { Movable, Sort } from '@core/ui/Sort';
 import { Action } from '../../design-system/Primitives';
 import { Empty } from '../../design-system/Surface';
 import { bookName, byCanon, label, type Passage, type Verse } from './engine';
+import { Edition } from './Keep';
 import type { Model } from './store';
 import { allTopics, inTopic, placesAfter, searchable } from './topics';
 import { VersePage } from './Verse';
@@ -35,9 +36,10 @@ function Line({
   return (
     <button type="button" className="note-index" aria-pressed={pressed} onClick={open}>
       <strong>{label(v)}</strong>
-      <span dir="auto">
-        {[v.translation, v.text.slice(0, 60)].filter(Boolean).join(' · ') || 'Reference only'}
+      <span className="verse-hint" dir="auto">
+        {v.text.slice(0, 120) || (v.translation ? '' : 'Reference only')}
       </span>
+      <Edition name={v.translation} />
     </button>
   );
 }

@@ -310,7 +310,7 @@ export function Prayers({
           ))}
         </div>
         {visible.length ? (
-          <div className="entries">
+          <div className="entries prayer-list">
             {visible.slice(0, shown).map((p) => {
               const { title, body, answer, answeredOn, updates, every, prayed } = p.payload;
               const next = prayerDay(p.payload, today);
@@ -324,7 +324,7 @@ export function Prayers({
                     : updates?.length &&
                       `${updates.length} ${updates.length === 1 ? 'update' : 'updates'}`;
               return (
-                <div key={p.id} className="entry">
+                <div key={p.id} className="entry" data-prayed={prayed === today}>
                   <button type="button" className="entry-name" onClick={() => open(p.id)}>
                     <strong dir="auto">{title}</strong>
                     {(answer || body) && (
@@ -367,7 +367,7 @@ export function Prayers({
         )}
       </div>
       {model.canAdd && (
-        <section className="leaf" aria-label="Keep an intention">
+        <section className="leaf plain" aria-label="Keep an intention">
           <h2>Keep an intention</h2>
           <PrayerForm key={turn} model={model} done={() => renew(turn + 1)} />
         </section>

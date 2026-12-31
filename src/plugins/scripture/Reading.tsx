@@ -23,6 +23,7 @@ import {
   parsePassage,
   portionLabel,
 } from './engine';
+import { Edition } from './Keep';
 import { EditPlan, NewPlan } from './PlanForm';
 import { type Coverage, daysOf, lastDay, passagesOf, readOf, recentDays } from './readings';
 import type { Model } from './store';
@@ -70,7 +71,10 @@ export function Today({ model, open }: { model: Model; open: (id: string) => voi
           <span className="passage" dir="auto">
             {verse.payload.text}
           </span>
-          <span className="quiet">{label(verse.payload)}</span>
+          <span className="own-verse-name">
+            {label(verse.payload)}
+            <Edition name={verse.payload.translation} />
+          </span>
         </button>
       )}
     </div>
@@ -101,7 +105,11 @@ function PlanCard({ item, model, edit }: { item: Item<Plan>; model: Model; edit:
     return { ratio: p.done / Math.max(1, parts.length), detail: `${p.done} of ${parts.length}` };
   };
   return (
-    <article className="plan" data-paused={!!plan.paused}>
+    <article
+      className="plan"
+      data-paused={!!plan.paused}
+      data-current={item.id === model.current?.id}
+    >
       <div className="stack">
         <h2 className="eyebrow">{plan.title}</h2>
         {over ? (
@@ -289,23 +297,26 @@ function Record({ model, read }: { model: Model; read: Read }) {
         </form>
       )}
       <Books model={model} covered={model.covered} read={read} />
-      <Heat
-        label="Days with reading in the last twelve months"
-        finding={`${countDays(inYear)} with reading in the last twelve months, ${recent} of them in the last three.`}
-        need={inYear ? undefined : 'The days you read appear here, beginning with the first one.'}
-        range={range}
-        values={range.map((d) => (counts.has(d) ? 1 : 0))}
-        layout="weeks"
-        say={(day) => {
-          const n = counts.get(day) ?? 0;
-          const on = everything.filter((r) => r.day === day).flatMap(passagesOf);
-          return on.length
-            ? on.map(label).join(', ')
-            : n
-              ? `${n} ${n === 1 ? 'reading' : 'readings'}`
-              : 'no reading noted';
-        }}
-      />
+      {inYear ? (
+        <Heat
+          label="Days with reading in the last twelve months"
+          finding={`${countDays(inYear)} with reading in the last twelve months, ${recent} of them in the last three.`}
+          range={range}
+          values={range.map((d) => (counts.has(d) ? 1 : 0))}
+          layout="weeks"
+          say={(day) => {
+            const n = counts.get(day) ?? 0;
+            const on = everything.filter((r) => r.day === day).flatMap(passagesOf);
+            return on.length
+              ? on.map(label).join(', ')
+              : n
+                ? `${n} ${n === 1 ? 'reading' : 'readings'}`
+                : 'no reading noted';
+          }}
+        />
+      ) : (
+        <p className="quiet">The days you read appear here, beginning with the first one.</p>
+      )}
       {latest.length > 0 && (
         <details className="disclosure">
           <summary>Latest readings</summary>

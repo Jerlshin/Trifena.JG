@@ -15,6 +15,7 @@ import {
   reviewsOf,
   type Seen,
 } from './engine';
+import { Outcome } from './Marks';
 import type { Model } from './store';
 
 interface Part {
@@ -63,6 +64,7 @@ function Look({ item, model, look, done }: Part & { look?: Seen; done: () => voi
         <legend className="quiet">{p.expect ? 'Did it happen?' : 'Did it go as you hoped?'}</legend>
         {(['yes', 'partly', 'no'] as const).map((key) => (
           <Action key={key} aria-pressed={happened === key} onClick={() => say(key)}>
+            <Outcome happened={key} />
             {{ yes: 'Yes', partly: 'Partly', no: 'No' }[key]}
           </Action>
         ))}
@@ -129,7 +131,10 @@ function Compared({ item, model, look, latest }: Part & { look: Seen; latest: bo
             </div>
             <div>
               <dt>Now</dt>
-              <dd>{resultWords(p)[look.happened]}</dd>
+              <dd className="came">
+                <Outcome happened={look.happened} />
+                {resultWords(p)[look.happened]}
+              </dd>
             </div>
           </>
         )}
@@ -149,7 +154,7 @@ function Compared({ item, model, look, latest }: Part & { look: Seen; latest: bo
         )}
       </dl>
       {lesson && (
-        <blockquote className="remark" dir="auto">
+        <blockquote className="remark lesson" dir="auto">
           <strong>What it taught</strong>
           {lesson}
         </blockquote>
