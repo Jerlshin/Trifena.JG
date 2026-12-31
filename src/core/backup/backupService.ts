@@ -114,6 +114,7 @@ async function history(repo: Documents, uid: string) {
     // What this person wrote travels with them, even from a circle that someone else owns.
     if (can('journal')) await capture(`${root}/answers`, { author: uid });
     if (can('notes')) await capture(`${root}/capsules`, { author: uid });
+    if (can('decisions')) await capture(`${root}/leanings`, { author: uid });
     await capture(`${root}/jarNotes`, { author: uid });
     if (m.role !== 'owner') continue;
     await capture('memberships', { circle: m.circle });

@@ -424,3 +424,40 @@ it('reminds about backups quietly, and waits a week when asked', async () => {
   expect(backupDue(preferences, profile, later(39))).toBe(39);
   localStorage.removeItem('trifena.backup.later');
 });
+
+it('takes one’s own leanings home from a circle, and nobody else’s', async () => {
+  const store = await filled();
+  const repo = store.documents;
+  const member = {
+    circle: 'home',
+    uid,
+    label: 'Ana',
+    name: 'Home',
+    role: 'editor',
+    active: true,
+    requestId: 'join',
+  };
+  const leaning = (author: string) => ({
+    ...base(`move_${author}`),
+    author,
+    decision: 'move',
+    choice: 'Stay',
+    why: `Reason of ${author}`,
+    opensAt: Date.UTC(2030, 0, 1),
+  });
+  const backup = async (decisions: string) => {
+    await repo.write([
+      change('memberships', { ...base(`home_${uid}`), ...member, scopes: { decisions } } as never),
+    ]);
+    return JSON.stringify(await exportPersonalBackupJson(store, registry, uid));
+  };
+  await repo.write([
+    change('circles/home/leanings', leaning(uid) as never),
+    change('circles/home/leanings', leaning('u2') as never),
+  ]);
+  const text = await backup('contribute');
+  expect(text).toContain(`Reason of ${uid}`);
+  expect(text).not.toContain('Reason of u2');
+  // Asking for what the rules refuse would stop the whole backup.
+  expect(await backup('private')).not.toContain('Reason of');
+});
