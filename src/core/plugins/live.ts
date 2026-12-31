@@ -216,8 +216,14 @@ export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: str
   const own = c.spaceType === 'circle' || c.spaceId === c.viewerUid;
   const all = Reflect.get(repo, 'all') as ((path: string) => Promise<T[]>) | undefined;
   const holds = Reflect.get(repo, 'holds') as ((path: string) => boolean) | undefined;
-  if (c.thrifty && holds && !(own && holds.call(repo, path)))
-    throw new NotHereYet('This list has not fully arrived on this device yet.');
+  if (c.thrifty && holds && !(own && holds.call(repo, path))) {
+    // A dashboard's own question that came back full proves the list is long. Otherwise one count
+    // tells, so that someone with three habits, or none, is not told they are still to be counted.
+    const asked = c.manifest?.dashboardQuery?.('')?.size || 1;
+    const short = Reflect.get(repo, 'isShort') as ((path: string) => Promise<boolean>) | undefined;
+    if (!own || (loaded?.length ?? 0) >= asked || !(await short?.call(repo, path)))
+      throw new NotHereYet('This list has not fully arrived on this device yet.');
+  }
   const rows =
     all && own
       ? await all.call(repo, path)
