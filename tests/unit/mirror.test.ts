@@ -376,6 +376,12 @@ describe('two people changing one list', () => {
     expect(ids(next)).toBe(result);
     expect(clashes).toEqual([]);
   });
+  it('keeps both entries when two people begin a list that an old record never had', () => {
+    const opened = { ...base('list'), payload: {} } as BaseDocument;
+    const { next, clashes } = rebase(opened, list(line('a')), list(line('b')));
+    expect(ids(next)).toBe('a b');
+    expect(clashes).toEqual([]);
+  });
   it('still says so when both changed the same words', () => {
     const opened = list(line('a'));
     const mine = list({ id: 'a', text: 'mine' });
