@@ -9,14 +9,13 @@ import {
   shiftMonth,
 } from '@shared/dates/localDate';
 import { weekdayOf } from '@shared/repeat';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Freshness, FreshnessBar } from '../../design-system/Freshness';
 import { YearMonths } from '../../design-system/Month';
 import { Action } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
 import { TickRow } from '../../design-system/Tick';
-import { useMedia } from '../../design-system/useMedia';
 import {
   type Care,
   careWords,
@@ -107,7 +106,12 @@ export function ChoreRow({
   );
 }
 
-/** What comes first, with one button. With nothing waiting it says so. */
+/** What comes first: what waits for this person or for anyone, then what waits at all. */
+export function nextOf({ chores, holder, uid }: Pick<Model, 'chores' | 'holder' | 'uid'>) {
+  const mine = (c: Care) => [undefined, uid].includes(holder(c.item));
+  return chores.find((c) => c.ready && mine(c)) ?? chores.find((c) => c.ready) ?? chores[0];
+}
+/** One chore with one button. With nothing waiting it says so. */
 function NextUp({
   model,
   work,
@@ -119,9 +123,8 @@ function NextUp({
   open: (id: string) => void;
   later: Later;
 }) {
-  const { today, chores } = model;
-  const mine = (c: Care) => [undefined, model.uid].includes(model.holder(c.item));
-  const next = chores.find((c) => c.ready && mine(c)) ?? chores.find((c) => c.ready) ?? chores[0];
+  const { today } = model;
+  const next = nextOf(model);
   if (!next) return null;
   const { item, left } = next;
   const calm = !next.ready && left !== undefined;
@@ -176,7 +179,7 @@ function Plan({
   choose: (key: string) => void;
 }) {
   return (
-    <fieldset className="plan">
+    <fieldset className="floor-plan">
       <legend className="sr-only">Rooms</legend>
       {rooms.map(({ room, cares }) => {
         const { ready, fresh } = roomState(cares);
@@ -209,6 +212,8 @@ export function House({
   add: start,
   find,
   search,
+  tools,
+  wide,
 }: {
   model: Model;
   work: WorkLog;
@@ -217,8 +222,9 @@ export function House({
   add: () => void;
   find: string;
   search: (text: string) => void;
+  tools: ReactNode;
+  wide: boolean;
 }) {
-  const wide = useMedia('(min-width: 768px)');
   const [chosen, choose] = useState<string>();
   const { chores, today } = model;
   if (!chores.length) return <Begin model={model} add={start} />;
@@ -243,16 +249,19 @@ export function House({
     <div className="stack">
       <Doubts work={work} open={open} />
       <NextUp model={model} work={work} open={open} later={later} />
-      {chores.length > 8 && (
-        <input
-          type="search"
-          className="input finder"
-          aria-label="Find a chore"
-          placeholder="Find a chore or a room"
-          value={find}
-          onChange={(e) => search(e.target.value)}
-        />
-      )}
+      <div className="finder">
+        {chores.length > 8 && (
+          <input
+            type="search"
+            className="input"
+            aria-label="Find a chore"
+            placeholder="Find a chore or a room"
+            value={find}
+            onChange={(e) => search(e.target.value)}
+          />
+        )}
+        {wide && tools}
+      </div>
       {wanted ? (
         hits.length ? (
           <div>{hits.slice(0, 60).map((c) => row(c, true))}</div>
@@ -275,6 +284,7 @@ export function House({
           </div>
         </div>
       )}
+      {!wide && tools}
       <Year model={model} open={open} />
       <Scale chores={chores} today={today} open={open} />
       <Shares model={model} work={work} />

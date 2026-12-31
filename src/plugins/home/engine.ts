@@ -460,21 +460,17 @@ export interface Paid extends Amount {
   title: string;
   day?: string;
 }
+/** The costs in a history. */
+export const costsIn = (past: readonly Past[]): Paid[] =>
+  past.flatMap(({ key = '', of, day, work: { minor, currency, line } }) =>
+    minor && currency ? [{ id: key, title: line || of.payload.title, minor, currency, day }] : [],
+  );
 /** The costs that were noted here for a thing, its price first. */
 export function paidFor(asset: Row, past: readonly Past[]): Paid[] {
   const { title, minor, currency, purchaseDate } = asset.payload;
-  const all: Paid[] = [];
-  if (minor && currency) all.push({ id: 'price', title, minor, currency, day: purchaseDate });
-  for (const { key = '', of, day, work } of past)
-    if (work.minor && work.currency)
-      all.push({
-        id: key,
-        title: work.line || of.payload.title,
-        minor: work.minor,
-        currency: work.currency,
-        day,
-      });
-  return all;
+  const price =
+    minor && currency ? [{ id: 'price', title, minor, currency, day: purchaseDate }] : [];
+  return [...price, ...costsIn(past)];
 }
 /**
  * What Money holds and what was noted here, each cost once. A note that was handed over is found

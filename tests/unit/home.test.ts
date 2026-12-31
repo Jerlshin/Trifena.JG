@@ -163,7 +163,7 @@ describe('one line of text', () => {
       parsedPayload: { as: 'asset', room: 'Home' },
     });
     expect(chips('asset espresso machine 450€ bought 3 May 2024 in the kitchen')).toEqual([
-      'Thing in the house',
+      'Asset',
       'Kitchen',
       '€450.00',
       'Bought on 3 May 2024',
@@ -190,7 +190,7 @@ describe('one line of text', () => {
     expect(line('descaled kettle', { settings })).toBeNull();
     expect(line('asset boiler', { settings: { features: { assets: false } } })).toBeNull();
     expect(chips('asset boiler 900€', { settings: { features: { costs: false } } })).toEqual([
-      'Thing in the house',
+      'Asset',
     ]);
   });
   it('knows months and the root of a verb', () => {
@@ -481,7 +481,7 @@ describe('what other rooms hear', () => {
     const files = (await exportCsv?.(await setting())) ?? [];
     expect(files.map((f) => f.filename)).toEqual([
       'trifena-upkeep-chores.csv',
-      'trifena-upkeep-things.csv',
+      'trifena-upkeep-assets.csv',
       'trifena-upkeep-history.csv',
     ]);
     expect(files[2]?.csvContent).toContain('Boiler,Cellar,Repair,1,,180.00,EUR,New pump');

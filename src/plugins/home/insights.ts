@@ -253,9 +253,9 @@ export const exportCsv: Insights['exportCsv'] = async (c) => {
       }),
     ),
     ...file(
-      'things',
+      'assets',
       [
-        'Thing',
+        'Asset',
         'Room',
         'Brand',
         'Model',

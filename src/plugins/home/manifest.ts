@@ -135,8 +135,8 @@ export function home(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       route: () => import('./Home'),
-      widget: async () => ({ default: (await import('./Home')).Widget }),
-      capture: async () => ({ default: (await import('./Home')).Capture }),
+      widget: async () => ({ default: (await import('./Widget')).Widget }),
+      capture: async () => ({ default: (await import('./Form')).Capture }),
       label: 'Add chore or asset',
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),

@@ -351,7 +351,7 @@ function ChoreForm(props: Props) {
           <select value={thing} onChange={(e) => setThing(e.target.value)}>
             <option value="">Nothing in particular</option>
             {thing && !known && (
-              <option value={thing}>{old?.asset?.label ?? 'A former thing'}</option>
+              <option value={thing}>{old?.asset?.label ?? 'A former asset'}</option>
             )}
             {model.assets.map((a) => (
               <option key={a.id} value={a.id}>
@@ -581,7 +581,7 @@ function AssetForm(props: Props) {
         />
       </label>
       <TagInput value={tags} onChange={setTags} />
-      <Save label="Save thing" ready={!!title.trim() && amount !== null} />
+      <Save label="Save asset" ready={!!title.trim() && amount !== null} />
     </form>
   );
 }
@@ -706,7 +706,7 @@ export function DidForm({
   );
 }
 
-const names = { chore: 'Chore', asset: 'Thing' } as const;
+const names = { chore: 'Chore', asset: 'Asset' } as const;
 const partOf = { chore: 'chores', asset: 'assets' } as const;
 type Kind = HomeEntry['kind'];
 export function Form({ start, ...props }: Props & { start?: Kind }) {

@@ -240,7 +240,7 @@ export function match(raw: string, ctx: CaptureContext): CaptureCandidate | null
       asset.title,
       0.9,
       [
-        'Thing in the house',
+        'Asset',
         asset.room !== 'Home' && asset.room,
         price && cash(price.minor, price.currency),
         asset.bought && `Bought ${dayWords(asset.bought, today)}`,
@@ -321,7 +321,7 @@ export async function commit(
       ...(bought ? { purchaseDate: bought } : {}),
     };
     return keep(ctx, 'home', makeItem(ctx.viewerUid, entry, shared), {
-      label: `${title} · Things in the house`,
+      label: `${title} · Assets`,
     });
   }
   const { title, room, every, months, first, mins } = parsed as unknown as ChoreLine;
@@ -355,7 +355,7 @@ async function done(
   const title = item?.payload.title ?? String(parsed.title);
   if (!item || item.deletedAt) return { ok: false, why: `“${title}” is not here any more.` };
   if (item.payload.kind !== 'chore')
-    return { ok: false, why: `“${title}” is a thing. Its page is where a service is noted.` };
+    return { ok: false, why: `“${title}” is an asset. Its page is where a service is noted.` };
   if (reach(ctx, item) === 'look')
     return { ok: false, why: 'You can look here, but not mark anything as done.' };
   const on = isValidLocalDate(day) && day <= today ? day : today;
