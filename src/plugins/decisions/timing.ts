@@ -66,9 +66,6 @@ export interface DecisionEntry {
   reason?: string;
   /** The reasoning as it stood when it was closed, as a number. */
   closed?: string;
-  /** In a circle: the day and the moment all leanings open. */
-  opensOn?: Day;
-  opensAt?: number;
   soon?: string;
 }
 
@@ -78,13 +75,12 @@ export interface DecisionEntry {
 export const phaseOf = (p: DecisionEntry): Phase =>
   p.phase ?? (p.chosen?.trim() || p.status === 'Reviewed' ? 'decided' : 'weighing');
 
-export function soon(p: DecisionEntry, today: string): string | undefined {
+export function soon(p: DecisionEntry): string | undefined {
   if (p.kind !== 'decision') return undefined;
   const phase = phaseOf(p);
   if (phase === 'let_go') return undefined;
   if (phase === 'decided') return p.status === 'Open' ? p.reviewDate : undefined;
-  const opens = p.opensOn && p.opensOn >= today ? p.opensOn : undefined;
-  return [p.decideBy, opens].filter(Boolean).sort()[0];
+  return p.decideBy;
 }
 /** A question is finished once it is decided. Letting it go is an end too, but nothing was done. */
 export const finished = (before: DecisionEntry | undefined, after: DecisionEntry) =>

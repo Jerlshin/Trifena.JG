@@ -20,7 +20,7 @@ import type { Model } from './store';
 const percent = (share: number) => `${Math.round(share)}%`;
 const page = 30;
 
-/** Every decision, look back and opening of one year, each on its day. */
+/** Every decision and look back of one year, each on its day. */
 function Line({ model, open }: { model: Model; open: (id: string) => void }) {
   const { today, timezone } = model;
   const [area, choose] = useState('');

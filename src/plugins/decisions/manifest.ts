@@ -99,8 +99,6 @@ export function decisions(spec: TrifenaPluginManifest): TrifenaPluginManifest {
           .optional(),
         reason: z.string().optional(),
         closed: z.string().optional(),
-        opensOn: day.optional(),
-        opensAt: z.number().int().optional(),
       }),
       dashboardQuery: () => ({
         filter: { deletedAt: null },

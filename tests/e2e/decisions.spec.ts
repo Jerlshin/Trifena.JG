@@ -306,9 +306,7 @@ test('an address opens what it names, or says that it is gone', async ({ page })
   await expect(book(page)).toHaveCount(0);
 });
 
-test('in a circle a leaning is sealed until its day, and then all of it opens', async ({
-  page,
-}) => {
+test('in a circle everyone can see how the others lean, and is told so first', async ({ page }) => {
   await page.setViewportSize(phone);
   const root = 'circles/garden';
   const people = company(today).map(([path, doc]): [string, unknown] => {
@@ -320,8 +318,6 @@ test('in a circle a leaning is sealed until its day, and then all of it opens', 
     .map(([, doc]) => doc as { uid?: string; label?: string })
     .find((m) => m.uid && m.uid !== uid);
   if (!other?.uid) throw Error('Nobody else is there');
-  const opensOn = add(today, 1);
-  const opensAt = Date.parse('2026-06-18T22:00:00.000Z');
   const paper = (id: string, more: object) => ({
     ...{ id, schemaVersion: 1, revision: 1, createdAt: instant, updatedAt: instant, ...more },
   });
@@ -333,50 +329,44 @@ test('in a circle a leaning is sealed until its day, and then all of it opens', 
         title: 'Where to go this summer',
         phase: 'weighing',
         options: ['The sea', 'The mountains'],
-        opensOn,
-        opensAt,
-        soon: opensOn,
       }),
       `${root}/modules`,
       other.uid,
     ),
     [
-      `${root}/leanings/summer_${other.uid}`,
-      paper(`summer_${other.uid}`, {
-        author: other.uid,
-        decision: 'summer',
-        choice: 'The sea',
-        why: 'The water is warm in June',
-        opensAt,
-      }),
-    ],
-    [
       `${root}/modules/decisions/logs/2026`,
-      paper('2026', { last: '', marks: { [`summer_${other.uid}`]: { by: other.uid } } }),
+      paper('2026', {
+        last: '',
+        marks: {
+          [`summer_${other.uid}`]: {
+            by: other.uid,
+            caseId: 'o0',
+            why: 'The water is warm in June',
+          },
+        },
+      }),
     ],
   ];
   await enter(page, docs);
   await page.goto('/p/decisions/item/summer?in=garden');
   const part = page.getByRole('region', { name: 'What each of us leans to' });
-  await expect(part).toContainText(`Sealed so far: ${other.label}.`);
-  await expect(part).not.toContainText('The water is warm');
+  await expect(part).toContainText('One person leans to The sea.');
+  await expect(part).toContainText('The water is warm in June');
+  await expect(part).toContainText('Everyone in this circle who can open Decisions will see');
   await part.getByRole('button', { name: 'The mountains' }).click();
   await part.getByLabel('Why?').fill('It is cooler there');
   expect(await scan(page)).toEqual([]);
-  await part.getByRole('button', { name: 'Seal it' }).click();
-  await expect(part).toContainText('Only you can read this for now.');
-  await expect(part.getByRole('button', { name: 'Seal it' })).toHaveCount(0);
+  await part.getByRole('button', { name: 'Show it to the circle' }).click();
+  await expect(part).toContainText('You are even between The sea and The mountains.');
+  await expect(part).toContainText('You: The mountains');
   await expect
     .poll(async () =>
       (await documents(page))
         .filter(([path]) => path === `${root}/modules/decisions/logs/2026`)
-        .map(([, log]) => Object.keys((log as Log<object>).marks).length),
+        .map(([, log]) => (log as Log<object>).marks[`summer_${uid}`]),
     )
-    .toEqual([2]);
-  await page.clock.setFixedTime(new Date('2026-06-19T06:00:00.000Z'));
+    .toEqual([{ by: uid, caseId: 'o1', why: 'It is cooler there' }]);
   await page.reload();
-  await expect(part).toContainText('You are even between The sea and The mountains.');
-  await expect(part).toContainText('The water is warm in June');
   await expect(part).toContainText('It is cooler there');
   expect(await fits(page)).toBe(true);
 });

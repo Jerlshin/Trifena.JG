@@ -18,6 +18,7 @@ import {
   type Happened,
   happened,
   isDue,
+  leaningsOf,
   leaningWords,
   line,
   looked,
@@ -109,8 +110,6 @@ describe('records from before', () => {
       sure: 80,
       reviews: [look('r', '2026-05-20')],
       later: [{ id: 'n', day: today, text: 'More', by: 'me' }],
-      opensOn: today,
-      opensAt: 5,
       closed: 'k',
     });
     expect(manifest?.payloadSchema?.parse(full)).toEqual(full);
@@ -121,15 +120,12 @@ describe('records from before', () => {
 describe('when it wants to be seen', () => {
   it('is the day to decide by, then the day to look back', () => {
     const asked = blank({ phase: 'weighing', decideBy: day('2026-05-22') });
-    expect(soon(asked, today)).toBe('2026-05-22');
-    expect(soon(blank({ phase: 'weighing' }), today)).toBeUndefined();
-    // Leanings that open earlier bring the question back earlier, and not again after that.
-    expect(soon({ ...asked, opensOn: day('2026-05-21') }, today)).toBe('2026-05-21');
-    expect(soon({ ...asked, opensOn: day('2026-05-19') }, today)).toBe('2026-05-22');
-    expect(soon(old, today)).toBe('2026-05-16');
-    expect(soon({ ...old, status: 'Reviewed' }, today)).toBeUndefined();
-    expect(soon({ ...asked, phase: 'let_go' }, today)).toBeUndefined();
-    expect(soon({ ...old, kind: 'principle' }, today)).toBeUndefined();
+    expect(soon(asked)).toBe('2026-05-22');
+    expect(soon(blank({ phase: 'weighing' }))).toBeUndefined();
+    expect(soon(old)).toBe('2026-05-16');
+    expect(soon({ ...old, status: 'Reviewed' })).toBeUndefined();
+    expect(soon({ ...asked, phase: 'let_go' })).toBeUndefined();
+    expect(soon({ ...old, kind: 'principle' })).toBeUndefined();
   });
   it('is finished when it is decided, and only then', () => {
     const asked = blank({ phase: 'weighing' });
@@ -184,7 +180,7 @@ describe('the page that closes', () => {
     const again = { ...old, ...undecided };
     expect(phaseOf(again)).toBe('weighing');
     expect(again).toMatchObject({ context: old.context, options: old.options, chosen: '' });
-    expect(soon(again, today)).toBeUndefined();
+    expect(soon(again)).toBeUndefined();
   });
 });
 
@@ -411,23 +407,33 @@ describe('finding', () => {
     expect(usedIn(rule, [...rows, used]).map((r) => r.id)).toEqual(['u']);
   });
   it('lines up what happened, newest first, without reviews when they are off', () => {
-    const p = row({ ...old, opensOn: day('2026-02-10'), reviews: [look('r', '2026-05-20')] });
+    const p = row({ ...old, reviews: [look('r', '2026-05-20')] });
     expect(line([p]).map((e) => [e.day, e.kind])).toEqual([
       ['2026-05-20', 'Looked back'],
       ['2026-02-14', 'Decided'],
-      ['2026-02-10', 'Leanings opened'],
     ]);
-    expect(line([p], 'UTC', false)).toHaveLength(2);
+    expect(line([p], 'UTC', false)).toHaveLength(1);
   });
 });
 
-it('says how a circle leans without naming a winner', () => {
-  const all = (...choices: string[]) =>
-    choices.map((choice, i) => ({ author: `${i}`, decision: 'd', choice, why: '', opensAt: 1 }));
-  const options = ['Stay', 'Move'];
-  expect(leaningWords(all('Stay', 'Move', 'Stay', 'Stay'), options)).toBe('3 of 4 lean to Stay.');
-  expect(leaningWords(all('Move', 'Stay'), options)).toBe('You are even between Stay and Move.');
-  expect(leaningWords(all('Move', 'Move'), options)).toBe('All 2 lean to Move.');
-  expect(leaningWords(all('Move'), options)).toBe('One person leans to Move.');
-  expect(leaningWords(all('', ''), options)).toBe('2 wrote something.');
+describe('in a circle', () => {
+  const cases = [
+    { id: 'a', option: 'Stay' },
+    { id: 'b', option: 'Move' },
+  ];
+  const all = (...ids: string[]) => ids.map((caseId, i) => ({ by: `${i}`, caseId, why: '' }));
+  it('says how it leans without naming a winner', () => {
+    expect(leaningWords(all('a', 'b', 'a', 'a'), cases)).toBe('3 of 4 lean to Stay.');
+    expect(leaningWords(all('b', 'a'), cases)).toBe('You are even between Stay and Move.');
+    expect(leaningWords(all('b', 'b'), cases)).toBe('All 2 lean to Move.');
+    expect(leaningWords(all('b'), cases)).toBe('One person leans to Move.');
+    expect(leaningWords(all('', ''), cases)).toBe('2 wrote something.');
+    // An option that was removed is not counted for another one.
+    expect(leaningWords(all('gone', 'a'), cases)).toBe('1 of 2 leans to Stay.');
+  });
+  it('finds the leanings of one decision, each under the name of its writer', () => {
+    const mark = (by: string) => ({ by, caseId: 'a', why: '' });
+    const marks = { d1_noa: mark('noa'), d1_me: mark('me'), d2_me: mark('me'), d1_x: mark('noa') };
+    expect(leaningsOf(marks, 'd1').map((l) => l.by)).toEqual(['me', 'noa']);
+  });
 });

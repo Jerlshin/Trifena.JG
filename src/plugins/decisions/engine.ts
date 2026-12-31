@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/item';
+import { logKey } from '@core/data/logs';
 import {
   addDaysLocalDate as add,
   addMonthsLocalDate as addMonths,
@@ -313,7 +314,7 @@ export function moodWords(groups: readonly Mood[]) {
 export interface Moment {
   id: string;
   day: Day;
-  kind: 'Decided' | 'Looked back' | 'Leanings opened';
+  kind: 'Decided' | 'Looked back';
   note: string;
   row: Row;
 }
@@ -327,7 +328,6 @@ export function line(rows: readonly Row[], timezone?: string, reviews = true): M
         day ? [{ id: `${row.id} ${id}`, day, kind, note, row }] : [];
       return [
         ...at('made', made, 'Decided', p.chosen),
-        ...at('opened', p.opensOn, 'Leanings opened', ''),
         ...(reviews ? reviewsOf(p) : []).flatMap((r) =>
           at(r.id, r.day || undefined, 'Looked back', r.happened ? resultWords(p)[r.happened] : ''),
         ),
@@ -400,26 +400,33 @@ export const usedIn = (principle: Row, rows: readonly Row[]) =>
 
 // ---- In a circle ----
 
+/** One mark in the log of the circle. Everyone who can open Decisions there can read it. */
 export interface Leaning {
-  author: string;
-  decision: string;
-  choice: string;
+  by: string;
+  caseId: string;
   why: string;
-  opensAt: number;
 }
+/** What was said about one decision. A mark names the decision and the person. */
+export const leaningsOf = (marks: Record<string, Leaning>, id: string) =>
+  Object.entries(marks)
+    .filter(([key, m]) => key === logKey(id, m.by))
+    .map(([, m]) => m)
+    .sort((a, b) => a.by.localeCompare(b.by));
 /** "3 of 4 lean to Stay." In the order of the options when two are even, and never a winner. */
-export function leaningWords(all: readonly Leaning[], options: readonly string[]) {
-  if (!all.length) return 'Opening what was written…';
-  const counts = [...new Set([...options, ...all.map((l) => l.choice)])]
-    .map((choice) => ({ choice, n: choice ? all.filter((l) => l.choice === choice).length : 0 }))
+export function leaningWords(
+  all: readonly Leaning[],
+  cases: readonly Pick<Case, 'id' | 'option'>[],
+) {
+  const [first, second] = cases
+    .map(({ id, option }) => ({ option, n: all.filter((l) => l.caseId === id).length }))
     .filter((c) => c.n)
     .sort((a, b) => b.n - a.n);
-  const [first, second] = counts;
-  if (!first) return `${all.length} wrote something.`;
+  if (!first)
+    return all.length === 1 ? 'One person wrote something.' : `${all.length} wrote something.`;
   if (first.n === all.length)
     return all.length === 1
-      ? `One person leans to ${first.choice}.`
-      : `All ${first.n} lean to ${first.choice}.`;
-  if (second?.n === first.n) return `You are even between ${first.choice} and ${second.choice}.`;
-  return `${first.n} of ${all.length} lean${first.n === 1 ? 's' : ''} to ${first.choice}.`;
+      ? `One person leans to ${first.option}.`
+      : `All ${first.n} lean to ${first.option}.`;
+  if (second?.n === first.n) return `You are even between ${first.option} and ${second.option}.`;
+  return `${first.n} of ${all.length} lean${first.n === 1 ? 's' : ''} to ${first.option}.`;
 }

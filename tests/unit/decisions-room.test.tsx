@@ -2,6 +2,7 @@ import { MemoryDocuments } from '@adapters/memory/documents';
 import { type CoreEventPayload, subscribeCoreEvents } from '@core/automations/engine';
 import { base, change } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/item';
+import { entriesOfLog, type Log, logChange } from '@core/data/logs';
 import type { SpaceContext, TimelineEvent } from '@core/plugins/types';
 import Decisions from '@plugins/decisions/Decisions';
 import { blank, type DecisionEntry } from '@plugins/decisions/engine';
@@ -366,61 +367,66 @@ const enter = async (scope = 'contribute', role = 'editor') => {
   await here.show(<Decisions />);
   await settle(120);
 };
-const leaning = (uid: string, opensAt: number) =>
-  server.write([
-    change(`${root}/leanings`, {
-      ...base(`move_${uid}`),
-      ...{ author: uid, decision: 'move', choice: 'Move', why: 'Closer to the choir', opensAt },
-    } as never),
-    change(`${root}/modules/decisions/logs`, {
-      ...base(today.slice(0, 4)),
-      ...{ last: `move_${uid}`, marks: { [`move_${uid}`]: { by: uid } } },
-    } as never),
-  ]);
-const asked = (opensAt: number): Partial<DecisionEntry> => ({
+const lean = (uid: string, caseId: string, why: string) => {
+  const change = logChange({ root, plugin: 'decisions', uid }, today, `move_${uid}`, {
+    caseId,
+    why,
+  });
+  return server.write([change]);
+};
+const asked: Partial<DecisionEntry> = {
   title: 'Move across the river',
   phase: 'weighing',
   options: ['Stay', 'Move'],
-  opensAt,
-  opensOn: add(today, opensAt > Date.now() ? 2 : -1),
-});
-it('says who sealed a leaning and never what is in it, until it opens', async () => {
-  const opensAt = Date.now() + 86_400_000;
-  await seed('move', asked(opensAt), root, 'noa');
-  await leaning('noa', opensAt);
+};
+const part = () => screen.getByRole('region', { name: 'What each of us leans to' });
+const noted = async () =>
+  entriesOfLog(await server.page<Log<object>>(`${root}/modules/decisions/logs`));
+it('says who will see a leaning before it is given, and keeps it with one mark', async () => {
+  await seed('move', asked, root, 'noa');
   await enter();
-  const part = screen.getByRole('region', { name: 'What each of us leans to' });
-  expect(part).toHaveTextContent('Sealed so far: Noa.');
-  expect(part).not.toHaveTextContent('Closer to the choir');
-  fireEvent.click(within(part).getByRole('button', { name: 'Stay' }));
-  fireEvent.click(within(part).getByRole('button', { name: 'Seal it' }));
-  await settle(120);
-  expect(await server.read(`${root}/leanings/move_me`)).toMatchObject({
-    author: 'me',
-    choice: 'Stay',
-    opensAt,
+  expect(part()).toHaveTextContent('Everyone in this circle who can open Decisions will see');
+  expect(within(part()).getByRole('button', { name: 'Show it to the circle' })).toBeDisabled();
+  await press('Move');
+  write('Why?', 'Closer to the choir');
+  await press('Show it to the circle');
+  expect(await noted()).toEqual({
+    move_me: { by: 'me', caseId: 'o1', why: 'Closer to the choir' },
   });
-  expect(part).toHaveTextContent('Only you can read this for now.');
-  expect(part).not.toHaveTextContent('Closer to the choir');
-  expect(within(part).queryByRole('button', { name: 'Seal it' })).toBeNull();
+  expect(part()).toHaveTextContent('One person leans to Move.');
+  // One's own can be put right while the question is open.
+  await press('Change what you wrote');
+  write('Why?', 'The street is quiet');
+  await press('Show it to the circle');
+  expect(await noted()).toMatchObject({ move_me: { caseId: 'o1', why: 'The street is quiet' } });
 });
-it('opens all of it together, and takes no more', async () => {
-  const opensAt = Date.now() - 60_000;
-  await seed('move', asked(opensAt), root, 'noa');
-  await leaning('noa', opensAt);
+it('shows what others lean to, also after the group has decided', async () => {
+  await seed('move', { ...asked, phase: 'decided', chosen: 'Stay' }, root, 'noa');
+  await lean('noa', 'o1', 'Closer to the choir');
   await enter();
-  const part = screen.getByRole('region', { name: 'What each of us leans to' });
-  expect(part).toHaveTextContent('One person leans to Move.');
-  expect(part).toHaveTextContent('Closer to the choir');
-  expect(within(part).queryByRole('button', { name: 'Seal it' })).toBeNull();
+  expect(part()).toHaveTextContent('Noa: Move');
+  expect(part()).toHaveTextContent('Closer to the choir');
+  expect(screen.queryByRole('button', { name: 'Show it to the circle' })).toBeNull();
 });
-it('offers a viewer nothing to lean, decide or change', async () => {
-  const opensAt = Date.now() + 86_400_000;
-  await seed('move', asked(opensAt), root, 'noa');
+it('lets a viewer read, and offers nothing to lean, decide or change', async () => {
+  await seed('move', asked, root, 'noa');
+  await lean('noa', 'o0', 'No boxes');
   await enter('view_only', 'viewer');
-  for (const name of ['Seal it', 'Decide and close the page', 'Edit', 'New question'])
+  expect(part()).toHaveTextContent('No boxes');
+  for (const name of [
+    'Show it to the circle',
+    'Change what you wrote',
+    'Decide and close the page',
+    'Edit',
+    'New question',
+  ])
     expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByLabelText('Add an option')).toBeNull();
+});
+it('asks nobody to lean in one’s own space', async () => {
+  await seed('move', asked);
+  await open('move');
+  expect(screen.queryByRole('region', { name: 'What each of us leans to' })).toBeNull();
 });
 it('shows what was going on that day, and in a circle nothing of one’s own', async () => {
   await server.write([
