@@ -16,7 +16,7 @@ import {
   parseAmountInput,
 } from '@shared/money/minorUnits';
 import { type Usual, usual } from '@shared/stats';
-import type { Goal, Milestone, Progress, Scale } from './when';
+import type { Direction, Goal, Milestone, Progress, Scale } from './when';
 
 export * from './when';
 
@@ -222,6 +222,50 @@ export function baseFor(goal: Goal, entries: readonly Entry[], value: number) {
     .reduce((sum, e) => sum + resized(e.add ?? 0, e.s ?? 0, scaleOf(goal)), 0);
   return value - later;
 }
+/**
+ * How a goal keeps its number: in `target` where an earlier version reads it right, and in `aim`
+ * where it would not. That version shows a goal without a number then, and never a wrong one.
+ */
+export function aimed({
+  direction,
+  aim,
+  from = 0,
+  scale,
+  currency,
+  linked,
+}: {
+  /** Missing for a goal that follows its milestones. */
+  direction?: Direction;
+  aim: number;
+  from?: number;
+  scale: Scale;
+  currency: string;
+  linked: boolean;
+}) {
+  const keeps = direction === 'keep';
+  const simple = direction === 'up' && !scale && (linked || !currency);
+  const byHand = !linked && !!currency;
+  return {
+    target: simple ? aim : 0,
+    aim: !direction || keeps || simple ? undefined : aim,
+    perWeek: keeps ? aim : undefined,
+    from: direction && !keeps && from ? from : undefined,
+    scale: scale || undefined,
+    currency: byHand ? '' : currency,
+    money: byHand ? currency : undefined,
+    direction: direction === 'up' ? undefined : direction,
+  } satisfies Partial<Goal>;
+}
+/** The same goal, coming down from where it stands to the number it had. */
+export const turnedDown = (goal: Goal, value: number): Partial<Goal> =>
+  aimed({
+    direction: 'down',
+    aim: aimOf(goal),
+    from: value,
+    scale: scaleOf(goal),
+    currency: currencyOf(goal),
+    linked: !!goal.metric,
+  });
 /** One addition or one new total, and the goal it fits into: with more decimals if it needs them. */
 export function measuredIn(goal: Goal, typed: Typed, kind: 'add' | 'at') {
   const scale = Math.max(scaleOf(goal), typed.scale) as Scale;
@@ -291,7 +335,7 @@ export function besidePace(goal: Goal, value: number, day: Day) {
     : `${bare(goal, -apart)} to go to an even pace`;
 }
 /** Where a number stands against the goal, in words. */
-export function standing(goal: Goal, value: number) {
+export function standing(goal: Goal, value: number): string {
   if (isKept(goal)) return `${bare(goal, value)} of ${amount(goal, aimOf(goal))} this week`;
   if (isCounted(goal))
     return goal.direction === 'down'
@@ -320,6 +364,57 @@ export function quarterEnd(today: Day): Day {
 }
 export function yearEnd(today: Day): Day {
   return `${today.slice(0, 4)}-12-31` as Day;
+}
+
+/** The last day a goal moved on: today, the day it was reached, or the one it was set down on. */
+export function endOf(goal: Goal, today: Day) {
+  const end =
+    goal.state === 'Reached'
+      ? goal.finish?.day
+      : goal.state === 'Resting'
+        ? goal.restedOn
+        : undefined;
+  return laterDay(goal.start, end && end < today ? end : today);
+}
+/**
+ * A goal without a number, seen as one that counts its milestones. So it has a path like the others,
+ * made of the days on which each was done.
+ */
+export function drawn(goal: Goal, entries: readonly Entry[]) {
+  if (isCounted(goal)) return { goal, entries };
+  const done = goal.milestones.filter((m) => m.done);
+  const steps = done.flatMap((m, i): Entry[] =>
+    m.doneOn
+      ? [
+          {
+            kind: 'add',
+            add: 1,
+            t: i,
+            by: '',
+            key: m.id ?? `m${i}`,
+            day: laterDay(m.doneOn, goal.start),
+          },
+        ]
+      : [],
+  );
+  const base = done.length - steps.length;
+  return {
+    goal: {
+      ...goal,
+      target: goal.milestones.length,
+      unit: 'milestones',
+      currency: '',
+      metric: null,
+      direction: undefined,
+      from: undefined,
+      scale: undefined,
+      progress: { value: done.length, asOf: '', base },
+    } satisfies Goal,
+    entries: [
+      ...steps.sort((a, b) => a.day.localeCompare(b.day)),
+      ...entries.filter((e) => e.kind === 'review'),
+    ],
+  };
 }
 
 /* The path --------------------------------------------------------------------------------------- */

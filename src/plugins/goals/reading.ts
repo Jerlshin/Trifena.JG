@@ -5,6 +5,7 @@ import { type LocalDateString as Day, getWeekStartLocalDate } from '@shared/date
 import {
   type Entry,
   earlierDay,
+  endOf,
   entriesOf,
   type Goal,
   isCounted,
@@ -35,9 +36,9 @@ export const isOwn = (c: SpaceContext) => c.spaceType === 'circle' || c.spaceId 
 
 /** The days whose number a goal shows: all of them so far, or this week. */
 export function daysCounted(goal: Goal, today: Day, weekStart: 'monday' | 'sunday' = 'monday') {
-  const end = goal.finish && goal.finish.day < today ? goal.finish.day : today;
-  const week = getWeekStartLocalDate(end, weekStart);
-  return { from: isKept(goal) && week > goal.start ? week : goal.start, to: end };
+  const to = endOf(goal, today);
+  const week = getWeekStartLocalDate(to, weekStart);
+  return { from: isKept(goal) && week > goal.start ? week : goal.start, to };
 }
 const range = ({ from, to }: { from: Day; to: Day }): DateRange => ({
   startDate: from,
@@ -45,30 +46,41 @@ const range = ({ from, to }: { from: Day; to: Day }): DateRange => ({
 });
 
 /**
- * Where a goal stands now. `entries` is its own history. Without it a goal kept by hand shows the
- * last number that was saved.
+ * Where a goal stands as far as this module knows alone, or undefined when another one has to be
+ * asked. `entries` is its own history. Without it a goal kept by hand shows the last saved number.
  */
+export function known(
+  c: SpaceContext,
+  goal: Goal,
+  today: Day,
+  entries?: readonly Entry[],
+): Reading | undefined {
+  const { value, asOf } = goal.progress;
+  if (goal.state === 'Reached' && goal.finish)
+    return { value: goal.finish.value, asOf: goal.finish.day, how: 'counted' };
+  if (!isCounted(goal))
+    return { value: goal.milestones.filter((m) => m.done).length, asOf, how: 'counted' };
+  if (!isOwn(c)) return { value, asOf, how: 'theirs' };
+  if (goal.metric) return undefined;
+  if (!entries) return { value, asOf, how: 'later' };
+  const now = isKept(goal)
+    ? sumIn(goal, entries, daysCounted(goal, today, c.weekStart))
+    : tally(goal, entries, c.timezone);
+  return { value: now, asOf, how: 'counted' };
+}
 export async function stand(
   c: SpaceContext,
   goal: Goal,
   today: Day,
   entries?: readonly Entry[],
 ): Promise<Reading> {
+  const here = known(c, goal, today, entries);
+  if (here) return here;
   const { value, asOf } = goal.progress;
-  if (goal.state === 'Reached' && goal.finish)
-    return { value: goal.finish.value, asOf: goal.finish.day, how: 'counted' };
-  if (!isCounted(goal)) return { value, asOf, how: 'counted' };
-  if (!isOwn(c)) return { value, asOf, how: 'theirs' };
-  const days = daysCounted(goal, today, c.weekStart);
-  if (!goal.metric) {
-    if (!entries) return { value, asOf, how: 'later' };
-    const now = isKept(goal) ? sumIn(goal, entries, days) : tally(goal, entries, c.timezone);
-    return { value: now, asOf: new Date().toISOString(), how: 'counted' };
-  }
   try {
-    const measure = await c.measure?.(goal.metric.plugin, goal.metric.id);
+    const measure = goal.metric && (await c.measure?.(goal.metric.plugin, goal.metric.id));
     if (!measure) return { value, asOf, how: 'gone' };
-    const reading = await measure.read(range(days));
+    const reading = await measure.read(range(daysCounted(goal, today, c.weekStart)));
     if (reading) return { value: Math.round(reading.value), asOf: reading.asOf, how: 'live' };
   } catch {
     // Its records are still arriving, or there is no connection. The last number stays.

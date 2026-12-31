@@ -27,6 +27,7 @@ import {
   getTodayLocalDate,
 } from '@shared/dates/localDate';
 import {
+  aimed,
   amount,
   atScale,
   bare,
@@ -209,7 +210,6 @@ function fresh(text: string, ctx: CaptureContext): Fresh | null {
 
 /** The goal as it will be stored. The chips are read from this and never from the text. */
 export function build(p: Fresh, today: Day, reviews: boolean): Goal {
-  const simple = !p.scale && !p.currency && (p.direction ?? 'up') === 'up';
   const from = p.from ?? 0;
   const goal: Goal = {
     title: p.title,
@@ -220,18 +220,19 @@ export function build(p: Fresh, today: Day, reviews: boolean): Goal {
     activity: {},
     start: today,
     due: p.due,
-    target: simple ? p.aim : 0,
     unit: p.unit,
-    currency: '',
     metric: null,
     progress: { value: p.direction === 'keep' ? 0 : from, asOf: '', base: from },
     milestones: [],
     state: 'Active',
-    ...(p.direction && p.direction !== 'up' ? { direction: p.direction } : {}),
-    ...(p.from ? { from: p.from } : {}),
-    ...(p.scale ? { scale: p.scale } : {}),
-    ...(p.currency ? { money: p.currency } : {}),
-    ...(p.direction === 'keep' ? { perWeek: p.aim } : simple ? {} : { aim: p.aim }),
+    ...aimed({
+      direction: p.aim || p.from ? (p.direction ?? 'up') : undefined,
+      aim: p.aim,
+      from,
+      scale: p.scale,
+      currency: p.currency,
+      linked: false,
+    }),
   };
   if (!reviews) return goal;
   return { ...goal, review: 'Monthly', nextReview: reviewed(goal, today) };
