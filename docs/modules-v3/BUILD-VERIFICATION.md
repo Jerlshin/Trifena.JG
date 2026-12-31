@@ -18,7 +18,7 @@
 | Time | Agenda, week, month, quarter, blocks, countdowns, calendar files in and out |
 | Insights | Findings, own questions, digest for week, month and year, life areas, aims of pinned measures |
 | Body | Nights, training, water, medicines and refills, a page for the doctor |
-| Library | Eleven kinds of work, pace, quotes, import, year in numbers |
+| Library | Nine kinds of work, pace, quotes, import, year in numbers |
 | Decisions | Options and forecasts, looking back, calibration, principles, leanings in a circle |
 | People | Rhythm of contact, dates, things to ask, gift ideas, contact files |
 | Travel | Planning, on the way, looking back, packing, bookings, budget from Money |
