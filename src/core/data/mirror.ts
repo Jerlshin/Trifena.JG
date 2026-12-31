@@ -38,6 +38,8 @@ export class Mirror {
   /** The last quick look at what was written lately, and the last count of everything. */
   private checkedAt = 0;
   private countedAt = 0;
+  /** When the server last said what is new here, also on an earlier visit. */
+  heardAt = 0;
   /** Shown here but not confirmed. Read again if the server never mentions them. */
   private unsure = new Set<string>();
   private waiting = new Set<() => void>();
@@ -52,9 +54,9 @@ export class Mirror {
   ) {}
 
   state(ahead: string[]): ListState {
-    const { complete, cursor, movedAt, firm, after, checkedAt, countedAt } = this;
+    const { complete, cursor, movedAt, firm, after, checkedAt, countedAt, heardAt } = this;
     const unsure = [...new Set([...this.unsure, ...ahead])];
-    return { complete, cursor, movedAt, firm, after, checkedAt, countedAt, unsure };
+    return { complete, cursor, movedAt, firm, after, checkedAt, countedAt, heardAt, unsure };
   }
   recall({ state, rows }: KeptList) {
     this.complete = state.complete;
@@ -64,6 +66,7 @@ export class Mirror {
     this.after = state.after;
     this.checkedAt = state.checkedAt;
     this.countedAt = state.countedAt;
+    this.heardAt = state.heardAt ?? 0;
     this.unsure = new Set(state.unsure);
     return byId(rows());
   }
@@ -101,6 +104,7 @@ export class Mirror {
     this.movedAt = 0;
     this.firm = 0;
     this.after = undefined;
+    this.heardAt = 0;
     this.unsure.clear();
   }
 
@@ -171,6 +175,7 @@ export class Mirror {
     // nothing older can still turn up, and the overlap would only read all of them again.
     if (settled && Date.now() - this.movedAt > overlap) this.firm = this.cursor + 1;
     for (const doc of docs) if (!doc.syncedAt) this.unsure.add(doc.id);
+    if (settled) this.heardAt = Date.now();
     this.list.update((rows) => {
       if (!docs.length) return rows;
       const next = new Map(rows.map((row) => [row.id, row]));
@@ -209,7 +214,7 @@ export class Mirror {
       this.after = done ? undefined : page.at(-1)?.id;
       if (done) {
         this.complete = true;
-        this.checkedAt = this.countedAt = Date.now();
+        this.checkedAt = this.countedAt = this.heardAt = Date.now();
         // Something may have changed on a page already read. Those moments are asked for again.
         this.cursor = Math.max(0, this.cursor - (Date.now() - began));
         this.movedAt = Date.now();
@@ -305,6 +310,7 @@ export class Mirror {
             for (const old of pages.splice(at + 1)) old.stop();
           if (end && !pages[at + 1]) open(end);
           this.complete = pages.every((p) => p.settled);
+          if (this.complete) this.heardAt = Date.now();
           this.list.update(
             (known) =>
               this.complete

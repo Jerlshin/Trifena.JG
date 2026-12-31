@@ -5,6 +5,8 @@ export interface Kept {
   key: string;
   rows: string;
   at: number;
+  /** When the server last answered for these rows. */
+  heard?: number;
 }
 /** How far a complete list got. Stored together with its rows, so the two always match. */
 export interface ListState {
@@ -15,6 +17,8 @@ export interface ListState {
   after?: string;
   checkedAt: number;
   countedAt: number;
+  /** When the server last said what is new. Missing from earlier versions. */
+  heardAt?: number;
   /** Rows shown before the server had confirmed them. */
   unsure: string[];
 }
@@ -48,7 +52,7 @@ function partOf(id: string) {
 /** A small IndexedDB table. Every failure here means a slower start and never an error. */
 export class Shelf {
   private opening?: Promise<IDBDatabase | null>;
-  private waiting = new Map<string, () => string>();
+  private waiting = new Map<string, { rows: () => string; heard?: number }>();
   private lately = new Map<
     string,
     { parts: Set<number>; read: () => { rows: BaseDocument[]; state?: ListState } }
@@ -143,9 +147,9 @@ export class Shelf {
   private plan() {
     this.timer ||= globalThis.setTimeout(this.flush, 400) as unknown as number;
   }
-  keep(key: string, rows: () => string) {
+  keep(key: string, rows: () => string, heard?: number) {
     if (this.closed) return;
-    this.waiting.set(key, rows);
+    this.waiting.set(key, { rows, heard });
     this.plan();
   }
   /** Stores what changed between two states of a complete list. */
@@ -179,10 +183,10 @@ export class Shelf {
       try {
         const table = db.transaction(['views', 'lists'], 'readwrite');
         const at = Date.now();
-        for (const [key, read] of batch) {
+        for (const [key, { rows: read, heard }] of batch) {
           const rows = read();
           if (rows.length < heaviest)
-            table.objectStore('views').put({ key, rows, at } satisfies Kept);
+            table.objectStore('views').put({ key, rows, at, heard } satisfies Kept);
           else table.objectStore('views').delete(key);
         }
         for (const [path, { parts: touched, read }] of lists) {

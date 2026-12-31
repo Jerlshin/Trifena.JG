@@ -521,3 +521,48 @@ describe('what a list leaves on this device', () => {
     expect(kept()).toEqual(ids);
   });
 });
+describe('how old an answer is', () => {
+  const month = { path: 'users/me/habitRollups', filter: { id: '2026-12' }, size: 1 };
+  it('is known once the server has answered, also when it had nothing', async () => {
+    const repo = device(new Server());
+    expect([repo.heard(month), repo.heard(whole(own))]).toEqual([0, 0]);
+    const began = Date.now();
+    repo.follow(month, () => {})();
+    repo.follow(whole(own), () => {});
+    await pause();
+    expect(repo.heard(month)).toBeGreaterThanOrEqual(began);
+    expect(repo.heard(whole(own))).toBeGreaterThanOrEqual(began);
+  });
+  it('stays with the rows on this device, and is unknown for rows of an earlier version', async () => {
+    const kept: [string, number | undefined][] = [];
+    vi.spyOn(Shelf.prototype, 'keep').mockImplementation((key, _, heard) => {
+      kept.push([key, heard]);
+    });
+    const server = new Server();
+    const first = device(server);
+    first.follow(month, () => {});
+    await pause();
+    const [key = '', heard = 0] = kept.at(-1) ?? [];
+    expect(heard).toBeGreaterThan(0);
+    for (const [saved, expected] of [
+      [heard, heard],
+      [undefined, 0],
+    ] as const) {
+      vi.spyOn(Shelf.prototype, 'load').mockResolvedValueOnce([
+        { key, rows: '[]', at: Date.now(), heard: saved },
+      ]);
+      const next = device(server);
+      await next.remembered;
+      expect(next.heard(month)).toBe(expected);
+    }
+    vi.restoreAllMocks();
+  });
+  it('is forgotten when the rows may be wrong', async () => {
+    const repo = device(new Server());
+    repo.follow(month, () => {})();
+    await pause();
+    repo.quiet('users/me/');
+    repo.doubt();
+    expect(repo.heard(month)).toBe(0);
+  });
+});
