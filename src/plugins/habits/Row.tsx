@@ -16,7 +16,7 @@ import {
   withSteps,
 } from './engine';
 import type { Model } from './useHabits';
-import { portion, progress } from './words';
+import { progress, step } from './words';
 
 /** One quiet line: how far today is, and what a week still asks for. */
 export function status(h: Entry, d: Day, model: Model) {
@@ -54,7 +54,7 @@ export function tapOf(h: Entry, d: Day) {
   const p = asOf(h.payload, d);
   const adds = p.mode === 'Limit' || (counts(p) && !!p.by);
   return adds
-    ? { label: `Add ${portion(p)} to ${p.title}`, adds }
+    ? { label: `Add ${step(p)} to ${p.title}`, adds }
     : { label: `Check ${p.title}`, adds };
 }
 export function RingButton({

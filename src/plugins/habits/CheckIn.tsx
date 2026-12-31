@@ -26,7 +26,7 @@ import {
 } from './engine';
 import { useTimer } from './timer';
 import { type Model, useMonths } from './useHabits';
-import { portion, progress } from './words';
+import { progress, step } from './words';
 
 /** Everything one day of a habit can hold: how much, which steps, a note, or a rest. */
 export function CheckIn({
@@ -98,7 +98,7 @@ export function CheckIn({
           {counts(p) && (
             <section className="habit-amount" aria-label="Amount">
               <Action
-                aria-label={`Take away ${portion(p)}`}
+                aria-label={`Take away ${step(p)}`}
                 disabled={!c.value}
                 onClick={() => change(more(c, -(p.by ?? 1)))}
               >
@@ -123,7 +123,7 @@ export function CheckIn({
               </label>
               <Action
                 tone="tonal"
-                aria-label={`Add ${portion(p)}`}
+                aria-label={`Add ${step(p)}`}
                 onClick={() => change(more(c, p.by ?? 1))}
               >
                 +{p.by ?? 1}

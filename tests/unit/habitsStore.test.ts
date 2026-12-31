@@ -98,6 +98,24 @@ describe('a check-in', () => {
     await checkIn(desk, h, day, { ...clear, skip: true }, undefined, [h]).saved;
     expect(await repo.read(`${root}/summaries/A_${day}`)).toMatchObject({ done: 0, total: 0 });
   });
+  it('counts for others only from everything, never from the part a widget holds', async () => {
+    const { repo, desk } = setup();
+    const all = Array.from({ length: 5 }, (_, i) => habit(`h${i}`, { summary: true }));
+    const [h0, h1] = all as [Entry, Entry];
+    // Another device noted one that this one has not heard of.
+    checkIn(desk, h1, day, did, undefined, all);
+    const every = async () => all;
+    const { saved, undo } = checkIn(desk, h0, day, did, undefined, [h0], { known: false, every });
+    await saved;
+    const totals = () => repo.read(`${root}/summaries/A_${day}`);
+    await vi.waitFor(async () => expect(await totals()).toMatchObject({ done: 2, total: 5 }));
+    // No batch on the way ever said one of one.
+    const said = repo.sent.flat().filter((c) => c.path.includes('/summaries/'));
+    expect(said.map((c) => (c.data as { total?: number }).total)).toEqual([5, 5]);
+    undo();
+    await vi.waitFor(async () => expect(await totals()).toMatchObject({ done: 1, total: 5 }));
+    expect(Object.keys(await marksOf(repo))).toContain(key('h1', day));
+  });
   it('undoes everything, the time and the low battery included', async () => {
     const { repo, desk } = setup();
     const h = habit('water', { mode: 'Target', goal: 8, minGoal: 3, unit: 'glasses' });
