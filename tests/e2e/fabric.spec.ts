@@ -95,3 +95,39 @@ test('an address opens its own record, in its own circle, and says when it is go
   await expect(page.getByText('This record is no longer here', { exact: false })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('a link is there before its target has arrived, and one tap looks through every module', async ({
+  page,
+}) => {
+  await offlineRates(page);
+  const web = fullLife().map(([path, doc]) => {
+    const link = (targetPlugin: string, targetId: string, label: string) => {
+      const payload = Reflect.get(doc, 'payload') as object;
+      return { ...doc, payload: { ...payload, links: [{ targetPlugin, targetId, label }] } };
+    };
+    if (path.endsWith('/notes/items/notes-001'))
+      return [path, link('goals', 'goals-000', 'The goal this note serves')];
+    if (path.endsWith('/tasks/items/call')) return [path, link('notes', 'notes-001', 'The note')];
+    return [path, doc];
+  }) as [string, unknown][];
+  await settle(page, web);
+  // Nothing but Notes has been opened on this device.
+  await page.goto('/p/notes/item/notes-001');
+  const linked = page.getByRole('region', { name: 'Connected records' });
+  await expect(linked).toContainText('The goal this note serves');
+  await expect(linked).not.toContainText('Call the dentist');
+  await page.getByRole('button', { name: /^Look for links in \d+ more modules$/ }).click();
+  await expect(linked).toContainText('Call the dentist');
+  await expect(page.getByText(/^Looking through/)).toHaveCount(0);
+});
+
+test('a dashboard names what it could not count, and counts it when asked', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, fullLife());
+  await page.goto('/');
+  const week = page.locator('.widget').filter({ hasText: 'Last seven days' });
+  await expect(week.getByText(/^Not counted yet: .*Tasks/)).toBeVisible();
+  await week.getByRole('button', { name: 'Refresh' }).click();
+  await expect(week.getByText('Tasks finished')).toBeVisible();
+  await expect(week.getByText(/^Not counted yet/)).toHaveCount(0);
+});

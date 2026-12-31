@@ -256,6 +256,8 @@ export interface Snapshot {
   final: boolean;
   numbers: Pick<NormalizedKPI, 'id' | 'pluginId' | 'label' | 'formattedValue'>[];
   lines: DigestLine[];
+  /** Modules that could not be counted, because their records had not arrived on this device. */
+  missing?: string[];
 }
 /** Sunday belongs to the week that is ending. From Monday the digest looks back at that same week. */
 export function digestWeek(today: Day) {
