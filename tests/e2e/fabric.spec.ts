@@ -22,6 +22,44 @@ test('words that arrive in an address open the capture line and save nothing', a
   await expect.poll(stored).toBe(true);
 });
 
+test('what another app shares reaches the capture line and never the server', async ({ page }) => {
+  await onboard(page);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const sent: string[] = [];
+  page.context().on('request', (r) => {
+    // Requests the worker answers itself are listed too. Only its own go out.
+    if (r.serviceWorker()) sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`);
+  });
+  // The share sheet of a phone sends exactly this form.
+  const [answer] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST'),
+    page.evaluate(() => {
+      const form = document.createElement('form');
+      Object.assign(form, { method: 'POST', action: '/capture', enctype: 'multipart/form-data' });
+      const words = {
+        title: 'Lentil soup',
+        text: 'For Sunday & Monday',
+        url: 'https://a.example/s?q=1',
+      };
+      for (const [name, value] of Object.entries(words))
+        form.append(Object.assign(document.createElement('input'), { name, value }));
+      document.body.append(form);
+      form.submit();
+    }),
+  ]);
+  expect(answer.fromServiceWorker()).toBe(true);
+  expect(answer.status()).toBe(303);
+  await expect(line(page)).toHaveValue(
+    /Lentil soup.*For Sunday & Monday.*https:\/\/a\.example\/s\?q=1/,
+  );
+  await expect(page).toHaveURL(/\/$/);
+  expect(sent.filter((r) => /Lentil|Sunday|example/.test(r))).toEqual([]);
+  const stored = await page.evaluate(() => localStorage.getItem('trifena.sandbox.documents'));
+  expect(stored?.includes('Lentil')).toBeFalsy();
+});
+
 test('the notice names what was stored, and the keyboard takes it back', async ({ page }) => {
   await onboard(page);
   await page.goto('/capture#text=task%20Post%20the%20letter');
