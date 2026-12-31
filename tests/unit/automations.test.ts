@@ -131,3 +131,56 @@ it('builds every Scene with the sizes it names, from modules that are on', () =>
   const few = buildSceneFromTemplate(morning, registry, ['habits', 'tasks']);
   expect(few.layouts.desktop.map((w) => w.pluginId)).toEqual(['habits']);
 });
+
+/** What each module calls a change, from the record before and after it. */
+const changes: Record<string, [plugin: string, before: object, after: object]> = {
+  'recipe-chore-cost': [
+    'home',
+    { kind: 'chore', activity: {} },
+    { kind: 'chore', activity: { '2026-05-14': 1 }, cost: { minor: 4500, currency: 'EUR' } },
+  ],
+  'recipe-decision-principle': [
+    'decisions',
+    { kind: 'decision', reviews: [] },
+    {
+      ...{ kind: 'decision', lessons: 'Repair before you replace' },
+      reviews: [{ id: 'r', lesson: 'Repair before you replace' }],
+    },
+  ],
+  'recipe-goal-milestone': [
+    'goals',
+    { milestones: [{ id: 'm', title: 'Half', done: false }] },
+    { milestones: [{ id: 'm', title: 'Half', done: true }] },
+  ],
+  'recipe-contact-asks': [
+    'people',
+    { activity: {}, asks: [{ text: 'The garden', done: false }] },
+    { activity: { '2026-05-14': 1 }, asks: [{ text: 'The garden', done: false }] },
+  ],
+  'recipe-prayer-story': [
+    'scripture',
+    { kind: 'prayer', status: 'Active' },
+    { kind: 'prayer', status: 'Answered' },
+  ],
+};
+it.each(Object.entries(changes))('%s hears its module', (id, [plugin, before, after]) => {
+  const { happened } = registry.getById(plugin) as unknown as {
+    happened(before: object, after: object): string[];
+  };
+  const answers = (from: object, to: object) =>
+    happened(from, to).flatMap((on) =>
+      evaluateAutomations(DEFAULT_AUTOMATION_RECIPES, {
+        ...{ event: 'record.completed', on, pluginId: plugin, itemId: id, day: '2026-05-14' },
+        data: to as Record<string, unknown>,
+      }),
+    );
+  // Saving the same record again is no news.
+  expect(answers(after, after)).toEqual([]);
+  const [rule, ...more] = answers(before, after);
+  expect(rule?.id).toBe(id);
+  expect(more).toEqual([]);
+  if (rule?.action.type === 'prompt_capture' && rule.action.words)
+    expect(fill(rule.action.words, after as Record<string, unknown>)).toBe(
+      'principle: Repair before you replace',
+    );
+});

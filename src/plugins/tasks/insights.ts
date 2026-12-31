@@ -124,9 +124,11 @@ export const digest: Insights['digest'] = async (c, r, rows) => {
 };
 
 /** Finished tasks: all of them, with one tag, or in one project. */
-export const metrics: Insights['metrics'] = async (c) => {
+export const metrics: Insights['metrics'] = async (c, only) => {
   const items = await all(c);
-  const tags = [...new Set(items.flatMap((i) => i.payload.tags))].sort().slice(0, 30);
+  const tags = [...new Set(items.flatMap((i) => i.payload.tags))].sort();
+  // A list to choose from stays short. What a goal follows already is found however long it is.
+  const offered = (option: { id: string }, i: number) => i < 30 || option.id === only;
   const one = (id: string, label: string) => ({
     id,
     label,
@@ -135,10 +137,10 @@ export const metrics: Insights['metrics'] = async (c) => {
   });
   return [
     one('done', 'Tasks finished'),
-    ...tags.map((tag) => one(`tag:${tag}`, `Finished with #${tag}`)),
+    ...tags.map((tag) => one(`tag:${tag}`, `Finished with #${tag}`)).filter(offered),
     ...projects(items)
-      .slice(0, 30)
-      .map((p) => one(`project:${nameKey(p.name)}`, `Finished in ${p.name}`)),
+      .map((p) => one(`project:${nameKey(p.name)}`, `Finished in ${p.name}`))
+      .filter(offered),
   ];
 };
 export const readMetric: Insights['readMetric'] = async (c, id, r) => {

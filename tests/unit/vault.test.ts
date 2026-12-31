@@ -38,6 +38,10 @@ beforeAll(async () => {
       links: [],
       capsule: { unlockAt: Date.parse('2027-06-01T00:00:00Z'), opened: false },
     }),
+    add('decisions', {
+      ...{ kind: 'decision', title: 'Which flat', tags: [], links: [], activity: {} },
+      cases: [{ id: 'a', option: 'Stay', cost: { minorUnits: 1_440_050, currency: 'EUR' } }],
+    }),
     change(`users/${uid}/modules/people/logs`, {
       ...base('2026'),
       marks: { a: { day: '2026-05-01', how: 'call', by: uid }, b: { by: uid, gone: true } },
@@ -74,6 +78,13 @@ it('keeps fields, lists, links, logs and exact amounts', () => {
   const ledger = files.filter((f) => f.path.startsWith('money/ledger/')).map((f) => f.content);
   expect(ledger.join('\n')).toMatch(/\| Streaming \| Subscriptions \| -12\.99 \| EUR \|/);
 });
+it('writes a cost inside a record as an amount', () => {
+  const page = buildMarkdownVaultFiles(archive, now).find((f) =>
+    f.content.includes('# Which flat'),
+  );
+  expect(page?.content).toContain('- Option: Stay · Cost: 14400.50 EUR');
+});
+
 it('leaves nothing out of the Life Book, and keeps a sealed letter sealed', () => {
   const html = buildPrintableLifeBookHtml(archive, now);
   expect(html).toContain('the last words');

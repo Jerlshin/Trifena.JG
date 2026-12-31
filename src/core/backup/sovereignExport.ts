@@ -124,6 +124,11 @@ function inline(value: unknown): string {
   if (isEmpty(value)) return '';
   if (Array.isArray(value)) return value.map(inline).filter(Boolean).join(', ');
   if (typeof value !== 'object') return String(value);
+  const { minorUnits, currency, ...rest } = value as Content;
+  if (Number.isSafeInteger(minorUnits) && typeof currency === 'string') {
+    const amount = formatMinorToPlainDecimal(createMoney(minorUnits as number, currency));
+    return [`${amount} ${currency}`, inline(rest)].filter(Boolean).join(' · ');
+  }
   return Object.entries(value as Content)
     .filter(([key, v]) => key !== 'id' && !isEmpty(v) && v !== false)
     .map(([key, v]) => (v === true ? words(key).toLowerCase() : `${words(key)}: ${inline(v)}`))

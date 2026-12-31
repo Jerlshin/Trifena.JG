@@ -114,8 +114,14 @@ export function BackupPanel({
         user.uid,
         profile.displayCurrency,
       );
-      for (const f of files) download(f.filename, f.csvContent, 'text/csv;charset=utf-8');
-      pushToast({ message: `${files.length} spreadsheets exported`, tone: 'positive' });
+      for (const f of files) {
+        const calendar = f.filename.endsWith('.ics');
+        download(f.filename, f.csvContent, `text/${calendar ? 'calendar' : 'csv'};charset=utf-8`);
+      }
+      pushToast({
+        message: `${files.length} ${files.length === 1 ? 'file' : 'files'} exported`,
+        tone: 'positive',
+      });
     });
   const exportVault = () =>
     run('vault', async () => {
@@ -237,7 +243,10 @@ export function BackupPanel({
               {busy === 'book' ? 'Typesetting…' : 'Printable Life Book (.html)'}
             </Action>
           </Way>
-          <Way name="Spreadsheets" note="Money and habits, one table for each.">
+          <Way
+            name="Spreadsheets"
+            note="A table from each module that keeps lists or numbers, and a calendar file from Time."
+          >
             <Action tone="tonal" disabled={!!busy} onClick={() => void exportCsv()}>
               {busy === 'csv' ? 'Gathering…' : 'Money and habits as CSV'}
             </Action>
