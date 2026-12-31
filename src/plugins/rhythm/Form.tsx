@@ -24,6 +24,7 @@ import {
   kinds,
   lengthWords,
   minuteOf,
+  namesZone,
   type Reach,
   type RhythmEntry,
   retimed,
@@ -95,8 +96,7 @@ export function Form({
   const zones = useId();
 
   const [reach, setReach] = useState<Reach>(series && of ? 'one' : 'all');
-  // A time without a zone was meant for any clock. Someone who only mends a word leaves it so.
-  const circle = model.circle && !(old?.time && !old.tz);
+  const circle = namesZone(model.circle, old);
   const timing = (which: Reach) =>
     old && withoutNight(timingOf(old, which === 'all' ? undefined : of));
   const first = (): Timing => {

@@ -2,6 +2,7 @@ import type { Days } from '@core/river/gather';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
+import { useMedia } from '../../design-system/useMedia';
 import { type Happening, inWords, isOver, type Kind, kinds, nextOf, timeWords } from './engine';
 import type { Model, Row } from './useTime';
 
@@ -55,6 +56,8 @@ export function Filter({
   count: number;
 }) {
   const { rows, registry } = model;
+  const roomy = useMedia('(min-width: 768px)');
+  const [unfolded, unfold] = useState(false);
   const tags = [...new Set(rows.flatMap((r) => r.payload.tags))].sort();
   const present = [...new Set(rows.map((r) => r.payload.kind))];
   const from = new Set([...(days?.events ?? []).map((e) => e.pluginId), ...off]);
@@ -65,7 +68,7 @@ export function Filter({
   const active = [lens.tag, lens.kind].filter(Boolean).length;
   const any = !!lens.find || active > 0;
   if (!rows.length && !sources.length) return null;
-  return (
+  const all = (
     <div className="stack tight">
       <div className="filters">
         {rows.length > 0 && (
@@ -134,6 +137,14 @@ export function Filter({
         </details>
       )}
     </div>
+  );
+  if (roomy) return all;
+  // In the hand the day comes first, and this waits behind one line.
+  return (
+    <details className="disclosure" open={unfolded} onToggle={(e) => unfold(e.currentTarget.open)}>
+      <summary>Find and filter{active > 0 && ` · ${active}`}</summary>
+      {all}
+    </details>
   );
 }
 

@@ -1,8 +1,9 @@
-import { formatLocalDate as format } from '@shared/dates/localDate';
+import { addDaysLocalDate as add, formatLocalDate as format } from '@shared/dates/localDate';
 import { Action } from '../../design-system/Primitives';
+import { Spans } from '../../design-system/Spans';
 import { Empty } from '../../design-system/Surface';
 import { Remaining } from './Event';
-import { type Happening, nextOf, repeatWords, ruleOf } from './engine';
+import { countWords, type Happening, laterDay, nextOf, repeatWords, ruleOf } from './engine';
 import type { Model, Row } from './useTime';
 
 /** Every countdown at the day that counts: the coming one, or the last one there was. */
@@ -63,6 +64,41 @@ function Cards({
     </div>
   );
 }
+/** The way to every day ahead: to scale for ninety days, pressed together after that. */
+function Horizon({
+  list,
+  model,
+  open,
+}: {
+  list: Happening[];
+  model: Model;
+  open: (h: Happening) => void;
+}) {
+  const { today } = model;
+  const near = list.filter((h) => h.day <= add(today, 365));
+  // Twelve rows can be told apart. The sentence speaks of what is drawn.
+  const rows = near.slice(0, 12);
+  const far = rows.at(-1);
+  if (rows.length < 2 || !far) return null;
+  return (
+    <Spans
+      axis="dates"
+      label="The next twelve months"
+      finding={`${far.entry.title} ${countWords(far.day, today)}.${near.length > rows.length ? ` The next ${rows.length} of ${near.length} are drawn.` : ''}`}
+      today={today}
+      near={90}
+      range={[today, far.endDay]}
+      rows={rows.map((h) => ({
+        id: h.id,
+        label: h.entry.title,
+        from: laterDay(h.day, today),
+        to: h.endDay,
+        words: h.day < today ? 'on now' : countWords(h.day, today),
+        open: () => open(h),
+      }))}
+    />
+  );
+}
 export function Countdowns({
   model,
   rows,
@@ -91,6 +127,7 @@ export function Countdowns({
   return (
     <>
       {next && <Lead h={next} model={model} open={open} eyebrow={`Next · ${format(next.day)}`} />}
+      <Horizon list={ahead} model={model} open={open} />
       {others.length > 0 && <Cards list={others} model={model} open={open} />}
       {since.length > 0 && (
         <section className="stack" aria-label="Counting on">

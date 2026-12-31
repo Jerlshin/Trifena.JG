@@ -23,6 +23,7 @@ import {
   happeningsIn,
   isOver,
   kinds,
+  laterDay,
   lengthWords,
   minuteOf,
   ruleOf,
@@ -190,19 +191,19 @@ export function Slot({
     </button>
   );
 }
+/** Opens something in the room it belongs to. */
+export function visit(model: Model, event: TimelineEvent) {
+  const { pluginId, id } = parseEntityUri(event.uri) ?? event;
+  if (model.index.some((i) => i.id === id && i.pluginId === pluginId)) model.jump({ id, pluginId });
+  else model.navigate(event.routePath);
+}
 /** Something from another room. It opens there and cannot be moved from here. */
 export function Guest({ model, event }: { model: Model; event: TimelineEvent }) {
   const manifest = model.registry.getById(event.pluginId);
-  const go = () => {
-    const { pluginId, id } = parseEntityUri(event.uri) ?? event;
-    if (model.index.some((i) => i.id === id && i.pluginId === pluginId))
-      model.jump({ id, pluginId });
-    else model.navigate(event.routePath);
-  };
   return (
-    <button type="button" className="slot guest" data-row onClick={go}>
+    <button type="button" className="slot guest" data-row onClick={() => visit(model, event)}>
       <span className="slot-time">
-        {event.at ?? ''}
+        {event.at ?? (event.endDate ? 'All day' : '')}
         {event.minutes ? <small>{lengthWords(event.minutes)}</small> : null}
       </span>
       <span className="slot-name">
@@ -320,11 +321,14 @@ export function Strip({
               className="day-key"
               aria-pressed={day === chosen}
               aria-current={day === today ? 'date' : undefined}
-              aria-label={`${format(day, undefined, { dateStyle: 'full' })}, ${count || 'no'} ${count === 1 ? 'entry' : 'entries'}`}
               onClick={() => choose(day)}
             >
-              {format(day, undefined, { weekday: 'narrow' })}
-              <strong>{Number(day.slice(8))}</strong>
+              <span className="sr-only">
+                {format(day, undefined, { dateStyle: 'full' })}, {count || 'no'}{' '}
+                {count === 1 ? 'entry' : 'entries'}
+              </span>
+              <span aria-hidden="true">{format(day, undefined, { weekday: 'narrow' })}</span>
+              <strong aria-hidden="true">{Number(day.slice(8))}</strong>
               <span className="marks" aria-hidden="true">
                 {Array.from({ length: Math.min(3, count) }, (_, i) => (
                   <i key={`${day} ${i}`} />
@@ -341,6 +345,10 @@ export function Strip({
   );
 }
 
+function nextWords(h: Happening, today: Day, now: string) {
+  const words = untilWords(h, today, now);
+  return /^(Now|Going)/.test(words) ? words : `Next · ${words}`;
+}
 /** How many days the list holds at first, and how many more each time. */
 export const stretch = 28;
 export function Agenda({
@@ -354,6 +362,7 @@ export function Agenda({
   more,
   open,
   create,
+  bringIn,
 }: {
   model: Model;
   /** What the filter leaves over. */
@@ -366,6 +375,8 @@ export function Agenda({
   more: () => void;
   open: (h: Happening) => void;
   create?: (start: Start) => void;
+  /** Opens the import. Missing where calendar files are switched off. */
+  bringIn?: () => void;
 }) {
   const { today, now, zone, weekStart } = model;
   const week = getWeekStartLocalDate(from, weekStart);
@@ -396,12 +407,12 @@ export function Agenda({
       <Strip model={model} chosen={from} own={own} choose={choose} />
       {next && from === today && (
         <button type="button" className="leaf next-up" data-row onClick={() => open(next)}>
-          <span className="eyebrow">Next · {untilWords(next, today, now)}</span>
+          <span className="eyebrow">{nextWords(next, today, now)}</span>
           <span className="lead">{next.entry.title}</span>
           <span className="quiet">
             {[
               next.day > today ? format(next.day) : '',
-              timeWords(next, later(next.day, today)),
+              timeWords(next, laterDay(next.day, today)),
               next.entry.place,
             ]
               .filter(Boolean)
@@ -423,11 +434,14 @@ export function Agenda({
                 ? `Nothing between ${format(from)} and ${format(to)}.`
                 : 'Write a line above, or start with an event.'}
             </p>
-            {create && (
-              <Action tone="tonal" onClick={() => create({ day: from })}>
-                New event
-              </Action>
-            )}
+            <div className="controls">
+              {create && (
+                <Action tone="tonal" onClick={() => create({ day: from })}>
+                  New event
+                </Action>
+              )}
+              {!rows.length && bringIn && <Action onClick={bringIn}>Import a calendar file</Action>}
+            </div>
           </Empty>
         ) : (
           listed.map(([day, d]) => (
@@ -459,5 +473,3 @@ export function Agenda({
     </>
   );
 }
-/** The later of two days. */
-const later = (a: Day, b: Day) => (a > b ? a : b);

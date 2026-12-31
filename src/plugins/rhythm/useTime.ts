@@ -1,22 +1,25 @@
 import { type Item, makeItem, useItems } from '@core/data/items';
 import { binned } from '@core/data/save';
-import { entityUri } from '@core/links/types';
+import { entityUri, type Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { wallAt } from '@shared/calendar/zones';
-import type { LocalDateString as Day } from '@shared/dates/localDate';
+import { type LocalDateString as Day, formatLocalDate as format } from '@shared/dates/localDate';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   dragged,
   ending,
   type Happening,
+  namesZone,
   partsOf,
   type Reach,
   type RhythmEntry,
   retimed,
   ruleOf,
   shown,
+  type ToPlan,
   takeOut,
+  timingOf,
 } from './engine';
 
 export type Row = Item<RhythmEntry>;
@@ -38,6 +41,16 @@ export function useNow(zone: string) {
   const [day = '', time = ''] = text.split(' ');
   return { today: day as Day, now: time };
 }
+
+/** Minutes kept for something whose length nobody has said. */
+export const unsaid = 30;
+export const linkTo = ({ id, uri, pluginId, title }: ToPlan): Reference => ({
+  targetPlugin: pluginId,
+  targetId: id,
+  label: title,
+  uri,
+  relation: 'references',
+});
 
 export function useTime() {
   const model = useItems<RhythmEntry>('rhythm');
@@ -118,15 +131,40 @@ export function useTime() {
     },
     ...useNow(zone),
     divide,
-    /** Another start or another length, from a drag or the arrow keys. */
+    /**
+     * Another start or another length, from a drag or the arrow keys. Of a series only this one
+     * moves. Returns the record that holds it now.
+     */
     move(h: Happening, to: { day?: Day; time?: string; minutes?: number }) {
       const row = rows.find((r) => r.id === h.id);
-      if (!row || !model.canEdit(row)) return;
+      if (!row || !model.canEdit(row)) return undefined;
       const timing = dragged(h, to, zone);
-      const at = (e: RhythmEntry) => retimed(e, timing, zone, circle);
+      const at = (e: RhythmEntry) => retimed(e, timing, zone, namesZone(circle, row.payload));
       const say = `${row.payload.title} moved`;
-      if (ruleOf(row.payload)) divide(row, h.of, 'one', at, `${say}, only this time`);
-      else model.update(row, at(row.payload), say);
+      if (ruleOf(row.payload)) return divide(row, h.of, 'one', at, `${say}, only this time`);
+      return model.update(row, at(row.payload), say) ? row.id : undefined;
+    },
+    /** Sets hours aside for something of another room. The block links back to it. */
+    plan(it: ToPlan, day: Day, time: string) {
+      const block: RhythmEntry = {
+        kind: 'timeblock',
+        title: it.title,
+        date: day,
+        time,
+        durationMins: it.minutes ?? unsaid,
+        body: '',
+        tags: it.tags,
+        links: [linkTo(it)],
+        activity: {},
+      };
+      const made = makeItem(uid, retimed(block, timingOf(block), zone, circle), !mine);
+      if (!model.save(made, true)) return;
+      pushToast({
+        message: `${it.title}: ${format(day, undefined, { weekday: 'long' })} at ${time}`,
+        tone: 'positive',
+        undoLabel: 'Undo',
+        onUndo: () => void model.save(binned(newest(made), uid), true),
+      });
     },
     leaveOut(row: Row, of: Day) {
       const skip = [...new Set([...(row.payload.skip ?? []), of])].sort();

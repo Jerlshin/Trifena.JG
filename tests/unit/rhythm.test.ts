@@ -1,5 +1,6 @@
 import { type Item, makeItem } from '@core/data/items';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
+import type { TimelineEvent } from '@core/plugins/types';
 import {
   bookedOn,
   countWords,
@@ -9,24 +10,31 @@ import {
   dragged,
   ending,
   freeOn,
+  fullness,
   type Happening,
   happeningsIn,
   inWords,
   isOver,
   lengthWords,
   lightestWeek,
+  minutesBetween,
   minutesByTag,
+  namesZone,
   nextOf,
+  quarterOf,
   type RhythmEntry,
   repeatWords,
   retimed,
+  roomFor,
   shown,
   soon,
+  spanWords,
   takeOut,
   thereWords,
   timed,
   timeWords,
   timingOf,
+  toPlan,
   untilWords,
 } from '@plugins/rhythm/engine';
 import { addDaysLocalDate as add, assertLocalDate as day } from '@shared/dates/localDate';
@@ -432,4 +440,86 @@ it('leaves no trace of a part that is switched off', () => {
     shown(rows, parts).map((r) => r.payload.kind);
   expect(kindsOf({ countdowns: false, blocks: true })).toEqual(['event', 'timeblock']);
   expect(kindsOf({ countdowns: true, blocks: false })).toEqual(['event', 'countdown']);
+});
+
+describe('planning a week', () => {
+  const at = (time: string, end: string, d = '2026-06-18') =>
+    row(timed({ day: day(d), time, end }, home));
+  const week = ['2026-06-18', '2026-06-19'].map((d) => day(d));
+  const all = [at('09:00', '10:30'), at('12:00', '19:30'), at('09:00', '20:00', '2026-06-19')];
+  const own = on(all, '2026-06-18', '2026-06-19');
+  const room = (minutes: number, today: string, now: string) =>
+    roomFor(minutes, week, own, { today: day(today), now });
+  it('finds the next stretch with room, on a quarter of an hour', () => {
+    expect(room(60, '2026-06-17', '15:00')).toEqual({ day: '2026-06-18', time: '10:30' });
+    expect(room(60, '2026-06-18', '10:40')).toEqual({ day: '2026-06-18', time: '10:45' });
+    // Half an hour is left in the evening. An hour is not, and the next day is full.
+    expect(room(30, '2026-06-18', '11:40')).toEqual({ day: '2026-06-18', time: '19:30' });
+  });
+  it('proposes the morning after when nothing is free, and never an hour that has passed', () => {
+    expect(room(120, '2026-06-18', '11:00')).toEqual({ day: '2026-06-20', time: '09:00' });
+    expect(room(60, '2026-07-01', '11:00')).toEqual({ day: '2026-07-02', time: '09:00' });
+  });
+  it('takes only what waits for an hour, the most pressing first', () => {
+    const task = (more: Partial<TimelineEvent>): TimelineEvent => ({
+      id: 't',
+      uri: 'trifena://users/me/tasks/items/t',
+      pluginId: 'tasks',
+      date: '2026-06-20',
+      kind: 'schedule',
+      title: 'Write',
+      areaId: 'growth',
+      routePath: '/p/tasks',
+      ...more,
+    });
+    const found = toPlan([
+      task({ title: 'Later' }),
+      task({ title: 'Now', date: '2026-06-18', minutes: 90, tags: ['work'] }),
+      task({ title: 'Done', kind: 'log' }),
+      task({ title: 'Has its hour', at: '10:00' }),
+      task({ title: 'A trip', endDate: '2026-06-24' }),
+      task({ title: 'A birthday', pluginId: 'people' }),
+      task({ title: 'A chore', pluginId: 'home', minutes: 20 }),
+      task({ title: 'A block', pluginId: 'rhythm', minutes: 20 }),
+    ]);
+    expect(found.map((t) => [t.title, t.due, t.minutes])).toEqual([
+      ['Now', '2026-06-18', 90],
+      ['A chore', '2026-06-20', 20],
+      ['Later', '2026-06-20', undefined],
+    ]);
+  });
+  it('counts the hours of a stretch by hand: 1.5, 7.5 and 11', () => {
+    expect(minutesBetween(own, day('2026-06-18'), day('2026-06-19'))).toBe(90 + 450 + 660);
+    expect(fullness(all, day('2026-06-17'), day('2026-06-19'), home)).toEqual([
+      { day: '2026-06-17', minutes: 0 },
+      { day: '2026-06-18', minutes: 540 },
+      { day: '2026-06-19', minutes: 660 },
+    ]);
+  });
+});
+describe('a quarter', () => {
+  it('has its own first and last day', () => {
+    expect(quarterOf(day('2026-12-31'))).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+    expect(quarterOf(day('2028-02-29'))).toEqual({ from: '2028-01-01', to: '2028-03-31' });
+    expect(quarterOf(day('2026-06-30'))).toEqual({ from: '2026-04-01', to: '2026-06-30' });
+  });
+  it('names a week once, with the year where it is another one', () => {
+    const words = (from: string, to: string) =>
+      spanWords(day(from), day(to), day('2026-06-18'), 'en-GB').replace(/[\u2009\u202f]/g, ' ');
+    expect(words('2026-03-09', '2026-03-15')).toMatch(/^9\s?–\s?15 March$/);
+    expect(words('2027-03-09', '2027-03-15')).toMatch(/^9\s?–\s?15 March 2027$/);
+  });
+});
+it('names a zone in a circle, but not on an old time meant for any clock', () => {
+  expect(namesZone(true)).toBe(true);
+  expect(namesZone(false)).toBe(false);
+  expect(namesZone(true, entry({ time: '10:00' }))).toBe(false);
+  expect(namesZone(true, entry({ time: '10:00', tz: home }))).toBe(true);
+  const moved = retimed(
+    entry({ time: '10:00' }),
+    { day: day('2026-06-19'), time: '11:00' },
+    home,
+    namesZone(true, entry({ time: '10:00' })),
+  );
+  expect(moved.tz).toBeUndefined();
 });

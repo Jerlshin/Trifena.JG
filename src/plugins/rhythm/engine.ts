@@ -1,5 +1,6 @@
 import type { Item } from '@core/data/item';
 import { featureEnabled } from '@core/plugins/live';
+import type { TimelineEvent } from '@core/plugins/types';
 import { toZone } from '@shared/calendar/zones';
 import {
   addDaysLocalDate as add,
@@ -8,6 +9,7 @@ import {
   formatLocalDate,
   getWeekStartLocalDate,
   listDaysLocalDate,
+  shiftMonth,
 } from '@shared/dates/localDate';
 import { describe, type Repeat } from '@shared/repeat';
 import { daysLong, daysOf, firstDay, type RhythmEntry, ruleOf } from './when';
@@ -39,6 +41,8 @@ export const shown = <T extends { payload: RhythmEntry }>(rows: T[], parts: Part
       kind === 'event' || (kind === 'countdown' ? parts.countdowns : parts.blocks),
   );
 
+/** The later of two days. */
+export const laterDay = (a: Day, b: Day): Day => [a, b].sort()[1] ?? a;
 /** Minutes since midnight. */
 export const minuteOf = (clock: string) => {
   const [h = 0, m = 0] = clock.split(':').map(Number);
@@ -192,7 +196,67 @@ export function freeOn(
   return free;
 }
 
+/** The next stretch of these days with room for something, between nine and eight in the evening. */
+export function roomFor(
+  minutes: number,
+  days: readonly Day[],
+  all: Happening[],
+  { today, now }: { today: Day; now: string },
+): { day: Day; time: string } {
+  const ahead = days.filter((d) => d >= today);
+  for (const day of ahead) {
+    let at = day === today ? Math.max(540, Math.ceil(minuteOf(now) / 15) * 15) : 540;
+    for (const part of [...hoursOf(all, day), { from: 1200, to: 1200 }]) {
+      if (part.from - at >= minutes) return { day, time: clockAt(at) };
+      at = Math.max(at, part.to > part.from ? part.to : part.from + 60);
+    }
+  }
+  // Every hour is taken, so it is the morning after.
+  return { day: add(ahead.at(-1) ?? today, 1), time: '09:00' };
+}
+
+/** Something another room wants done by a day, at no hour of its own. */
+export interface ToPlan {
+  id: string;
+  uri: string;
+  pluginId: string;
+  title: string;
+  due: Day;
+  /** Missing when that room does not say how long it takes. */
+  minutes?: number;
+  tags: string[];
+}
+/** What could become a block, the most pressing first. */
+export const toPlan = (events: readonly TimelineEvent[]): ToPlan[] =>
+  events
+    .filter(
+      (e) =>
+        e.kind === 'schedule' &&
+        !e.at &&
+        !e.endDate &&
+        e.pluginId !== 'rhythm' &&
+        (e.pluginId === 'tasks' || !!e.minutes),
+    )
+    .map(({ id, uri, pluginId, title, date, minutes, tags = [] }) => ({
+      id,
+      uri,
+      pluginId,
+      title,
+      due: date as Day,
+      ...(minutes ? { minutes } : {}),
+      tags,
+    }))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
+
 // ---- Looking back and ahead ----
+
+export function quarterOf(day: Day): { from: Day; to: Day } {
+  const first = `${day.slice(0, 4)}-${String(Math.floor((Number(day.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, '0')}`;
+  return {
+    from: `${first}-01` as Day,
+    to: add(`${shiftMonth(first, 3)}-01` as Day, -1),
+  };
+}
 
 /** Booked minutes of a day. Two things at once count once. */
 export function bookedOn(day: Day, all: Happening[]): number {
@@ -203,6 +267,11 @@ export function bookedOn(day: Day, all: Happening[]): number {
     at = Math.max(at, to);
   }
   return total;
+}
+/** Booked minutes for each day of a stretch. */
+export function fullness(items: Row[], from: Day, to: Day, zone: string) {
+  const all = happeningsIn(items, from, to, zone);
+  return listDaysLocalDate(from, to).map((day) => ({ day, minutes: bookedOn(day, all) }));
 }
 /** The week with the fewest booked hours. Weeks cut off at an end are left out. */
 export function lightestWeek(
@@ -232,6 +301,9 @@ export function minutesIn(h: Happening, from: Day, to: Day) {
     return all + (part ? part.to - part.from : 0);
   }, 0);
 }
+/** The length of everything with hours, taken together. Two things at once count twice here. */
+export const minutesBetween = (all: Happening[], from: Day, to: Day) =>
+  all.filter(takesHours).reduce((sum, h) => sum + minutesIn(h, from, to), 0);
 /** Hours by tag. What has several tags counts for each, and what has none is named so. */
 export function minutesByTag(all: Happening[], from: Day, to: Day) {
   const totals = new Map<string, { minutes: number; times: number }>();
@@ -278,6 +350,14 @@ export function lengthWords(minutes: number) {
   const m = minutes % 60;
   return [h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
 }
+/** "9–15 March", in the order and with the words of the reader's language. */
+export const spanWords = (from: Day, to: Day, today: Day, locale?: string) =>
+  new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+    ...(from.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  }).formatRange(new Date(`${from}T12:00:00Z`), new Date(`${to}T12:00:00Z`));
 /** How long until it begins: "in 40 min", "in 3 h 10 min", "Tomorrow", or that it is on now. */
 export function untilWords(h: Happening, today: Day, now: string) {
   if (h.day < today)
@@ -378,6 +458,11 @@ export function retimed(e: RhythmEntry, timing: Timing, home: string, circle = f
   const next = timed(timing, home, circle);
   return { ...e, ...blankTiming, ...next, activity: { [next.date]: 1 } };
 }
+/**
+ * Whether saving names a zone. In a circle it does, but an old time without one was meant for any
+ * clock, and someone who only moves it or mends a word leaves it so.
+ */
+export const namesZone = (circle: boolean, old?: RhythmEntry) => circle && !(old?.time && !old.tz);
 /** A drag on the grid: another start, or another length, on the clock of whoever looks. */
 export function dragged(
   h: Happening,
