@@ -301,6 +301,7 @@ function Secret({ model, claims, wish }: { model: Model; claims: Claims; wish: R
     if (!done) fail('This was not taken back. Please try again in a moment.');
   }
   const seal = claim === undefined ? 'secret' : claim ? (own ? 'yours' : 'taken') : 'free';
+  if (claim === null && !may && !resting && !problem) return null;
   return (
     <section className="wish-envelope" data-seal={seal} aria-label="Taking care of it">
       {claim === undefined ? (
@@ -311,7 +312,7 @@ function Secret({ model, claims, wish }: { model: Model; claims: Claims; wish: R
           <p className="quiet grow">Looking whether someone takes care of this…</p>
         </div>
       ) : claim ? (
-        <div className="line">
+        <div className="wish-envelope-head">
           <span className="wax-seal" aria-hidden="true">
             {own ? <Gift size={18} /> : <Lock size={18} />}
           </span>

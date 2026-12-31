@@ -121,7 +121,7 @@ export function Back({ model, open }: { model: Model; open: (id: string) => void
               diagonal="Said and happened alike"
             />
           )}
-          {found.levels.length > 0 && <p className="quiet">“Partly” counts as half.</p>}
+          {!needed && found.levels.length > 0 && <p className="quiet">“Partly” counts as half.</p>}
         </section>
       )}
       {reviews && (

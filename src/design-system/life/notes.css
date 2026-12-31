@@ -273,7 +273,8 @@
   padding-inline: var(--space-2);
   color: var(--text-secondary);
 }
-.note-pin[aria-pressed="true"] {
+.note-pin[aria-pressed="true"],
+.note-pin[aria-pressed="true"]:hover {
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -300,7 +301,7 @@
   resize: none;
   overflow: hidden;
 }
-.notes .manuscript :is(.note-title, .note-heading::after),
+.notes .manuscript .note-title,
 .notes .manuscript .note-heading::after,
 .notes .manuscript > h2 {
   padding: var(--space-2) var(--space-2) var(--unit);
@@ -324,11 +325,6 @@
     )
     content-box;
   caret-color: var(--accent);
-}
-@supports (field-sizing: content) {
-  :is(.codex, .daybook, .decision-book) .writing .paper {
-    resize: none;
-  }
 }
 
 /* Reading. Headings, quotes and marks are one family, told apart by size, slope and space. */
@@ -550,7 +546,7 @@
 }
 @keyframes letter-rise {
   from {
-    transform: translateY(var(--space-12));
+    transform: translateY(var(--space-10));
   }
 }
 @keyframes letter-settle {
@@ -572,47 +568,6 @@
   padding-inline-start: var(--space-8);
 }
 
-/* The writing surface of Notes, Journal, Scripture and Decisions: the tools stand in one quiet row
-   with the way of looking, and follow a long page. */
-:is(.codex, .daybook, .decision-book) .writing {
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--unit);
-}
-:is(.codex, .daybook, .decision-book) .writing > :not(.tabs, .writing-bar, .writing-keys) {
-  flex: 1 0 100%;
-}
-:is(.codex, .daybook, .decision-book) .writing > .tabs button {
-  padding-inline: var(--space-2);
-}
-:is(.codex, .daybook, .decision-book) .writing > .writing-bar {
-  position: sticky;
-  top: calc(var(--sky-clearance) + var(--space-2));
-  z-index: var(--layer-tip);
-  gap: 0;
-  padding: 0;
-  background: var(--bg-surface);
-}
-:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action {
-  min-width: 2.125rem;
-  padding-inline: var(--tight);
-  background: none;
-  color: var(--text-secondary);
-}
-:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
-}
-:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action[data-apart="true"] {
-  margin-left: var(--space-2);
-}
-/* A finger needs a wider key, so there the tools take a line of their own. */
-@media (pointer: coarse) {
-  :is(.codex, .daybook, .decision-book) .writing > .writing-bar > .action {
-    min-width: var(--touch);
-  }
-}
 /* Neighbours: mentions on the left, links on the right, this note between them. */
 .kinship {
   container-type: inline-size;

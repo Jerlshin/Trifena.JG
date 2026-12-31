@@ -142,8 +142,11 @@
 }
 .task-main .entries {
   background:
-    linear-gradient(var(--water), var(--water)) calc(var(--touch) + var(--tight)) 0 / 0.5px 100%
-    no-repeat;
+    linear-gradient(
+      color-mix(in srgb, var(--water) 45%, transparent),
+      color-mix(in srgb, var(--water) 45%, transparent)
+    )
+    calc(var(--touch) + var(--tight)) 0 / 0.5px 100% no-repeat;
 }
 .task-kept {
   padding-inline-start: calc(var(--touch) + var(--space-3));
@@ -556,7 +559,7 @@
   border-bottom: 0;
   min-width: 0;
 }
-/* On a card the words have the width, and its two buttons share one narrow column. */
+/* On a card the words have the width, and its actions share one narrow column. */
 .lane .entry {
   display: grid;
   grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch);
@@ -569,7 +572,7 @@
   height: var(--touch);
 }
 .lane .entry-name {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 2;
   grid-column: 2;
   align-content: start;
   padding: var(--space-3) 0;
@@ -577,8 +580,11 @@
 .lane .entry > .action {
   grid-column: 3;
 }
-.lane .entry > .task-on {
-  grid-row: 2;
+.lane .entry > .task-steps {
+  grid-row: 3;
+  grid-column: 2;
+  justify-self: start;
+  padding-inline: 0;
 }
 .lane .entry > .pill {
   grid-row: 4;

@@ -161,9 +161,12 @@ export function LastNight({
   const usual = usualOf(days, day, (d) => d.slept);
   const hours = usualNight(days, day);
   const more = [
-    noted.quality !== null && `felt like ${noted.quality} of 5`,
-    noted.woke !== null && `awake ${noted.woke === 1 ? 'once' : `${noted.woke} times`}`,
-    noted.nap !== null && `a nap of ${length(noted.nap)}`,
+    noted.quality !== null && `Felt like ${noted.quality} of 5`,
+    noted.woke !== null &&
+      (noted.woke === 0
+        ? 'slept straight through'
+        : `awake ${noted.woke === 1 ? 'once' : `${noted.woke === 5 ? '5+' : noted.woke} times`}`),
+    noted.nap !== null && `${length(noted.nap)} nap`,
   ].filter(Boolean);
   if (slept === null || changing)
     return (
@@ -226,7 +229,7 @@ export function LastNight({
           <summary>
             <span>
               Quality, times awake and naps
-              {more.length > 0 && <span className="quiet under">This one {more.join(', ')}</span>}
+              {more.length > 0 && <span className="quiet under">{more.join(' · ')}</span>}
             </span>
           </summary>
           <Scale

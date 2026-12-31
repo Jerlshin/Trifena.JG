@@ -181,7 +181,7 @@ function Journey({
   setTab: (tab: Tab) => void;
 }) {
   const wide = useMedia('(min-width: 768px)');
-  const roomy = useMedia('(min-width: 1024px)');
+  const roomy = useMedia('(min-width: 1241px)');
   const [what, show] = useState<Open>();
   const open = (next?: Open) => {
     if (next) stay();

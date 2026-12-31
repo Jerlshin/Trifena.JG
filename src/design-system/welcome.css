@@ -416,7 +416,7 @@
 .swatch {
   display: grid;
   place-items: center;
-  color: var(--moon);
+  color: var(--text-on-accent);
   border-radius: 50%;
   width: var(--touch);
   height: var(--touch);

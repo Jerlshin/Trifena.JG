@@ -356,20 +356,10 @@ function WalletCard({ model, item }: Card) {
         </div>
         {editable && !archived && (
           <span className="wallet-tools">
-            <Action
-              tone="ghost"
-              aria-label={`Edit ${title}`}
-              title="Edit"
-              onClick={() => act('edit')}
-            >
+            <Action tone="ghost" aria-label={`Edit ${title}`} onClick={() => act('edit')}>
               <Pencil size={16} aria-hidden="true" />
             </Action>
-            <Action
-              tone="ghost"
-              aria-label={`Close ${title}`}
-              title="Close this wallet"
-              onClick={() => act('close')}
-            >
+            <Action tone="ghost" aria-label={`Close ${title}`} onClick={() => act('close')}>
               <Archive size={16} aria-hidden="true" />
             </Action>
           </span>

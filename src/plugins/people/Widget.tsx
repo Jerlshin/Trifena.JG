@@ -48,7 +48,7 @@ function Hello({ model, friend }: { model: Friends; friend: Friend }) {
       {model.canNote(friend) && since !== 0 && (
         <Action
           tone="tonal"
-          aria-label={`Spoke with ${title} today`}
+          aria-label={`Spoke today with ${title}`}
           onClick={() => model.note(friend, { day: model.today })}
         >
           Spoke today

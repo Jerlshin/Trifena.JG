@@ -199,9 +199,7 @@ export function Entry({
         {next && model.canEdit(item) && (
           <Action
             tone="ghost"
-            className="task-on"
             aria-label={`Move ${t.title} to ${next}`}
-            title={`Move to ${next}`}
             onClick={() => void model.move(item, next)}
           >
             <ArrowRight size={16} aria-hidden="true" />

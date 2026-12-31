@@ -173,7 +173,7 @@
   color: var(--text-primary);
   text-align: start;
 }
-.goal-below :is(.stack, .record-block, .goal-history) > .action {
+.goal-below :is(.stack, .record-block) > .action.ghost {
   align-self: start;
   margin-inline-start: calc(-1 * var(--space-4));
 }
@@ -234,7 +234,7 @@
     margin-top: calc(-1 * var(--space-5));
   }
   .goal > section + .goal-hill {
-    margin-top: calc(-1 * var(--space-12) - var(--space-4));
+    margin-top: calc(-1 * var(--space-8));
     pointer-events: none;
   }
 }

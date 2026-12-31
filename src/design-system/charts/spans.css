@@ -173,7 +173,7 @@
     max-width: calc(100% - var(--unit));
     margin-left: var(--unit);
     padding-inline: var(--micro);
-    background: var(--bg-surface);
+    background: color-mix(in srgb, var(--paper-wash) 88%, transparent);
     border-radius: var(--tick);
   }
 }

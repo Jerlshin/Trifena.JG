@@ -68,7 +68,11 @@ export function Code({ code, title, large }: { code: string; title: string; larg
   return (
     <span className="ticket-code" data-large={!!large} data-copied={copied}>
       <code>{code}</code>
-      <Action tone={large ? 'tonal' : 'ghost'} onClick={copy} aria-label={`Copy code of ${title}`}>
+      <Action
+        tone={large ? 'tonal' : 'ghost'}
+        onClick={copy}
+        aria-label={copied ? `Copied code of ${title}` : `Copy code of ${title}`}
+      >
         {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         {copied ? 'Copied' : large ? 'Copy code' : ''}
       </Action>

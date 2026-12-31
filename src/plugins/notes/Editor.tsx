@@ -302,8 +302,7 @@ export default function Editor({
           <Action
             tone="ghost"
             className="note-pin"
-            aria-label={n.pinned ? 'Pinned' : 'Pin note'}
-            title={n.pinned ? 'Pinned' : 'Pin note'}
+            aria-label="Pin note"
             aria-pressed={n.pinned}
             onClick={() => patch({ pinned: !n.pinned })}
           >

@@ -389,6 +389,7 @@
 }
 .owes-way > .amount {
   grid-column: 1 / -1;
+  font-size: clamp(1.25rem, 4vw, 1.85rem);
   text-align: center;
   white-space: nowrap;
   color: var(--text-primary);
@@ -408,6 +409,7 @@
   align-items: center;
   gap: var(--space-2);
 }
+.books-row > svg,
 .books-report[data-ok="true"] svg {
   flex: none;
   color: var(--status-positive);
@@ -488,6 +490,10 @@
   }
   .budget-list > h2 {
     grid-column: 1 / -1;
+  }
+  .budget-list > .action {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }
 @media (max-width: 767px) {

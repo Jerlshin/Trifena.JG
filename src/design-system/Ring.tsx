@@ -9,18 +9,20 @@ export function Ring({ value, size = 46 }: { value: number; size?: number }) {
       fill="none"
     >
       <circle cx="24" cy="24" r="20" stroke="var(--border-subtle)" strokeWidth="4" />
-      <circle
-        cx="24"
-        cy="24"
-        r="20"
-        stroke="var(--accent)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        transform="rotate(-90 24 24)"
-        pathLength="1"
-        strokeDasharray="1"
-        strokeDashoffset={1 - Math.max(0, Math.min(1, value))}
-      />
+      {value > 0 && (
+        <circle
+          cx="24"
+          cy="24"
+          r="20"
+          stroke="var(--accent)"
+          strokeWidth="4"
+          strokeLinecap="round"
+          transform="rotate(-90 24 24)"
+          pathLength="1"
+          strokeDasharray="1"
+          strokeDashoffset={1 - Math.max(0, Math.min(1, value))}
+        />
+      )}
       {value >= 1 ? (
         <path d="M16 24l6 6 11-12" stroke="var(--accent)" strokeWidth="3" />
       ) : (

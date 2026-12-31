@@ -290,7 +290,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   align-items: center;
-  gap: 0 var(--space-4);
+  gap: var(--unit) var(--space-4);
 }
 .entries > .care-item {
   padding-block: var(--space-3);
@@ -358,13 +358,13 @@
   .night-form {
     max-width: 26rem;
   }
-  .night-ask,
-  .night-beside {
+  .night-hero .night-ask,
+  .night-hero .night-beside {
     grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
     gap: var(--margin);
     align-items: center;
   }
-  .night-beside {
+  .night-hero .night-beside {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
@@ -378,8 +378,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tumbler-water,
-  .night-slept {
+  .tumbler-water {
     transition: transform var(--tap) var(--ease-calm);
   }
 }

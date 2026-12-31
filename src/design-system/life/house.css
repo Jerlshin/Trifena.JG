@@ -1,13 +1,3 @@
-/* Upkeep and Hearth */
-.next-chore {
-  background: var(--grain), linear-gradient(145deg, var(--accent-soft) 18%, var(--card-stock));
-  border-radius: var(--deckle);
-  box-shadow: var(--rim);
-}
-.next-chore .lead {
-  text-align: left;
-}
-
 /* Upkeep: calm architectural house manual */
 .upkeep-next {
   display: flex;
@@ -44,6 +34,12 @@
 .upkeep-next .lead {
   text-align: left;
   justify-self: start;
+}
+.upkeep-next button.lead:hover,
+.hearth-tonight button.lead:hover {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
 }
 .upkeep-next .eyebrow {
   display: inline-flex;
@@ -196,7 +192,6 @@
   transform-origin: bottom;
   background: color-mix(in srgb, var(--water) 24%, transparent);
   border-top: 2px solid color-mix(in srgb, var(--water) 55%, transparent);
-  transition: transform var(--draw) var(--ease-calm);
 }
 .room-tile[data-ready="true"]::before {
   content: "";
@@ -297,12 +292,16 @@
   text-underline-offset: var(--unit);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .things > button,
-  .room-tile {
+  .room-tile > i {
+    transition: transform var(--draw) var(--ease-calm);
+  }
+  .things > button {
     transition: transform var(--tap) var(--ease-calm);
   }
-  .things > button:hover {
-    transform: translateY(-2px);
+  @media (hover: hover) {
+    .things > button:hover {
+      transform: translateY(var(--lift));
+    }
   }
 }
 .edge {
@@ -404,7 +403,7 @@
   flex-basis: 14rem;
 }
 .hearth-tonight .eyebrow {
-  color: var(--sun);
+  color: var(--warm-ink);
 }
 .hearth-tonight .lead {
   text-align: left;
@@ -421,7 +420,7 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--grain), color-mix(in srgb, var(--glint) 14%, var(--card-stock));
+  background: var(--grain), var(--warm-stock);
   box-shadow: var(--rim);
 }
 .kitchen-bar .hearth-add {
@@ -442,20 +441,10 @@
   align-items: start;
 }
 .usuals-sheet {
-  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  background: var(--grain), var(--warm-stock);
   border-radius: var(--folio);
   border: 0;
   box-shadow: var(--rim);
-}
-.tonight {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--inset);
-}
-.tonight > .grow {
-  flex-basis: 14rem;
 }
 .aisles {
   display: grid;
@@ -495,19 +484,19 @@
 }
 .aisles > section .tick-row > span {
   position: relative;
-  width: fit-content;
+  flex: 0 1 auto;
+  margin-inline-end: auto;
   max-width: 100%;
 }
 .aisles > section .tick-row > span::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   top: 54%;
   height: 1.5px;
   background: var(--text-secondary);
   transform: scaleX(0);
-  transform-origin: left;
+  transform-origin: inline-start;
 }
 .aisles > section .tick-row > input:where(:checked) + span {
   text-decoration: none;
@@ -550,7 +539,7 @@
   padding: var(--space-3) var(--space-4);
   border-bottom: 0;
   border-radius: var(--radius-md);
-  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  background: var(--grain), var(--warm-stock);
   box-shadow: var(--rim);
 }
 .recipes > li .entry-name strong {
@@ -743,7 +732,7 @@
 .shop-aisle {
   padding: var(--space-4);
   border-radius: var(--deckle);
-  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  background: var(--grain), var(--warm-stock);
   box-shadow: var(--rim);
 }
 .shop-aisle .tick-row {

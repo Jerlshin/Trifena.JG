@@ -40,7 +40,7 @@ export function Dates({ model, open }: { model: Friends; open: (id: string) => v
                 .filter((c) => c.on.startsWith(month))
                 .map((c) => (
                   <div
-                    className="entry date-line"
+                    className="entry people-date-line"
                     key={`${c.person.id} ${c.id}`}
                     data-quiet={c.kind === 'quiet'}
                   >

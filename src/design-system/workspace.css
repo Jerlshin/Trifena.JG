@@ -654,7 +654,7 @@ body:has(> .veil) .notifications {
   flex-direction: column;
   justify-content: center;
   gap: var(--unit);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   border-radius: var(--radius-pill);
   font-size: 0.76rem;
   line-height: 1.28;

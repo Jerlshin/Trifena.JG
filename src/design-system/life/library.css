@@ -89,11 +89,7 @@
   width: var(--space-4);
   height: 3.5rem;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
-  background: linear-gradient(
-    90deg,
-    var(--sun),
-    color-mix(in srgb, var(--sun) 78%, var(--text-primary))
-  );
+  background: linear-gradient(90deg, var(--sun), color-mix(in srgb, var(--sun) 78%, var(--spruce)));
 }
 .volume[data-brief="true"] {
   gap: var(--unit);
@@ -197,7 +193,7 @@
     repeating-linear-gradient(
       transparent 0 14.5rem,
       currentcolor 14.5rem calc(14.5rem + var(--tight)),
-      color-mix(in srgb, currentcolor 72%, var(--text-primary)) calc(14.5rem + var(--tight))
+      color-mix(in srgb, currentcolor 72%, var(--spruce)) calc(14.5rem + var(--tight))
         calc(14.5rem + var(--space-3)),
       transparent calc(14.5rem + var(--space-3)) calc(14.5rem + var(--space-6))
     ),
@@ -236,12 +232,13 @@
     inset 0 0 0 1px color-mix(in srgb, var(--tone) 50%, transparent);
 }
 .finished-shelf .spine:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--tone) 38%, var(--bg-surface));
+  box-shadow:
+    inset 0 var(--unit) var(--tone),
+    inset 0 calc(-1 * var(--space-4)) color-mix(in srgb, var(--tone) 32%, transparent),
+    inset 0 0 0 1.5px var(--tone);
 }
 .finished-shelf .spine > span {
   font-size: 0.92rem;
-  /* The title runs down the spine, so its start and end are above and below. */
-  padding-block: 0;
   padding-inline: var(--space-5) var(--space-6);
 }
 /* The same spine beside a line in a list, so a waiting book is still a book. */
@@ -373,7 +370,7 @@
   background: var(--grain), linear-gradient(155deg, var(--card-stock), var(--bg-surface));
   box-shadow: var(--rim);
 }
-.quote-wall > .quote::before {
+.quote-wall > .quote:not(.covered)::before {
   content: "“";
   position: absolute;
   top: 0;
@@ -384,9 +381,13 @@
 }
 .quote-wall > .quote > blockquote {
   position: relative;
+  text-indent: 0;
   font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.45rem);
   line-height: 1.42;
   letter-spacing: -0.012em;
+}
+.quote-wall > .quote > blockquote::before {
+  content: none;
 }
 .quote-wall > .quote > figcaption {
   border-top: var(--fine-rule);

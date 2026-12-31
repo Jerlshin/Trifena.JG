@@ -74,7 +74,8 @@
   font-size: 0.78rem;
   letter-spacing: 0.04em;
 }
-.translation-choice button[aria-pressed="true"] {
+.translation-choice button[aria-pressed="true"],
+.translation-choice button[aria-pressed="true"]:hover {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
@@ -400,7 +401,8 @@
 .crossings li::before {
   content: "";
   position: absolute;
-  inset: calc(var(--touch) / 2 - var(--unit)) auto auto 0;
+  inset-block-start: calc(var(--touch) / 2 - var(--unit));
+  inset-inline-start: 0;
   width: var(--space-2);
   height: var(--space-2);
   border-radius: 50%;
@@ -527,7 +529,7 @@
     padding: var(--space-4);
   }
   .recall {
-    margin-block: 0 var(--space-4);
+    margin-block: 0 var(--space-8);
   }
   .recall > .tabs button {
     padding-inline: var(--tight);

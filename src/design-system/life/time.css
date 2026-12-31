@@ -153,7 +153,7 @@
 }
 .countdown-lead {
   display: grid;
-  grid-template-columns: minmax(7rem, 11.5rem) minmax(8rem, 1fr);
+  grid-template-columns: minmax(6.5rem, 11.5rem) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-5);
   width: 100%;
@@ -229,9 +229,10 @@
   width: 100%;
   min-height: var(--touch);
   padding: var(--space-2);
-  text-indent: 5.25rem;
+  padding-inline-start: calc(var(--space-12) + var(--space-10));
   text-align: left;
   font: italic 420 var(--small) / 1.4 var(--font-display);
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   border-radius: var(--radius-md);
 }
@@ -333,7 +334,7 @@ button.free:hover {
   border-top-color: transparent;
 }
 .time-week .week tbody td[data-today="true"] {
-  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface));
 }
 .time-week .week-block {
   border-radius: var(--radius-sm);

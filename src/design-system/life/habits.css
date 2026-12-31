@@ -146,6 +146,7 @@
 }
 .habit-lead-ring strong {
   font: 420 2.6rem / 0.9 var(--font-display);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.05em;
   color: var(--text-primary);
 }
@@ -564,6 +565,7 @@
 }
 .habit-figures > .stat strong {
   font: 430 var(--subtitle) / 1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
 .habit-notes {
@@ -637,20 +639,20 @@
   border-top: var(--fine-rule);
   font-weight: 640;
 }
-.habit-us i[data-state="full"] {
-  background: var(--scope);
-}
 /* Full days next to each other are one stretch of time together. */
 .habit-us > td:has(> [data-state="full"]) + td:has(> [data-state="full"])::before {
   content: "";
   position: absolute;
-  inset: 50% 50% auto -50%;
-  height: 0.55rem;
+  inset: 50% calc(50% + 0.45rem) auto calc(-50% + 0.45rem);
+  height: 0.4rem;
   transform: translateY(-50%);
-  background: color-mix(in srgb, var(--scope) 30%, transparent);
+  background: color-mix(in srgb, var(--scope) 34%, transparent);
 }
 :is(.habit-people td, .habit-legend > li) > i[data-state="full"] {
   background: var(--accent);
+}
+.habit-people .habit-us td > i[data-state="full"] {
+  background: var(--scope);
 }
 :is(.habit-people td, .habit-legend > li) > i[data-state="part"] {
   background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);

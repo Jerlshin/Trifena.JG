@@ -432,7 +432,6 @@ export function AppShell({
         type="button"
         className="destination"
         key={path}
-        title={title}
         aria-label={title}
         aria-current={selected ? 'page' : undefined}
         onPointerEnter={(e) => e.pointerType === 'mouse' && approach(path)}

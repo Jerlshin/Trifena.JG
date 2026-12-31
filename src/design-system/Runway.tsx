@@ -158,7 +158,7 @@ export function Runway({
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
     .forEach(({ p, change }) => {
       const edge = change > 0 ? (p.high ?? p.value) : (p.high ?? p.value) - change;
-      write(p.day, cut(p.label ?? '', 18), [x(p.day), y(edge) - 7], [x(p.day), y(edge) - 21]);
+      write(p.day, cut(p.label ?? '', 18), [x(p.day), y(edge) - 10], [x(p.day), y(edge) - 24]);
     });
   const active = all[chosen];
   const point = (e: PointerEvent<HTMLElement>) => {

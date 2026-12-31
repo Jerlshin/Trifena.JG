@@ -193,7 +193,12 @@ export function Slot({
       <span className="slot-name">
         <strong>{title}</strong>
         <small>
-          {ruleOf(h.entry) && <Repeat2 size={13} aria-label="Repeats" />}
+          {ruleOf(h.entry) && (
+            <>
+              <Repeat2 size={13} aria-hidden="true" />
+              <span className="sr-only">Repeats · </span>
+            </>
+          )}
           {length && <span aria-hidden="true">{length} · </span>}
           {notes.length ? notes.join(' · ') : body.split('\n')[0] || kinds[kind]}
         </small>
@@ -252,6 +257,7 @@ export function DayRows({
   const free = day < today ? [] : freeOn(day, own, { from });
   const phase = (h: Happening) => {
     if (isOver(h, today, now)) return 'over';
+    if (h.day < today && h.endDay >= today) return 'now';
     return h.time && h.day === today && h.time <= now ? 'now' : undefined;
   };
   const rows: { at: string; key: string; row: ReactNode }[] = [

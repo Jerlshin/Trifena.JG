@@ -287,6 +287,8 @@
   --swatch-plum: #6e4567;
   --swatch-pine: #1f6466;
   --swatch-slate: #3d5786;
+  --warm-ink: #9c4714;
+  --crease: rgb(13 35 31 / 0.1);
 }
 :root[data-theme="dark"] {
   --veil: rgb(2 9 10 / 0.6);
@@ -296,6 +298,14 @@
   --partner: #efb9dc;
   --partner-bg: #382439;
   --sun: #ffac65;
+  --swatch-sage: #93debe;
+  --swatch-clay: #e59378;
+  --swatch-ochre: #e4b163;
+  --swatch-plum: #c89ac0;
+  --swatch-pine: #6ab9bc;
+  --swatch-slate: #8cadec;
+  --warm-ink: #ffac65;
+  --crease: rgb(0 8 15 / 0.42);
 }
 [data-space="partner"] {
   --scope: var(--partner);
@@ -408,6 +418,7 @@
   --print-position: 75% bottom;
   --paper-wash: color-mix(in srgb, var(--bg-canvas) 92%, var(--shade));
   --card-stock: color-mix(in srgb, var(--bg-surface) 86%, var(--shade));
+  --warm-stock: color-mix(in srgb, var(--glint) 16%, var(--card-stock));
   --bank: color-mix(in srgb, var(--bg-surface) 90%, transparent);
   --tile-gutter: clamp(1rem, 1.6vw, 1.55rem);
   --heading-space: clamp(8rem, 10vw, 10rem);
@@ -464,11 +475,13 @@
   --drop: 0 14px 42px -8px rgb(1 10 18 / 0.65), 0 3px 12px -6px rgb(0 0 0 / 0.64);
   --glaze: color-mix(in srgb, var(--bg-elevated) 97%, transparent);
   --sunlit: color-mix(in srgb, var(--sun) 20%, transparent);
+  --warm-stock: color-mix(in srgb, var(--sun) 10%, var(--card-stock));
 }
 @media (max-width: 767px) {
   :root {
     --ledge: max(var(--space-2), env(safe-area-inset-left), env(safe-area-inset-right));
     --mooring: calc(env(safe-area-inset-bottom) + var(--space-3));
+    --safe-dock: calc(8.5rem + env(safe-area-inset-bottom));
     --horizon: 12rem;
     --orb: 3.25rem;
   }

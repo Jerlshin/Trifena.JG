@@ -121,7 +121,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .week-block > small {
   flex-shrink: 0;

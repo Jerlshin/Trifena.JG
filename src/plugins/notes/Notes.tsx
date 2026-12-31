@@ -267,8 +267,7 @@ export default function Notes() {
         {canAdd && on('daily') && <Action onClick={daily}>Today’s note</Action>}
         {canAdd && on('templates') && (
           <Action
-            aria-label="From a template"
-            title={phone ? 'From a template' : undefined}
+            aria-label={phone ? 'From a template' : undefined}
             onClick={() => show('templates')}
           >
             {phone ? <LayoutTemplate size={18} aria-hidden="true" /> : 'From a template'}
@@ -483,7 +482,7 @@ function Row({
       onClick={open}
     >
       <strong>{n.title || 'Untitled'}</strong>
-      {n.pinned && <Pin className="note-mark" size={14} aria-hidden="true" />}
+      {n.pinned && !sealed(n) && <Pin className="note-mark" size={14} aria-hidden="true" />}
       {snippet ? (
         <Snippet {...snippet} />
       ) : (

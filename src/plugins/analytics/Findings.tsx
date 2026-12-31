@@ -156,9 +156,9 @@ export function Findings({ finder }: { finder: Finder }) {
             )}
             <div className="stack" aria-live="polite">
               <h2 className="finding-title">{words.title}</h2>
-              <Proof link={link} />
               <p className="quiet">{words.detail}</p>
             </div>
+            <Proof link={link} />
             {links.length > 1 && (
               <div className="line">
                 <Action aria-label="Finding before" onClick={() => turn(-1)}>

@@ -253,6 +253,7 @@
 }
 .constellation > li[data-lead="true"] .stat strong {
   font: 440 clamp(2rem, 1.6rem + 1.4vw, 2.9rem) / 1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
 .insights .constellation > li[data-lead="true"] .spark {
@@ -373,6 +374,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--unit));
   width: var(--micro);
+  margin-left: calc(-1 * var(--hairline));
   background: var(--text-primary);
 }
 @media (min-width: 768px) {
@@ -381,6 +383,7 @@
   }
   .constellation > li[data-lead="true"] {
     grid-area: span 2 / span 2;
+    margin-block-end: 0;
   }
 }
 @media (min-width: 1024px) {
