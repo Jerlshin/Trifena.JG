@@ -292,7 +292,11 @@ export interface Insights {
   ): Promise<{ headline: string; highlights: string[] }>;
   metrics?(c: SpaceContext, only?: string): Promise<GoalMetricOption[]>;
   readMetric?(c: SpaceContext, id: string, r: DateRange): Promise<GoalMetricReading | null>;
-  timeline?(c: SpaceContext, r: DateRange): Promise<import('./types').TimelineEvent[]>;
+  timeline?(
+    c: SpaceContext,
+    r: DateRange,
+    plans?: boolean,
+  ): Promise<import('./types').TimelineEvent[]>;
   facts?(c: SpaceContext, query: FactQuery): Promise<Fact[]>;
   exportCsv?: PluginExportAdapter['exportCsv'];
 }
@@ -361,10 +365,10 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
       },
     },
     timelineProvider: insights && {
-      async projectTimeline(c, r) {
+      async projectTimeline(c, r, plans) {
         if (!readable(c)) return [];
         const source = await insights();
-        return (await source.timeline?.(c, r)) ?? [];
+        return (await source.timeline?.(c, r, plans)) ?? [];
       },
     },
     analyticsProvider: insights && {

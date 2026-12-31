@@ -34,10 +34,12 @@ export async function gatherDays(
   const missing: string[] = [];
   const groups = await Promise.all(
     asked.map((m) =>
-      Promise.resolve(m.timelineProvider?.projectTimeline(context(m.id), range)).catch(() => {
-        missing.push(m.displayName);
-        return [] as TimelineEvent[];
-      }),
+      Promise.resolve(m.timelineProvider?.projectTimeline(context(m.id), range, plans)).catch(
+        () => {
+          missing.push(m.displayName);
+          return [] as TimelineEvent[];
+        },
+      ),
     ),
   );
   const events = groups

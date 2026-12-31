@@ -23,5 +23,8 @@ it('a page of plans never asks a room that only logs, and The River asks them al
     (await gatherDays(session, range, plans)).events.map((e) => e.title);
   expect(await titles(true)).toEqual(['travel']);
   expect(rooms[1]?.projectTimeline).not.toHaveBeenCalled();
+  // A room that holds both hears which of them is wanted.
+  expect(rooms[0]?.projectTimeline).toHaveBeenLastCalledWith({}, range, true);
   expect(await titles()).toEqual(['journal', 'travel']);
+  expect(rooms[0]?.projectTimeline).toHaveBeenLastCalledWith({}, range, false);
 });

@@ -79,7 +79,7 @@ Rollups such as `bodyRollups` take `{ mergeKey, patch: true }` on a `Change`. On
 - **Handoffs (C-7).** `const hand = useHandoff('decisions')`, then `hand('tasks', draft, item)` returns a function, or `undefined` when the target is off. Hide the button in that case. A capture component receives `draft` and starts `links` with `linksOf(draft)`.
 - **Sums over other rooms.** `useFacts`, `useDays` and linked goals ask again when a record changes (`index`) and when a ledger, a log or a month of marks does (`useNoted(repo)`). A page that adds up another room's numbers itself has to listen to both.
 - **One measure.** `listMetrics(context, only)` is called with a name when one measure is wanted. Answer it without reading a whole list where you can. A measure whose record is archived or gone must still be missing.
-- **Days (C-8).** `useDays(range, plans?)` from `@core/river/gather` returns `{ events, missing }`: what every room says about those days, and the names of rooms that could not answer. `TimelineEvent` has `at` ("14:00"), `minutes` and `endDate`. A module whose timeline only holds what was logged sets `onlyLogs`. A page of plans passes `plans` and then never asks it.
+- **Days (C-8).** `useDays(range, plans?)` from `@core/river/gather` returns `{ events, missing }`: what every room says about those days, and the names of rooms that could not answer. `TimelineEvent` has `at` ("14:00"), `minutes` and `endDate`. A module whose timeline only holds what was logged sets `onlyLogs`. A page of plans passes `plans` and then never asks it. A module that holds both gets `plans` as the third argument of `timeline` and leaves out what was logged.
 - **Measures (C-13).** Series and goal metrics may carry `better`, `scale` and `usual`.
 
 ## 6. Backups
