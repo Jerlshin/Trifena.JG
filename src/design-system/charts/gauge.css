@@ -153,6 +153,10 @@
 [data-vertical="true"] > .gauge-key {
   flex-direction: column;
 }
+/* Each end keeps its place, also while the other one gives way to the value. */
 [data-vertical="true"] .gauge-ends > :first-child {
   margin-top: auto;
+}
+[data-vertical="true"] .gauge-ends > :last-child {
+  margin-bottom: auto;
 }

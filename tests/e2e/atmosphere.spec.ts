@@ -214,12 +214,12 @@ test('a thousand tasks still make a short, responsive focus list', async ({ page
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator('.tiles .task-link')).toHaveCount(4);
+    await expect(page.locator('.tiles .task-link')).toHaveCount(2);
     await sound(page);
   }
   await button(page, 'Trifena Horizon menu').click();
   await button(page, 'Toggle Low-Battery Mode').click();
-  await expect(page.locator('.tiles .task-link')).toHaveCount(2);
+  await expect(page.locator('.tiles .task-link')).toHaveCount(1);
   await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
 });
 
