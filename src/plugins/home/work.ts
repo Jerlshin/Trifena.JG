@@ -1,7 +1,7 @@
 import { effective, permits } from '@core/connections/model';
-import { rebase } from '@core/data/documents';
+import { type Change, put, rebase } from '@core/data/documents';
 import { LocalDocuments } from '@core/data/local';
-import { type Log, logChange } from '@core/data/logs';
+import { logChange } from '@core/data/logs';
 import { deskOf, keepItem, takeBack } from '@core/data/save';
 import { rootOf } from '@core/plugins/live';
 import type { SpaceContext } from '@core/plugins/types';
@@ -16,6 +16,7 @@ import {
   type Work,
   workKey,
 } from './engine';
+import { skipTo } from './rhythm';
 
 /** One time something was done, as a form or a line of text tells it. */
 export interface Did {
@@ -58,48 +59,91 @@ export function workOf(ctx: SpaceContext, kind: Work['kind'], did: Did, was?: st
     ...(was ? { was } : {}),
   };
 }
+type Write = (day: string, key: string, mark: Work | null) => Change;
 /**
- * A chore is done. The record and its line in the history go in one commit, and one call takes both
- * back. Pass `logs` when they are loaded.
+ * Changes a chore and its history in one commit. One call takes both back, also when the chore was
+ * done again meanwhile: then only this one time goes, and `back` says what that means.
  */
-export function markDone(
+function commitWork(
   ctx: SpaceContext,
   item: Row,
-  did: Did,
-  { logs, active }: { logs?: readonly Log<Work>[]; active: readonly string[] },
+  {
+    day,
+    change = (on, key, mark) => logChange<Work>(placeOf(ctx), on, key, mark),
+    plan,
+    back,
+  }: {
+    day: Day;
+    /** From a page that has the history open. Without it a new mark is still safe to write. */
+    change?: Write;
+    plan: (now: Row) => { patch: Partial<HomeEntry>; mark: Work };
+    back: (now: HomeEntry, before: HomeEntry) => Partial<HomeEntry>;
+  },
 ): () => void {
   const desk = deskOf(ctx, 'home');
   const { repo } = desk;
   const find = () =>
     repo instanceof LocalDocuments ? repo.find<Row>(`${itemsOf(ctx)}/${item.id}`) : undefined;
-  const known = find();
-  const before = known && known.revision > item.revision ? known : item;
-  const p = before.payload;
-  const { day, cost } = did;
-  const who = ctx.spaceType === 'circle' ? (did.who ?? ctx.viewerUid) : undefined;
-  const patch: Partial<HomeEntry> = donePatch(p, { day, who, active });
-  // A helper may not write a cost on the chore of someone else. It stands in the history then.
-  if (cost?.minor && reach(ctx, before) === 'edit')
-    patch.cost = { ...cost, day, ...(p.asset ? { tags: [tagOf(p.asset.label)] } : {}) };
   const patched = (row: Row, fields: Partial<HomeEntry>) =>
     rebase(row, { ...row, payload: { ...row.payload, ...fields } }, row).next;
+  const known = find();
+  const before = known && known.revision > item.revision ? known : item;
+  const { patch, mark } = plan(before);
   const key = freshKey(item.id, day);
-  const place = placeOf(ctx);
-  const mark = workOf(ctx, 'done', did, p.lastDone);
   const { item: after } = keepItem(desk, patched(before, patch), before, {
-    extra: logOpen(ctx) ? [logChange<Work>(place, day, key, mark, { logs })] : [],
+    extra: logOpen(ctx) ? [change(day, key, mark)] : [],
   });
   return () => {
     const newest = find();
-    // Done again since. Only this one time goes, and the later one stays the last.
     if (newest && newest.revision > after.revision)
-      keepItem(desk, patched(newest, removePatch(newest.payload, day, p.lastDone)), newest, {
+      keepItem(desk, patched(newest, back(newest.payload, before.payload)), newest, {
         quiet: true,
       });
     else takeBack(desk, before, after);
-    if (!logOpen(ctx)) return;
-    const gone = logChange<Work>(place, day, key, null);
-    if (repo instanceof LocalDocuments) repo.post([gone]);
-    else void repo.write([gone]);
+    if (logOpen(ctx)) void put(repo, [change(day, key, null)]);
   };
+}
+/** A chore is done. */
+export function markDone(
+  ctx: SpaceContext,
+  item: Row,
+  did: Did,
+  { active, change }: { active: readonly string[]; change?: Write },
+) {
+  const { day, cost } = did;
+  const who = ctx.spaceType === 'circle' ? (did.who ?? ctx.viewerUid) : undefined;
+  return commitWork(ctx, item, {
+    day,
+    change,
+    plan: (now) => {
+      const p = now.payload;
+      const patch: Partial<HomeEntry> = donePatch(p, { day, who, active });
+      // A helper may not write a cost on the chore of someone else. It stands in the history then.
+      if (cost?.minor && reach(ctx, now) === 'edit') patch.cost = costFor(p, cost, day);
+      return { patch, mark: workOf(ctx, 'done', did, p.lastDone) };
+    },
+    back: (now, before) => removePatch(now, day, before.lastDone),
+  });
+}
+export const costFor = (p: HomeEntry, cost: Amount, day: string): HomeEntry['cost'] => ({
+  ...cost,
+  day,
+  ...(p.asset ? { tags: [tagOf(p.asset.label)] } : {}),
+});
+/** Leaves a chore out this once. It comes back at the next date of its rhythm. */
+export function markSkipped(
+  ctx: SpaceContext,
+  item: Row,
+  today: Day,
+  { change }: { change?: Write } = {},
+) {
+  return commitWork(ctx, item, {
+    day: today,
+    change,
+    plan: ({ payload }) => ({
+      patch: { snoozeUntil: skipTo(payload, today) },
+      mark: workOf(ctx, 'skip', { day: today }),
+    }),
+    back: (_, before) => ({ snoozeUntil: before.snoozeUntil }),
+  });
 }
