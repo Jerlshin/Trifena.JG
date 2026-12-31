@@ -494,22 +494,22 @@ Deploy indexes at least one release before the first query that needs them. A mi
 
 Limits: 50,000 reads, 20,000 writes and 20,000 deletes a day, 1 GiB stored, 10 GiB sent a month, for all users together.
 
-| Action | Now | v3 |
+Measured on 31 December 2026 in the emulators with the released rules (`tests/emulated/volume.spec.ts`): one person with 2,498 records from two years in all sixteen modules, in a circle of 2, 10 or 50 people.
+
+| Action | Before v3 | v3, measured |
 | --- | --- | --- |
-| Open a module after more than 30 minutes, 12 modules with 50+ records | about 600 | about 1–3 |
-| First visit of a module on a new device | 50 | all its records, once (400 records: 400) |
-| Dashboard, first | 63 measured (limit 70), small seed | ≤ 70 with the **realistic** seed |
-| Dashboard, again | 27 measured (limit 30) | ≤ 30 |
-| Tap a habit | 2 writes, 3 when shared | 1, or 2 |
-| Open Insights, 1,000 tasks and 1,000 notes | about 2,000 per device | 0 beyond the mirror |
-| Post a ledger entry | 3 writes, about 4 rule reads | same |
-| Contact, service, reading, meal | 1 write | 1–2 writes |
+| Open a module again, average of 16 | about 600 for 12 modules with 50+ records | 7.9 to 8.1 reads. Time takes 20, the others 6 to 9 |
+| First visit to every room on a new device, once | 50 per module | 2,734 to 2,802 reads and 286 to 304 writes, for all of them |
+| Giving old records a day of their own, once | – | 242 to 250 reads |
+| Dashboard again | 27 (sandbox) | 26 reads |
+| A change, seen on a second device | – | 1 write, and 1 read on each device |
+| Received per opening | – | about 23 KB |
 
-**A heavy day for one person, two devices, estimated.** 20 dashboard opens × 30 = 600. 40 module opens × 3 = 120. 80 saves, each read back by the second device = 80. 15 ledger entries × 4 = 60. Filling and weekly checks, averaged = 60. Together about **920 reads and 180 writes**. The free limit would then carry roughly 50 people that active. Today, if only 12 of those 40 openings come after a break of more than 30 minutes, module pages alone cost about 12 × 600 = 7,200 reads, enough for about 6 people.
+The size of the circle makes no difference to an opening. In the sandbox (`tests/e2e/quota.spec.ts`), a first dashboard takes 67 reads for a small account and 62 for two years, against a limit of 70. Opened again it takes 25 and 23, against 30.
 
-**Storage, estimated.** Roughly 6 MB of documents per active person and year, twice that with indexes: about 12 MB. The free gigabyte holds around 85 person-years. Ledger entries, tasks and habit rollups are the largest parts.
+**A heavy day for one person with two devices, put together from these figures.** 20 dashboard opens × 26 = 520. 40 module opens × 8 = 320. 80 changes × 2 = 160. 15 ledger entries × about 4 rule reads = 60. Together about **1,060 reads and 180 writes**. The free 50,000 reads would carry about 47 people that active. The estimate before the build was 920 reads.
 
-These are estimates from field sizes and counted queries. The volume test in F-25 replaces them with measurements before release.
+**Storage.** The 2,498 records take 1.27 MB, without indexes. Someone who writes long notes and pages needs more, so this is a lower bound for an active person.
 
 ### 5.4 Rules: four changes
 

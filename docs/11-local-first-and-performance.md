@@ -63,9 +63,9 @@ Added with modules v3. A list used to hold its first fifty records, so a total c
 
 | Two years of records in all sixteen modules, sandbox | Before the limit on dashboards | Now |
 | --- | --- | --- |
-| First dashboard on a new device | 1,983 reads | 65 |
-| Dashboard again | 72 | 24 |
-| Most modules, second visit | 3 to 4 | 3 to 4 |
+| First dashboard on a new device | 1,983 reads | 62 |
+| Dashboard again | 72 | 23 |
+| Most modules, second visit | 3 to 4 | 3 to 5. Time takes 17 |
 
 `tests/e2e/quota.spec.ts` measures this and fails above the limits.
 
