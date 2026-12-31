@@ -1,12 +1,13 @@
 import { type Item, makeItem } from '@core/data/items';
 import type { Log } from '@core/data/logs';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { Goal, Step } from '@plugins/goals/engine';
 import {
   addDaysLocalDate as add,
   assertLocalDate as day,
   type LocalDateString,
 } from '@shared/dates/localDate';
+import { company } from '../life';
 import { overlaps, scan } from './look';
 import { offlineRates, settle, uid, zone } from './seed';
 
@@ -204,24 +205,6 @@ const noted = async (page: Page, id: string) =>
     .map(([, { by: _, t: __, ...mark }]) => mark);
 
 if (process.env.SHOTS)
-  test('heights', async ({ page }) => {
-    await page.setViewportSize(phone);
-    await enter(page, everything());
-    for (const id of ['books', 'weight', 'runs', 'lisbon']) {
-      await page.goto(`/p/goals/item/${id}`);
-      await expect(page.getByRole('article')).toBeVisible();
-      const all = await page.evaluate(() =>
-        [...document.querySelectorAll('.goal-head, .goal > *, .goal-step > *')]
-          .map((e) => {
-            const r = e.getBoundingClientRect();
-            return `${e.className || e.tagName} ${Math.round(r.top)}-${Math.round(r.bottom)}`;
-          })
-          .slice(0, 7),
-      );
-      console.log(id, all);
-    }
-  });
-if (process.env.SHOTS)
   for (const [name, size] of Object.entries({ phone, tablet: { width: 820, height: 1180 }, desk }))
     test(`pictures ${name}`, async ({ page }) => {
       test.setTimeout(120_000);
@@ -284,17 +267,27 @@ test.describe('a phone', () => {
   test('one tap adds the usual step, and a swipe leads to the next goal', async ({ page }) => {
     await page.setViewportSize(phone);
     await enter(page, everything());
-    // The nearest goal is open, and its step is on the first screen above the dock.
+    // Whatever kind of goal is open, its daily step is on the first screen above the dock.
+    const [plus, dock] = [
+      press(page, '+1 to Run three times a week'),
+      page.getByRole('navigation', { name: /Primary|Dock|Rooms/i }).first(),
+    ];
+    const clear = async (step: Locator) => {
+      const [box, edge] = [await step.boundingBox(), await dock.boundingBox()];
+      expect((box?.y ?? 999) + (box?.height ?? 0)).toBeLessThan(edge?.y ?? 0);
+    };
+    for (const [id, step] of [
+      ['books', press(page, '+1 to Read 24 books')],
+      ['weight', page.getByLabel('Where Back to 72 kilos stands now')],
+      ['lisbon', press(page, '+€50.00 to Lisbon in spring')],
+    ] as const) {
+      await page.goto(`/p/goals/item/${id}`);
+      await expect(step).toBeVisible();
+      await clear(step);
+    }
+    await page.goto('/p/goals');
     await turnTo(page, 'Run three times a week');
-    const plus = press(page, '+1 to Run three times a week');
-    const [button, dock] = await Promise.all([
-      plus.boundingBox(),
-      page
-        .getByRole('navigation', { name: /Primary|Dock|Rooms/i })
-        .first()
-        .boundingBox(),
-    ]);
-    expect((button?.y ?? 999) + (button?.height ?? 0)).toBeLessThan(dock?.y ?? 0);
+    await clear(plus);
     await expect(
       page.getByText('3 of 6 weeks inside. This week: 2 of 3 runs so far.'),
     ).toBeVisible();
@@ -642,6 +635,98 @@ test('what is switched off leaves nothing behind', async ({ page }) => {
   const after = await kept(page, 'Read 24 books');
   expect(after?.horizon).toBe('Year');
   expect(after?.milestones).toHaveLength(3);
+});
+
+/** A goal of two people. Someone with `scope` looks at it, and Bea made it. */
+const shared = (scope: string) => {
+  const root = 'circles/garden/modules/goals';
+  const [, row] = goal('fence', 'Paint the fence', {
+    due: day('2026-07-31'),
+    start: day('2026-06-01'),
+    target: 40,
+    unit: 'boards',
+    progress: { value: 12, asOf: '2026-06-16T10:00:00.000Z', base: 0 },
+    milestones: [{ id: 'a', title: 'Buy paint', done: false }],
+  }) as [string, Item<Goal>];
+  const mark = (add: number, by: string, on: string) => ({ kind: 'add', add, by, t: seconds(on) });
+  return [
+    ...(company(today) as [string, Record<string, unknown>][]).map(([path, doc]) =>
+      path === `memberships/garden_${uid}`
+        ? [path, { ...doc, role: 'editor', scopes: { goals: scope } }]
+        : path === 'memberships/garden_Bea'
+          ? [path, { ...doc, role: 'owner' }]
+          : [path, doc],
+    ),
+    [`${root}/items/fence`, { ...row, author: 'Bea', shared: true }],
+    [
+      `${root}/logs/2026`,
+      {
+        id: '2026',
+        schemaVersion: 1,
+        createdAt: instant,
+        updatedAt: instant,
+        revision: 1,
+        last: '',
+        marks: {
+          'fence_2026-06-14_Bea_a': mark(8, 'Bea', '2026-06-14'),
+          [`fence_2026-06-15_${uid}_b`]: mark(3, uid, '2026-06-15'),
+          'fence_2026-06-16_Bea_c': mark(1, 'Bea', '2026-06-16'),
+        },
+      },
+    ],
+  ] as [string, unknown][];
+};
+const toGarden = async (page: Page) => {
+  await press(page, /Switch space/).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Garden/ })
+    .click();
+  await turnTo(page, 'Paint the fence');
+};
+test('in a circle: one total, each part as a plain list, and a contributor only adds', async ({
+  page,
+}) => {
+  await page.setViewportSize(desk);
+  await enter(page, shared('contribute'));
+  await toGarden(page);
+  const parts = page.getByLabel('Each person’s part');
+  await expect(parts).toContainText('+9 boards on 2 days');
+  await expect(parts).toContainText('+3 boards on 1 day');
+  await press(page, '+1 to Paint the fence').click();
+  await expect(page.getByText(/^13 of 40 boards/)).toBeVisible();
+  await expect(parts).toContainText('+4 boards on 2 days');
+  // The goal is Bea's. Someone who may only add changes nothing else about it.
+  await expect(press(page, 'Edit')).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Buy paint' })).toBeDisabled();
+  await expect(press(page, /^\+8 14 Jun/)).toHaveCount(0);
+  await expect(press(page, /^\+3 15 Jun/)).toBeVisible();
+  const fence = (await documents(page)).find(([path]) => path.endsWith('/items/fence'))?.[1];
+  expect((fence as Item<Goal>).payload.progress.value).toBe(12);
+});
+test('in a circle: someone who may only look finds nothing to press', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await enter(page, shared('view_only'));
+  await toGarden(page);
+  await expect(page.getByText(/^12 of 40 boards/)).toBeVisible();
+  for (const name of ['New goal', 'Edit', '+1 to Paint the fence', 'Let it rest'])
+    await expect(press(page, name)).toHaveCount(0);
+  await expect(press(page, /^Review/)).toHaveCount(0);
+});
+
+test('without a connection a step is there at once and still there later', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize(phone);
+  await enter(page, everything(), '/p/goals/item/books');
+  await context.setOffline(true);
+  await press(page, '+1 to Read 24 books').click();
+  await expect(page.getByText(/^12 of 24 books/)).toBeVisible();
+  await holds(page, 'Read 24 books', { progress: { value: 12, asOf: instant, base: 0 } });
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.getByText(/^12 of 24 books/)).toBeVisible();
 });
 
 for (const theme of ['light', 'dark'])

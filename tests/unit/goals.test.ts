@@ -1,5 +1,6 @@
 import type { Mark } from '@core/data/logs';
 import {
+  aimed,
   amount,
   baseFor,
   besidePace,
@@ -8,7 +9,9 @@ import {
   byPerson,
   daysAlong,
   daysTaken,
+  drawn,
   type Entry,
+  endOf,
   entriesOf,
   evenly,
   finished,
@@ -27,6 +30,7 @@ import {
   pathOf,
   percent,
   progressAfter,
+  progressOnward,
   ratio,
   readNumber,
   remembers,
@@ -42,6 +46,8 @@ import {
   sumIn,
   tally,
   toText,
+  turnedDown,
+  unknownUntil,
   weeksKept,
   weeksOf,
   weeksWords,
@@ -568,4 +574,104 @@ it('sorts goals by horizon and date', () => {
   expect(horizonFor(day('2026-12-31'), today)).toBe('Year');
   expect(horizonFor(day('2028-01-01'), today)).toBe('Life');
   expect(horizonFor(null, today)).toBe('Life');
+});
+
+describe('what the page draws', () => {
+  const today = day('2026-06-18');
+  const line = (on: string, more: Partial<Step>): Entry => ({
+    kind: 'add',
+    t: Date.parse(`${on}T10:00:00Z`) / 1000,
+    by: 'me',
+    key: on,
+    day: day(on),
+    ...more,
+  });
+  it('ends where a goal was reached or set down', () => {
+    expect(endOf(goal(), today)).toBe(today);
+    expect(endOf(goal({ state: 'Resting', restedOn: day('2026-03-02') }), today)).toBe(
+      '2026-03-02',
+    );
+    const finish = { day: day('2026-04-11'), value: 24 };
+    expect(endOf(goal({ state: 'Reached', finish }), today)).toBe('2026-04-11');
+    // Set down before it began: never earlier than its first day.
+    expect(
+      endOf(
+        goal({ start: day('2026-05-01'), state: 'Resting', restedOn: day('2026-04-01') }),
+        today,
+      ),
+    ).toBe('2026-05-01');
+  });
+  it('draws a goal without a number by its milestones', () => {
+    const plain = goal({
+      target: 0,
+      milestones: [
+        { id: 'a', title: 'A', done: true },
+        { id: 'b', title: 'B', done: true, doneOn: day('2026-02-01') },
+        { id: 'c', title: 'C', done: false },
+      ],
+    });
+    const seen = drawn(plain, []);
+    expect(seen.goal).toMatchObject({ target: 3, unit: 'milestones', from: 1 });
+    // One was done on a day nobody kept, so the path begins at one and goes to two.
+    expect(pathOf(seen.goal, seen.entries, { zone })).toEqual([
+      { day: '2026-01-01', value: 1 },
+      { day: '2026-02-01', value: 2 },
+    ]);
+    const counted = goal();
+    expect(drawn(counted, []).goal).toBe(counted);
+  });
+  it('leaves a gap where nobody knows how a number grew', () => {
+    const linked = goal({
+      metric: { plugin: 'tasks', id: 'done', label: 'Tasks' },
+      from: 0,
+      progress: { value: 7, asOf: '2026-05-01T10:00:00Z' },
+    });
+    const points = pathOf(linked, [], { zone });
+    expect(points.at(-1)).toEqual({ day: '2026-05-01', value: 7 });
+    expect(unknownUntil(linked, [], points)).toBe('2026-05-01');
+    // By hand every step is in the history, except before an opening line.
+    const added = [line('2026-02-01', { add: 2 })];
+    const own = goal({ progress: { value: 2, asOf: '2026-02-01T10:00:00Z', base: 0 } });
+    expect(unknownUntil(own, added, pathOf(own, added, { zone }))).toBeUndefined();
+    const opened = [line('2026-02-01', { kind: 'reading', at: 9, first: true })];
+    const older = goal({ progress: { value: 9, asOf: '2026-02-01T10:00:00Z', base: 9 } });
+    expect(unknownUntil(older, opened, pathOf(older, opened, { zone }))).toBe('2026-02-01');
+  });
+  it('goes on from the kept number while the history is still arriving', () => {
+    const at = { today, zone, weekStart: 'monday' as const };
+    const books = goal({ progress: { value: 11, asOf: '2026-06-08T10:00:00Z', base: 3 } });
+    // The base stays, so that the whole history gives the same number later.
+    expect(progressOnward(books, [line('2026-06-18', { add: 1 })], at)).toMatchObject({
+      value: 12,
+      base: 3,
+    });
+    const runs = (asOf: string) =>
+      goal({ direction: 'keep', perWeek: 3, target: 0, progress: { value: 2, asOf, base: 0 } });
+    const one = [line('2026-06-18', { add: 1 })];
+    expect(progressOnward(runs('2026-06-16T10:00:00Z'), one, at).value).toBe(3);
+    // The two are of last week.
+    expect(progressOnward(runs('2026-06-12T10:00:00Z'), one, at).value).toBe(1);
+  });
+  it('keeps a number only where an earlier version reads it right', () => {
+    const base = { aim: 24, scale: 0 as const, currency: '', linked: false };
+    expect(aimed({ ...base, direction: 'up' })).toMatchObject({ target: 24, aim: undefined });
+    expect(aimed({ ...base, direction: 'up', currency: 'EUR' })).toMatchObject({
+      target: 0,
+      aim: 24,
+      currency: '',
+      money: 'EUR',
+    });
+    expect(aimed({ ...base, direction: 'up', currency: 'EUR', linked: true })).toMatchObject({
+      target: 24,
+      currency: 'EUR',
+      money: undefined,
+    });
+    expect(aimed({ ...base, direction: 'keep' })).toMatchObject({ target: 0, perWeek: 24 });
+    expect(turnedDown(goal({ target: 72, unit: 'kg' }), 80)).toMatchObject({
+      target: 0,
+      aim: 72,
+      from: 80,
+      direction: 'down',
+    });
+  });
 });
