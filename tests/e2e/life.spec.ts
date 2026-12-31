@@ -51,10 +51,10 @@ for (const [device, width, height, theme] of [
       });
       await offlineRates(page);
       await settle(page, [...life(), ...company()], theme);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const problems: unknown[] = [];
       for (const [path, heading] of group) {
         await page.goto(`/${path}`);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
         await expect(page.locator('main [role=status].loading')).toHaveCount(0);
         await page.waitForTimeout(500);

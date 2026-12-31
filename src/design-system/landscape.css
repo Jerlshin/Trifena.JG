@@ -232,6 +232,12 @@
     radial-gradient(ellipse 27% 30% at var(--sun-x) var(--sun-y), var(--sunlit), transparent),
     radial-gradient(ellipse 7% 34% at 71% 66%, var(--halo), transparent);
 }
+/* The drifting light stays over the hills. As tall as the page it would be one huge layer, and the
+   first press on Home would wait for it. */
+.landscape[data-scroll] .pollen {
+  inset: 0 0 auto;
+  height: var(--land);
+}
 /* Still water: the hills upside down, and light carved into it. */
 .lagoon {
   position: absolute;
