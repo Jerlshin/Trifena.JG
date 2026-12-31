@@ -51,6 +51,10 @@ for (const file of files) {
   console.log(initial.has(file) ? 'entry' : 'split', file, size);
 }
 assert(
+  files.some((f) => f.startsWith('assets/Workspace-') && worker.includes(f)),
+  'The workspace is missing from what is kept for a start without a connection',
+);
+assert(
   files.some(
     (f) =>
       f.startsWith('assets/index-') &&

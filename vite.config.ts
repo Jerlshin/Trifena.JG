@@ -147,10 +147,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         chunkFileNames(chunk) {
-          const plugin = chunk.moduleIds
-            .find((id) => id.includes('/src/plugins/') && !id.endsWith('/manifest.ts'))
-            ?.split('/src/plugins/')[1]
-            ?.split('/')[0];
+          const own = chunk.moduleIds.filter((id) => id.includes('/src/plugins/'));
+          // The manifests and the small files they need are part of the workspace. Named after a
+          // module, it would be left out of what is kept for a start without a connection.
+          const plugin = own.some((id) => id.endsWith('/manifest.ts'))
+            ? undefined
+            : own[0]?.split('/src/plugins/')[1]?.split('/')[0];
           return plugin ? `assets/plugin-${plugin}-[name]-[hash].js` : 'assets/[name]-[hash].js';
         },
         manualChunks(id) {
