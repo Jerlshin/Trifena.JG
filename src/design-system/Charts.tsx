@@ -543,7 +543,13 @@ function Target({
     <g>
       <path d={`M${left} ${y(value)}H${right}`} {...look} strokeDasharray="6 4" />
       {!columns && (
-        <text x={right} y={y(value) - 5} textAnchor="end" className="tick lifted">
+        // At the very top of the plot there is no room above the line, so the name hangs below it.
+        <text
+          x={right}
+          y={y(value) < 16 ? y(value) + 14 : y(value) - 5}
+          textAnchor="end"
+          className="tick lifted"
+        >
           {cut(label, Math.floor((right - left) / 6.4))}
         </text>
       )}

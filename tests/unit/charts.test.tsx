@@ -413,6 +413,27 @@ describe('Forms', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
     expect(read('Inspect Money')).toMatch(/€310, between €220 and €400, Rent, the lowest point$/);
   });
+  it('keeps the name of a target inside the plot', () => {
+    const name = (value: number) => {
+      const { container, unmount } = render(
+        <Trend
+          label="T"
+          labels={['a', 'b']}
+          series={[{ id: 's', label: 'S', values: [0, 40], slot: 'water' }]}
+          format={String}
+          target={{ value, label: 'Target' }}
+        />,
+      );
+      const text = [...container.querySelectorAll('svg text')].find((t) =>
+        t.textContent?.startsWith('Target'),
+      );
+      unmount();
+      return Number(text?.getAttribute('y'));
+    };
+    // The line lies on the uppermost mark, ten below the edge. The letters are eleven high.
+    expect(name(40)).toBeGreaterThan(11);
+    expect(name(20)).toBeGreaterThan(11);
+  });
   it('begins the scale of a runway near its values where zero says nothing', () => {
     const june = (n: number) => day(`2026-06-${n}`);
     const lowest = (from?: 'data') => {
