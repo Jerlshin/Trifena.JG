@@ -322,7 +322,7 @@ export class LocalDocuments implements Documents {
    */
   heard(query: Query) {
     const view = this.views.get(this.keyOf(query));
-    if (view?.stop && view.settled) return Date.now();
+    if (view?.stop && this.current(view)) return Date.now();
     if (view?.mirror) return view.mirror.heardAt;
     return view?.heard ?? (query.whole ? (this.known.get(query.path)?.state.heardAt ?? 0) : 0);
   }
@@ -398,11 +398,15 @@ export class LocalDocuments implements Documents {
       () => {},
     );
   }
+  /** A listener without a connection hears of nothing, so it says nothing about how old its rows are. */
+  private current(view: View) {
+    return view.settled && navigator.onLine;
+  }
   private disconnect(view: View) {
     clearTimeout(view.rest);
     view.rest = undefined;
     // It was listening until now, so nothing had changed before this moment.
-    if (view.settled) {
+    if (this.current(view)) {
       view.heard = Date.now();
       if (view.mirror) view.mirror.heardAt = view.heard;
     }

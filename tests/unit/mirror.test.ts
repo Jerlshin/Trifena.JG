@@ -614,6 +614,21 @@ describe('how old an answer is', () => {
     }
     vi.restoreAllMocks();
   });
+  it('does not grow younger while there is no connection', async () => {
+    const repo = device(new Server());
+    const stop = repo.follow(whole(own), () => {});
+    await pause();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const last = repo.heard(whole(own));
+    await new Promise((done) => setTimeout(done, 15));
+    expect(repo.heard(whole(own))).toBe(last);
+    stop();
+    online.mockReturnValue(true);
+    // Listening again, it is up to date by itself.
+    await new Promise((done) => setTimeout(done, 5));
+    expect(repo.heard(whole(own))).toBeGreaterThan(last);
+    online.mockRestore();
+  });
   it('is forgotten when the rows may be wrong', async () => {
     const repo = device(new Server());
     repo.follow(month, () => {})();
