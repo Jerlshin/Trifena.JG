@@ -65,6 +65,8 @@ export interface Report {
 
 /** A screen someone just left keeps listening this long, so coming back costs nothing. */
 const linger = 300_000;
+/** The size of the largest list a dashboard asks for. */
+const shortest = 8;
 const mostResting = 60;
 /** How long a page waits for a newer answer when it already has an older one. */
 const patience = 2_500;
@@ -515,6 +517,22 @@ export class LocalDocuments implements Documents {
     const view = this.view({ path, filter, size, after, order });
     const ask = (store: Documents) => store.page(path, filter, after, size, undefined, order);
     return (await this.load(view, ask, maxAge)) as T[];
+  }
+  /** Answers of `isShort`, so several totals on one page ask once. */
+  private short = new Map<string, { at: number; answer: Promise<boolean> }>();
+  /**
+   * Whether a list is so short that reading all of it costs next to nothing. Asking costs one read.
+   * Without a connection the answer is no.
+   */
+  isShort(path: string) {
+    const known = this.short.get(path);
+    if (known && Date.now() - known.at < linger) return known.answer;
+    const answer = this.source
+      .then((store) => store.count?.(path, {}))
+      .then((n) => n !== undefined && n <= shortest)
+      .catch(() => false);
+    this.short.set(path, { at: Date.now(), answer });
+    return answer;
   }
   /**
    * Every document of a list. Costs nothing when this device already follows it. Rejects when some are
