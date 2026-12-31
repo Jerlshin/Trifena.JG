@@ -152,6 +152,7 @@ export function CommandPalette({
         weekStart,
         spaceType: space.circle ? 'circle' : 'personal',
         index,
+        held: (collection) => session.repo.held(`${space.root}/${collection}`),
       }),
     [omniText, readers, today, timezone, currency, weekStart, space.circle, index],
   );

@@ -244,15 +244,27 @@ export class LocalDocuments implements Documents {
     if (kept) view.rows = view.mirror.recall(kept);
     // Pages seen by an earlier version are better than an empty screen until the rest is here.
     if (!view.rows) {
-      const seen = new Map<string, BaseDocument>();
-      for (const other of this.views.values())
-        if (other !== view && other.path === view.path && !other.key.startsWith('doc:'))
-          for (const row of other.shown ?? []) {
-            const same = seen.get(row.id);
-            if (fits(view, row) && (!same || same.revision < row.revision)) seen.set(row.id, row);
-          }
-      if (seen.size) view.rows = [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+      const seen = this.pieces(view.path).filter((row) => fits(view, row));
+      if (seen.length) view.rows = seen;
     }
+  }
+  /** The newest copy of every document of a list that some screen has shown, in order. */
+  private pieces(path: string) {
+    const seen = new Map<string, BaseDocument>();
+    for (const other of this.views.values())
+      if (other.path === path && !other.key.startsWith('doc:'))
+        for (const row of other.shown ?? []) {
+          const same = seen.get(row.id);
+          if (!same || same.revision < row.revision) seen.set(row.id, row);
+        }
+    return [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
+  /**
+   * What this device holds of a list right now, which may be only a part. Never asks the store. For
+   * a hint such as the name of a wallet, and never for a total.
+   */
+  held<T extends BaseDocument>(path: string) {
+    return (this.rows<T>({ path, whole: true }).rows ?? this.pieces(path)) as T[];
   }
   /** Whether every record of a list is on this device, so nothing smaller needs to be asked for. */
   holds(path: string) {

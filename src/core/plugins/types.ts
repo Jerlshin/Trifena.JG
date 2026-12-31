@@ -64,6 +64,11 @@ export interface CaptureContext {
   spaceType: 'personal' | 'circle';
   weekStart: 'monday' | 'sunday';
   index: readonly SearchableItem[];
+  /**
+   * What this device already holds of a collection in this space, such as `modules/money/items`. It
+   * may be a part or nothing, and it is never asked for, so use it for hints and not for totals.
+   */
+  held?: (collection: string) => readonly import('@shared/schemas/base').BaseDocument[];
 }
 export type CommitResult =
   | {
