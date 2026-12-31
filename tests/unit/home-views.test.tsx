@@ -12,6 +12,7 @@ import { AssetView } from '@plugins/home/Assets';
 import type { HomeEntry, Work } from '@plugins/home/engine';
 import { PlanSheet } from '@plugins/home/House';
 import { type Model, useHome, useWork, type WorkLog } from '@plugins/home/model';
+import { Widget } from '@plugins/home/Widget';
 import { addDaysLocalDate as add, getTodayLocalDate } from '@shared/dates/localDate';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -60,12 +61,15 @@ interface Where {
   people?: { uid: string; label: string; role: string }[];
   scope?: 'full_edit' | 'contribute';
   neighbours?: typeof others;
+  /** False on a dashboard that asked for the first few records only. */
+  whole?: boolean;
 }
 function Space({
   circle,
   people = [],
   scope = 'full_edit',
   neighbours = others,
+  whole = true,
   children,
 }: Where & { children: ReactNode }) {
   const root = circle ? `circles/${circle}` : 'users/me';
@@ -82,7 +86,7 @@ function Space({
     unseen: [],
     ready: true,
     loaded: { home: true },
-    whole: { home: true },
+    whole: { home: whole },
     profile: { uid: 'me', timezone: zone, displayCurrency: 'EUR' },
     people: people.map((p) => ({ ...p, active: true })),
     space: { root, circle, title: 'House', role: circle ? 'editor' : 'owner', scopes: {} },
@@ -349,5 +353,59 @@ describe('costs and neighbours', () => {
       () => void work.done(live('service'), { day: today, cost: { minor: 100, currency: 'EUR' } }),
     );
     expect(screen.queryByRole('button', { name: /Add to Money/ })).toBeNull();
+  });
+});
+
+describe('the widget', () => {
+  const waiting = (id: string, room: string, since: number) =>
+    row(id, {
+      title: `Job ${id}`,
+      room,
+      cadenceDays: 10,
+      lastDone: ago(since),
+      activity: { [ago(since)]: 1 },
+      soon: ago(since - 10),
+    });
+  const show = async (size: '1x1' | '2x1' | '2x2' | '4x1', whole: boolean, ...rows: Row[]) => {
+    await seed('users/me', ...rows);
+    const { container } = render(
+      <Space whole={whole}>
+        <Room />
+        <Widget size={size} />
+      </Space>,
+    );
+    await ready();
+    return {
+      title: screen.getByRole('heading').textContent,
+      chores: container.querySelectorAll('.chore').length,
+      text: container.textContent ?? '',
+    };
+  };
+  const six = ['Attic', 'Kitchen', 'Cellar', 'Hall', 'Shed', 'Kitchen'].map((room, i) =>
+    waiting(`j${i}`, room, 20 + i),
+  );
+  it('counts rooms, and says so when there may be more', async () => {
+    expect(await show('1x1', false, ...six)).toMatchObject({
+      title: '5 or more rooms ready for care',
+      chores: 0,
+    });
+  });
+  it('counts exactly once every record is here', async () => {
+    expect(await show('2x2', true, ...six)).toMatchObject({
+      title: '5 rooms ready for care',
+      chores: 3,
+    });
+  });
+  it('names the rooms on a wide one, the longest waiting first', async () => {
+    const { text } = await show('4x1', true, waiting('a', 'Attic', 11), waiting('b', 'Cellar', 40));
+    expect(text).toContain('2 rooms ready for care');
+    expect(text.indexOf('Cellar')).toBeLessThan(text.indexOf('Attic'));
+  });
+  it.each([
+    [false, 'Nothing is due yet'],
+    [true, 'Everything is cared for'],
+  ])('with every record here being %s it says: %s', async (whole, title) => {
+    const fresh = Array.from({ length: 6 }, (_, i) => waiting(`f${i}`, 'Hall', i));
+    expect((await show('2x1', whole, ...fresh)).title).toBe(title);
   });
 });
