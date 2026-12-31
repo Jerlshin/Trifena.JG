@@ -1,0 +1,57 @@
+import {
+  Baby,
+  Bike,
+  BookOpen,
+  Bus,
+  Car,
+  Coffee,
+  Dumbbell,
+  Ellipsis,
+  Gift,
+  HandHeart,
+  Heart,
+  House,
+  type LucideIcon,
+  Music,
+  PawPrint,
+  Plane,
+  Repeat,
+  Shirt,
+  ShoppingBasket,
+  Smartphone,
+  Ticket,
+  Utensils,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+
+/** What a category can look like. The name is what is stored, so a drawing can change later. */
+export const icons: Record<string, readonly [label: string, icon: LucideIcon]> = {
+  basket: ['Basket', ShoppingBasket],
+  utensils: ['Cutlery', Utensils],
+  home: ['House', House],
+  bus: ['Bus', Bus],
+  heart: ['Heart', Heart],
+  ticket: ['Ticket', Ticket],
+  plane: ['Plane', Plane],
+  repeat: ['Again and again', Repeat],
+  book: ['Book', BookOpen],
+  gift: ['Gift', Gift],
+  hand: ['Hand with a heart', HandHeart],
+  dots: ['Dots', Ellipsis],
+  car: ['Car', Car],
+  bike: ['Bicycle', Bike],
+  coffee: ['Cup', Coffee],
+  paw: ['Paw', PawPrint],
+  baby: ['Child', Baby],
+  shirt: ['Shirt', Shirt],
+  phone: ['Phone', Smartphone],
+  power: ['Power', Zap],
+  sport: ['Dumbbell', Dumbbell],
+  music: ['Note', Music],
+  tools: ['Wrench', Wrench],
+};
+export function CategoryIcon({ name, size = 18 }: { name: string; size?: number }) {
+  const Icon = icons[name]?.[1] ?? Ellipsis;
+  return <Icon size={size} aria-hidden="true" />;
+}
