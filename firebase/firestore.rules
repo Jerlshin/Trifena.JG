@@ -162,6 +162,12 @@ service cloud.firestore {
       return root!='circles' || p!='hearth' || resource.data.payload.get('kind','')!='wishlist'
         || (next().payload.get('kind','')=='wishlist' && recipient(next())==recipient(resource.data));
     }
+    // The moment a circle's leanings open is set once. If it could move, somebody could read the first
+    // ones and seal their own after that.
+    function keepsSeal(){
+      return root!='circles' || p!='decisions' || !('opensAt' in resource.data.payload)
+        || next().payload.get('opensAt',0)==resource.data.payload.opensAt;
+    }
     function visible(){return root=='circles'|| mine(id) || resource.data.shared==true;}
     function readable(){return access(root,id,p,2) && visible();}
     // Helping hands: in a circle, "contribute" may tick what someone else wrote. The fields listed here
@@ -192,7 +198,7 @@ service cloud.firestore {
       && (root=='circles'|| mine(id) || next().shared==true);
     allow update: if meta() && stamped() && itemShape() && keepsCurrency()
       && next().revision==resource.data.revision+1 && next().author==resource.data.author
-      && keepsRecipient() && edits();
+      && keepsRecipient() && keepsSeal() && edits();
     // Zero-cron Trash permanent purge: owners may permanently delete ONLY items already soft-deleted.
     allow delete: if own(root,id) && resource.data.deletedAt != null;
     match /comments/{message}{
@@ -495,6 +501,27 @@ service cloud.firestore {
       && key==next().prompt+'_'+uid() && next().question is string && next().question.size()<=240
       && next().body is string && next().body.size()>0 && next().body.size()<=4000
       && existsAfter(/databases/$(database)/documents/circles/$(c)/receipts/$(key));
+  }
+
+  // ---- Decisions of a circle: what each person leans to, sealed until all of it opens together ----
+  match /circles/{c}/leanings/{key}{
+    // The moment stands on the question. A leaning repeats it, so moving it later unseals nothing.
+    function asked(){return get(/databases/$(database)/documents/circles/$(c)/modules/decisions/items/$(next().decision)).data;}
+    allow get: if signed() && circleAccess(c,'decisions',2)
+      && (resource.data.author==uid() || resource.data.opensAt<=request.time.toMillis());
+    // Nobody can list what others wrote, before or after. The names in the log say what to ask for.
+    allow list: if signed() && bounded() && circleAccess(c,'decisions',2) && resource.data.author==uid();
+    // Written once. Whoever has not answered when the seal opens cannot answer with the others in view.
+    allow create: if signed() && circleAccess(c,'decisions',4) && meta() && next().id==key && next().author==uid()
+      && next().revision==1 && next().decision is string && key==next().decision+'_'+uid()
+      && next().choice is string && next().choice.size()<=200 && next().why is string && next().why.size()<=2000
+      && next().choice.size()+next().why.size()>0
+      && next().opensAt is int && next().opensAt>request.time.toMillis()
+      && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy','purgeAfter',
+        'author','decision','choice','why','opensAt'])
+      && next().get('deletedAt',null)==null && next().get('deletedBy',null)==null && next().get('purgeAfter',null)==null
+      && asked().deletedAt==null && asked().payload.get('kind','')=='decision'
+      && asked().payload.get('phase','')=='weighing' && asked().payload.get('opensAt',0)==next().opensAt;
   }
 
   // ---- Who changed access, and which entries were undone. Written once, kept as written ----
