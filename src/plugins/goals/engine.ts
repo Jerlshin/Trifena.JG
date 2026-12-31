@@ -295,6 +295,27 @@ export function progressAfter(
   const next = { ...goal, progress: { ...goal.progress, base } };
   return { value: tally(next, after, zone), asOf, base };
 }
+/**
+ * The same while the history is not on this device yet. The number kept on the goal stands for all of
+ * it, and the new lines go on from there. The rest is worked out again when the history is here.
+ */
+export function progressOnward(
+  goal: Goal,
+  added: readonly Entry[],
+  at: { today: Day; zone?: string; weekStart: 'monday' | 'sunday' },
+): Progress {
+  const { progress } = goal;
+  const week = getWeekStartLocalDate(at.today, at.weekStart);
+  const on = stampedOn(goal, at.zone);
+  const { value, asOf } = progressAfter(
+    { ...goal, progress: { ...progress, base: progress.value } },
+    [],
+    added,
+    at,
+  );
+  const before = isKept(goal) && on && on >= week ? progress.value : 0;
+  return { ...progress, value: value + before, asOf };
+}
 export function ratio(goal: Goal, value = goal.progress.value) {
   if (isCounted(goal)) {
     const from = isKept(goal) ? 0 : fromOf(goal);
@@ -370,7 +391,7 @@ export function yearEnd(today: Day): Day {
 export function endOf(goal: Goal, today: Day) {
   const end =
     goal.state === 'Reached'
-      ? goal.finish?.day
+      ? reachedOn(goal)
       : goal.state === 'Resting'
         ? goal.restedOn
         : undefined;
@@ -673,7 +694,7 @@ export function byPerson(all: readonly Level[], order: readonly string[]) {
 
 /* Looking back and looking after ------------------------------------------------------------------ */
 
-export const reviewed = (goal: Goal, today: Day): Day | undefined =>
+export const reviewed = (goal: Pick<Goal, 'review'>, today: Day): Day | undefined =>
   goal.review === 'None'
     ? undefined
     : addMonthsLocalDate(today, goal.review === 'Quarterly' ? 3 : 1);

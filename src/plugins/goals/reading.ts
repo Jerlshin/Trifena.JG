@@ -13,6 +13,7 @@ import {
   type KeptWeek,
   type Point,
   type Step,
+  stampedOn,
   sumIn,
   tally,
   type Week,
@@ -45,6 +46,11 @@ const range = ({ from, to }: { from: Day; to: Day }): DateRange => ({
   endDate: to,
 });
 
+/** The number kept on a goal is of a week that is over, so it says nothing about this one. */
+export function isPast(c: SpaceContext, goal: Goal, today: Day) {
+  const on = stampedOn(goal, c.timezone);
+  return isKept(goal) && !!on && on < daysCounted(goal, today, c.weekStart).from;
+}
 /**
  * Where a goal stands as far as this module knows alone, or undefined when another one has to be
  * asked. `entries` is its own history. Without it a goal kept by hand shows the last saved number.
@@ -60,9 +66,12 @@ export function known(
     return { value: goal.finish.value, asOf: goal.finish.day, how: 'counted' };
   if (!isCounted(goal))
     return { value: goal.milestones.filter((m) => m.done).length, asOf, how: 'counted' };
+  // What an earlier version called reached has no last number, and today's is a different one.
+  if (goal.state === 'Reached') return { value, asOf, how: 'counted' };
   if (!isOwn(c)) return { value, asOf, how: 'theirs' };
   if (goal.metric) return undefined;
-  if (!entries) return { value, asOf, how: 'later' };
+  // The history is still on its way. The number kept on the goal is as good, but a week ends.
+  if (!entries) return { value: isPast(c, goal, today) ? 0 : value, asOf, how: 'later' };
   const now = isKept(goal)
     ? sumIn(goal, entries, daysCounted(goal, today, c.weekStart))
     : tally(goal, entries, c.timezone);

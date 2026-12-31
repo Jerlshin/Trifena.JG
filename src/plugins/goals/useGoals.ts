@@ -16,6 +16,7 @@ import {
   laterDay,
   measuredIn,
   progressAfter,
+  progressOnward,
   reviewed,
   type Step,
   scaleOf,
@@ -154,12 +155,11 @@ export function useHistory(model: Model, rows: readonly Row[]) {
     // In a circle one step may touch one line. The others follow on their own.
     const together = circle ? [lead] : [lead, ...rest];
     if (model.canEdit(before)) {
-      const progress = progressAfter(
-        goal,
-        entriesOf(marks, row.id, goal),
-        entriesOf(next, row.id, goal),
-        { today, zone, weekStart },
-      );
+      const at = { today, zone, weekStart };
+      const after = entriesOf(next, row.id, goal);
+      const progress = latest.current.ready
+        ? progressAfter(goal, entriesOf(marks, row.id, goal), after, at)
+        : progressOnward(goal, after, at);
       const kept = model.commit(
         before,
         { ...goal, progress, activity },
@@ -178,6 +178,7 @@ export function useHistory(model: Model, rows: readonly Row[]) {
   }
   return {
     ...log,
+    today,
     of,
     years,
     /** Adds to the number, or says where it stands. With `old`, corrects that line instead. */

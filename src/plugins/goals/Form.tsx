@@ -132,7 +132,6 @@ export function GoalForm({
   draft,
   title: suggested = '',
   done,
-  switched,
 }: {
   model: Model;
   item?: Row;
@@ -141,8 +140,6 @@ export function GoalForm({
   draft?: HandoffDraft;
   title?: string;
   done: (id: string) => void;
-  /** Told when a number that moved by itself is now kept by hand, and where it stood. */
-  switched?: (goal: Goal, value: number) => void;
 }) {
   const [opened] = useState(item);
   const old = opened?.payload;
@@ -282,7 +279,13 @@ export function GoalForm({
           : // A new beginning moves the total with it, as long as nothing else set it.
             progress.base !== undefined && progress.base === fromOf(base) && !metric
             ? { ...progress, base: begins, value: progress.value + begins - progress.base }
-            : progress;
+            : // A number that moved by itself goes on by hand from where the page showed it.
+              old.metric && !metric && now !== undefined
+              ? {
+                  value: atScale({ value: now, scale: was.scale }, scaleOf(base)),
+                  asOf: new Date().toISOString(),
+                }
+              : progress;
     return {
       ...base,
       ...shape,
@@ -315,10 +318,6 @@ export function GoalForm({
       return;
     }
     if (!model.edit(opened, { ...opened, payload: next })) return;
-    if (old.metric && !next.metric && counted && byNumber && !other) {
-      const value = now ?? old.progress.value;
-      switched?.(next, atScale({ value, scale: was.scale }, scale));
-    }
     done(opened.id);
   }
   const chips = [
