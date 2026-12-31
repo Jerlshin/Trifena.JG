@@ -103,12 +103,15 @@ function Today({
   more,
   current,
   add: create,
+  rest,
 }: {
   model: Model;
   open: (h: Entry) => void;
   more: (h: Entry) => void;
   current?: string;
   add?: () => void;
+  /** Opens a break for several habits at once. */
+  rest: () => void;
 }) {
   const { active, date, today } = model;
   const [arranging, arrange] = useState(false);
@@ -198,10 +201,17 @@ function Today({
         </Fold>
       )}
       <Cheers model={model} />
-      {active.length > 1 && active.some(model.canEdit) && (
-        <Action tone="ghost" className="start" onClick={() => arrange(true)}>
-          Arrange
-        </Action>
+      {active.some(model.canEdit) && (
+        <div className="line">
+          {active.length > 1 && (
+            <Action tone="ghost" onClick={() => arrange(true)}>
+              Arrange
+            </Action>
+          )}
+          <Action tone="ghost" onClick={rest}>
+            Take a break
+          </Action>
+        </div>
       )}
     </div>
   );
@@ -393,6 +403,7 @@ export default function Habits() {
                   more={(x) => ask({ what: 'log', h: x })}
                   current={beside ? record?.id : undefined}
                   add={canAdd ? () => ask({ what: 'new' }) : undefined}
+                  rest={() => ask({ what: 'break' })}
                 />
                 {!beside && matrix && <Matrix model={model} count={7} open={show} />}
                 <Waiting model={model} open={show} />

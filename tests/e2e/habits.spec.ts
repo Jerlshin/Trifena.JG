@@ -277,6 +277,19 @@ test('a break, and a new goal that leaves the past alone', async ({ page }) => {
     page.locator('.habit-matrix').getByRole('button', { name: /^Reading, Tuesday 16/ }),
   ).toHaveAccessibleName('Reading, Tuesday 16: 10 of 20 pages');
 });
+test('a break for several at once, ended by one Undo', async ({ page }) => {
+  await arrive(page, some);
+  await page.goto('/p/habits');
+  await button(page, 'Take a break').click();
+  const sheet = page.getByRole('dialog', { name: 'Take a break' });
+  await sheet.getByRole('checkbox', { name: 'Reading' }).uncheck();
+  await sound(page);
+  await sheet.getByRole('button', { name: 'Start the break' }).click();
+  await expect(lead(page)).toHaveAccessibleName('0 of 1 kept. Next: Check Reading');
+  await expect.poll(() => payload(page, 'walk')).toMatchObject({ breaks: [{ from: today }] });
+  await button(page, 'Undo').click();
+  await expect(lead(page)).toHaveAccessibleName('0 of 5 kept. Next: Check Morning walk');
+});
 test('a timer keeps its time through a reload and writes once', async ({ page }) => {
   await arrive(page, [
     habit('sit', { title: 'Meditate', mode: 'Target', goal: 10, unit: 'minutes' }),
@@ -318,6 +331,26 @@ test('an empty room, a new habit, and one that is only shown when it is switched
   await page.getByRole('switch', { name: /habit matrix/ }).click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.habit-matrix')).toHaveCount(0);
+});
+test('the dashboard keeps what was ticked in sight until the next ones have their turn', async ({
+  page,
+}) => {
+  await arrive(page, some);
+  await page.goto('/');
+  const names = page.locator('.tracking-widget .habit-row .entry-name strong');
+  await expect(names).toHaveText(['Morning walk', 'Drink water', 'Run']);
+  await button(page, 'Check Morning walk').click();
+  await expect(button(page, 'Check Morning walk')).toHaveAttribute('aria-pressed', 'true');
+  await expect(names).toHaveText(['Morning walk', 'Drink water', 'Run']);
+  // Opened again there is room for one more, so the next one comes in.
+  await page.reload();
+  await expect(names).toHaveText(['Drink water', 'Run', 'Reading']);
+  for (let i = 0; i < 3; i++) await button(page, 'Add 250 ml to Drink water').click();
+  await button(page, 'Check Run').click();
+  await button(page, 'Check Reading').click();
+  // One is left, and what was kept fills the other places.
+  await expect(names).toHaveText(['Morning walk', 'Drink water', 'Evening tidy']);
+  await expect(button(page, 'Check Morning walk')).toHaveAttribute('aria-pressed', 'true');
 });
 test('days together, with one of us resting', async ({ page }) => {
   const [circle] = [

@@ -16,16 +16,17 @@ import { type Model, useDay, useHabits } from './useHabits';
  */
 function useWindow(rows: Entry[], room: number, model: Model, order: Entry[]) {
   const held = useRef<{ of: string; ids: string[] }>({ of: '', ids: [] });
-  const { date, space, day } = model;
+  const { date, space, follows } = model;
   const open = (h: Entry) => ['open', 'part'].includes(model.pointOf(h, date).state);
-  const of = `${space.root} ${date} ${room} ${rows.length}`;
+  // Chosen again once the marks of this month have arrived.
+  const of = `${space.root} ${date} ${room} ${rows.length} ${follows}`;
   const known = held.current.ids.flatMap((id) => order.find((h) => h.id === id) ?? []);
   if (held.current.of !== of || !known.some(open)) {
-    const left = order.filter(open);
-    // Once everything is kept the last ones stay in sight, for a change of mind.
-    const next = left.length ? left : order.slice(0, day.total ? room : 0);
-    held.current = { of, ids: next.slice(0, room).map((h) => h.id) };
-    return next.slice(0, room);
+    // Kept ones fill the places that are left, for a change of mind after a reload.
+    const first = [...order.filter(open), ...order.filter((h) => !open(h))].slice(0, room);
+    const next = order.filter((h) => first.includes(h));
+    held.current = { of, ids: next.map((h) => h.id) };
+    return next;
   }
   return known;
 }

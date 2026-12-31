@@ -10,7 +10,9 @@ export function Capture({ onComplete, draft }: { onComplete: () => void; draft?:
   const today = useDay();
   const model = useHabits(today);
   const asks = model.active.filter((h) => scheduled(h.payload, today));
-  if (draft && model.canAdd) return <Form model={model} draft={draft} close={onComplete} />;
+  // Something named elsewhere becomes a habit. A suggestion without a name asks for a check-in.
+  if (model.canAdd && (draft?.title || draft?.links?.length))
+    return <Form model={model} draft={draft} close={onComplete} />;
   const leave = (path: string) => {
     onComplete();
     model.navigate(path);
