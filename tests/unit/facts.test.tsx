@@ -13,14 +13,17 @@ vi.mock('@core/connections/Spaces', () => {
     context: (id: string) => id,
     index: undefined,
     registry: {
-      getById: (id: string) => ({
-        factsProvider: {
-          facts: async () => {
-            asked.push(id);
-            return [{ id, pluginId: id, label: id, formatted: '' }];
-          },
-        },
-      }),
+      getById: (id: string) =>
+        id
+          ? {
+              factsProvider: {
+                facts: async () => {
+                  asked.push(id);
+                  return [{ id, pluginId: id, label: id, formatted: '' }];
+                },
+              },
+            }
+          : undefined,
     },
   };
   return { useSpace: () => session };
