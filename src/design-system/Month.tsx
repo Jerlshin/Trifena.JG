@@ -6,7 +6,7 @@ import {
   formatLocalDate as formatDay,
   shiftMonth,
 } from '@shared/dates/localDate';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Figure, kindKeys, Readout, Rows, type Told, useRove, useWidth } from './Figure';
 import { clamp, type Kind, rows, weeks } from './geometry';
 import { Action } from './Primitives';
@@ -51,6 +51,7 @@ export function Month({
   open,
   openEntry,
   turn,
+  about,
 }: Told & {
   /** "2026-06" */
   month: string;
@@ -63,6 +64,12 @@ export function Month({
   openEntry?: (id: string) => void;
   /** Called with the month to show when the arrows, Page Up or Page Down leave this one. */
   turn?: (month: string) => void;
+  /**
+   * What stands under the name of the chosen day in place of the plain list. With it the day is
+   * always written out, beside the month where there is room. `null` leaves the day out, for a
+   * small month to find one's way with: a press on a day then opens it at any width.
+   */
+  about?: ((day: Day) => ReactNode) | null;
 }) {
   const { ref, width } = useWidth();
   const box = useRef<HTMLTableElement>(null);
@@ -71,8 +78,9 @@ export function Month({
   const inside = (d: Day | undefined): d is Day => !!d?.startsWith(month);
   const active = inside(chosen) ? chosen : inside(today) ? today : assertLocalDate(`${month}-01`);
   const grid = weeks(month, weekStart);
-  const narrow = width < 600;
-  const listed = narrow || !open;
+  const beside = !!about && width >= 640;
+  const narrow = (beside ? width * 0.6 : width) < 600;
+  const listed = about === null ? false : !!about || narrow || !open;
   const ofDay = (day: Day) => entries.filter((e) => covers(e, day));
   const focus = (day: Day) =>
     box.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
@@ -133,7 +141,7 @@ export function Month({
         )
       }
     >
-      <div ref={ref} className="month" data-narrow={narrow}>
+      <div ref={ref} className="month" data-narrow={narrow} data-beside={beside}>
         {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a table with cells to move through is the grid pattern */}
         <table role="grid" aria-label={label} ref={box} onKeyDown={onKeyDown}>
           <thead>
@@ -182,7 +190,7 @@ export function Month({
                         onClick={() => {
                           if (!inside(day)) return go(day);
                           choose(day);
-                          if (!narrow) open?.(day);
+                          if (!narrow || about === null) open?.(day);
                         }}
                       >
                         <span className="sr-only">
@@ -244,7 +252,9 @@ export function Month({
         {listed && (
           <section className="month-day" aria-label={full(active)}>
             <h3>{full(active)}</h3>
-            {ofDay(active).length ? (
+            {about ? (
+              about(active)
+            ) : ofDay(active).length ? (
               <ul>
                 {ofDay(active).map((e) => (
                   <li key={e.id} data-tone={e.tone ?? 1} data-kind={e.kind ?? 'solid'}>

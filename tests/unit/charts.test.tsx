@@ -486,6 +486,34 @@ describe('Week by keyboard', () => {
     expect(move).toHaveBeenCalledTimes(2);
     expect(move).toHaveBeenLastCalledWith('a', '2026-06-18', 540, 630);
   });
+  it('shows something from outside where it would land, and lets it go again', () => {
+    const place = vi.fn();
+    render(
+      <WeekGrid
+        label="Week"
+        days={days}
+        blocks={[]}
+        arriving={{ title: 'Write the report', minutes: 90, place }}
+      />,
+    );
+    // Two days of 400 pixels, 34 half hours of 24 pixels from six o'clock on.
+    const box = (left: number, width: number, height: number) => () =>
+      ({ left, width, height, top: 0, right: left + width, bottom: height }) as DOMRect;
+    const body = document.querySelector('tbody') as HTMLElement;
+    const cell = document.querySelector('tbody td') as HTMLElement;
+    body.getBoundingClientRect = box(0, 852, 816);
+    cell.getBoundingClientRect = box(52, 400, 24);
+    const held = () => screen.queryByRole('button', { name: /^Write the report/ });
+    fireEvent(body, new MouseEvent('dragover', { bubbles: true, clientX: 500, clientY: 148 }));
+    expect(held()).toHaveAccessibleName(/June 19|19 June/);
+    fireEvent(body, new MouseEvent('dragleave', { bubbles: true }));
+    expect(held()).toBeNull();
+    fireEvent(body, new MouseEvent('dragover', { bubbles: true, clientX: 500, clientY: 148 }));
+    fireEvent(body, new MouseEvent('drop', { bubbles: true, clientX: 500, clientY: 148 }));
+    // 148 pixels are 185 minutes after six, and that lands on the quarter.
+    expect(place).toHaveBeenCalledExactlyOnceWith('2026-06-19', 540);
+    expect(held()).toBeNull();
+  });
 });
 
 describe('Month', () => {
@@ -516,5 +544,22 @@ describe('Month', () => {
     expect(open).toHaveBeenCalledWith('2026-06-23');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'PageDown' });
     expect(turn).toHaveBeenCalledWith('2026-07');
+  });
+  it('writes a day in the words of the room, beside the month where there is room', () => {
+    render(
+      <Month label="June" month="2026-06" entries={[]} about={(d) => <p>Free all of {d}</p>} />,
+    );
+    expect(document.querySelector('[data-beside="true"][data-narrow="true"]')).not.toBeNull();
+    fireEvent.click(document.querySelector('[data-day="2026-06-12"]') as HTMLElement);
+    expect(screen.getByRole('region', { name: /June 12|12 June/ })).toHaveTextContent(
+      'Free all of 2026-06-12',
+    );
+  });
+  it('finds a day without writing it out', () => {
+    const open = vi.fn();
+    render(<Month label="June" month="2026-06" entries={[]} about={null} open={open} />);
+    fireEvent.click(document.querySelector('[data-day="2026-06-12"]') as HTMLElement);
+    expect(open).toHaveBeenCalledExactlyOnceWith('2026-06-12');
+    expect(screen.queryByRole('region')).toBeNull();
   });
 });
