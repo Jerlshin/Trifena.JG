@@ -26,12 +26,14 @@ const page = (lines: string[], body = '', revision = 0): Item<Page> => ({
 });
 const words = (item?: Item<Page> | null) => item?.payload.lines.map((l) => l.text).join(' ');
 
-/** Lines from both, and one text. Two different texts are for a person to decide about. */
-const join = (mine: Text, theirs: Text) => {
-  const [a, b] = [mine as Page, theirs as Page];
-  if (a.body && b.body && a.body !== b.body) return undefined;
-  const extra = a.lines.filter((l) => !b.lines.some((x) => x.id === l.id));
-  return { ...b, body: b.body || a.body, lines: [...b.lines, ...extra] } as Text;
+/** Lines from both, and one text. A second text goes into a copy. */
+const join = (mine: Text, theirs: Text, before?: Text) => {
+  const [a, b, was] = [mine as Page, theirs as Page, before as Page | undefined];
+  const lines = [...b.lines, ...a.lines.filter((l) => !b.lines.some((x) => x.id === l.id))];
+  if (was && a.body === was.body) return { page: { ...b, lines } as Text };
+  if (!a.body || !b.body || a.body === b.body || b.body === was?.body)
+    return { page: { ...b, body: a.body || b.body, lines } as Text };
+  return { page: { ...b, body: a.body, lines } as Text, copy: { ...b, lines: [] } as Text };
 };
 beforeEach(() => {
   localStorage.clear();
@@ -59,7 +61,44 @@ describe('two versions of one page', () => {
     expect(await store.page(path)).toHaveLength(1);
     expect(recover(key)).toBeUndefined();
   });
-  it('stay two when they do, and the module hears about the second', async () => {
+  it('keep the words that clash in a copy, and the module hears about it', async () => {
+    const store = new MemoryDocuments();
+    const told: string[] = [];
+    companions.set('diary', async () => (_, item) => {
+      told.push(item.payload.conflictOf ?? 'the page');
+      return [];
+    });
+    await store.write([change(path, page(['theirs'], 'Theirs', 1))]);
+    keepDraft(key, page(['mine'], 'Mine'));
+    const saved = await flushDraft<Page>(store, key, 'me');
+    // The page someone is writing on goes on, with everything that did not clash.
+    expect([saved?.id, saved?.payload.body, words(saved)]).toEqual([
+      'monday',
+      'Mine',
+      'theirs mine',
+    ]);
+    const [copy, ...none] = (await store.page<Item<Page>>(path)).filter((r) => r.id !== 'monday');
+    expect(none).toEqual([]);
+    expect(copy?.payload).toMatchObject({ body: 'Theirs', conflictOf: 'monday', lines: [] });
+    expect(told).toContain('monday');
+  });
+  it('know what an edit started from, so a change elsewhere is no clash', async () => {
+    const store = new MemoryDocuments();
+    const start = page([], 'One two three', 1);
+    await store.write([change(path, start)]);
+    keepDraft(key, { ...start, payload: { ...start.payload, body: 'One 2 three' } }, start);
+    // Meanwhile a phone adds a line and leaves the text alone.
+    await store.write([change(path, page(['phone'], 'One two three', 2))]);
+    const saved = await flushDraft<Page>(store, key, 'me');
+    expect([saved?.id, saved?.payload.body, words(saved)]).toEqual([
+      'monday',
+      'One 2 three',
+      'phone',
+    ]);
+    expect(await store.page(path)).toHaveLength(1);
+  });
+  it('stay two where a module cannot join them, and it hears about the second', async () => {
+    reconcilers.set('diary', async () => () => undefined);
     const store = new MemoryDocuments();
     const told: string[] = [];
     companions.set('diary', async () => (_, item) => {

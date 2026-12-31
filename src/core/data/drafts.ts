@@ -7,31 +7,61 @@ export type Text = { title: string; body: string; conflictOf?: string };
 type Companion = (path: string, item: Item<Text>) => Change[];
 export const companions = new Map<string, () => Promise<Companion>>();
 /**
- * Joins two versions of one text that did not know of each other. Undefined when they say different
- * things in the same place, which only a person can decide. Both are kept then.
+ * Joins two versions of one text that did not know of each other. `before` is what this one started
+ * from, as long as the page that began it is open. Where both say different things in the same place
+ * only a person can decide: `copy` holds what the page could not take. Undefined leaves both as they
+ * are, and a full copy is kept.
  */
-type Reconcile = (mine: Text, theirs: Text) => Text | undefined;
+type Reconcile = (
+  mine: Text,
+  theirs: Text,
+  before?: Text,
+) => { page: Text; copy?: Text } | undefined;
 export const reconcilers = new Map<string, () => Promise<Reconcile>>();
 const pluginOf = (path: string) => path.split('/')[3] ?? '';
 async function changesFor<T extends Text>(path: string, item: Item<T>, guard?: number) {
   const companion = await companions.get(pluginOf(path))?.();
   return [change(path, item, guard), ...(companion?.(path, item) ?? [])];
 }
-async function joined<T extends Text>(repo: Documents, path: string, draft: Item<T>) {
+const copyOf = <T extends Text>(uid: string, draft: Item<T>, payload: T) =>
+  makeItem(
+    uid,
+    { ...payload, title: `${payload.title} · Conflict copy`, conflictOf: draft.id },
+    draft.shared,
+    draft.cap,
+  );
+async function joined<T extends Text>(
+  repo: Documents,
+  path: string,
+  uid: string,
+  draft: Item<T>,
+  before?: Item<T>,
+) {
   const reconcile = await reconcilers.get(pluginOf(path))?.();
   if (!reconcile) return;
   for (let attempt = 0; attempt < 3; attempt++) {
     const newest = await repo.read<Item<T>>(`${path}/${draft.id}`, 0);
-    const payload =
-      newest && !newest.deletedAt ? reconcile(draft.payload, newest.payload) : undefined;
-    if (!newest || !payload) return;
-    const next = revise(newest, { payload: payload as T });
+    const one =
+      newest && !newest.deletedAt
+        ? reconcile(draft.payload, newest.payload, before?.payload)
+        : undefined;
+    if (!newest || !one) return;
+    const next = revise(newest, { payload: one.page as T });
+    const copy = one.copy && copyOf(uid, draft, one.copy as T);
     try {
-      await repo.write(await changesFor(path, next, newest.revision));
-      return next;
+      // In one commit, so what the page could not take is never missing.
+      await repo.write([
+        ...(await changesFor(path, next, newest.revision)),
+        ...(copy ? [change(path, copy)] : []),
+      ]);
     } catch (error) {
       if (!(error instanceof RevisionConflict)) throw error;
+      continue;
     }
+    // The page has changed the module's index already, and one commit changes a document once.
+    const [, ...told] = copy ? await changesFor(path, copy) : [];
+    if (told.length) await repo.write(told).catch(() => {});
+    return next;
   }
 }
 export async function saveRevision<T extends Text>(
@@ -39,6 +69,8 @@ export async function saveRevision<T extends Text>(
   path: string,
   uid: string,
   draft: Item<T>,
+  /** The record this edit started from, if it is still known. */
+  before?: Item<T>,
 ) {
   const next = revise(draft, {});
   try {
@@ -46,14 +78,9 @@ export async function saveRevision<T extends Text>(
     return next;
   } catch (error) {
     if (!(error instanceof RevisionConflict)) throw error;
-    const one = await joined(repo, path, draft);
+    const one = await joined(repo, path, uid, draft, before);
     if (one) return one;
-    const copy = makeItem(
-      uid,
-      { ...draft.payload, title: `${draft.payload.title} · Conflict copy`, conflictOf: draft.id },
-      draft.shared,
-      draft.cap,
-    );
+    const copy = copyOf(uid, draft, draft.payload);
     await repo.write(await changesFor(path, copy));
     return copy;
   }
@@ -84,8 +111,14 @@ function stored(uid: string) {
     k.startsWith(`${prefix + uid}.`),
   );
 }
-/** Returns false when the device has no room left, so the interface can say so. */
-export function keepDraft<T extends Text>(key: string, draft: Item<T>) {
+/** What a draft was before its first word. Only while the page that began it lives. */
+const starts = new Map<string, Item<Text>>();
+/**
+ * Returns false when the device has no room left, so the interface can say so. `was` is the record as
+ * it stood before this edit. It helps to join two versions, and without it nothing is lost either.
+ */
+export function keepDraft<T extends Text>(key: string, draft: Item<T>, was?: Item<T>) {
+  if (was && !starts.has(key) && !recover(key)) starts.set(key, was);
   const raw = JSON.stringify(draft);
   try {
     localStorage.setItem(key, raw);
@@ -109,6 +142,7 @@ export function recover<T extends Text>(key: string): Item<T> | undefined {
 }
 function settle(key: string) {
   held.delete(key);
+  starts.delete(key);
   localStorage.removeItem(key);
 }
 export async function adoptDrafts(uid: string) {
@@ -147,7 +181,13 @@ export async function flushDraft<T extends Text>(
   if (!key.startsWith(`${prefix + uid}.`) || !navigator.onLine) return;
   const draft = recover<T>(key);
   if (!draft) return;
-  const job = saveRevision(repo, parse(key, uid).path, uid, draft);
+  const job = saveRevision(
+    repo,
+    parse(key, uid).path,
+    uid,
+    draft,
+    starts.get(key) as Item<T> | undefined,
+  );
   inflight.set(key, job);
   try {
     const saved = await job;
@@ -162,6 +202,7 @@ export async function flushDraft<T extends Text>(
         author: saved.author,
         createdAt: saved.createdAt,
       });
+      starts.set(key, saved);
     } else settle(key);
     return saved;
   } finally {

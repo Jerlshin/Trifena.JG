@@ -1,16 +1,160 @@
 /* Journal */
 .daybook .check-in {
-  max-width: 46rem;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 60ch;
+  animation: page-fade var(--reveal) var(--ease-calm);
 }
-.daybook .paper {
+.widget .check-in {
+  gap: var(--space-4);
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* The hour colours this room more than any other. The paper under the words stays calm. */
+.desk[data-room="journal"] .page-stock {
   background:
-    repeating-linear-gradient(
-      transparent 0 calc(1.7em - 1px),
-      var(--border-subtle) calc(1.7em - 1px) 1.7em
-    )
-    content-box,
-    var(--bg-surface);
-  border: var(--fine-rule);
+    var(--grain),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--shade) 86%, transparent),
+      var(--paper-wash) 30rem
+    );
+}
+.journal-line {
+  field-sizing: content;
+  max-height: 14rem;
+  resize: none;
+}
+.day-page {
+  padding-top: var(--space-4);
+  border-top: var(--rule);
+}
+@media (min-width: 1024px) {
+  /* While someone writes, the calendar steps back. A pointer or the keyboard brings it again. */
+  .calendar-card {
+    transition: opacity var(--reveal) var(--ease-calm);
+  }
+  .daybook:has(.day-page textarea:focus) .calendar-card:not(:hover, :focus-within) {
+    opacity: 0;
+  }
+}
+/* The moments of a day, one under the other by time. */
+.day-thread {
+  display: grid;
+  gap: var(--space-3);
+}
+.day-thread > ol {
+  display: grid;
+  position: relative;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.day-thread > ol::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-6);
+  inset-inline-start: var(--space-5);
+  border-inline-start: var(--rule);
+}
+.day-thread :where(li > button) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  position: relative;
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-2);
+  text-align: start;
+  border-radius: var(--radius-md);
+}
+.day-thread :where(li > button[aria-pressed="true"]) {
+  background: var(--accent-soft);
+}
+.day-thread small,
+.day-thread strong {
+  display: block;
+  font-size: var(--small);
+}
+.day-thread small {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.thread-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-secondary);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.thread-stone {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--space-6);
+}
+.thread-stone > i {
+  width: 0.75rem;
+  height: 1.1rem;
+  border-radius: var(--radius-pill);
+}
+.thread-stone > [data-energy="1"] {
+  height: 0.75rem;
+}
+.thread-stone > [data-energy="2"] {
+  height: 1rem;
+}
+.thread-stone > [data-energy="3"] {
+  height: 1.3rem;
+}
+.thread-stone > [data-energy="4"] {
+  height: 1.6rem;
+}
+.thread-stone > [data-energy="5"] {
+  height: 1.9rem;
+}
+.journal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--unit);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.journal-week :where(button) {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--tight);
+  width: 100%;
+  min-height: var(--control);
+  border-radius: var(--radius-md);
+  box-shadow: var(--rim);
+}
+.journal-week :where(button:hover) {
+  background: var(--bg-surface-hover);
+}
+.journal-week :where(button:disabled) {
+  opacity: 1;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+/* A cover folds the words away. It is not a lock, and says so. */
+.journal-cover {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  min-height: 60dvh;
+  text-align: center;
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
 }
 .calendar-card {
   background: var(--grain), var(--card-stock);
@@ -52,7 +196,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: var(--space-5) var(--inset);
 }
-.compass > div {
+.compass > fieldset {
+  min-width: 0;
   display: grid;
   align-content: start;
   gap: var(--space-2);
@@ -97,26 +242,45 @@
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+/* Brighter means fuller, so the mood can be read without its colour. */
 .mood-ink {
-  background: var(--bg-surface-subtle);
+  background:
+    linear-gradient(var(--series-1), var(--series-1)) bottom / 100% 0 no-repeat var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--series-1);
 }
 .mood-ink[data-mood="1"] {
-  background: color-mix(in srgb, var(--accent) 22%, var(--bg-surface-subtle));
+  background-size: 100% 20%;
 }
 .mood-ink[data-mood="2"] {
-  background: color-mix(in srgb, var(--accent) 40%, var(--bg-surface-subtle));
+  background-size: 100% 40%;
 }
 .mood-ink[data-mood="3"] {
-  background: color-mix(in srgb, var(--accent) 60%, var(--bg-surface-subtle));
+  background-size: 100% 60%;
 }
 .mood-ink[data-mood="4"] {
-  background: color-mix(in srgb, var(--accent) 80%, var(--bg-surface-subtle));
+  background-size: 100% 80%;
 }
 .mood-ink[data-mood="5"] {
-  background: var(--accent);
+  background-size: 100% 100%;
 }
-.month-page .dot:not([data-mood]) {
-  background: none;
+.dot.mood-ink:not([data-mood], [data-written="true"]) {
+  visibility: hidden;
+}
+/* The mark settles once, like ink. */
+.scale button[aria-pressed="true"] > :first-child {
+  animation: ink-settle var(--reveal) var(--ease-calm);
+}
+@keyframes ink-settle {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daybook .check-in,
+  .scale button[aria-pressed="true"] > :first-child {
+    animation: none;
+  }
 }
 .year-folio {
   padding: var(--inset);
@@ -124,33 +288,16 @@
   border-radius: var(--deckle);
   box-shadow: var(--rim);
 }
-.mood-scale-key {
-  gap: var(--space-3);
+.journal-pages input[type="search"] {
+  width: 100%;
+}
+.widget .mood-tap .scale button {
+  min-height: var(--touch);
+  padding: var(--micro);
+  font-size: var(--label);
 }
 .month-reader > select {
   max-width: 22rem;
-}
-.year-map {
-  display: grid;
-  gap: var(--tick);
-}
-.year-map > div {
-  display: grid;
-  grid-template-columns: 1.2rem repeat(31, minmax(0, 1fr));
-  gap: var(--tick);
-  align-items: center;
-}
-.year-map span {
-  font-size: 0.7rem;
-  line-height: 1;
-  color: var(--text-secondary);
-}
-.year-map button {
-  aspect-ratio: 1;
-  border-radius: var(--tick);
-}
-.year-map button:disabled {
-  opacity: 0.45;
 }
 .reflection {
   font: 440 1.3rem / 1.35 var(--font-display);

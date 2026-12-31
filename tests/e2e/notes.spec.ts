@@ -98,7 +98,10 @@ test('phone: a thought is kept with one tap, a line of text and one more tap', a
   expect(taps).toBe(2);
   await expect(field).toHaveValue('');
   await expect(list(page).locator('.note-row').first()).toContainText('Ask about the solar kettle');
-  expect((await stored(page)).map((n) => n.payload.title)).toContain('Ask about the solar kettle');
+  // On screen first, and in the store a moment later.
+  await expect
+    .poll(async () => (await stored(page)).map((n) => n.payload.title))
+    .toContain('Ask about the solar kettle');
 
   // Reading begins with the text. The tools come when someone asks for them.
   await button(page, /^Page 29/).click();
