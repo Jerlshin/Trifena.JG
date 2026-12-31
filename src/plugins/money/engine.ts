@@ -34,28 +34,78 @@ export interface Wallet {
   type: (typeof walletTypes)[number];
   currency: string;
   archived: boolean;
+  /** Place in the list, smallest first. */
+  rank?: number;
+  closedOn?: Day;
+  /** What should stay in here, in this wallet's currency. */
+  keep?: number;
+  /**
+   * A loan whose balance is negative while something is owed. Loans from before had no rule, so a
+   * positive one without this mark is a debt that was entered the wrong way round.
+   */
+  signed?: true;
 }
+export type Group = 'Fixed' | 'Everyday' | 'Occasional';
 export interface Budget {
-  kind: 'budget';
+  /**
+   * `plan` is a budget an earlier app would misread: for a tag, for a group or for a year. It knows
+   * no such kind and leaves the record out instead.
+   */
+  kind: 'budget' | 'plan';
   title: string;
   /** Empty covers all spending. */
   category: string;
   currency: string;
   limit: number;
+  tag?: string;
+  group?: Group;
+  per?: 'Month' | 'Year';
+  /** What is left moves on to the next period. */
+  carry?: true;
 }
-export interface Bill {
-  kind: 'bill';
+/** How often a bill or an income comes, and how that looks as days or months. */
+export const rhythms = {
+  Weekly: { days: 7, yearly: 52 },
+  'Every 2 weeks': { days: 14, yearly: 26 },
+  Monthly: { months: 1, yearly: 12 },
+  Quarterly: { months: 3, yearly: 4 },
+  'Twice a year': { months: 6, yearly: 2 },
+  Yearly: { months: 12, yearly: 1 },
+} as const;
+export type Rhythm = keyof typeof rhythms;
+interface Repeating {
   title: string;
   category: string;
   currency: string;
   amount: number;
   wallet: string;
-  every: 'Weekly' | 'Monthly' | 'Yearly';
+  every: Rhythm;
   due: Day;
   anchor: number;
   active: boolean;
+  /** The amount changes from time to time. */
+  about?: true;
+  /** The day it was last paid for. Undo looks here. */
+  paid?: Day;
 }
-export type Record_ = Wallet | Budget | Bill;
+export interface Bill extends Repeating {
+  kind: 'bill';
+  /** Days before it renews by which a contract has to be cancelled. */
+  notice?: number;
+  /** Nothing is due before this day. `due` already lies after it. */
+  pausedUntil?: Day;
+}
+/** Money that comes in again and again. A kind of its own, or an earlier app would call it a bill. */
+export interface Payday extends Repeating {
+  kind: 'payday';
+}
+/** The currency a circle counts in. Its owner sets it once. */
+export interface Base {
+  kind: 'base';
+  title: string;
+  currency: string;
+}
+export type Record_ = Wallet | Budget | Bill | Payday | Base;
 export type Kind = 'expense' | 'income' | 'transfer' | 'opening' | 'adjustment' | 'settlement';
 
 /**
@@ -132,6 +182,26 @@ export function posting(root: string, id: string, entry: Entry): Change[] {
 }
 /** One fixed identifier per entry, so two devices can never reverse the same thing twice. */
 export const reversalId = (id: string) => `r_${id}`;
+/** The same for what replaces it. A second correction of one entry is refused. */
+export const correctionId = (id: string) => `c_${id}`;
+/** The same short text for the same parts, on every device. Never used to keep a secret. */
+export function fingerprint(...parts: (string | number)[]): string {
+  const text = JSON.stringify(parts);
+  return [0x9e3779b1, 0x5f356495]
+    .map((seed) => {
+      let a = 0xdeadbeef ^ seed;
+      let b = 0x41c6ce57 ^ seed;
+      for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        a = Math.imul(a ^ code, 2654435761);
+        b = Math.imul(b ^ code, 1597334677);
+      }
+      a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+      b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+      return (a >>> 0).toString(36).padStart(7, '0') + (b >>> 0).toString(36).padStart(7, '0');
+    })
+    .join('');
+}
 export function reversal(e: Posted, by: string, at: string): Entry {
   const { id, ...entry } = e;
   return {
@@ -225,8 +295,7 @@ export function annualBillCost(bills: Bill[], home: string, table: FxTable | nul
   let total = 0;
   for (const b of bills) {
     if (!b.active) continue;
-    const mult = b.every === 'Weekly' ? 52 : b.every === 'Monthly' ? 12 : 1;
-    const amt = createMoney(b.amount * mult, b.currency);
+    const amt = createMoney(b.amount * rhythms[b.every].yearly, b.currency);
     if (b.currency === home) total += amt.minorUnits;
     else {
       const rate = table && snapshotRate(table, b.currency, home);
@@ -258,9 +327,9 @@ export function pace(limit: number, spent: number, today: Day) {
   return { ratio, expected, left, perDay, tone };
 }
 
-export function nextDue(bill: Pick<Bill, 'due' | 'every' | 'anchor'>): Day {
-  if (bill.every === 'Weekly') return addDays(bill.due, 7);
-  return addMonths(bill.due, bill.every === 'Monthly' ? 1 : 12, bill.anchor);
+export function nextDue({ due, every, anchor }: Pick<Bill, 'due' | 'every' | 'anchor'>): Day {
+  const step = rhythms[every];
+  return 'days' in step ? addDays(due, step.days) : addMonths(due, step.months, anchor);
 }
 /** The same bill on the same date always has one identifier, so it cannot be paid twice. */
 export const paymentId = (bill: string, due: Day) => `b_${bill}_${due}`;
@@ -337,8 +406,10 @@ export function nets(entries: Posted[]): Nets {
       }
       continue;
     }
-    add(e.currency, paidBy, Math.abs(e.amount));
-    for (const [uid, share] of Object.entries(shares)) add(e.currency, uid, -share);
+    // A refund of something shared goes the other way: whoever got it back owes the others.
+    const sign = e.kind === 'expense' && e.amount > 0 ? -1 : 1;
+    add(e.currency, paidBy, sign * Math.abs(e.amount));
+    for (const [uid, share] of Object.entries(shares)) add(e.currency, uid, -sign * share);
   }
   return result;
 }
@@ -346,6 +417,25 @@ export interface Payment {
   from: string;
   to: string;
   amount: number;
+}
+/**
+ * Settling up has a fixed identifier too. Two people who tap at the same moment look at the same
+ * debts, so they name the same payment and it is posted once. Once it is in, or undone, the newest
+ * shared entry is another one, and the same amount can be paid again.
+ */
+export function settlementId(
+  entries: Posted[],
+  { from, to, amount }: Payment,
+  currency: string,
+  clears: Record<string, number> = {},
+) {
+  const covered = entries.filter((e) => e.split);
+  const newest = covered.reduce(
+    (best, e) => (`${e.at} ${e.id}` > `${best?.at} ${best?.id}` || !best ? e : best),
+    covered[0],
+  );
+  const parts = Object.entries(clears).sort(([a], [b]) => (a < b ? -1 : 1));
+  return `s_${fingerprint(currency, from, to, amount, newest?.id ?? '', JSON.stringify(parts))}`;
 }
 /** Matches equal and opposite balances first, then largest to largest: at most n - 1 payments. */
 export function simplify(row: Record<string, number>): Payment[] {
@@ -400,6 +490,6 @@ export function audit(months: MonthDoc[], recorded: Record<string, number>): Aud
   };
 }
 export const isKind =
-  <T extends Record_>(kind: T['kind']) =>
+  <T extends Record_>(...kinds: T['kind'][]) =>
   (item: Item<Record_>): item is Item<T> =>
-    item.payload.kind === kind;
+    kinds.includes(item.payload.kind);
