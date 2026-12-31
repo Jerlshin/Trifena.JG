@@ -27,7 +27,7 @@ function Names({
             aria-label={`Remove ${title(n)}`}
             onClick={() => set(names.filter((x) => x !== n))}
           >
-            {title(n)} ×
+            {title(n)} <span aria-hidden="true">×</span>
           </Action>
         ))}
       </div>

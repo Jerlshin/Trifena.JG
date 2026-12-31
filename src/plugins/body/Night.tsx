@@ -216,7 +216,7 @@ export function LastNight({
           label="Times awake"
           values={[0, 1, 2, 3, 4, 5]}
           value={noted.woke}
-          words={(n) => (n === 5 ? 'Awake five times or more' : `Awake ${n} times`)}
+          words={(n) => `Awake ${n === 5 ? '5+' : n} ${n === 1 ? 'time' : 'times'}`}
           set={(woke) => save({ woke })}
         />
         <label className="field narrow">

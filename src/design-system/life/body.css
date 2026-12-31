@@ -199,8 +199,10 @@
     background: none;
     box-shadow: none;
   }
-  .doctor,
-  .doctor :is(h2, h3, p, li, th, td, dt, dd, strong) {
+  .story-page.doctor {
+    --text-primary: var(--print-ink);
+    --text-secondary: var(--print-ink);
+    --border-subtle: var(--print-rule);
     color: var(--print-ink);
     background: none;
   }

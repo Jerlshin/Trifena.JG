@@ -55,7 +55,6 @@ function DayBar({ day, today, go }: { day: Day; today: Day; go: (day: Day) => vo
             type="button"
             className="day-key"
             key={d}
-            aria-label={format(d)}
             aria-pressed={d === day}
             onClick={() => go(d)}
           >

@@ -70,7 +70,7 @@ export function Doses({ item, model, diary, today }: Part & { item: Item<Care> }
             ) : (
               <Action
                 tone="ghost"
-                aria-label={`${name}: take this note back`}
+                aria-label={`Take back: ${name}`}
                 onClick={() => {
                   const gone = taken.indexOf(dose.taken ?? '');
                   keep(
@@ -114,7 +114,6 @@ const daysShort = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
   d,
   // 4 January 2026 was a Sunday.
   short: format(add('2026-01-04', d), undefined, { weekday: 'short' }),
-  long: format(add('2026-01-04', d), undefined, { weekday: 'long' }),
 }));
 const whole = (text: string) => {
   const n = Number(text.trim());
@@ -228,10 +227,9 @@ export function CareForm({
       <fieldset className="stack tight">
         <legend className="quiet">Days, none means every day</legend>
         <div className="chips">
-          {daysShort.map(({ d, short, long }) => (
+          {daysShort.map(({ d, short }) => (
             <Action
               key={d}
-              aria-label={long}
               aria-pressed={days.includes(d)}
               onClick={() => pick(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}
             >
