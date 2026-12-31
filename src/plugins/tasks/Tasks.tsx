@@ -190,7 +190,7 @@ export default function Tasks() {
     );
     const [a, b] = [ids.indexOf(last.current ?? ''), ids.indexOf(row.id)];
     const next = new Set(chosen);
-    if (range && a >= 0 && b >= 0)
+    if (range && chosen?.size && a >= 0 && b >= 0)
       for (const id of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(id);
     else if (next.has(row.id)) next.delete(row.id);
     else next.add(row.id);

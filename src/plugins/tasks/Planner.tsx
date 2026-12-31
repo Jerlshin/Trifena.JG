@@ -1,7 +1,7 @@
 import { useDays } from '@core/river/gather';
 import { addDaysLocalDate as add, formatLocalDate } from '@shared/dates/localDate';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Gauge } from '../../design-system/Gauge';
 import { Action } from '../../design-system/Primitives';
 import { useMedia } from '../../design-system/useMedia';
@@ -50,20 +50,32 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
   const chosen = [...now, ...doing];
   const box = useRef<HTMLElement>(null);
   const typed = useRef<{ id: string; text: string; timer: number }>(undefined);
+  const [said, say] = useState('');
   const [typing, show] = useState<{ id: string; text: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   useEffect(() => () => window.clearTimeout(typed.current?.timer), []);
 
   const stops = () => [...(box.current?.querySelectorAll<HTMLButtonElement>('[data-plan]') ?? [])];
+  /** The row that takes the focus once the one that had it stands on the other side. */
+  const wanted = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const button = wanted.current && stops().find((b) => b.dataset.plan === wanted.current);
+    if (button && document.activeElement !== button) button.focus();
+  });
   const find = (id: string | undefined) => rows.find((r) => r.id === id);
   function shift(row: Row) {
     const on = chosen.some((r) => r.id === row.id);
     const patch = on ? later(row.payload, model) : planned(row.payload, today);
     if (!model.may(row, patch)) return;
-    model.update(
-      row,
-      patch,
+    // The next one in the list takes the focus, so the same key can be pressed again.
+    const all = stops().map((b) => b.dataset.plan);
+    const at = all.indexOf(row.id);
+    const next = all[at + 1] ?? all[at - 1];
+    // It also takes a change back, so no notice covers the page.
+    if (!model.update(row, patch)) return;
+    wanted.current = next;
+    say(
       on
         ? patch.due
           ? `“${row.payload.title}” is for tomorrow.`
@@ -83,6 +95,13 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
     if (row && model.canEdit(row)) void model.update(row, { estimateMins: minutes || undefined });
   }
   function onKeyDown(e: KeyboardEvent) {
+    wanted.current = undefined;
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      settle();
+      back();
+      return;
+    }
     const here = (e.target as HTMLElement).closest<HTMLElement>('[data-plan]');
     if (!here || e.ctrlKey || e.metaKey || e.altKey) return;
     const all = stops();
@@ -96,15 +115,7 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
       e.preventDefault();
       settle();
       const row = find(id);
-      if (!row) return;
-      // The next one in the list takes the focus, so t can be pressed again.
-      const next = all[at + 1]?.dataset.plan ?? all[at - 1]?.dataset.plan;
-      shift(row);
-      requestAnimationFrame(() =>
-        stops()
-          .find((b) => b.dataset.plan === next)
-          ?.focus(),
-      );
+      if (row) shift(row);
     } else if (/^\d$/.test(e.key) && estimates) {
       e.preventDefault();
       if (typed.current && typed.current.id !== id) settle();
@@ -115,10 +126,6 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
     } else if (e.key === 'Enter' && typed.current) {
       e.preventDefault();
       settle();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      settle();
-      back();
     }
   }
   const line = (row: Row, on: boolean) => {
@@ -183,7 +190,13 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
     </section>
   );
   return (
-    <section className="task-plan" aria-label="Plan today" ref={box} onKeyDown={onKeyDown}>
+    <section
+      className="task-plan"
+      aria-label="Plan today"
+      ref={box}
+      onKeyDown={onKeyDown}
+      onPointerDown={() => (wanted.current = undefined)}
+    >
       <div className="line">
         <h2 className="grow" tabIndex={-1} ref={heading}>
           Plan today
@@ -196,6 +209,9 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
       <p className="quiet task-keys">
         <kbd>j</kbd> <kbd>k</kbd> up and down, <kbd>t</kbd> to today and back
         {estimates && <>, digits for the minutes it takes</>}.
+      </p>
+      <p className="sr-only" role="status">
+        {said}
       </p>
       <div className="task-plan-sides">
         {beside && could}

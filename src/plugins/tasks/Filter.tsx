@@ -174,7 +174,7 @@ export function FilterBar({ rail, clear, ...props }: Props & { rail: boolean; cl
       {!rail && (
         <div className="line one-row">
           <SearchField address={address} q={filters.q} />
-          <Action aria-label="Filters" onClick={() => set(true)}>
+          <Action onClick={() => set(true)}>
             <SlidersHorizontal size={16} aria-hidden="true" />
             Filter
           </Action>
