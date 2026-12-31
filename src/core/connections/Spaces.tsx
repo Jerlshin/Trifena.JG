@@ -514,6 +514,7 @@ export function Spaces({
       lifeAreas: areas,
       timezone: profile.timezone,
       currency: profile.displayCurrency,
+      weekStart,
       spaceId: space.root.slice(space.root.indexOf('/') + 1),
       spaceType: space.circle ? 'circle' : 'personal',
       viewerUid: uid,

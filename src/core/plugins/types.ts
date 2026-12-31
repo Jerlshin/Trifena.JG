@@ -137,6 +137,7 @@ export interface SpaceContext {
   lifeAreas?: import('@shared/schemas/base').LifeArea[];
   timezone?: string;
   currency?: string;
+  weekStart?: 'monday' | 'sunday';
   spaceType: 'personal' | 'circle';
   spaceId: string;
   viewerUid: string;
