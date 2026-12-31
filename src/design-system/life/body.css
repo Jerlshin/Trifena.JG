@@ -203,6 +203,7 @@
   :root:has(.doctor) {
     --bg-canvas: var(--print-paper);
   }
+  .desk:has(.body-page .doctor)::after,
   .desk:has(.doctor) > .horizon,
   .body-page > .chapter-head {
     display: none;

@@ -352,6 +352,10 @@ test('the page for the doctor holds only what was picked, in black on white', as
   await expect(sheet.locator('td').first()).toHaveCSS('color', 'rgb(17, 17, 17)');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.horizon')).toBeHidden();
+  // The shade under the dock would print as a grey band across the numbers.
+  const shade = () =>
+    getComputedStyle(document.querySelector('.desk') as Element, '::after').display;
+  expect(await page.evaluate(shade)).toBe('none');
   if (process.env.SHOTS)
     await page.screenshot({ path: `${process.env.SHOTS}/print.png`, fullPage: true });
 });
