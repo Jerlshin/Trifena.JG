@@ -134,6 +134,11 @@ it('builds every Scene with the sizes it names, from modules that are on', () =>
 
 /** What each module calls a change, from the record before and after it. */
 const changes: Record<string, [plugin: string, before: object, after: object]> = {
+  'recipe-book-journal': [
+    'library',
+    { status: 'In Progress', times: 0 },
+    { status: 'Finished', times: 1, finishedOn: '2026-05-14' },
+  ],
   'recipe-chore-cost': [
     'home',
     { kind: 'chore', activity: {} },
@@ -163,6 +168,10 @@ const changes: Record<string, [plugin: string, before: object, after: object]> =
     { kind: 'prayer', status: 'Answered' },
   ],
 };
+it('knows a change for every recipe that waits for a finer event', () => {
+  const finer = DEFAULT_AUTOMATION_RECIPES.filter((r) => r.trigger.on).map((r) => r.id);
+  expect(Object.keys(changes).sort()).toEqual(finer.sort());
+});
 it.each(Object.entries(changes))('%s hears its module', (id, [plugin, before, after]) => {
   const { happened } = registry.getById(plugin) as unknown as {
     happened(before: object, after: object): string[];
