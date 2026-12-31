@@ -16,23 +16,14 @@ import { type ChangeEvent, useState } from 'react';
 import { Dated } from '../../design-system/Dated';
 import { Action, Heading } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
-import {
-  distance,
-  exportIcs,
-  inWords,
-  type Kind,
-  kinds,
-  occurrence,
-  parseIcsEvents,
-  type RhythmEntry,
-} from './engine';
+import { distance, inWords, type Kind, kinds, nextOf, type RhythmEntry } from './engine';
 
 type Row = Item<RhythmEntry>;
 function useRhythm() {
   const model = useItems<RhythmEntry>('rhythm');
   const today = getTodayLocalDate(model.profile.timezone);
   const dated = model.items
-    .map((item) => ({ item, day: occurrence(item.payload, today) }))
+    .map((item) => ({ item, day: nextOf(item, today, model.profile.timezone).day }))
     .sort(
       (a, b) =>
         a.day.localeCompare(b.day) ||
@@ -45,7 +36,7 @@ type Model = ReturnType<typeof useRhythm>;
 function Form({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
   const [opened] = useState(item);
   const old = opened?.payload;
-  const [kind, setKind] = useState<Kind>(old?.kind ?? 'countdown');
+  const [kind, setKind] = useState<Kind>(old?.kind ?? 'event');
   const [title, setTitle] = useState(old?.title ?? '');
   const [date, setDate] = useState<string>(old?.date ?? model.today);
   const [time, setTime] = useState(old?.time ?? '');
@@ -86,7 +77,7 @@ function Form({ model, item, done }: { model: Model; item?: Row; done: () => voi
         values={names}
         value={kinds[kind]}
         set={(name) =>
-          setKind((Object.keys(kinds) as Kind[]).find((k) => kinds[k] === name) ?? 'countdown')
+          setKind((Object.keys(kinds) as Kind[]).find((k) => kinds[k] === name) ?? 'event')
         }
       />
       <label className="field">
@@ -242,28 +233,23 @@ export default function Rhythm() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const parsed = parseIcsEvents(await file.text(), model.profile.timezone);
-    const items = parsed.map((event) =>
-      makeItem(
-        model.uid,
-        {
-          ...event,
-          kind: 'event' as const,
-          tags: ['imported'],
-          links: [],
-          activity: { [event.date]: 1 },
-        },
-        !model.mine,
-      ),
-    );
+    const { readFile, toRows } = await import('./calendar');
+    const { incoming } = readFile(await file.text(), [...model.items, ...model.deleted], {
+      home: model.profile.timezone,
+      circle: !model.mine,
+      root: model.space.root,
+    });
+    const items = toRows(incoming, model.uid, !model.mine);
     for (let i = 0; i < items.length; i += 100)
       model.repo.post(items.slice(i, i + 100).map((item) => change(model.path, item)));
     useShellStore
       .getState()
-      .pushToast({ message: `Imported ${parsed.length} calendar events`, tone: 'positive' });
+      .pushToast({ message: `Imported ${items.length} calendar events`, tone: 'positive' });
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([exportIcs(model.items)], { type: 'text/calendar' }));
+  async function download() {
+    const { exportEvents } = await import('./calendar');
+    const text = exportEvents(model.items, 'Trifena');
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `trifena-time-${today}.ics`;
@@ -405,7 +391,9 @@ export default function Rhythm() {
                         />
                       </label>
                     )}
-                    {model.items.length > 0 && <Action onClick={download}>Export .ics</Action>}
+                    {model.items.length > 0 && (
+                      <Action onClick={() => void download()}>Export .ics</Action>
+                    )}
                   </div>
                 </section>
               )}
@@ -426,9 +414,11 @@ export default function Rhythm() {
           ) : (
             <>
               <div>
-                <Remaining day={occurrence(active.payload, today)} today={today} />
+                <Remaining day={nextOf(active, today, model.profile.timezone).day} today={today} />
                 <p>
-                  {format(occurrence(active.payload, today), undefined, { dateStyle: 'full' })}
+                  {format(nextOf(active, today, model.profile.timezone).day, undefined, {
+                    dateStyle: 'full',
+                  })}
                   {active.payload.time && ` · ${active.payload.time}`}
                   {active.payload.durationMins && ` · ${active.payload.durationMins} minutes`}
                 </p>
