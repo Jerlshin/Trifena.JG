@@ -46,9 +46,11 @@ import {
   soon,
   stageOf,
   starters,
+  type Thing,
   type Trip,
   tagFor,
   takenTags,
+  turned,
   unnamed,
   webAddress,
   whenWords,
@@ -170,6 +172,23 @@ it('says which place it is and for how long', () => {
   expect(say('2027-05-01T10:00Z')).toBe('Lisbon and Porto, 7 nights.');
 });
 
+it('says once that a trip began or ended, and never about old ones', () => {
+  const t = trip();
+  const on = (iso: string) => stageOf(t, home, at(iso));
+  expect(turned(t, on('2027-05-11T10:00Z'))).toBeUndefined();
+  expect(turned(t, on('2027-05-12T10:00Z'))).toBe('Active');
+  // This device has seen it already, or somebody saved the trip on the way.
+  expect(turned(t, on('2027-05-13T10:00Z'), 'Active')).toBeUndefined();
+  expect(turned({ ...t, phase: 'Active' }, on('2027-05-13T10:00Z'))).toBeUndefined();
+  expect(turned(t, on('2027-05-20T10:00Z'), 'Active')).toBe('Memory');
+  expect(turned(t, on('2027-05-20T10:00Z'))).toBeUndefined();
+  expect(turned({ ...t, phase: 'Active' }, on('2027-08-20T10:00Z'))).toBeUndefined();
+  const chosen: Trip = { ...t, phase: 'Active', phaseSet: true };
+  expect(
+    turned(chosen, stageOf(chosen, home, at('2027-01-01T10:00Z')), 'Planning'),
+  ).toBeUndefined();
+});
+
 it('wants to be seen until it is over', () => {
   const t = trip();
   expect(soon(t, '2027-05-01')).toBe('2027-05-12');
@@ -263,7 +282,7 @@ it('gives older lists the same identifiers on every device', () => {
   expect(packingOf(old)).toEqual(packingOf(structuredClone(old)));
   expect(bookingsOf(old)[0]).toEqual({ ...old.bookings[0], id: 'b0' });
   // An older app may add one more without an identifier later.
-  const mixed = [{ id: 'p1', label: 'A' }, { label: 'B' }];
+  const mixed: { id?: string; label: string }[] = [{ id: 'p1', label: 'A' }, { label: 'B' }];
   expect(named(mixed, 'p').map((p) => p.id)).toEqual(['p1', 'p1x']);
   expect(unnamed(trip())).toBe(false);
 });
@@ -431,7 +450,7 @@ it('moves a plan to a day, in front of another one, or back to the ideas', () =>
 // ---- Packing ----
 
 it('says which groups are done and what is left', () => {
-  const things = named(
+  const things = named<Thing>(
     [
       { label: 'Passport', packed: true, group: 'Papers' },
       { label: 'Visa', packed: true, group: 'Papers' },
@@ -626,6 +645,9 @@ it('counts nights, each once and in the year it was slept', () => {
     0,
   );
   expect(single).toBe(5);
+  // A trip put back into planning did not happen on its days.
+  const off = { ...winter.payload, phase: 'Planning' as const, phaseSet: true as const };
+  expect(nightsAway([row(off)], day('2026-01-01'), day('2027-12-31')).size).toBe(0);
   const years = yearsOf([winter, inside], day('2027-01-02'));
   // The night of 2 January has not been slept yet on that day.
   expect(years.map((y) => [y.year, y.trips.length, y.nights])).toEqual([['2026', 2, 3]]);

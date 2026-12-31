@@ -127,6 +127,18 @@ export function stageOf(t: Trip, home: string, now: Date = new Date()): Stage {
   const nth = Math.min(of, Math.max(1, diff(t.startDate, day) + 1));
   return { phase, day, tz, ...(t.stops?.length && there ? { stop: there } : {}), nth, of, left };
 }
+/** How long after a trip its end is still news. */
+const fresh = 7;
+/**
+ * The stage a trip came into by itself since this device last looked. `told` is what it saw then.
+ * Without that the last save tells. Old trips nobody looked at for months are no news.
+ */
+export function turned(t: Trip, { phase, day }: Stage, told: Phase = t.phase): Phase | undefined {
+  if (t.phaseSet || phase === told) return undefined;
+  if (phase === 'Active') return phase;
+  const recent = diff(t.endDate, day) <= fresh;
+  return phase === 'Memory' && told === 'Active' && recent ? phase : undefined;
+}
 export const monthWords = (day: Day) => format(day, undefined, { month: 'long', year: 'numeric' });
 /** "8 days to go", "Day 3 of 8", "in May 2026". */
 export function whenWords(t: Trip, { phase, day, nth, of, left }: Stage): string {
@@ -696,10 +708,13 @@ export function withLine(
 
 // ---- Years ----
 
+/** Someone took this trip back into planning, so its days did not happen that way. */
+const putOff = (t: Trip) => !!t.phaseSet && t.phase === 'Planning';
 /** Nights slept away from home, each on the evening it began. Two trips at once are one night. */
 export function nightsAway(trips: readonly Row[], from: Day, to: Day): Map<Day, number> {
   const nights = new Map<Day, number>();
   for (const { payload: t } of trips) {
+    if (putOff(t)) continue;
     const first = t.startDate > from ? t.startDate : from;
     const last = t.endDate <= to ? add(t.endDate, -1) : to;
     for (const night of first <= last ? listDaysLocalDate(first, last) : []) nights.set(night, 1);
