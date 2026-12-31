@@ -582,7 +582,7 @@ Firestore allows 10 document lookups per single request and 20 per batch. R-4 ad
 
 **Tests to add** to the 27 emulator tests: stamps from a client clock refused; stamps left out accepted; a log mark in someone else's name refused; two marks in one commit refused; replacing another person's mark refused for contribute, allowed for full edit, and never under a changed name; a partner cannot read any log; a helper can tick a grocery and cannot rename it; a helper can finish an assigned task and not an unassigned one; viewers can do neither; a claim with a wrong recipient, a past reveal day, or on a deleted wish refused; the recipient cannot tell a claimed wish from a free one by any call; an orphaned claim can be released but not by the recipient; a `patch` mark leaves the other fields of that mark in place, in the emulator and in the memory adapter alike.
 
-**As built.** `firebase/firestore.rules` differs from the text above in these points. For the owner to review before a release.
+**As built.** `firebase/firestore.rules` differs from the text above in these points. The owner approved them on 31 December 2026, the wider R-3 fields included.
 
 | Rule | Difference | Reason |
 | --- | --- | --- |
