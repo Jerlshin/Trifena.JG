@@ -1,6 +1,7 @@
 import type { Item } from '@core/data/item';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
+import { shelf } from '@plugins/scripture/canon';
 import {
   appAddress,
   canonOf,
@@ -517,4 +518,25 @@ it('reads every record older apps wrote, and saves them back as they were', () =
   for (const payload of old) expect(payloadSchema?.parse(payload)).toEqual(payload);
   // A path is a kind older apps do not know, so they name it as unreadable instead of misreading it.
   expect(payloadSchema?.safeParse(plan({ kind: 'path' })).success).toBe(true);
+});
+
+// ---- Nothing of any Bible is shipped ----
+
+it('carries names and numbers of the books, and not one sentence', () => {
+  const files = import.meta.glob<string>('/src/plugins/scripture/*.{ts,tsx}', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
+  expect(Object.keys(files).length).toBeGreaterThan(15);
+  for (const { name, section, aliases, verses } of shelf) {
+    expect(name.split(' ').length, name).toBeLessThanOrEqual(3);
+    expect(section).toMatch(/^[A-Z][a-z]+$/);
+    expect(aliases).toMatch(/^[a-z0-9 ]+$/);
+    expect(verses).toMatch(/^\d+( \d+)*$/);
+  }
+  const all = Object.values(files).join('\n');
+  // No address to fetch from, and nobody else's words beside a reference.
+  expect(all).not.toMatch(/\bfetch\(|XMLHttpRequest|import\(['"]http/);
+  expect(all).not.toMatch(/\d:\d+[^\n'"`]{0,6}['"`“][^'"`”\n]{60,}/);
 });

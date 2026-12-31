@@ -7,6 +7,7 @@ import {
   assertLocalDate as day,
   type LocalDateString,
 } from '@shared/dates/localDate';
+import { company } from '../life';
 import { overlaps, scan } from './look';
 import { offlineRates, settle, uid, zone } from './seed';
 
@@ -317,6 +318,57 @@ test('a prayer has its days, its updates and an answer', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Close for anna' }).click();
   await press(page, 'Answered (2)').click();
   await expect(press(page, /^For Anna She is at home there/)).toBeVisible();
+});
+
+test('in a circle everyone reads at their own place, on the card and in the room', async ({
+  page,
+}) => {
+  await page.setViewportSize(desk);
+  const root = 'circles/garden/modules/scripture';
+  const docs: [string, unknown][] = [
+    ...company(today),
+    [
+      `${root}/items/acts`,
+      {
+        ...makeItem('Bea', {
+          ...blank,
+          kind: 'plan',
+          title: 'Acts together',
+          canon: 73,
+          books: ['ACT'],
+          days: 28,
+          start: day('2026-06-01'),
+          done: 5,
+          membersDone: { Bea: 5 },
+          soon: '1970-01-01',
+        }),
+        id: 'acts',
+        shared: true,
+        revision: 1,
+        createdAt: instant,
+        updatedAt: instant,
+      },
+    ],
+  ];
+  await enter(page, docs);
+  await page.goto('/connections');
+  await press(page, 'Open circle').click();
+  await page.keyboard.press('Control+k');
+  await page.getByPlaceholder('Jump to a module or action…').fill('scripture');
+  await page
+    .getByRole('option', { name: /Scripture/ })
+    .first()
+    .click();
+  const next = page.getByRole('region', { name: 'Your next reading' });
+  await expect(next).toContainText('Acts 1');
+  await next.getByRole('button', { name: 'Done' }).click();
+  await expect(next).toContainText('Acts 2');
+  const plan = page.locator('.plan').first();
+  await expect(plan.getByRole('progressbar', { name: 'You' })).toBeVisible();
+  await expect(plan).toContainText('1 of 28');
+  await expect(plan).toContainText('5 of 28');
+  await holds<Plan>(page, 'Acts together', { done: 5, membersDone: { Bea: 5, [uid]: 1 } });
+  await expect.poll(() => noted(page)).toEqual(['act.1']);
 });
 
 test('an address opens what it names, or says that it is gone', async ({ page }) => {
