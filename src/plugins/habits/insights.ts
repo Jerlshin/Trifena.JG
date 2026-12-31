@@ -2,8 +2,26 @@ import { collect } from '@core/data/documents';
 import { everyItem, type Insights, monthsIn, readOnce, repository } from '@core/plugins/live';
 import type { DateRange, SpaceContext } from '@core/plugins/types';
 import { toCsv } from '@shared/csv';
-import { assertLocalDate, listDaysLocalDate } from '@shared/dates/localDate';
-import { activity, consistency, type Entry, key, type Marks, type Month, rootFor } from './engine';
+import {
+  assertLocalDate,
+  type LocalDateString as Day,
+  getTodayLocalDate,
+  listDaysLocalDate,
+} from '@shared/dates/localDate';
+import {
+  activity,
+  asOf,
+  consistency,
+  counting,
+  counts,
+  type Entry,
+  type Frame,
+  key,
+  type Marks,
+  type Month,
+  rootFor,
+  scoreOf,
+} from './engine';
 
 /** Check-ins belong to the person who made them, so another person's page has none to show. */
 function own(c: SpaceContext) {
@@ -16,42 +34,80 @@ async function marksIn(c: SpaceContext, r: DateRange) {
     monthsIn(r).map((m) => readOnce<Month>(c, `users/${c.viewerUid}/habitRollups/${m}`)),
   );
   const root = rootFor(c);
+  /** Every mark of these months. A week that began before the range needs the days before it too. */
+  const around: Marks = {};
   const marks: Marks = {};
+  /** What this person kept together with others, noted in the same months. */
+  const shared: Marks = {};
   for (const m of months)
     for (const [id, mark] of Object.entries(m?.marks ?? {})) {
       // Months arrive whole, so the days outside the range are left out here.
       const date = id.slice(-10);
-      if (mark.root === root && date >= start && date <= end) marks[id] = mark;
+      const inside = date >= start && date <= end;
+      if (mark.root === root) {
+        around[id] = mark;
+        if (inside) marks[id] = mark;
+      } else if (inside && mark.root?.startsWith('circles/')) shared[id] = mark;
     }
-  return { marks, days: listDaysLocalDate(start, end) };
+  const today = getTodayLocalDate(c.timezone);
+  const frame: Frame = { today, since: `${start.slice(0, 7)}-01` as Day };
+  return { marks, around, shared, frame, days: listDaysLocalDate(start, end) };
 }
-export const series: Insights['series'] = async (c, r) => [
-  {
+const kept = (marks: Marks) => Object.values(marks).filter((m) => scoreOf(m) === 1).length;
+/** Habits someone chose to compare by themselves, in the settings of this module. */
+const compared = (c: SpaceContext) => {
+  const ids = c.settings?.compare;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+};
+export const series: Insights['series'] = async (c, r) => {
+  const all = {
     pluginId: 'habits',
     seriesId: 'habits.done',
     label: 'Habits kept',
     unit: 'habits',
-    aggregation: 'sum',
+    aggregation: 'sum' as const,
     correlatable: true,
+    better: 'more' as const,
     points: await activity(c, r),
-  },
-];
-export const kpis: Insights['kpis'] = async (c, r) => {
-  if (!own(c)) return [];
+  };
+  const ids = own(c) ? compared(c) : [];
+  if (!ids.length) return [all];
   const [{ marks, days }, habits] = await Promise.all([
     marksIn(c, r),
     everyItem<Entry>(c, 'habits'),
   ]);
-  const active = habits.filter((h) => h.payload.state === 'Active');
-  const kept = Object.values(marks).filter((m) => m.score === 1).length;
-  const rate = consistency(active, days, marks);
+  return [
+    all,
+    ...habits
+      .filter((h) => ids.includes(h.id))
+      .map((h) => ({
+        ...all,
+        seriesId: `habits.${h.id}`,
+        label: h.payload.title,
+        unit: 'times kept',
+        // Rests are left out. Any other day without a mark says that it was not kept.
+        points: days.flatMap((date) => {
+          const value = scoreOf(marks[key(h.id, date)]);
+          return value ? [{ date, value }] : [];
+        }),
+      })),
+  ];
+};
+export const kpis: Insights['kpis'] = async (c, r) => {
+  if (!own(c)) return [];
+  const [{ marks, around, days, frame }, habits] = await Promise.all([
+    marksIn(c, r),
+    everyItem<Entry>(c, 'habits'),
+  ]);
+  const done = kept(marks);
+  const rate = consistency(counting(habits), days, around, frame);
   return [
     {
       id: 'habits.done',
       pluginId: 'habits',
       label: 'Habits kept',
-      value: kept,
-      formattedValue: String(kept),
+      value: done,
+      formattedValue: String(done),
     },
     ...(rate === null
       ? []
@@ -68,19 +124,18 @@ export const kpis: Insights['kpis'] = async (c, r) => {
 };
 export const digest: Insights['digest'] = async (c, r) => {
   if (!own(c)) return { headline: '', highlights: [] };
-  const [{ marks, days }, habits] = await Promise.all([
+  const [{ marks, around, days, frame }, habits] = await Promise.all([
     marksIn(c, r),
     everyItem<Entry>(c, 'habits'),
   ]);
-  const active = habits.filter((h) => h.payload.state === 'Active');
-  const kept = Object.values(marks).filter((m) => m.score === 1).length;
-  if (!kept) return { headline: '', highlights: [] };
-  const best = active
-    .map((h) => ({ title: h.payload.title, rate: consistency([h], days, marks) ?? 0 }))
+  const done = kept(marks);
+  if (!done) return { headline: '', highlights: [] };
+  const best = counting(habits)
+    .map((h) => ({ title: h.payload.title, rate: consistency([h], days, around, frame) ?? 0 }))
     .sort((a, b) => b.rate - a.rate)[0];
   const rested = Object.values(marks).filter((m) => m.skip).length;
   return {
-    headline: `${kept} ${kept === 1 ? 'habit' : 'habits'} kept`,
+    headline: `${done} ${done === 1 ? 'habit' : 'habits'} kept`,
     highlights: [
       ...(best && best.rate >= 0.5
         ? [`Steadiest: ${best.title}, ${Math.round(best.rate * 100)}% of plan`]
@@ -89,25 +144,46 @@ export const digest: Insights['digest'] = async (c, r) => {
     ],
   };
 };
+/** All of them, one habit, the minutes or pages of one habit, and what is kept with others. */
 export const metrics: Insights['metrics'] = async (c) => {
   // A shared goal must read the same for everyone, and check-ins differ from person to person.
   if (c.spaceType === 'circle' || !own(c)) return [];
-  const habits = await everyItem<Entry>(c, 'habits');
+  const habits = (await everyItem<Entry>(c, 'habits')).filter(
+    (h) => h.payload.state !== 'Archived',
+  );
+  const better = 'more' as const;
   return [
-    { id: 'all', label: 'Every habit kept', unit: 'check-ins' },
+    { id: 'all', label: 'Every habit kept', unit: 'check-ins', better },
+    ...habits.map((h) => ({
+      id: `habit:${h.id}`,
+      label: `${h.payload.title} kept`,
+      unit: 'days',
+      better,
+    })),
     ...habits
-      .filter((h) => h.payload.state !== 'Archived')
-      .map((h) => ({ id: `habit:${h.id}`, label: `${h.payload.title} kept`, unit: 'days' })),
+      .filter((h) => counts(h.payload))
+      .map(({ id, payload: h }) => ({
+        id: `amount:${id}`,
+        label: `${h.title}, ${h.unit || 'amount'}`,
+        unit: h.unit,
+        better: h.mode === 'Limit' ? ('less' as const) : better,
+      })),
+    { id: 'circles', label: 'Circle habits you kept', unit: 'check-ins', better },
   ];
 };
 export const readMetric: Insights['readMetric'] = async (c, id, r) => {
-  const { marks, days } = await marksIn(c, r);
-  const habit = id.startsWith('habit:') ? id.slice(6) : null;
-  const value =
-    habit === null
-      ? Object.values(marks).filter((m) => m.score === 1).length
-      : days.filter((d) => marks[key(habit, d)]?.score === 1).length;
-  return { value, asOf: new Date().toISOString() };
+  const [kind = '', ...rest] = id.split(':');
+  const habit = rest.join(':');
+  if (!['all', 'habit', 'amount', 'circles'].includes(kind)) return null;
+  const { marks, shared, days } = await marksIn(c, r);
+  const mine = days.flatMap((d) => marks[key(habit, d)] ?? []);
+  const read: Record<string, () => number> = {
+    all: () => kept(marks),
+    habit: () => mine.filter((m) => scoreOf(m) === 1).length,
+    amount: () => Math.round(mine.reduce((n, m) => n + (m.recorded && !m.skip ? m.value : 0), 0)),
+    circles: () => kept(shared),
+  };
+  return { value: read[kind]?.() ?? 0, asOf: new Date().toISOString() };
 };
 export const timeline: Insights['timeline'] = async (c, r) => {
   if (!own(c)) return [];
@@ -115,7 +191,7 @@ export const timeline: Insights['timeline'] = async (c, r) => {
   const names = new Map(habits.map((h) => [h.id, h.payload]));
   const byDay = new Map<string, string[]>();
   for (const [id, m] of Object.entries(marks)) {
-    if (m.score !== 1) continue;
+    if (scoreOf(m) !== 1) continue;
     const day = id.slice(-10);
     const title = names.get(id.slice(0, -11))?.title ?? 'Habit';
     byDay.set(day, [...(byDay.get(day) ?? []), title]);
@@ -147,17 +223,20 @@ export const exportCsv: Insights['exportCsv'] = async (c) => {
     .filter(([, m]) => m.root === root)
     .map(([id, m]) => {
       const habit = names.get(id.slice(0, -11));
+      const date = assertLocalDate(id.slice(-10));
       return [
-        id.slice(-10),
+        date,
         habit?.title ?? 'Removed habit',
         habit?.mode ?? '',
         m.value,
         habit?.unit ?? '',
-        habit?.goal ?? '',
+        habit ? asOf(habit, date).goal : '',
         m.score ?? '',
         m.skip ? 'Rest day' : '',
-        m.note,
+        m.note ?? '',
         m.timezone,
+        m.at ?? '',
+        m.low ? 'Low battery' : '',
       ];
     })
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
@@ -172,6 +251,8 @@ export const exportCsv: Insights['exportCsv'] = async (c) => {
     'Rest',
     'Note',
     'Timezone',
+    'Noted at',
+    'Minimum',
   ];
   return [{ filename: 'trifena-habits.csv', csvContent: toCsv(header, rows) }];
 };

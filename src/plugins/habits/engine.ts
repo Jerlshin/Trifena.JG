@@ -611,7 +611,8 @@ export function logBatch(
   const id = key(h.id, day);
   const old = month?.marks[id];
   // A day that was met with little strength stays met, also once the battery is full again.
-  const low = h.payload.mode === 'Target' && (c.low || lowBattery) ? (true as const) : undefined;
+  const gentle = lowBattery || (c.low && c.recorded);
+  const low = h.payload.mode === 'Target' && gentle ? (true as const) : undefined;
   const mark: Mark = {
     root,
     value: c.value,
@@ -620,7 +621,7 @@ export function logBatch(
     note: c.note ?? '',
     recorded: c.recorded,
     timezone: zone,
-    score: credit({ ...h.payload, ...goalAt(h.payload, day) }, { ...c, low }),
+    score: credit(asOf(h.payload, day), { ...c, low }),
     ...(c.done ? { done: c.done } : {}),
     ...(c.secs ? { secs: c.secs } : {}),
     ...(low ? { low } : {}),
@@ -642,17 +643,18 @@ export function logBatch(
   }
   return { batch, next };
 }
-const goalAt = (h: Habit, day: Day) => {
+/** The habit with the goal it had on a day. */
+export function asOf(h: Habit, day: Day): Habit {
   const { goal, minGoal } = ruleAt(h, day);
-  return { goal, minGoal };
-};
+  return { ...h, goal, minGoal };
+}
 /**
  * Only the fields that change, so two devices do not undo each other. A score of null means a rest,
  * and null would remove the field, so a rest is sent whole.
  */
 function sent(id: string, mark: Mark, old: Mark | undefined, known: boolean) {
   if (mark.score === null || (!old && known)) return { [id]: mark };
-  const always = ['root', 'timezone', 'score', 'value', 'recorded', 'skip'];
+  const always = ['root', 'timezone', 'score', 'value', 'steps', 'recorded', 'skip'];
   const before = (old ?? { steps: [], note: '' }) as unknown as Record<string, unknown>;
   const after = mark as unknown as Record<string, unknown>;
   const patch: Record<string, unknown> = {};

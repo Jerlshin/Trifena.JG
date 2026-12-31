@@ -63,7 +63,8 @@ it('batches private logs and month, projects only opted-in aggregates', async ()
   const repo = new MemoryDocuments();
   const h = makeItem('a', habit);
   const first = logBatch('a', 'Asia/Kolkata', 'users/a', h, day, check, undefined, [h]);
-  expect(first.batch.length).toBe(2);
+  // The month holds the same as a log of its own did, so a check-in is one write.
+  expect(first.batch.map((c) => c.path)).toEqual(['users/a/habitRollups/2026-12']);
   await repo.write(first.batch);
   const marks = await year(repo, 'a', '2026');
   expect(marks[key(h.id, day)]?.score).toBe(1);
@@ -78,9 +79,9 @@ it('batches private logs and month, projects only opted-in aggregates', async ()
     first.next,
     [h],
   );
-  expect(second.batch).toHaveLength(3);
-  expect(second.batch[2]?.data).toMatchObject({ done: 1, total: 1 });
-  expect(JSON.stringify(second.batch[2])).not.toContain('private');
+  expect(second.batch).toHaveLength(2);
+  expect(second.batch[1]?.data).toMatchObject({ done: 1, total: 1 });
+  expect(JSON.stringify(second.batch[1])).not.toContain('private');
 });
 it('compares local day labels across timezones even on different UTC dates', () => {
   const s: Summary = { ...base(), day, actor: 'a', done: 1, total: 1 };
