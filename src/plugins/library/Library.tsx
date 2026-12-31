@@ -297,6 +297,12 @@ export default function Library() {
     return () => window.removeEventListener('keydown', listen);
   }, []);
 
+  // An address or a search leads to the card itself, wherever it lies on the page.
+  const called = wide && active?.id === model.focus?.id ? active?.id : undefined;
+  useEffect(() => {
+    if (called) card.current?.focus();
+  }, [called, model.visit]);
+
   const editable = works.some((s) => model.canEdit(s.item));
   useRoomVerbs([
     reading.some((s) => model.mayRead(s.item)) && [
