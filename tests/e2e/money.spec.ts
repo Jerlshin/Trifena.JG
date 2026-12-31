@@ -1,4 +1,4 @@
-import { base, type Change } from '@core/data/documents';
+import type { Change } from '@core/data/documents';
 import { makeItem } from '@core/data/item';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
 import { expect, type Page, test } from '@playwright/test';
@@ -218,30 +218,194 @@ const documents = (page: Page) =>
     () =>
       JSON.parse(localStorage.getItem('trifena.sandbox.documents') ?? '[]') as [string, never][],
   );
-void base;
+const posted = async (page: Page) =>
+  (await documents(page)).filter(([path]) => path.startsWith(`${root}/transactions/`)).length;
+async function start(page: Page, theme: 'light' | 'dark' = 'light', docs = months()) {
+  await offlineRates(page);
+  await settle(page, docs, theme);
+  await page.goto('/p/money');
+  await expect(page.getByRole('heading', { name: 'Money', level: 1 })).toBeVisible();
+}
 
-if (process.env.SHOTS)
-  for (const { width, height, theme } of screens.filter((s) => s.theme === 'light'))
-    test(`look ${width}`, async ({ page }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width, height });
-      page.on('pageerror', (e) => console.log('ERR', e.message));
-      await offlineRates(page);
-      await settle(page, months(), theme);
-      await page.goto('/p/money');
-      await expect(page.locator('.balance')).toBeVisible();
-      const shot = async (name: string) =>
-        page.screenshot({ path: `${process.env.SHOTS}/${width}-${name}.png`, fullPage: true });
-      await page.waitForTimeout(600);
-      await shot('overview');
-      for (const tab of ['Activity', 'Wallets', 'Budgets', 'Bills']) {
-        await button(page, tab).click();
-        await page.waitForTimeout(300);
-        await shot(tab);
-      }
-      await button(page, 'New entry').click();
-      await page.waitForTimeout(400);
-      await shot('new');
-    });
-void sound;
-void documents;
+test('an expense on a phone: open, type, save, and a way back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await expect(page.locator('.balance')).toBeVisible();
+  const before = await posted(page);
+  let taps = 0;
+  const tap = async (name: string) => {
+    taps++;
+    await button(page, name).click();
+  };
+  await tap('New entry');
+  const sheet = page.getByRole('dialog', { name: 'New entry' });
+  // The number pad is there at once. Nothing else has to be touched.
+  const amount = sheet.getByLabel('Amount', { exact: true });
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveAttribute('inputmode', 'decimal');
+  await page.keyboard.type('4,20');
+  await expect(button(page, 'Save expense')).toBeInViewport();
+  await tap('Save expense');
+  expect(taps).toBe(2);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('€4.20').first()).toBeVisible();
+  await expect.poll(() => posted(page)).toBe(before + 1);
+  await button(page, 'Undo').click();
+  // Taking back is an entry of its own. Nothing is ever removed from a ledger.
+  await expect.poll(() => posted(page)).toBe(before + 2);
+});
+test('the month on a laptop, by keyboard alone', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page);
+  const press = async (name: string | RegExp) => {
+    await button(page, name).first().focus();
+    await page.keyboard.press('Enter');
+  };
+  await press('Fixed costs');
+  const lines = page.getByRole('dialog', { name: /Fixed costs/ });
+  await expect(lines.getByRole('button', { name: /Rent/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(lines).toHaveCount(0);
+  // Focus comes back to the line, so reading can go on from there.
+  await expect(button(page, 'Fixed costs')).toBeFocused();
+  await press('New entry');
+  await page.keyboard.type('12.50 + 4');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('€16.50').first()).toBeVisible();
+  // Earlier months are one choice away, and their lines add up in the same order.
+  const before = shiftMonth(month, -1);
+  await page.getByLabel('Statement month').selectOption(before);
+  const table = page.getByRole('table', { name: /Statement for/ });
+  await expect(table.getByRole('row', { name: /Money in/ })).toContainText('€2,150.00');
+});
+test('nothing yet asks one question', async ({ page }) => {
+  await start(page, 'light', []);
+  await expect(page.getByRole('heading', { name: 'Where is your money today?' })).toBeVisible();
+  await sound(page);
+});
+test('a search, a search without a match, and records opened by their address', async ({
+  page,
+}) => {
+  await start(page);
+  await button(page, 'Activity').click();
+  const search = page.getByLabel('Search every entry');
+  await search.fill('#lisbon');
+  await expect(page.getByRole('table', { name: 'Transaction activity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hotel in Lisbon' })).toBeVisible();
+  await search.fill('zeppelin');
+  await expect(page.getByText(/Nothing|No entr/).first()).toBeVisible();
+  await sound(page);
+  await page.goto('/p/money/item/food');
+  await expect(page.getByRole('dialog', { name: /Groceries/ })).toBeVisible();
+  await page.goto('/p/money/item/rent');
+  await expect(page.getByRole('dialog', { name: /Rent/ })).toBeVisible();
+  await page.goto('/p/money/item/refund');
+  await expect(page.getByRole('dialog', { name: /Shoes returned/ })).toBeVisible();
+  await page.goto('/p/money/item/gone');
+  await expect(page.getByRole('dialog', { name: 'Not here any more' })).toBeVisible();
+});
+test('a bank statement is read here, shown first and never counted twice', async ({ page }) => {
+  await start(page);
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' || /Bakery|Seaside/.test(r.url())) outside.push(r.url());
+  });
+  const day = (n: number) => add(today, -n).split('-').reverse().join('.');
+  const file = {
+    name: 'statement.csv',
+    mimeType: 'text/csv',
+    // Two equal rows on one day are two coffees. Windows still writes umlauts its own way.
+    buffer: Buffer.from(
+      [
+        'Buchungstag;Verwendungszweck;Betrag',
+        `${day(20)};Café am See;-3,20`,
+        `${day(20)};Café am See;-3,20`,
+        `${day(21)};Seaside hotel;-1.240,00`,
+        `${day(22)};Refund train;18,90`,
+        'Total;;-1.227,50',
+      ].join('\r\n'),
+      'latin1',
+    ),
+  };
+  const before = await posted(page);
+  await button(page, 'Activity').click();
+  await button(page, 'Bring in a bank statement').click();
+  await page.getByLabel('CSV file').setInputFiles(file);
+  const rows = page.locator('.entry');
+  await expect(rows.filter({ hasText: 'Café am See' })).toHaveCount(2);
+  await expect(page.getByText('4 new', { exact: false })).toBeVisible();
+  await expect(rows.filter({ hasText: 'Seaside hotel' })).toContainText('€1,240.00');
+  await sound(page);
+  // Nothing is written before someone has said so.
+  expect(await posted(page)).toBe(before);
+  await button(page, 'Add 4 entries').click();
+  await expect(page.getByText(/4 entries added to Everyday/)).toBeVisible();
+  await expect.poll(() => posted(page)).toBe(before + 4);
+  await button(page, 'Done').click();
+  await button(page, 'Bring in a bank statement').click();
+  await page.getByLabel('CSV file').setInputFiles(file);
+  await expect(page.getByText('4 already here', { exact: false })).toBeVisible();
+  await expect(button(page, 'Add 0 entries')).toBeDisabled();
+  expect(await posted(page)).toBe(before + 4);
+  expect(outside).toEqual([]);
+});
+test('amounts can be covered everywhere at once, also on the dashboard', async ({ page }) => {
+  await start(page);
+  await button(page, 'Hide amounts').click();
+  const naked = /[€$]\s?\d|\d[.,]\d{2}(?!\d)/;
+  await expect(page.locator('.balance .hero')).toHaveText('••••');
+  for (const tab of ['Overview', 'Activity', 'Wallets', 'Budgets', 'Bills']) {
+    await button(page, tab).click();
+    expect([tab, naked.exec((await page.locator('main').innerText()) ?? '')?.[0]]).toEqual([
+      tab,
+      undefined,
+    ]);
+  }
+  await page.goto('/');
+  await expect(button(page, 'Open Money').first()).toBeVisible();
+  for (const tile of await page.locator('.widget').filter({ hasText: 'Money' }).all())
+    expect(naked.exec(await tile.innerText())?.[0]).toBeUndefined();
+});
+test('a part that is turned off leaves nothing behind', async ({ page }) => {
+  await start(page);
+  await button(page, 'Module options').click();
+  await page.getByRole('switch', { name: /Bills/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Bills')).toHaveCount(0);
+  await expect(page.getByText('Climbing hall')).toHaveCount(0);
+  await expect(button(page, 'Budgets')).toBeVisible();
+});
+for (const { width, height, theme } of screens)
+  test(`money is sound at ${width} ${theme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await start(page, theme);
+    await expect(page.locator('.balance')).toBeVisible();
+    const look = async (name: string) => {
+      await sound(page);
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/${width}-${theme}-${name}.png`,
+          fullPage: true,
+        });
+    };
+    for (const tab of ['Overview', 'Activity', 'Wallets', 'Budgets', 'Bills']) {
+      await button(page, tab).click();
+      await look(tab);
+    }
+    await button(page, 'New entry').click();
+    await expect(page.getByRole('dialog', { name: 'New entry' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Transfer' }).click();
+    await look('entry');
+    await page.keyboard.press('Escape');
+    for (const id of ['food', 'rent', 'loan', 'refund']) {
+      await page.goto(`/p/money/item/${id}`);
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await look(`record-${id}`);
+    }
+    expect(errors).toEqual([]);
+  });

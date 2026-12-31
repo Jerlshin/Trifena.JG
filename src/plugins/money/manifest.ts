@@ -74,7 +74,8 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         {
           key: 'runway',
           label: 'Until payday and 90 days ahead',
-          description: 'What is left until the next income, and how the next 90 days may look.',
+          description:
+            'What is left until the next income, and how the next 90 days may look. Needs bills and income.',
           defaultEnabled: true,
         },
         {

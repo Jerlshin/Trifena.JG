@@ -133,7 +133,9 @@ export function useMoney(reach: 'page' | Record_['kind'][] = []) {
     : profile.displayCurrency;
 
   const { settings } = plain.context('money');
-  const feature = (key: string) => featureEnabled(settings, key, true);
+  // A forecast without known bills would promise too much, so it goes together with them.
+  const feature = (key: string): boolean =>
+    featureEnabled(settings, key, true) && (key !== 'runway' || feature('bills'));
   const book = useMemo(() => bookOf(categoriesOf(settings)), [settings]);
   const desk: Desk = { home, table, today, book };
   const { pushToast } = useShellStore.getState();

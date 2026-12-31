@@ -261,6 +261,9 @@ describe('money on a dashboard', () => {
     expect(await text(Cashflow, '1x1', off('runway'))).toContain('Spent in December');
     cleanup();
     expect(await text(Cashflow, '4x2', off('runway'))).not.toContain('Ahead');
+    cleanup();
+    // Without its bills a forecast would promise too much, so none is made.
+    expect(await text(Cashflow, '4x2', off('bills'))).not.toMatch(/Ahead|Rent/);
   });
   it('leaves out turned off parts of the page as well', async () => {
     const page = async (features: object) => {
