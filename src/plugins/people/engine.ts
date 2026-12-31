@@ -194,6 +194,14 @@ export function agoWords(since: number | null): string {
   if (since === 0) return 'Spoke today';
   return since === 1 ? 'Spoke yesterday' : `Spoke ${stretch(since)} ago`;
 }
+/** "Called Mum". Without a kind it stays open how you spoke. */
+export const spokeWords = (how: How | undefined, name: string) =>
+  ({
+    met: `Met ${name}`,
+    call: `Called ${name}`,
+    letter: `Wrote a letter to ${name}`,
+    message: `Wrote to ${name}`,
+  })[how as How] ?? `Spoke with ${name}`;
 /** Where someone stands in their rhythm. It describes a distance and never a failing. */
 export function warmthWords({ left, resting }: Standing, say: (day: Day) => string): string {
   if (resting) return `Resting until ${say(resting)}`;

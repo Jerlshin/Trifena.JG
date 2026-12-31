@@ -1,11 +1,10 @@
 import { effective, permits } from '@core/connections/model';
-import type { useSpace } from '@core/connections/Spaces';
 import { entryId, put, revise } from '@core/data/documents';
 import { makeItem } from '@core/data/item';
 import { useItems } from '@core/data/items';
 import { logChange, logKey, useLog } from '@core/data/logs';
-import { type Desk, deskOf, keep, keepItem, pathOf, takeBack } from '@core/data/save';
-import { featureEnabled } from '@core/plugins/live';
+import { binned, type Desk, deskOf, keep, keepItem, pathOf, takeBack } from '@core/data/save';
+import { everyItem, featureEnabled } from '@core/plugins/live';
 import type { CommitResult, SpaceContext } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import {
@@ -43,8 +42,11 @@ function newest(ctx: SpaceContext, item: Row): Row {
   const here = store?.find?.(`${pathOf(deskOf(ctx, plugin))}/${item.id}`);
   return here && here.revision > item.revision ? here : item;
 }
+/** Someone's own space. Everywhere else other people can read what is noted. */
+export const isOwn = (ctx: SpaceContext) =>
+  ctx.spaceType === 'personal' && ctx.spaceId === ctx.viewerUid;
 /** A log is open to the person themselves and to circles, never through a grant. */
-const hasLog = (ctx: SpaceContext) => ctx.spaceType === 'circle' || ctx.spaceId === ctx.viewerUid;
+const hasLog = (ctx: SpaceContext) => ctx.spaceType === 'circle' || isOwn(ctx);
 function mark(ctx: SpaceContext, day: Day, key: string, note: Note | null) {
   const { root, uid } = deskOf(ctx, plugin);
   return logChange<Note>({ root, plugin, uid }, day, key, note);
@@ -118,6 +120,25 @@ export function noteContact(
     undo: () => {
       undo?.();
       forget();
+    },
+  };
+}
+
+/** Someone new together with the contact that made them worth a page, in one commit. */
+export function meet(ctx: SpaceContext, name: string, { day, ...note }: Note & { day: Day }) {
+  const today = getTodayLocalDate(ctx.timezone);
+  const payload = spokeOn(newPerson(name, today), day, today);
+  const item = makeItem(ctx.viewerUid, payload, ctx.spaceType === 'circle');
+  const key = talkKey(item.id, day, entryId());
+  const extra = hasLog(ctx) ? [mark(ctx, day, key, tidyNote(note))] : [];
+  const result = keep(ctx, plugin, item, { extra });
+  if (!result.ok) return result;
+  const { undo } = result;
+  return {
+    ...result,
+    undo: () => {
+      undo?.();
+      if (extra.length) send(ctx, day, key, null);
     },
   };
 }
@@ -222,41 +243,52 @@ export function usePeople(years = 2) {
 export type People = ReturnType<typeof usePeople>;
 export type Friends = ReturnType<typeof useFriends>;
 
-type Session = Pick<ReturnType<typeof useSpace>, 'repo' | 'profile' | 'registry'>;
 /**
  * Puts a gift idea on the page of the same person in someone's own space, where nobody else reads it.
- * Creates that page when there is none. Says whether it worked.
+ * Creates that page when there is none.
  */
 export async function keepInMine(
-  { repo, profile, registry }: Session,
+  { repo, uid, timezone, manifest }: Pick<Desk, 'repo' | 'uid' | 'timezone' | 'manifest'>,
   name: string,
   gift: Gift,
-): Promise<boolean> {
-  const desk: Desk = {
-    repo,
-    root: `users/${profile.uid}`,
-    plugin,
-    uid: profile.uid,
-    timezone: profile.timezone,
-    owner: true,
-    personal: true,
-    manifest: registry.getById(plugin),
-  };
+): Promise<CommitResult> {
+  const root = `users/${uid}`;
+  const desk: Desk = { repo, root, plugin, uid, timezone, manifest, owner: true, personal: true };
   let own: Row[];
   try {
-    own = await repo.all<Row>(pathOf(desk));
+    own = await everyItem<Row>(
+      {
+        repo,
+        spaceType: 'personal',
+        spaceId: uid,
+        viewerUid: uid,
+        effectiveScope: 'full_edit',
+        readOnly: false,
+      },
+      plugin,
+    );
   } catch {
     // Half a list could hide the page this belongs to, and a second one would be made.
-    return false;
+    const why = 'Your own list of people is not on this device yet. Please try again when online.';
+    return { ok: false, why };
   }
-  const same = own.find((i) => !i.deletedAt && plainName(i.payload.title) === plainName(name));
-  if (same) {
-    const gifts = withGifts([...giftsOf(same.payload), gift]);
-    keepItem(desk, revise(same, { payload: { ...same.payload, ...gifts } }), same);
-  } else {
-    const today = getTodayLocalDate(profile.timezone);
-    const person = { ...newPerson(name, today), noRhythm: true as const, cadenceDays: 365 };
-    keepItem(desk, makeItem(profile.uid, { ...person, ...withGifts([gift]) }));
-  }
-  return true;
+  const before = own.find((i) => plainName(i.payload.title) === plainName(name));
+  const today = getTodayLocalDate(timezone);
+  const person = { ...newPerson(name, today), noRhythm: true as const, cadenceDays: 365 };
+  const { payload } = before ?? { payload: person };
+  const next = { ...payload, ...withGifts([...giftsOf(payload), gift]) };
+  const { item } = keepItem(
+    desk,
+    before ? revise(before, { payload: next }) : makeItem(uid, next),
+    before,
+  );
+  return {
+    ok: true,
+    uri: `trifena://${root}/${plugin}/items/${item.id}`,
+    label: `${gift.text} for ${name} · kept in Mine`,
+    undo: () => {
+      if (before) takeBack(desk, before, item);
+      else keepItem(desk, binned(item, uid), item, { quiet: true });
+    },
+  };
 }
