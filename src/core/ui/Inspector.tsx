@@ -2,13 +2,16 @@ import { useSpace } from '@core/connections/Spaces';
 import { Related } from '@core/links/Related';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
-import { Prose } from '@core/ui/Prose';
+import { loadable } from '@core/ui/loadable';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowUpRight, X } from 'lucide-react';
 import { m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from '../../design-system/tokens';
 import { useMedia } from '../../design-system/useMedia';
+
+/** Formatting comes with the first drawer that needs it. Until then the plain text is there. */
+const Prose = loadable(async () => ({ default: (await import('@core/ui/Prose')).Prose }));
 
 /**
  * Unified Desktop Right Inspector Drawer / Mobile Bottom Sheet.
@@ -99,7 +102,7 @@ export function InspectorDrawer() {
               </div>
             )}
 
-            {item.subtitle && <Prose body={item.subtitle} />}
+            {item.subtitle && <Prose waiting={<p>{item.subtitle}</p>} body={item.subtitle} />}
 
             <Related id={item.id} pluginId={item.pluginId} />
 

@@ -40,6 +40,11 @@ export async function saveRevision<T extends Text>(
  * lock while it is open. Drafts whose tab is gone are adopted by the next one that opens.
  */
 const prefix = 'trifena.draft.';
+/**
+ * Drafts the device had no room for. They live as long as this page does, and every path that saves,
+ * recovers or counts drafts sees them, so a full device costs the safety net and not the words.
+ */
+const held = new Map<string, string>();
 export function draftKey(uid: string, path: string, id: string) {
   return `${prefix + uid}.${tabId()}.${path}/${id}`;
 }
@@ -50,20 +55,36 @@ function parse(key: string, uid: string) {
   return { owner: rest.slice(0, dot), path: rest.slice(dot + 1, slash), id: rest.slice(slash + 1) };
 }
 function stored(uid: string) {
-  return Object.keys(localStorage).filter((k) => k.startsWith(`${prefix + uid}.`));
+  return [...new Set([...Object.keys(localStorage), ...held.keys()])].filter((k) =>
+    k.startsWith(`${prefix + uid}.`),
+  );
 }
 /** Returns false when the device has no room left, so the interface can say so. */
 export function keepDraft<T extends Text>(key: string, draft: Item<T>) {
+  const raw = JSON.stringify(draft);
   try {
-    localStorage.setItem(key, JSON.stringify(draft));
+    localStorage.setItem(key, raw);
+    held.delete(key);
     return true;
   } catch {
+    held.set(key, raw);
     return false;
   }
 }
+/** True while the newest words of a draft are only on the open page. */
+export const onlyHere = (key: string) => held.has(key);
 export function recover<T extends Text>(key: string): Item<T> | undefined {
-  const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : undefined;
+  const raw = held.get(key) ?? localStorage.getItem(key);
+  try {
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    // Half a draft cannot be saved. The record itself is untouched, so the page opens with that.
+    return;
+  }
+}
+function settle(key: string) {
+  held.delete(key);
+  localStorage.removeItem(key);
 }
 export async function adoptDrafts(uid: string) {
   await claimTab();
@@ -114,7 +135,7 @@ export async function flushDraft<T extends Text>(
         author: saved.author,
         createdAt: saved.createdAt,
       });
-    } else localStorage.removeItem(key);
+    } else settle(key);
     return saved;
   } finally {
     inflight.delete(key);

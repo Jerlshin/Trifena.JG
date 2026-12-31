@@ -1,0 +1,272 @@
+/* The writing surface that Notes, Journal, Scripture and Decisions share, and what reading adds. */
+.writing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.writing-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  min-width: 0;
+}
+.writing-page {
+  position: relative;
+  min-width: 0;
+}
+.writing-read {
+  min-width: 0;
+}
+.writing-page .paper {
+  display: block;
+  width: 100%;
+  /* The page grows with the letter. Where that is unknown it scrolls inside, as before. */
+  field-sizing: content;
+}
+.writing .prose > :first-child {
+  margin-top: 0;
+}
+@media (min-width: 1051px) {
+  .writing[data-mode="split"] .writing-pages {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .writing[data-mode="split"] .writing-read {
+    border-left: var(--rule);
+    padding-left: var(--space-4);
+  }
+}
+
+.check-row > .action {
+  flex: none;
+}
+
+/* Tools. One row beside a wide page, six keys above the keyboard on a phone. */
+.writing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--micro);
+  padding: var(--unit);
+  background: var(--paper-wash);
+  border-radius: var(--radius-md);
+  width: fit-content;
+  max-width: 100%;
+}
+.writing-bar .action,
+.writing-keys fieldset .action {
+  padding-inline: var(--space-2);
+}
+.writing-bar .action[data-apart="true"] {
+  margin-left: var(--space-3);
+}
+.desk[data-quiet="true"] .writing-bar {
+  display: none;
+}
+.writing-keys {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: var(--layer-nav);
+  background: var(--bg-elevated);
+  border-top: var(--rule);
+  box-shadow: var(--shadow-float);
+  padding: var(--unit) var(--ledge);
+}
+.writing-keys fieldset {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--touch), 1fr);
+}
+[role="dialog"] .writing-keys[data-keyboard="false"] {
+  padding-bottom: calc(var(--unit) + env(safe-area-inset-bottom));
+}
+.writing-handoff {
+  padding-block: var(--unit);
+}
+.writing-limit {
+  justify-content: space-between;
+  border-top: var(--rule);
+  padding-top: var(--space-2);
+}
+
+/* What can follow a slash or two brackets. */
+.writing-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--layer-tip);
+  display: grid;
+  width: min(20rem, 100%);
+  max-height: min(18rem, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--unit);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+.writing-menu button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  align-content: center;
+  min-height: var(--touch);
+  padding: var(--unit) var(--space-3);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  font-size: var(--small);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.writing-menu small {
+  color: var(--text-secondary);
+}
+.writing-menu button:hover {
+  background: var(--bg-surface-hover);
+}
+/* The edge says which one is chosen without relying on colour. */
+.writing-menu [aria-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+/* Reading. */
+.prose :is(ul, ol) {
+  display: grid;
+  gap: var(--unit);
+  padding-inline-start: var(--space-6);
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ul ul {
+  list-style: circle;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li > :is(ul, ol) {
+  margin-top: var(--unit);
+}
+.prose li::marker {
+  color: var(--text-secondary);
+}
+.prose .checked-item {
+  list-style: none;
+  margin-inline-start: calc(-1 * var(--space-6));
+}
+.prose .checked-item > :is(ul, ol) {
+  margin-inline-start: var(--space-6);
+}
+.prose label.line {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.prose label.line > span {
+  min-width: 0;
+}
+.check-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.prose mark,
+.comparison mark {
+  background: var(--sunlit);
+  color: inherit;
+  border-radius: var(--tick);
+  padding-inline: var(--micro);
+}
+.prose del {
+  color: var(--text-secondary);
+}
+.outlink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.wikilink[data-missing="true"] {
+  text-decoration-style: dotted;
+}
+.prose-table {
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.prose-table table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+.prose-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--rule);
+  text-align: start;
+  vertical-align: top;
+  min-width: 6rem;
+}
+.prose-table th {
+  border-bottom-color: var(--border-strong);
+  font-weight: 600;
+}
+.prose-table [data-align="right"] {
+  text-align: end;
+}
+.prose-table [data-align="center"] {
+  text-align: center;
+}
+
+/* Two versions of one text. */
+.comparison {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+}
+.comparison-pair {
+  display: grid;
+  gap: var(--space-3) var(--space-5);
+  border-top: var(--strong-rule);
+  padding-top: var(--space-2);
+}
+.comparison-side {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.comparison-side > .pre {
+  max-height: 24rem;
+  overflow-y: auto;
+  width: 100%;
+}
+/* Marked by a line as well as by tone. */
+.comparison mark {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (min-width: 40rem) {
+  .comparison-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.versions {
+  display: grid;
+}
+.versions > li {
+  border-bottom: var(--rule);
+  padding-bottom: var(--space-2);
+}
+.versions .list-button {
+  justify-content: space-between;
+}

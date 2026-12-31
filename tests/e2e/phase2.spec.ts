@@ -58,7 +58,7 @@ for (const [width, height] of [
       await button('Add task').click();
       await page.keyboard.press('Control+k');
       await page.getByPlaceholder('Jump to a module or action…').fill('Walk together');
-      await page.getByRole('option', { name: /Walk together · tasks/ }).click();
+      await page.getByRole('option', { name: /Walk together · Tasks/ }).click();
       await expect(page.getByText('Task details')).toBeVisible();
       await page.getByLabel('Repeat').selectOption('Daily');
       await button('Save task').click();

@@ -323,6 +323,11 @@ export const account: AuthAdapter = {
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     await auth.signOut();
-    (await import('@core/river/gather')).forgetDays();
+    const [{ forgetVersions }, { forgetDays }] = await Promise.all([
+      import('@core/writing/versions'),
+      import('@core/river/gather'),
+    ]);
+    forgetDays();
+    await forgetVersions(uid);
   },
 };
