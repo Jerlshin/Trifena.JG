@@ -1,4 +1,8 @@
 /* A fine instrument: thin lines, small numerals, one hand. */
+/* The check-in of the Journal and its choices are drawn here too. */
+.check-in {
+  gap: var(--space-6);
+}
 .choices legend {
   font-size: var(--small);
   font-weight: 600;
