@@ -150,7 +150,6 @@ export function TagIndex({
               <dd key={tag}>
                 <button type="button" onClick={() => choose(tag)}>
                   <span>{tag}</span>
-                  <span className="sr-only">, </span>
                   <small>{count === 1 ? '1 note' : `${count} notes`}</small>
                 </button>
               </dd>
@@ -262,11 +261,14 @@ export function RenameFolder({
   model,
   folder,
   done,
+  back,
   close,
 }: {
   model: NotesModel;
   folder: string;
   done: (folder: string) => void;
+  /** The name was taken back, so the list may be showing a folder that is gone. */
+  back: (gone: string) => void;
   close: () => void;
 }) {
   const [name, type] = useState(folder);
@@ -277,7 +279,7 @@ export function RenameFolder({
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!mine || inside) return;
-    void model.rename(folder, target);
+    void model.rename(folder, target, () => back(target));
     done(target);
   }
   return (

@@ -197,10 +197,12 @@ test('places: folders with levels, tags like a book index, months, and a new fol
     .toBe(133);
   await button(page, 'Undo').click();
   await expect(places.getByRole('button', { name: 'Clients 133' })).toBeVisible();
+  // The list follows the name back, instead of staying on a folder that is gone.
+  await expect(count).toHaveText('133 notes');
 
   await places.getByRole('button', { name: 'Tags' }).click();
   await sound(page);
-  await page.getByRole('dialog').getByRole('button', { name: 'ideas, 4 notes' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'ideas 4 notes' }).click();
   await expect(count).toHaveText('4 notes');
   await button(page, 'Remove filter #ideas').click();
   await expect(count).toHaveText('200 notes');

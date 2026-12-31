@@ -422,6 +422,10 @@ export default function Notes() {
           model={model}
           folder={filter.folder}
           done={(folder) => set(folder ? { folder } : {})}
+          back={(gone) => {
+            const folder = filter.folder;
+            narrow((now) => (now.folder === gone ? { folder } : now));
+          }}
           close={() => show(undefined)}
         />
       )}

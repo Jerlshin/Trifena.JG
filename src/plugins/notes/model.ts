@@ -81,7 +81,7 @@ export function useNotes() {
     return model.update(item, space.circle ? { ...patch, changed } : patch, say);
   }
   /** Gives a folder another name. Notes this person may only read stay where they are. */
-  async function rename(folder: string, to: string) {
+  async function rename(folder: string, to: string, back?: () => void) {
     const target = cleanFolder(to);
     const moving = moved(items, folder, target).filter((m) => model.canEdit(m.item));
     const { pushToast } = useShellStore.getState();
@@ -101,11 +101,13 @@ export function useNotes() {
     pushToast({
       message: `${moving.length === 1 ? 'One note' : `${moving.length} notes`} moved to ${target || 'Unsorted'}`,
       undoLabel: 'Undo',
-      onUndo: () =>
+      onUndo: () => {
         void move(
           moving.map(({ item }) => ({ item, folder: item.payload.folder })),
           target,
-        ),
+        );
+        back?.();
+      },
     });
     return moving.length;
   }
