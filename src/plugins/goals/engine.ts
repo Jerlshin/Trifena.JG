@@ -16,9 +16,12 @@ import {
   parseAmountInput,
 } from '@shared/money/minorUnits';
 import { type Usual, usual } from '@shared/stats';
-import type { Goal, Milestone, Scale } from './when';
+import type { Goal, Milestone, Progress, Scale } from './when';
 
 export * from './when';
+
+export const laterDay = (a: Day, b: Day) => [a, b].sort()[1] ?? a;
+export const earlierDay = (a: Day, b: Day) => [a, b].sort()[0] ?? a;
 
 /* The log ---------------------------------------------------------------------------------------- */
 
@@ -219,6 +222,35 @@ export function baseFor(goal: Goal, entries: readonly Entry[], value: number) {
     .reduce((sum, e) => sum + resized(e.add ?? 0, e.s ?? 0, scaleOf(goal)), 0);
   return value - later;
 }
+/** One addition or one new total, and the goal it fits into: with more decimals if it needs them. */
+export function measuredIn(goal: Goal, typed: Typed, kind: 'add' | 'at') {
+  const scale = Math.max(scaleOf(goal), typed.scale) as Scale;
+  return {
+    goal: rescaled(goal, scale),
+    mark: { [kind]: atScale(typed, scale), ...(scale ? { s: scale } : {}) } as Pick<
+      Step,
+      'add' | 'at' | 's'
+    >,
+  };
+}
+/** The number of a goal kept by hand after its history changed, as it is stored on the goal. */
+export function progressAfter(
+  goal: Goal,
+  before: readonly Entry[],
+  after: readonly Entry[],
+  { today, zone, weekStart }: { today: Day; zone?: string; weekStart: 'monday' | 'sunday' },
+): Progress {
+  const asOf = new Date().toISOString();
+  if (isKept(goal))
+    return {
+      value: sumIn(goal, after, { from: getWeekStartLocalDate(today, weekStart), to: today }),
+      asOf,
+      base: 0,
+    };
+  const base = baseFor(goal, before, tally(goal, before, zone));
+  const next = { ...goal, progress: { ...goal.progress, base } };
+  return { value: tally(next, after, zone), asOf, base };
+}
 export function ratio(goal: Goal, value = goal.progress.value) {
   if (isCounted(goal)) {
     const from = isKept(goal) ? 0 : fromOf(goal);
@@ -228,6 +260,9 @@ export function ratio(goal: Goal, value = goal.progress.value) {
   const { milestones } = goal;
   return milestones.length ? milestones.filter((m) => m.done).length / milestones.length : 0;
 }
+/** Whole percent, and never 100 before it is there. */
+export const percent = (goal: Goal, value?: number) =>
+  Math.min(100, Math.floor(ratio(goal, value) * 100 + 1e-9));
 export function isReached(goal: Goal, value: number, today: Day) {
   // Something kept up is never done early. When its time is over, it can be looked back on.
   if (isKept(goal)) return !!goal.due && today > goal.due;
@@ -260,7 +295,7 @@ export function standing(goal: Goal, value: number) {
   if (isKept(goal)) return `${bare(goal, value)} of ${amount(goal, aimOf(goal))} this week`;
   if (isCounted(goal))
     return goal.direction === 'down'
-      ? `${amount(goal, value)}, from ${bare(goal, fromOf(goal))} down to ${bare(goal, aimOf(goal))}`
+      ? `${amount(goal, value)}, from ${bare(goal, fromOf(goal))} down to ${amount(goal, aimOf(goal))}`
       : `${bare(goal, value)} of ${amount(goal, aimOf(goal))}`;
   const { milestones } = goal;
   return milestones.length
@@ -404,10 +439,10 @@ export function forecast(goal: Goal, points: readonly Point[], today: Day): Fore
 }
 const numbers = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 /** Two dates as someone would say them: "between 3 and 24 March". */
-export function between(from: Day, to: Day, today: Day) {
+export function between(from: Day, to: Day, today: Day, language?: string) {
   const year = to.slice(0, 4) !== today.slice(0, 4) || from.slice(0, 4) !== today.slice(0, 4);
   const long = (day: Day, named = true) =>
-    format(day, undefined, {
+    format(day, language, {
       day: 'numeric',
       month: 'long',
       ...(year && named ? { year: 'numeric' } : {}),
@@ -421,7 +456,7 @@ export function between(from: Day, to: Day, today: Day) {
     ? `between ${Number(from.slice(8))} and ${long(to)}`
     : `between ${long(from, false)} and ${long(to).replace(/^\D+/, '')}`;
 }
-export function forecastWords(f: Forecast, today: Day) {
+export function forecastWords(f: Forecast, today: Day, language?: string) {
   if ('none' in f)
     return {
       few: 'A date can be worked out once there are six entries over at least three weeks.',
@@ -429,9 +464,9 @@ export function forecastWords(f: Forecast, today: Day) {
       far: 'At the pace of the last weeks it takes more than three years.',
     }[f.none];
   const pace = `At the pace of the last ${numbers[f.weeks] ?? f.weeks} weeks`;
-  if (f.to) return `${pace}, ${between(f.from, f.to, today)}.`;
+  if (f.to) return `${pace}, ${between(f.from, f.to, today, language)}.`;
   const year = f.from.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' as const };
-  return `${pace}, ${format(f.from, undefined, { day: 'numeric', month: 'long', ...year })} at the earliest.`;
+  return `${pace}, ${format(f.from, language, { day: 'numeric', month: 'long', ...year })} at the earliest.`;
 }
 /** The same as points to draw, never past the target. */
 export function runwayOf(
@@ -478,7 +513,7 @@ export function weeksOf(goal: Goal, today: Day, weekStart: 'monday' | 'sunday'):
     const end = add(from, 6);
     const inside = from >= goal.start && (!goal.due || end <= goal.due);
     weeks.push({
-      from: [goal.start, from].sort()[1] ?? from,
+      from: laterDay(goal.start, from),
       to: goal.due && end > goal.due ? goal.due : end,
       whole: inside && end < today,
       running: end >= today && (!goal.due || goal.due >= today),
