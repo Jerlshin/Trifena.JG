@@ -58,6 +58,138 @@
   font-size: var(--small);
   color: var(--text-secondary);
 }
+/* Why it matters is said first, in the voice of the title. */
+.goal-why {
+  max-width: 38rem;
+  font: italic 420 var(--reading) / 1.5 var(--font-display);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* The path up a hillside: solid where someone has been, dotted where the way still leads. */
+.goal-hill {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.goal-hill :is(.goal-ahead, .goal-gone) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.goal-light {
+  stop-color: var(--accent);
+  stop-opacity: 0.22;
+}
+.goal-mist {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+.goal-hill .goal-ahead {
+  stroke: var(--text-secondary);
+  stroke-width: 2;
+  stroke-dasharray: 0.1 7;
+}
+.goal-hill .goal-gone {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+.goal-stone {
+  fill: var(--bg-surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.goal-stone[data-done="true"] {
+  fill: var(--accent);
+  stroke: var(--bg-surface);
+}
+.goal-top {
+  fill: var(--bg-surface);
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+.goal-sun {
+  fill: var(--sun);
+}
+.goal-halo {
+  fill: var(--sunlit);
+}
+.goal-hill[data-mini="true"] {
+  width: 5.5rem;
+  flex: none;
+}
+.goal-hill[data-mini="true"] .goal-ahead {
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 4.5;
+}
+.goal-hill[data-mini="true"] .goal-gone {
+  stroke-width: 2.5;
+}
+.goal-hill[data-state="Resting"] {
+  opacity: 0.6;
+}
+.widget .goal-hill {
+  border-radius: var(--radius-md);
+}
+.goal-far {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+/* Few weeks need little room, and the slider under them no more than that. */
+.goal-weeks {
+  max-width: 30rem;
+}
+/* What moves it runs beside the goal as one thread. */
+.goal-threads {
+  display: grid;
+  border-inline-start: 2px solid var(--accent-soft);
+}
+.goal-threads > li {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding-inline-start: var(--space-5);
+}
+.goal-threads > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--tight));
+  top: var(--unit);
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.goal-threads small {
+  font-size: var(--small);
+  color: var(--text-secondary);
+}
+.goal-threads .action {
+  justify-content: flex-start;
+  padding-inline: 0;
+  color: var(--text-primary);
+  text-align: start;
+}
+.goal-below :is(.stack, .record-block) > .action.ghost {
+  align-self: start;
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+.goal-history > .entry {
+  padding-block: 0;
+}
+.goal-history .entry-name {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+.goal-history .entry-name small {
+  max-width: 14rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .goal[data-state="Resting"] .drawn {
   opacity: 0.55;
 }
@@ -95,6 +227,16 @@
 }
 .goal-answers kbd {
   color: inherit;
+}
+@media (min-width: 768px) {
+  /* The summit rises beside the title, just under what it leads to. */
+  .goal > .goal-hill {
+    margin-top: calc(-1 * var(--space-5));
+  }
+  .goal > section + .goal-hill {
+    margin-top: calc(-1 * var(--space-8));
+    pointer-events: none;
+  }
 }
 @media (hover: none) {
   .goal-answers kbd {

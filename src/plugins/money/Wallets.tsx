@@ -3,17 +3,39 @@ import type { Item } from '@core/data/items';
 import { useShellStore } from '@core/state/shellStore';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { createMoney } from '@shared/money/minorUnits';
-import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Banknote,
+  Check,
+  CreditCard,
+  HandCoins,
+  Landmark,
+  type LucideIcon,
+  Pencil,
+  PiggyBank,
+  Sprout,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Spark } from '../../design-system/Charts';
 import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 import { Compose, NewWallet, plainAmount, readAmount, TypeSelect, typeLabel } from './Compose';
-import { type Audit, audit, fingerprint, type MonthDoc, type Posted, type Wallet } from './engine';
-import { cash, covered } from './figures';
+import {
+  type Audit,
+  audit,
+  converted,
+  fingerprint,
+  type MonthDoc,
+  type Posted,
+  type Wallet,
+} from './engine';
+import { cash, covered, percent } from './figures';
 import { entryFrom } from './post';
 import type { Money } from './useMoney';
-import { owed } from './worth';
+import { owed, trail } from './worth';
 
 type Card = { model: Money; item: Item<Wallet> };
 
@@ -249,6 +271,60 @@ export function WalletForm({ model, item, done }: Card & { done: () => void }) {
     </form>
   );
 }
+const marks: Record<Wallet['type'], LucideIcon> = {
+  Bank: Landmark,
+  Cash: Banknote,
+  Card: CreditCard,
+  Savings: PiggyBank,
+  Investment: Sprout,
+  Liability: HandCoins,
+};
+/** What there is, by currency, or by wallet where one currency is all there is. */
+function Holdings({ model }: { model: Money }) {
+  const { open, balances, home, table } = model;
+  const { parts, sum } = useMemo(() => {
+    const mixed = new Set(open.map((w) => w.payload.currency)).size > 1;
+    const all = new Map<string, { own: number; currency: string; value: number }>();
+    for (const { id, payload } of open) {
+      const balance = balances[id] ?? 0;
+      const value = converted(balance, payload.currency, home, table);
+      if (balance <= 0 || value === null || owed(payload, balance)) continue;
+      const name = mixed ? payload.currency : payload.title;
+      const old = all.get(name);
+      all.set(name, {
+        currency: payload.currency,
+        own: (old?.own ?? 0) + balance,
+        value: (old?.value ?? 0) + value,
+      });
+    }
+    const sorted = [...all].sort(([, a], [, b]) => b.value - a.value);
+    return { parts: sorted, sum: sorted.reduce((n, [, p]) => n + p.value, 0) };
+  }, [open, balances, home, table]);
+  if (parts.length < 2 || covered()) return null;
+  return (
+    <section className="holdings" aria-label="What you have, by share">
+      <div className="holdings-bar" aria-hidden="true">
+        {parts.map(([name, p], i) => (
+          <i
+            key={name}
+            data-tone={(i % 4) + 1}
+            style={{ flexGrow: Math.max(p.value / sum, 0.01) }}
+          />
+        ))}
+      </div>
+      <ul>
+        {parts.map(([name, p], i) => (
+          <li key={name}>
+            <i data-tone={(i % 4) + 1} aria-hidden="true" />
+            <strong>{name}</strong>
+            <span>{percent(p.value, sum)}</span>
+            <span className="quiet">{cash(p.own, p.currency)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 function WalletCard({ model, item }: Card) {
   const { title, currency, type, archived, signed, closedOn } = item.payload;
   const balance = model.balances[item.id] ?? 0;
@@ -259,15 +335,47 @@ function WalletCard({ model, item }: Card) {
   const most = loan && model.full ? borrowed(model.entries, item.id) : 0;
   const stop = () => act(undefined);
   const editable = model.canEdit(item);
+  const Mark = marks[type];
+  const abroad =
+    currency === model.home ? null : converted(balance, currency, model.home, model.table);
+  const moved = useMemo(
+    () => (archived || loan ? [] : trail(balance, model.entries, item.id, model.today)),
+    [archived, loan, balance, model.entries, item.id, model.today],
+  );
   return (
-    <section className="wallet stack" aria-label={title}>
-      <div className="line">
-        <h2 className="grow">{title}</h2>
-        <span className="quiet">
-          {typeLabel(type)} · {currency}
+    <section className="wallet stack" data-type={type} aria-label={title}>
+      <div className="wallet-head">
+        <span className="entry-mark" aria-hidden="true">
+          <Mark size={18} />
         </span>
+        <div className="grow">
+          <h2>{title}</h2>
+          <span className="quiet">
+            {typeLabel(type)} · {currency}
+          </span>
+        </div>
+        {editable && !archived && (
+          <span className="wallet-tools">
+            <Action tone="ghost" aria-label={`Edit ${title}`} onClick={() => act('edit')}>
+              <Pencil size={16} aria-hidden="true" />
+            </Action>
+            <Action tone="ghost" aria-label={`Close ${title}`} onClick={() => act('close')}>
+              <Archive size={16} aria-hidden="true" />
+            </Action>
+          </span>
+        )}
       </div>
-      <strong className="amount">{cash(balance, currency)}</strong>
+      <div className="wallet-figure">
+        <span>
+          <strong className="amount">{cash(balance, currency)}</strong>
+          {abroad !== null && (
+            <span className="quiet under">{cash(abroad, model.home)} at today’s rate</span>
+          )}
+        </span>
+        {!covered() && new Set(moved).size > 1 && (
+          <Spark values={moved} label={`${title} over the last three months`} />
+        )}
+      </div>
       {loan && !doubtful && !archived && (
         <>
           {most > 0 && !covered() && (
@@ -316,12 +424,6 @@ function WalletCard({ model, item }: Card) {
                   {doing === 'check' ? 'Cancel' : 'Check balance'}
                 </Action>
               )}
-              <Action aria-label={`Edit ${title}`} onClick={() => act('edit')}>
-                Edit
-              </Action>
-              <Action tone="ghost" aria-label={`Close ${title}`} onClick={() => act('close')}>
-                Close
-              </Action>
             </>
           )}
         </div>
@@ -416,8 +518,9 @@ function Books({ model }: { model: Money }) {
         </Action>
       </div>
       {report && (
-        <div role="status" className="stack tight">
-          <strong>
+        <div role="status" className="books-report" data-ok={report.ok}>
+          <strong className="books-word">
+            {report.ok && <Check size={18} aria-hidden="true" />}
             {report.ok
               ? `Everything matches across ${report.entries} entries.`
               : 'Something does not add up.'}
@@ -425,10 +528,13 @@ function Books({ model }: { model: Money }) {
           {report.wallets.map((w) => {
             const wallet = name(w.id);
             return (
-              <span className="line quiet" key={w.id}>
+              <span className="books-row" key={w.id}>
                 <span className="grow">{wallet.title}</span>
-                {cash(w.computed, wallet.currency)}
-                {w.computed !== w.recorded && ` · shown as ${cash(w.recorded, wallet.currency)}`}
+                {w.computed !== w.recorded && (
+                  <span className="quiet">shown as {cash(w.recorded, wallet.currency)}</span>
+                )}
+                <strong>{cash(w.computed, wallet.currency)}</strong>
+                {w.computed === w.recorded && <Check size={16} aria-hidden="true" />}
               </span>
             );
           })}
@@ -449,11 +555,14 @@ export function Wallets({ model }: { model: Money }) {
       {sorting ? (
         <Arrange model={model} done={() => sort(false)} />
       ) : (
-        <div className="split">
-          {model.open.map((w) => (
-            <WalletCard key={w.id} model={model} item={w} />
-          ))}
-        </div>
+        <>
+          <Holdings model={model} />
+          <div className="purse">
+            {model.open.map((w) => (
+              <WalletCard key={w.id} model={model} item={w} />
+            ))}
+          </div>
+        </>
       )}
       {model.canAdd && !sorting && (
         <div className="line">
@@ -467,7 +576,7 @@ export function Wallets({ model }: { model: Money }) {
       {closed.length > 0 && (
         <details>
           <summary>Closed wallets</summary>
-          <div className="split">
+          <div className="purse">
             {closed.map((w) => (
               <WalletCard key={w.id} model={model} item={w} />
             ))}

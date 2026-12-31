@@ -75,6 +75,50 @@ export function BudgetRow({ model, item }: { model: Money; item: Item<Budget> })
     </div>
   );
 }
+/** A plan as an envelope: what is still in it leads, and where it stands follows. */
+function Envelope({
+  model,
+  item,
+  open,
+}: {
+  model: Money;
+  item: Item<Budget>;
+  open: (id: string) => void;
+}) {
+  const { title, currency, per, tag } = item.payload;
+  const v = useBudget(model, item);
+  const name = title.startsWith('#') ? title : title.toLowerCase();
+  const over = v.left < 0;
+  const quick = v.expected !== undefined && v.ratio > v.expected && !over;
+  return (
+    <section className="panel plan-envelope" data-trip={!!tag} aria-label={`${title} budget`}>
+      <h2>{title}</h2>
+      <p className="envelope-left">
+        <strong className="amount">{cash(Math.abs(v.left), currency)}</strong>{' '}
+        <span className="quiet">
+          {over ? 'past the plan' : 'left'} this {per === 'Year' ? 'year' : 'month'}
+        </span>
+      </p>
+      <Meter
+        bare
+        label={title}
+        ratio={v.ratio}
+        expected={v.expected}
+        tone={v.tone === 'accent' ? 'accent' : 'warning'}
+      />
+      <p className="quiet">
+        {cash(v.spent, currency)} of {cash(v.allowed, currency)}
+        {!over && `, about ${cash(v.perDay, currency)} a day from here`}
+        {v.carried > 0 && `. ${cash(v.carried, currency)} was carried over`}
+        {v.missing > 0 && `. ${v.missing} without an exchange rate left out`}.
+        {quick && ' A little ahead of an even pace.'}
+      </p>
+      <Action className="start" onClick={() => open(item.id)}>
+        Open {name} budget
+      </Action>
+    </section>
+  );
+}
 const everything = 'all';
 function BudgetForm({
   model,
@@ -237,16 +281,9 @@ export function Budgets({ model, open }: { model: Money; open: (id: string) => v
   return (
     <>
       {model.budgets.length ? (
-        <div className="split">
+        <div className="envelopes">
           {model.budgets.map((b) => (
-            <section className="panel" key={b.id} aria-label={`${b.payload.title} budget`}>
-              <BudgetRow model={model} item={b} />
-              <Action onClick={() => open(b.id)}>
-                Open{' '}
-                {b.payload.title.startsWith('#') ? b.payload.title : b.payload.title.toLowerCase()}{' '}
-                budget
-              </Action>
-            </section>
+            <Envelope key={b.id} model={model} item={b} open={open} />
           ))}
         </div>
       ) : (
@@ -607,6 +644,12 @@ export function DueRow({
   const closing = leave && leave >= model.today && leave <= addDays(model.today, 14);
   return (
     <li className="entry">
+      {payload.active && (
+        <span className="due-leaf" data-soon={soon} aria-hidden="true">
+          <strong>{Number(payload.due.slice(8))}</strong>
+          {format(payload.due, undefined, { month: 'short' })}
+        </span>
+      )}
       <button type="button" className="entry-name" onClick={() => open(item.id)}>
         <strong>{payload.title}</strong>
         <small>

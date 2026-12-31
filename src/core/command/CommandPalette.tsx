@@ -147,39 +147,44 @@ export function CommandPalette({
   const today = getTodayLocalDate(session.profile.timezone);
   const { index, weekStart, space } = session;
   const { displayCurrency: currency, timezone } = session.profile;
+  const omniboxContext = () => ({
+    today,
+    timezone,
+    currency,
+    weekStart,
+    spaceType: (space.circle ? 'circle' : 'personal') as 'circle' | 'personal',
+    index,
+    held: (collection: string) => session.repo.held(`${space.root}/${collection}`),
+  });
+  const settingsOf = (id: string) => moduleConfigs.find((c) => c.pluginId === id)?.settings;
   const candidates = useMemo(
-    () =>
-      scoreOmnibox(
-        omniText,
-        readers,
-        {
-          today,
-          timezone,
-          currency,
-          weekStart,
-          spaceType: space.circle ? 'circle' : 'personal',
-          index,
-          held: (collection) => session.repo.held(`${space.root}/${collection}`),
-        },
-        (id) => moduleConfigs.find((c) => c.pluginId === id)?.settings,
-      ),
+    () => scoreOmnibox(omniText, readers, omniboxContext(), settingsOf),
     [omniText, readers, today, timezone, currency, weekStart, space.circle, index, moduleConfigs],
   );
   const chosen = omniChoice < candidates.length ? omniChoice : 0;
   const winning = candidates[chosen];
 
   async function commitOmnibox() {
-    const reader = readers.find((r) => r.plugin.id === winning?.pluginId);
-    if (!winning || !reader) return;
+    if (!omniText.trim()) return;
+    let activeReaders = readers;
+    let target = winning;
+    if (!target || !activeReaders.some((r) => r.plugin.id === target?.pluginId)) {
+      activeReaders = await loadReaders(listening);
+      setReaders(activeReaders);
+      const scored = scoreOmnibox(omniText, activeReaders, omniboxContext(), settingsOf);
+      target = scored[omniChoice < scored.length ? omniChoice : 0];
+    }
+    const reader = activeReaders.find((r) => r.plugin.id === target?.pluginId);
+    if (!target || !reader) return;
     try {
-      const context = session.context(winning.pluginId);
-      const result = await reader.omnibox.commit(context, winning.parsedPayload);
+      const context = session.context(target.pluginId);
+      const result = await reader.omnibox.commit(context, target.parsedPayload);
       // The words stay in the line, so nothing has to be typed again.
       if (!result.ok) return refuse(result.why);
       close();
       if (result.open) return session.navigate(result.open);
       pushToast({
-        message: `Saved to ${winning.pluginName}: ${result.label}`,
+        message: `Saved to ${target.pluginName}: ${result.label}`,
         tone: 'positive',
         ...(result.undo ? { undoLabel: 'Undo', onUndo: result.undo } : {}),
       });

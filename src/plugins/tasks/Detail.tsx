@@ -205,11 +205,11 @@ export function Form({
           Start focus
         </Action>
       )}
-      <label className="field">
+      <label className="field task-title">
         Title
         <input value={t.title} maxLength={240} onChange={(e) => patch({ title: e.target.value })} />
       </label>
-      <label className="field">
+      <label className="field task-words">
         Notes &amp; context
         <textarea
           maxLength={4000}
@@ -218,6 +218,95 @@ export function Form({
           onChange={(e) => patch({ notes: e.target.value })}
         />
       </label>
+      <section className="record-block" aria-label="Steps">
+        <h3 className="eyebrow">Steps</h3>
+        {t.subtasks.map((s, i) => {
+          const set = (list: Task['subtasks']) => patch({ subtasks: list });
+          return (
+            <div key={s.id} className="task-step">
+              <input
+                type="checkbox"
+                aria-label={`Step done: ${s.title}`}
+                checked={s.done}
+                onChange={() =>
+                  set(t.subtasks.map((v, k) => (i === k ? { ...v, done: !v.done } : v)))
+                }
+              />
+              <input
+                className={s.done ? 'input grow struck' : 'input grow'}
+                aria-label={`Step ${i + 1}`}
+                value={s.title}
+                onChange={(e) =>
+                  set(t.subtasks.map((v, k) => (i === k ? { ...v, title: e.target.value } : v)))
+                }
+                onBlur={() => !s.title.trim() && set(t.subtasks.filter((_, k) => k !== i))}
+              />
+              <Action
+                tone="ghost"
+                aria-label={`Move step up: ${s.title}`}
+                disabled={!i}
+                onClick={() => set(moveStep(t.subtasks, i, i - 1))}
+              >
+                <ArrowUp size={16} aria-hidden="true" />
+              </Action>
+              <Action
+                tone="ghost"
+                aria-label={`Move step down: ${s.title}`}
+                disabled={i === t.subtasks.length - 1}
+                onClick={() => set(moveStep(t.subtasks, i, i + 1))}
+              >
+                <ArrowDown size={16} aria-hidden="true" />
+              </Action>
+              <Action
+                tone="ghost"
+                aria-label={`Make a task of: ${s.title}`}
+                disabled={!s.title.trim()}
+                onClick={() => {
+                  const made: Task = {
+                    ...model.parse(''),
+                    title: s.title.trim(),
+                    tags: t.tags,
+                    links: linked([], { ...pointer(item) }, undefined, model.space.root),
+                    ...(t.project ? { project: t.project } : {}),
+                    ...(t.section ? { section: t.section } : {}),
+                    ...(t.areaId ? { areaId: t.areaId } : {}),
+                  };
+                  if (model.save(makeItem(model.uid, made, !model.mine)))
+                    set(t.subtasks.filter((_, k) => k !== i));
+                }}
+              >
+                Task
+              </Action>
+            </div>
+          );
+        })}
+        <div className="line one-row">
+          <input
+            className="input grow"
+            aria-label="Subtask"
+            placeholder="A smaller first step"
+            maxLength={240}
+            value={step}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              if (step.trim()) patch({ subtasks: [...t.subtasks, newStep(step.trim())] });
+              type('');
+            }}
+          />
+          <Action
+            disabled={!step.trim()}
+            onClick={() => {
+              patch({ subtasks: [...t.subtasks, newStep(step.trim())] });
+              type('');
+            }}
+          >
+            Add subtask
+          </Action>
+        </div>
+      </section>
+      <h3 className="eyebrow task-part">When and how much</h3>
       <div className="controls">
         <label className="field">
           Due
@@ -341,6 +430,7 @@ export function Form({
           </label>
         </fieldset>
       )}
+      <h3 className="eyebrow task-part">Where it belongs</h3>
       {model.on('projects') && (
         <div className="controls">
           <label className="field">
@@ -405,94 +495,6 @@ export function Form({
           </label>
         )}
       </div>
-      <section className="record-block" aria-label="Steps">
-        <h3 className="eyebrow">Steps</h3>
-        {t.subtasks.map((s, i) => {
-          const set = (list: Task['subtasks']) => patch({ subtasks: list });
-          return (
-            <div key={s.id} className="task-step">
-              <input
-                type="checkbox"
-                aria-label={`Step done: ${s.title}`}
-                checked={s.done}
-                onChange={() =>
-                  set(t.subtasks.map((v, k) => (i === k ? { ...v, done: !v.done } : v)))
-                }
-              />
-              <input
-                className={s.done ? 'input grow struck' : 'input grow'}
-                aria-label={`Step ${i + 1}`}
-                value={s.title}
-                onChange={(e) =>
-                  set(t.subtasks.map((v, k) => (i === k ? { ...v, title: e.target.value } : v)))
-                }
-                onBlur={() => !s.title.trim() && set(t.subtasks.filter((_, k) => k !== i))}
-              />
-              <Action
-                tone="ghost"
-                aria-label={`Move step up: ${s.title}`}
-                disabled={!i}
-                onClick={() => set(moveStep(t.subtasks, i, i - 1))}
-              >
-                <ArrowUp size={16} aria-hidden="true" />
-              </Action>
-              <Action
-                tone="ghost"
-                aria-label={`Move step down: ${s.title}`}
-                disabled={i === t.subtasks.length - 1}
-                onClick={() => set(moveStep(t.subtasks, i, i + 1))}
-              >
-                <ArrowDown size={16} aria-hidden="true" />
-              </Action>
-              <Action
-                tone="ghost"
-                aria-label={`Make a task of: ${s.title}`}
-                disabled={!s.title.trim()}
-                onClick={() => {
-                  const made: Task = {
-                    ...model.parse(''),
-                    title: s.title.trim(),
-                    tags: t.tags,
-                    links: linked([], { ...pointer(item) }, undefined, model.space.root),
-                    ...(t.project ? { project: t.project } : {}),
-                    ...(t.section ? { section: t.section } : {}),
-                    ...(t.areaId ? { areaId: t.areaId } : {}),
-                  };
-                  if (model.save(makeItem(model.uid, made, !model.mine)))
-                    set(t.subtasks.filter((_, k) => k !== i));
-                }}
-              >
-                Task
-              </Action>
-            </div>
-          );
-        })}
-        <div className="line one-row">
-          <input
-            className="input grow"
-            aria-label="Subtask"
-            placeholder="A smaller first step"
-            maxLength={240}
-            value={step}
-            onChange={(e) => type(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              e.preventDefault();
-              if (step.trim()) patch({ subtasks: [...t.subtasks, newStep(step.trim())] });
-              type('');
-            }}
-          />
-          <Action
-            disabled={!step.trim()}
-            onClick={() => {
-              patch({ subtasks: [...t.subtasks, newStep(step.trim())] });
-              type('');
-            }}
-          >
-            Add subtask
-          </Action>
-        </div>
-      </section>
       <section className="record-block" aria-label="Links">
         <label className="field">
           Add link

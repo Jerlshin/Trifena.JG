@@ -3,13 +3,15 @@ import { parseEntityUri } from '@core/links/types';
 import { loadable } from '@core/ui/loadable';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { describeRate } from '@shared/money/fx';
+import { ArrowDownLeft, ArrowLeftRight, Scale } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Ledger } from '../../design-system/Ledger';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
 import { ComposeSheet } from './Compose';
-import type { Posted } from './engine';
+import { flow, type Posted } from './engine';
 import { cash } from './figures';
+import { CategoryIcon } from './icons';
 import { noteOf } from './post';
 import { finder } from './search';
 import { type Money, nameOf, walletOf } from './useMoney';
@@ -30,6 +32,36 @@ const kindOf = (e: Posted) =>
       : e.kind === 'adjustment'
         ? 'balance check'
         : e.kind;
+
+/** What kind of entry it is, at a glance. The words beside it say the same. */
+export function EntryMark({ model, entry: { kind, category } }: { model: Money; entry: Posted }) {
+  return (
+    <span className="entry-mark" data-kind={kind} aria-hidden="true">
+      {kind === 'transfer' || kind === 'settlement' ? (
+        <ArrowLeftRight size={16} />
+      ) : kind === 'income' ? (
+        <ArrowDownLeft size={16} />
+      ) : kind === 'expense' ? (
+        <CategoryIcon name={model.book.of(category).icon} size={16} />
+      ) : (
+        <Scale size={16} />
+      )}
+    </span>
+  );
+}
+/** The first entry of each day carries its date, and what the day came to when it holds several. */
+function daysIn(rows: Posted[], { home, table }: Money) {
+  const days = new Map<string, Posted[]>();
+  for (const e of rows) days.set(e.day, [...(days.get(e.day) ?? []), e]);
+  return new Map(
+    [...days.values()].flatMap((all) => {
+      const [first] = all;
+      if (!first) return [];
+      const { spent } = flow(all, home, table);
+      return [[first.id, all.length > 1 && spent > 0 ? spent : 0] as const];
+    }),
+  );
+}
 
 /** Opens the record another room handed over, if this person may go there. */
 function Source({ label, uri }: { label: string; uri: string }) {
@@ -153,41 +185,66 @@ export function Entries({
     () => new Set(model.entries.map((e) => e.reverses).filter(Boolean)),
     [model.entries],
   );
+  const heads = useMemo(() => daysIn(rows, model), [rows, model.home, model.table]);
   const struck = (e: Posted) => (undone.has(e.id) || e.reverses ? 'struck' : '');
   return (
-    <Ledger
-      caption={caption}
-      rows={rows}
-      rowKey={(e) => e.id}
-      columns={[
-        { label: 'Date', cell: (e) => <time dateTime={e.day}>{format(e.day)}</time> },
-        {
-          label: 'Entry',
-          role: 'lead',
-          cell: (e) => (
-            <button type="button" className={struck(e)} onClick={() => open(e)}>
-              {e.title}
-            </button>
-          ),
-        },
-        {
-          label: 'Category',
-          cell: (e) => {
-            const filed = e.category && model.book.of(e.category).name;
-            return [filed !== e.title && filed, kindOf(e)].filter(Boolean).join(' · ') || '—';
+    <div className="by-day">
+      <Ledger
+        caption={caption}
+        rows={rows}
+        rowKey={(e) => e.id}
+        columns={[
+          {
+            label: 'Date',
+            cell: (e) => {
+              const spent = heads.get(e.id);
+              return spent === undefined ? (
+                <time className="sr-only" dateTime={e.day}>
+                  {format(e.day)}
+                </time>
+              ) : (
+                <span className="day-head">
+                  <time dateTime={e.day}>{format(e.day)}</time>
+                  {spent > 0 && <small>{cash(spent, model.home)} spent</small>}
+                </span>
+              );
+            },
           },
-        },
-        {
-          label: 'Wallet',
-          cell: (e) => (e.wallet ? walletOf(model, e.wallet) : e.split ? 'Split' : '—'),
-        },
-        {
-          label: 'Amount',
-          role: 'figure',
-          cell: (e) => <strong className={struck(e)}>{amountOf(e)}</strong>,
-        },
-      ]}
-    />
+          {
+            label: 'Entry',
+            role: 'lead',
+            cell: (e) => (
+              <span className="entry-lead">
+                <EntryMark model={model} entry={e} />
+                <button type="button" className={struck(e)} onClick={() => open(e)}>
+                  {e.title}
+                </button>
+              </span>
+            ),
+          },
+          {
+            label: 'Category',
+            cell: (e) => {
+              const filed = e.category && model.book.of(e.category).name;
+              return [filed !== e.title && filed, kindOf(e)].filter(Boolean).join(' · ') || '—';
+            },
+          },
+          {
+            label: 'Wallet',
+            cell: (e) => (e.wallet ? walletOf(model, e.wallet) : e.split ? 'Split' : '—'),
+          },
+          {
+            label: 'Amount',
+            role: 'figure',
+            cell: (e) => (
+              <strong className={struck(e)} data-in={e.amount > 0 && e.kind !== 'transfer'}>
+                {amountOf(e)}
+              </strong>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 export function Activity({

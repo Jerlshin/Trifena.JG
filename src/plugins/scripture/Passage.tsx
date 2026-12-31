@@ -21,6 +21,7 @@ import {
   unusual,
   type Verse,
 } from './engine';
+import { Edition } from './Keep';
 import { passagesOf } from './readings';
 import type { Model } from './store';
 import { OpenInBible } from './Verse';
@@ -87,7 +88,7 @@ function Row({ item, model, open }: { item: Item<Verse>; model: Model; open: () 
         </blockquote>
         <Action className="start" tone="ghost" onClick={open}>
           {label(v)}
-          {v.translation && ` · ${v.translation}`}
+          <Edition name={v.translation} />
         </Action>
       </div>
       <div className="margin-notes">

@@ -13,7 +13,7 @@ import { Versions } from '@core/writing/History';
 import { measure, outline } from '@core/writing/markdown';
 import { type Mode, Writing, type WritingHandle } from '@core/writing/Writing';
 import { formatLocalDate as format, getTodayLocalDate } from '@shared/dates/localDate';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, Pin, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
@@ -276,7 +276,7 @@ export default function Editor({
 
   return (
     <section
-      className="manuscript stack"
+      className="note-sheets"
       aria-label={n.title || 'Untitled'}
       data-settled={status === 'Saved'}
       onBlurCapture={(e) => {
@@ -286,126 +286,140 @@ export default function Editor({
         void flush();
       }}
     >
-      <div className="line note-bar">
-        {back}
-        <p className="quiet grow" role="status">
-          {state}
-        </p>
-        <Action
-          tone="ghost"
-          className="note-done"
-          onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
-        >
-          Done
-        </Action>
-        <Action tone="tonal" aria-pressed={n.pinned} onClick={() => patch({ pinned: !n.pinned })}>
-          {n.pinned ? 'Pinned' : 'Pin note'}
-        </Action>
-      </div>
-      {n.conflictOf && (
-        <div className="scope stack">
-          <p>
-            <strong>Two versions.</strong>{' '}
-            {original
-              ? 'This note was changed in two places. Nothing was lost: this is one of the two.'
-              : 'This was kept while another version was saved. The other one is no longer here.'}
+      <div className="manuscript stack">
+        <div className="line note-bar">
+          {back}
+          <p className="quiet grow" role="status">
+            {state}
           </p>
-          <div className="line">
-            {original && !sealed(original.payload) && (
-              <Action
-                tone="primary"
-                onClick={async () => {
-                  await flush();
-                  if (settled()) ask('compare');
-                }}
-              >
-                Compare
+          <Action
+            tone="ghost"
+            className="note-done"
+            onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
+          >
+            Done
+          </Action>
+          <Action
+            tone="ghost"
+            className="note-pin"
+            aria-label="Pin note"
+            aria-pressed={n.pinned}
+            onClick={() => patch({ pinned: !n.pinned })}
+          >
+            <Pin size={18} aria-hidden="true" />
+          </Action>
+        </div>
+        {n.conflictOf && (
+          <div className="scope stack">
+            <p>
+              <strong>Two versions.</strong>{' '}
+              {original
+                ? 'This note was changed in two places. Nothing was lost: this is one of the two.'
+                : 'This was kept while another version was saved. The other one is no longer here.'}
+            </p>
+            <div className="line">
+              {original && !sealed(original.payload) && (
+                <Action
+                  tone="primary"
+                  onClick={async () => {
+                    await flush();
+                    if (settled()) ask('compare');
+                  }}
+                >
+                  Compare
+                </Action>
+              )}
+              <Action onClick={() => patch({ conflictOf: undefined })}>
+                {original ? 'Keep both' : 'Keep this one'}
               </Action>
-            )}
-            <Action onClick={() => patch({ conflictOf: undefined })}>
-              {original ? 'Keep both' : 'Keep this one'}
+            </div>
+          </div>
+        )}
+        {mode === 'read' ? (
+          <h2>{n.title || 'Untitled'}</h2>
+        ) : (
+          // A long title takes a second line. The words behind the field give it its height.
+          <div className="note-heading" data-words={n.title}>
+            <textarea
+              className="note-title"
+              aria-label="Note title"
+              placeholder="Untitled"
+              rows={1}
+              maxLength={140}
+              value={n.title}
+              onFocus={() => {
+                before.current ??= n.title;
+              }}
+              onBlur={named}
+              onChange={(e) => patch({ title: e.target.value.replace(/\s*\n\s*/g, ' ') })}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                surface.current?.focus();
+              }}
+            />
+          </div>
+        )}
+        {mentioning.length > 0 && (
+          <div className="scope line" role="status">
+            <span className="grow">
+              {mentioning.length === 1 ? 'One note mentions' : `${mentioning.length} notes mention`}{' '}
+              this. Update the words?
+            </span>
+            <Action tone="tonal" onClick={() => void updateMentions()}>
+              Update
+            </Action>
+            <Action tone="ghost" onClick={() => wasCalled('')}>
+              Leave them
             </Action>
           </div>
-        </div>
-      )}
-      {mode === 'read' ? (
-        <h2>{n.title || 'Untitled'}</h2>
-      ) : (
-        <input
-          className="note-title"
-          aria-label="Note title"
-          placeholder="Untitled"
-          maxLength={140}
-          value={n.title}
-          onFocus={() => {
-            before.current ??= n.title;
-          }}
-          onBlur={named}
-          onChange={(e) => patch({ title: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            surface.current?.focus();
-          }}
-        />
-      )}
-      {mentioning.length > 0 && (
-        <div className="scope line" role="status">
-          <span className="grow">
-            {mentioning.length === 1 ? 'One note mentions' : `${mentioning.length} notes mention`}{' '}
-            this. Update the words?
-          </span>
-          <Action tone="tonal" onClick={() => void updateMentions()}>
-            Update
-          </Action>
-          <Action tone="ghost" onClick={() => wasCalled('')}>
-            Leave them
-          </Action>
-        </div>
-      )}
-      {contents}
-      <Writing
-        ref={surface}
-        key={item.id}
-        label="Note body"
-        self={row.id}
-        max={longest}
-        modes={on('liveSplit') && !beside ? ['write', 'split', 'read'] : ['write', 'read']}
-        mode={mode}
-        onMode={show}
-        value={n.body}
-        onChange={(body) => patch({ body })}
-        index={targets}
-        links={n.links}
-        survey={model.survey}
-        onOpen={go}
-        onLinked={(to, label) => patch({ links: linked(current().payload.links, to, label, root) })}
-        onCreate={model.canAdd ? create : undefined}
-        createLabel={(title) => `New note: ${title}`}
-        onMissing={
-          model.canAdd
-            ? (title) => {
-                const made = create(title);
-                if (made) open(made.id);
-              }
-            : undefined
-        }
-        onLine={lineToTask('x') ? (_, text) => lineToTask(text)?.() : undefined}
-        lineLabel="Make a task"
-        nearEnd={
-          model.canAdd && <Action onClick={() => void goOn()}>Continue in a second note</Action>
-        }
-      >
-        {selection}
-      </Writing>
-      {foot}
-      {status.includes('retry') && (
-        <Problem retry={() => void flush()}>Your words are kept on this device.</Problem>
-      )}
-      {history}
+        )}
+        {contents}
+        <Writing
+          ref={surface}
+          key={item.id}
+          label="Note body"
+          self={row.id}
+          max={longest}
+          modes={on('liveSplit') && !beside ? ['write', 'split', 'read'] : ['write', 'read']}
+          mode={mode}
+          onMode={show}
+          value={n.body}
+          onChange={(body) => patch({ body })}
+          index={targets}
+          links={n.links}
+          survey={model.survey}
+          onOpen={go}
+          onLinked={(to, label) =>
+            patch({ links: linked(current().payload.links, to, label, root) })
+          }
+          onCreate={model.canAdd ? create : undefined}
+          createLabel={(title) => `New note: ${title}`}
+          onMissing={
+            model.canAdd
+              ? (title) => {
+                  const made = create(title);
+                  if (made) open(made.id);
+                }
+              : undefined
+          }
+          onLine={lineToTask('x') ? (_, text) => lineToTask(text)?.() : undefined}
+          lineLabel="Make a task"
+          nearEnd={
+            model.canAdd && <Action onClick={() => void goOn()}>Continue in a second note</Action>
+          }
+        >
+          {selection}
+        </Writing>
+        {foot}
+        {status.includes('retry') && (
+          <Problem retry={() => void flush()}>Your words are kept on this device.</Problem>
+        )}
+        {history}
+      </div>
       <div className="filing stack">
-        {surroundings}
         <Filing model={model} note={n} patch={patch} />
+        {surroundings}
         <Sharing item={row} edit={edit} />
         {on('capsules') && !beside && (
           <SealForm
@@ -417,10 +431,16 @@ export default function Editor({
             }}
           />
         )}
-        <div className="line">
-          <Action onClick={() => ask('versions')}>Earlier versions</Action>
-          <Action onClick={print}>Print</Action>
-          <Action onClick={file}>Download as .md</Action>
+        <div className="line note-ends">
+          <Action tone="ghost" onClick={() => ask('versions')}>
+            Earlier versions
+          </Action>
+          <Action tone="ghost" onClick={print}>
+            Print
+          </Action>
+          <Action tone="ghost" onClick={file}>
+            Download as .md
+          </Action>
           {(stored || !settled()) && (
             <Action
               tone="danger"

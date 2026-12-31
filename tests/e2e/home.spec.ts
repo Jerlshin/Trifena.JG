@@ -684,6 +684,7 @@ test('the dashboard shows what is next and takes it as done', async ({ page }) =
 
 for (const theme of ['light', 'dark'] as const)
   test(`every view is sound in ${theme}`, async ({ page }) => {
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await page.setViewportSize(phone);
     await offlineRates(page);

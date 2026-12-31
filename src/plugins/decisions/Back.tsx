@@ -94,63 +94,68 @@ function Line({ model, open }: { model: Model; open: (id: string) => void }) {
 export function Back({ model, open }: { model: Model; open: (id: string) => void }) {
   const reviews = model.on('reviews');
   const found = calibrate(model.decisions);
+  const needed = calibrationNeed(found);
   const groups = moods(model.decisions);
   return (
     <div className="looking-back">
       {reviews && model.on('confidence') && (
         <section className="stack" aria-label="How sure, how often right">
           <h2>How sure, how often it happened</h2>
-          <Scatter
-            label="How sure, how often it happened"
-            finding={calibrationWords(found)}
-            need={calibrationNeed(found)}
-            points={found.levels.map((l) => ({
-              id: String(l.sure),
-              x: l.sure,
-              y: l.share * 100,
-              size: l.n,
-              label: `${l.n} times`,
-              low: l.low * 100,
-              high: l.high * 100,
-            }))}
-            x={{ label: 'How sure', format: percent, min: 50, max: 100 }}
-            y={{ label: 'How often it happened', format: percent, min: 0, max: 100 }}
-            diagonal="Said and happened alike"
-          />
-          {found.levels.length > 0 && <p className="quiet">“Partly” counts as half.</p>}
+          {needed ? (
+            <p className="quiet">{needed}</p>
+          ) : (
+            <Scatter
+              label="How sure, how often it happened"
+              finding={calibrationWords(found)}
+              points={found.levels.map((l) => ({
+                id: String(l.sure),
+                x: l.sure,
+                y: l.share * 100,
+                size: l.n,
+                label: `${l.n} times`,
+                low: l.low * 100,
+                high: l.high * 100,
+              }))}
+              x={{ label: 'How sure', format: percent, min: 50, max: 100 }}
+              y={{ label: 'How often it happened', format: percent, min: 0, max: 100 }}
+              diagonal="Said and happened alike"
+            />
+          )}
+          {!needed && found.levels.length > 0 && <p className="quiet">“Partly” counts as half.</p>}
         </section>
       )}
       {reviews && (
         <section className="stack" aria-label="Feeling and outcome">
           <h2>How you felt, and how it went</h2>
-          <Figure
-            form="moods"
-            label="How you felt, and how it went"
-            finding={moodWords(groups)}
-            need={
-              groups.length
-                ? undefined
-                : `This needs ${enough.feeling} decisions with the same feeling that you looked back on.`
-            }
-            after={
-              <Rows
-                label="How you felt, and how it went"
-                head={['Feeling', 'Decisions', 'Came as hoped']}
-                rows={() => groups.map((g) => [g.feeling, g.n, percent(g.share * 100)])}
-              />
-            }
-          >
-            <div className="stack">
-              {groups.map((g) => (
-                <Meter
-                  key={g.feeling}
-                  label={g.feeling}
-                  ratio={g.share}
-                  detail={`${percent(g.share * 100)} of ${g.n}`}
+          {groups.length ? (
+            <Figure
+              form="moods"
+              label="How you felt, and how it went"
+              finding={moodWords(groups)}
+              after={
+                <Rows
+                  label="How you felt, and how it went"
+                  head={['Feeling', 'Decisions', 'Came as hoped']}
+                  rows={() => groups.map((g) => [g.feeling, g.n, percent(g.share * 100)])}
                 />
-              ))}
-            </div>
-          </Figure>
+              }
+            >
+              <div className="stack">
+                {groups.map((g) => (
+                  <Meter
+                    key={g.feeling}
+                    label={g.feeling}
+                    ratio={g.share}
+                    detail={`${percent(g.share * 100)} of ${g.n}`}
+                  />
+                ))}
+              </div>
+            </Figure>
+          ) : (
+            <p className="quiet">
+              This needs {enough.feeling} decisions with the same feeling that you looked back on.
+            </p>
+          )}
         </section>
       )}
       <Line model={model} open={open} />

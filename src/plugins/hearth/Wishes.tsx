@@ -9,6 +9,7 @@ import {
   isValidLocalDate,
 } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
+import { Gift, Lock, Sparkles } from 'lucide-react';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
@@ -133,7 +134,7 @@ export function Wishes({
     return `For ${free ? who : (member ?? 'a former member')}`;
   };
   return (
-    <div className="room-list">
+    <div className="room-list wish-groups">
       {!circle && (
         <p className="quiet">Share a wish in a circle, and others can take care of it in secret.</p>
       )}
@@ -169,7 +170,12 @@ export function Wishes({
                       </small>
                     </button>
                     {circle && standing(wish, uid, today) === 'giver' && claims.known[wish.id] && (
-                      <span className="pill positive">
+                      <span className="wish-badge" data-own={claims.known[wish.id]?.author === uid}>
+                        {claims.known[wish.id]?.author === uid ? (
+                          <Gift size={14} aria-hidden="true" />
+                        ) : (
+                          <Lock size={14} aria-hidden="true" />
+                        )}
                         {claims.known[wish.id]?.author === uid
                           ? 'You take care of this'
                           : 'Someone is taking care of this'}
@@ -251,18 +257,36 @@ function Secret({ model, claims, wish }: { model: Model; claims: Claims; wish: R
   const may = permits(scope, 'contribute');
   if (stand === 'secret')
     return (
-      <p className="quiet">
-        Others in this circle can take care of a wish in secret. Whether they do is not shown to you
-        here.
-      </p>
+      <section className="wish-envelope" data-seal="secret" aria-label="Secret wish">
+        <div className="wish-envelope-head">
+          <span className="wax-seal" aria-hidden="true">
+            <Lock size={18} />
+          </span>
+          <p className="quiet grow">
+            Others in this circle can take care of a wish in secret. Whether they do is not shown to
+            you here.
+          </p>
+        </div>
+      </section>
     );
   if (stand === 'opens')
     return (
-      <p className="quiet">
-        {claim
-          ? `${claim.claimerLabel} took care of this.`
-          : 'If someone took care of this, their name appears here on the day they chose.'}
-      </p>
+      <section
+        className="wish-envelope"
+        data-seal={claim ? 'opened' : 'opens'}
+        aria-label="Secret wish"
+      >
+        <div className="wish-envelope-head">
+          <span className="wax-seal" aria-hidden="true">
+            {claim ? <Sparkles size={18} /> : <Lock size={18} />}
+          </span>
+          <p className={claim ? 'grow' : 'quiet grow'}>
+            {claim
+              ? `${claim.claimerLabel} took care of this.`
+              : 'If someone took care of this, their name appears here on the day they chose.'}
+          </p>
+        </div>
+      </section>
     );
   const own = claim?.author === uid;
   const gone = claim && !people.some((m) => m.uid === claim.author);
@@ -276,12 +300,22 @@ function Secret({ model, claims, wish }: { model: Model; claims: Claims; wish: R
     wait(false);
     if (!done) fail('This was not taken back. Please try again in a moment.');
   }
+  const seal = claim === undefined ? 'secret' : claim ? (own ? 'yours' : 'taken') : 'free';
+  if (claim === null && !may && !resting && !problem) return null;
   return (
-    <section className="record-block" aria-label="Taking care of it">
+    <section className="wish-envelope" data-seal={seal} aria-label="Taking care of it">
       {claim === undefined ? (
-        <p className="quiet">Looking whether someone takes care of this…</p>
+        <div className="wish-envelope-head">
+          <span className="wax-seal" aria-hidden="true">
+            <Lock size={18} />
+          </span>
+          <p className="quiet grow">Looking whether someone takes care of this…</p>
+        </div>
       ) : claim ? (
-        <div className="line">
+        <div className="wish-envelope-head">
+          <span className="wax-seal" aria-hidden="true">
+            {own ? <Gift size={18} /> : <Lock size={18} />}
+          </span>
           <p className="grow">
             {own
               ? `You are taking care of this. It stays secret until ${format(dayOf(claim.revealAt, model), undefined, { dateStyle: 'long' })}.`
@@ -297,15 +331,20 @@ function Secret({ model, claims, wish }: { model: Model; claims: Claims; wish: R
         </div>
       ) : (
         may && (
-          <Action
-            tone="tonal"
-            className="start"
-            disabled={!online}
-            aria-describedby={resting ? 'claim-resting' : undefined}
-            onClick={() => choose(true)}
-          >
-            Take care of this
-          </Action>
+          <div className="wish-envelope-head">
+            <span className="wax-seal" aria-hidden="true">
+              <Gift size={18} />
+            </span>
+            <Action
+              tone="tonal"
+              className="start"
+              disabled={!online}
+              aria-describedby={resting ? 'claim-resting' : undefined}
+              onClick={() => choose(true)}
+            >
+              Take care of this
+            </Action>
+          </div>
         )
       )}
       {resting && (

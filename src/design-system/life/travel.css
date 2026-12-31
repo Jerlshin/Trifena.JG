@@ -12,9 +12,36 @@
   align-items: end;
   gap: var(--space-4) var(--margin);
   padding: var(--inset);
-  background: var(--grain), linear-gradient(125deg, var(--accent-soft) 14%, var(--card-stock));
+  background:
+    var(--grain),
+    linear-gradient(
+      128deg,
+      color-mix(in srgb, var(--water) 14%, var(--card-stock)) 8%,
+      var(--card-stock) 62%,
+      var(--bg-surface)
+    );
   border-radius: var(--deckle);
-  box-shadow: var(--rim);
+  box-shadow: var(--binding);
+}
+/* Three unmistakable moods: Preparing, On the way, Memory. */
+.journey[data-phase="Active"] > header {
+  background:
+    var(--grain),
+    linear-gradient(
+      122deg,
+      color-mix(in srgb, var(--sun) 16%, var(--card-stock)) 6%,
+      color-mix(in srgb, var(--glint) 16%, var(--card-stock)) 52%,
+      var(--card-stock)
+    );
+  border-inline-start: 4px solid var(--sun);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+}
+.journey[data-phase="Memory"] > header {
+  background: var(--grain), linear-gradient(148deg, var(--paper-wash) 24%, var(--card-stock));
+  box-shadow:
+    inset 0 0 0 3px var(--bg-surface),
+    inset 0 0 0 4px var(--border-subtle),
+    var(--rim);
 }
 .journey > header > .grow {
   display: grid;
@@ -24,6 +51,9 @@
 .journey > header > .cut {
   width: clamp(6rem, 14vw, 11rem);
   color: var(--water);
+}
+.journey[data-phase="Active"] > header > .cut {
+  color: var(--sun);
 }
 .journey > header > .line {
   grid-column: 1 / -1;
@@ -35,6 +65,44 @@
 }
 .journey :where(header) .lead {
   color: var(--accent);
+}
+.journey[data-phase="Memory"] > :where(header) .lead {
+  font-style: italic;
+  color: var(--text-secondary);
+}
+.journey-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.phase-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tight);
+  padding: var(--micro) var(--space-2);
+  border-radius: var(--radius-pill);
+  font: 700 0.68rem / 1.4 var(--font-sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--bg-surface);
+  color: var(--water);
+  box-shadow: var(--rim);
+}
+.phase-stamp[data-phase="Active"] {
+  background: color-mix(in srgb, var(--sun) 18%, var(--bg-surface));
+  color: var(--text-primary);
+}
+.phase-stamp[data-phase="Active"]::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--sun);
+}
+.phase-stamp[data-phase="Memory"] {
+  background: var(--paper-wash);
+  color: var(--text-secondary);
 }
 
 /* On the way on a phone the cover is one line. */
@@ -65,7 +133,7 @@
 /* Three columns while planning: what is still open, the days, what is fixed. */
 .planning-table {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.45fr) minmax(0, 1.05fr);
+  grid-template-columns: minmax(16.5rem, 0.92fr) minmax(0, 1.38fr) minmax(18rem, 1.05fr);
   gap: var(--inset);
   align-items: start;
 }
@@ -77,29 +145,70 @@
 
 /* The spine of days */
 .itinerary-days {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
 .itinerary-days .dated {
-  grid-template-columns: 9rem minmax(0, 1fr);
+  grid-template-columns: 9.5rem minmax(0, 1fr);
   border: 0;
   gap: var(--space-3);
   padding-block: var(--space-2);
 }
+.itinerary-days .dated-name {
+  white-space: nowrap;
+}
 .itinerary-days .dated-body {
   padding: var(--breath) var(--space-4);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
-  background: var(--card-stock);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  background: var(--grain), var(--card-stock);
+  box-shadow: var(--rim);
 }
 .itinerary-days .dated-number {
   font-style: italic;
   color: var(--water);
 }
+.day-slot[data-empty="true"] .dated {
+  padding-block: var(--unit);
+}
+.day-slot[data-empty="true"] .dated-body {
+  padding: var(--unit) var(--space-3);
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.day-slot[data-empty="true"] .dated-number {
+  font-size: 1.85rem;
+  color: var(--text-muted);
+}
+.itinerary-days .dated[data-today="true"] .dated-body {
+  border-inline-start: 3px solid var(--sun);
+  background:
+    var(--grain),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--sun) 10%, var(--bg-surface)),
+      var(--card-stock)
+    );
+}
+.itinerary-days .dated[data-today="true"] .dated-number {
+  color: var(--sun);
+}
 .day-place {
-  font: 480 var(--reading) / 1.3 var(--font-display);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tight);
+  padding: var(--micro) var(--space-3);
+  margin-bottom: var(--unit);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--accent-soft);
+  font: 500 var(--reading) / 1.3 var(--font-display);
+  font-style: italic;
   color: var(--accent);
 }
-.day-slot[data-over="true"] .dated-body,
+.itinerary-days .day-slot[data-over="true"] .dated-body,
 .idea-slot[data-over="true"] {
   outline: 2px dashed var(--accent);
   outline-offset: calc(var(--unit) * -1);
@@ -126,6 +235,10 @@
 }
 :where(.plan-line, .booked, .ticket) small {
   font-variant-numeric: tabular-nums;
+}
+.diary-lines {
+  padding-top: var(--space-2);
+  border-top: var(--fine-rule);
 }
 .diary-lines small {
   display: block;
@@ -154,6 +267,19 @@
   --tone: var(--series-4);
 }
 
+.bookings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.bookings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit);
+}
+
 /* A ticket and its stub */
 .ticket {
   display: flex;
@@ -162,7 +288,7 @@
 }
 .ticket-main,
 .ticket-stub {
-  background: var(--card-stock);
+  background: var(--bg-surface);
   box-shadow: var(--rim);
 }
 .ticket-main {
@@ -172,10 +298,16 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md) var(--radius-sm) var(--radius-sm) var(--radius-md);
+  border-inline-start: 3px solid var(--tone);
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) var(--radius-sm);
 }
 .ticket-main > .entry-name {
   flex: none;
+}
+.ticket-main .action {
+  border-radius: var(--radius-md);
+  text-align: left;
+  justify-content: start;
 }
 .ticket .eyebrow,
 .now-card .eyebrow {
@@ -188,22 +320,49 @@
   color: var(--tone);
 }
 .ticket-stub {
+  position: relative;
   flex: 0 0 auto;
-  max-width: 45%;
+  max-width: 46%;
   display: grid;
   place-content: center;
   justify-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border-left: 2px dashed color-mix(in srgb, var(--tone) 55%, transparent);
   border-radius: var(--radius-sm) var(--radius-md) var(--radius-md) var(--radius-sm);
-  background: color-mix(in srgb, var(--tone) 14%, var(--card-stock));
+  background: color-mix(in srgb, var(--tone) 13%, var(--card-stock));
+}
+.ticket-stub[data-bare="true"] {
+  padding-inline: var(--space-2);
+}
+/* Semicircular punch notches at the perforation */
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  left: -0.42rem;
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 50%;
+  background: var(--paper-wash);
+  pointer-events: none;
+}
+.ticket-stub::before {
+  top: -0.36rem;
+}
+.ticket-stub::after {
+  bottom: -0.36rem;
 }
 /* Torn off once it is used. The words on it stay readable. */
 .ticket[data-used="true"] > .ticket-stub {
   transform: translateX(var(--tight));
   background: transparent;
   box-shadow: none;
+  opacity: 0.78;
+}
+.ticket[data-used="true"] > .ticket-stub::before,
+.ticket[data-used="true"] > .ticket-stub::after {
+  display: none;
 }
 .ticket-used {
   display: grid;
@@ -220,15 +379,19 @@
   justify-content: center;
 }
 .ticket-code > code {
-  font: 640 1.05rem / 1.2 var(--font-sans);
+  font: 660 1.02rem / 1.2 var(--font-sans);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.12em;
   user-select: all;
   overflow-wrap: anywhere;
 }
 .ticket-code[data-large="true"] > code {
-  font-size: clamp(1.8rem, 9vw, 2.8rem);
+  font-size: clamp(1.85rem, 9vw, 2.85rem);
   letter-spacing: 0.14em;
+}
+.ticket-code[data-copied="true"] > .action {
+  background: var(--status-positive-bg);
+  color: var(--status-positive);
 }
 
 /* What comes next, readable at arm's length */
@@ -237,25 +400,67 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--inset);
-  border-radius: var(--deckle);
-  background: var(--grain), color-mix(in srgb, var(--tone) 10%, var(--card-stock));
-  box-shadow: var(--rim);
+  border-top: 3px solid var(--tone);
+  border-radius: var(--radius-sm) var(--radius-sm) var(--deckle) var(--deckle);
+  background:
+    var(--grain),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--tone) 12%, var(--bg-surface)),
+      var(--card-stock)
+    );
+  box-shadow: var(--binding);
   overflow-wrap: anywhere;
 }
 .now-card h3 {
-  font: 460 clamp(1.4rem, 5vw, 2rem) / 1.15 var(--font-display);
+  font: 450 clamp(1.45rem, 5vw, 2.1rem) / 1.15 var(--font-display);
   letter-spacing: -0.03em;
 }
 .now-time {
-  font: 560 clamp(3rem, 16vw, 4.6rem) / 1 var(--font-sans);
+  font: 580 clamp(3rem, 15vw, 4.5rem) / 0.98 var(--font-sans);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
+}
+.now-code {
+  padding-top: var(--space-3);
+  border-top: 2px dashed color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.offline-ready {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--status-positive);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--status-positive-bg);
+  color: var(--status-positive);
+  font-size: var(--small);
+  font-weight: 560;
+}
+.travel-clocks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--unit) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: var(--rim);
+  color: var(--text-secondary);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  justify-self: start;
 }
 
 .packing-folio {
   background: var(--grain), var(--card-stock);
   border-radius: var(--deckle);
   box-shadow: var(--rim);
+}
+.planning-table .packing-folio .quick-add {
+  flex-wrap: wrap;
+}
+.planning-table .packing-folio .quick-add > input {
+  flex: 1 1 12.5rem;
 }
 .thing-line {
   display: grid;
@@ -285,7 +490,20 @@
   text-align: left;
 }
 .paper-line [data-attention="true"] {
+  display: inline-block;
+  width: fit-content;
+  margin-top: var(--micro);
+  padding: var(--micro) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-warning-bg);
   color: var(--status-warning);
+  font-weight: 600;
+}
+.envelope-note {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--tight);
 }
 /* A name never breaks to make room for its buttons. */
 .journey .chapter-line > .eyebrow {
@@ -293,12 +511,14 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ticket-stub {
-    transition: transform var(--reveal) var(--ease-calm);
+    transition:
+      transform var(--reveal) var(--ease-calm),
+      opacity var(--reveal) var(--ease-calm);
   }
 }
 @media (min-width: 768px) {
   .trip-table {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.62fr);
+    grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 0.65fr);
   }
 }
 @media (max-width: 1199px) {

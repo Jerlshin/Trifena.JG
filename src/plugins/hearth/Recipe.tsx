@@ -249,6 +249,13 @@ export function Cook({
       }}
     >
       <div className="cook" aria-live="polite">
+        {steps.length > 1 && (
+          <div className="cook-progress" aria-hidden="true">
+            {steps.map((s, i) => (
+              <i key={s.id} data-done={i < at} data-now={i === at} />
+            ))}
+          </div>
+        )}
         {step ? (
           <p className="cook-step" dir="auto">
             {step.text}

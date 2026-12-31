@@ -309,7 +309,11 @@ function Plot({
                 x={x(i)}
                 y={full - 4}
                 textAnchor={
-                  !columns && !i && last ? 'start' : !columns && i && i === last ? 'end' : 'middle'
+                  !i && last && x(i) < left + 22
+                    ? 'start'
+                    : i && x(i) > width - 28
+                      ? 'end'
+                      : 'middle'
                 }
                 className="tick"
               >

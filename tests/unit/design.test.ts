@@ -43,6 +43,7 @@ describe('Semantic palette contrast', () => {
             contrast('text-primary', bg, 7);
             for (const ink of ['text-secondary', 'text-muted', 'accent']) contrast(ink, bg);
           }
+          for (const bg of ['bg-canvas', 'bg-surface']) contrast('warm-ink', bg);
           for (const key of ['positive', 'warning', 'danger', 'shared'])
             contrast(`status-${key}`, `status-${key}-bg`);
           for (const key of ['accent', 'accent-hover']) contrast('text-on-accent', key);

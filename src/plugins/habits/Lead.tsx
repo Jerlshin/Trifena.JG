@@ -1,13 +1,20 @@
 import { useRef } from 'react';
-import { Ring } from '../../design-system/Ring';
-import type { Entry } from './engine';
+import { asOf, type Entry } from './engine';
 import { tapOf, useHold } from './Row';
+import { beadsOf, Tray } from './Tray';
 import type { Model } from './useHabits';
+import { step } from './words';
 
 /** How much of the day is kept, in words that never count what is still open. */
 export function dayWords({ day }: Pick<Model, 'day'>) {
   const rest = day.resting ? `, ${day.resting} resting` : '';
   return `${day.kept} of ${day.total} kept${rest}`;
+}
+/** What a tap does here, or what the habit follows. Never the amount, which its own row already says. */
+function hint(h: Entry, { date, on }: Pick<Model, 'date' | 'on'>) {
+  const p = asOf(h.payload, date);
+  if (tapOf(h, date).adds) return `One tap adds ${step(p)}`;
+  return p.cue && on('cues') ? `After ${p.cue}` : 'One tap keeps it';
 }
 /** The habit that comes next, on the largest thing in the room. A tap keeps it. */
 export function Lead({
@@ -26,11 +33,16 @@ export function Lead({
   const hold = useHold(() => next && more?.(next));
   const picture = (
     <span className="habit-lead-ring">
-      <Ring size={size} value={day.ratio ?? (day.resting ? 0 : 1)} />
+      <Tray
+        beads={beadsOf(model)}
+        next={next?.id}
+        ratio={day.ratio ?? (day.resting ? 0 : 1)}
+        size={size}
+      />
       <span aria-hidden="true">
         {day.total ? (
           <>
-            <strong>{day.kept}</strong> of {day.total} <small>kept</small>
+            <strong key={day.kept}>{day.kept}</strong> <small>of {day.total}</small>
           </>
         ) : (
           'Rest'
@@ -41,7 +53,7 @@ export function Lead({
   if (!next) {
     const done = day.total > 0 && day.kept === day.total;
     return (
-      <div className="habit-lead">
+      <div className="habit-lead" data-done={done}>
         {picture}
         <div>
           <h2>
@@ -76,9 +88,12 @@ export function Lead({
       </span>
       {picture}
       <span className="habit-next" aria-hidden="true">
-        <small>Next</small>
+        <small className="eyebrow">Next</small>
         <strong>{next.payload.title}</strong>
-        {day.resting > 0 && <small>{day.resting} resting</small>}
+        <small>
+          {hint(next, model)}
+          {day.resting > 0 && ` · ${day.resting} resting`}
+        </small>
       </span>
     </button>
   );

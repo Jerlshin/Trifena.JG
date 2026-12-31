@@ -24,6 +24,7 @@ export const tokenNames = [
   'coast',
   'compact-inset',
   'control',
+  'crease',
   'deckle',
   'draw',
   'drift',
@@ -154,6 +155,8 @@ export const tokenNames = [
   'unfold',
   'unit',
   'veil',
+  'warm-ink',
+  'warm-stock',
   'water',
   'weather',
 ] as const;

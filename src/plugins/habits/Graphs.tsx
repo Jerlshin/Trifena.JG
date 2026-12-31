@@ -142,7 +142,7 @@ export default function Graphs({ model, open }: { model: Model; open: (h: Entry)
         />
       </section>
       {each.length > 0 && (
-        <section className="chapter" aria-label="Each habit">
+        <section className="chapter habit-each" aria-label="Each habit">
           <h2>Each habit</h2>
           <Bars
             rows={each.map(({ h, v }) => ({
@@ -164,12 +164,12 @@ export default function Graphs({ model, open }: { model: Model; open: (h: Entry)
           />
         </section>
       )}
-      <section className="chapter habit-wide" aria-label="Day by day">
+      <section className="chapter" aria-label="Day by day">
         <div className="line">
           <h2 className="grow">{year}</h2>
           {years.length > 1 && (
             <label className="field habit-year">
-              Year
+              <span className="sr-only">Year</span>
               <select value={year} onChange={(e) => choose(Number(e.target.value))}>
                 {years.map((y) => (
                   <option key={y}>{y}</option>

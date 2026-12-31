@@ -16,6 +16,8 @@ import { JourneyLine } from './Journeys';
 import { type Travel, useDepartures, useTravel } from './store';
 import { Code } from './Tickets';
 
+const phaseLabels = { Planning: 'Planning', Active: 'On the way', Memory: 'Memory' } as const;
+
 /** "Tomorrow, 10:05". */
 function Next({ model, row }: { model: Travel; row: Row }) {
   const next = nextMoment(row.payload, model.home, model.now);
@@ -89,6 +91,11 @@ export function Widget({ size = '2x1' }: { size?: string }) {
     <div className="widget stack">
       <span className="eyebrow">Travel</span>
       {size !== '1x1' && <h2>{first ? first.payload.title : 'Where next?'}</h2>}
+      {first && size !== '1x1' && (
+        <span className="phase-stamp start" data-phase={model.stage(first).phase}>
+          {phaseLabels[model.stage(first).phase]}
+        </span>
+      )}
       {first ? (
         <Face model={model} row={first} size={size} />
       ) : (

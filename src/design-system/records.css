@@ -69,7 +69,7 @@ h3.eyebrow {
   border-radius: var(--radius-lg);
   background: var(--accent-soft);
 }
-.leaf.plain {
+:where(.leaf).plain {
   background: var(--bg-surface);
   border: var(--rule);
 }

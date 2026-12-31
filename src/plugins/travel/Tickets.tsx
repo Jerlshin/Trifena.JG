@@ -5,6 +5,7 @@ import { type LocalDateString as Day, isValidLocalDate } from '@shared/dates/loc
 import {
   BedDouble,
   Car,
+  Check,
   Copy,
   ExternalLink,
   MapPin,
@@ -65,10 +66,14 @@ export function Code({ code, title, large }: { code: string; title: string; larg
       () => pushToast({ message: 'This could not be copied. The code can be selected.' }),
     );
   return (
-    <span className="ticket-code" data-large={!!large}>
+    <span className="ticket-code" data-large={!!large} data-copied={copied}>
       <code>{code}</code>
-      <Action tone={large ? 'tonal' : 'ghost'} onClick={copy} aria-label={`Copy code of ${title}`}>
-        <Copy size={16} aria-hidden="true" />
+      <Action
+        tone={large ? 'tonal' : 'ghost'}
+        onClick={copy}
+        aria-label={copied ? `Copied code of ${title}` : `Copy code of ${title}`}
+      >
+        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         {copied ? 'Copied' : large ? 'Copy code' : ''}
       </Action>
       <span className="sr-only" role="status">
@@ -186,7 +191,7 @@ export function Ticket({
         {note && <p className="quiet pre">{note}</p>}
       </div>
       {(code || edit) && (
-        <div className="ticket-stub">
+        <div className="ticket-stub" data-bare={!code}>
           {code && <Code code={code} title={title} />}
           {edit && (
             <span className="ticket-used">

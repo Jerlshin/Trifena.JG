@@ -28,9 +28,38 @@
   max-height: 14rem;
   resize: none;
 }
+/* What is written here stands on a line, not in a box. */
+:is(.check-in, .gratitude) :is(.journal-line, .input),
+.reflection > textarea {
+  padding: var(--space-2) var(--unit);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  color: var(--text-primary);
+}
+.daybook .journal-line {
+  font: italic 420 1.3rem / 1.45 var(--font-display);
+  letter-spacing: -0.012em;
+}
+.gratitude > .input {
+  min-height: var(--touch);
+  font: 420 1.12rem / 1.45 var(--font-display);
+}
 .day-page {
   padding-top: var(--space-4);
-  border-top: var(--rule);
+}
+.daybook .writing > .writing-bar {
+  background: var(--paper-wash);
+}
+.daybook .day-page :is(.paper, .prose) {
+  min-height: 11rem;
+  padding: var(--space-2) var(--unit);
+  font-size: var(--reading);
+  line-height: 1.75;
+}
+.daybook .day-page .prose {
+  min-height: 0;
 }
 @media (min-width: 1024px) {
   /* While someone writes, the calendar steps back. A pointer or the keyboard brings it again. */
@@ -118,23 +147,40 @@
 .thread-stone > [data-energy="5"] {
   height: 1.9rem;
 }
+.thread-time {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+/* Seven stones on one line: height is energy, fullness is mood. */
 .journal-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--unit);
+  gap: 0;
+  border-bottom: var(--rule);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 .journal-week :where(button) {
   display: grid;
-  place-items: center;
-  align-content: center;
-  gap: var(--tight);
+  justify-items: center;
+  align-content: end;
+  gap: var(--space-2);
   width: 100%;
-  min-height: var(--control);
-  border-radius: var(--radius-md);
-  box-shadow: var(--rim);
+  min-height: 5rem;
+  padding-block: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.journal-week .thread-stone {
+  height: 1.9rem;
+  align-items: end;
+}
+.journal-week [data-blank="true"] {
+  width: var(--tight);
+  height: var(--tight);
+  background: var(--border-strong);
+  box-shadow: none;
 }
 .journal-week :where(button:hover) {
   background: var(--bg-surface-hover);
@@ -142,7 +188,9 @@
 .journal-week :where(button:disabled) {
   opacity: 1;
   color: var(--text-muted);
-  box-shadow: none;
+}
+.journal-week :where(button:disabled) .thread-stone {
+  visibility: hidden;
 }
 /* A cover folds the words away. It is not a lock, and says so. */
 .journal-cover {
@@ -188,30 +236,25 @@
   color: var(--text-on-accent);
   box-shadow: var(--shadow-tap);
 }
-.scale-number {
-  font: 460 1.5rem / 1 var(--font-display);
-}
-.compass {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: var(--space-5) var(--inset);
-}
-.compass > fieldset {
-  min-width: 0;
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-}
 .gratitude {
   display: grid;
   gap: var(--space-2);
 }
 .turn {
+  flex-wrap: nowrap;
   text-align: center;
 }
 .turn > h2 {
-  font: 440 var(--subtitle) / 1.2 var(--font-display);
-  letter-spacing: -0.03em;
+  min-width: 0;
+  font: 430 clamp(1.35rem, 3.2vw, 2.4rem) / 1.15 var(--font-display);
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+.turn:has(+ .daybook) {
+  padding-bottom: var(--space-2);
+}
+.turn > .action {
+  flex: none;
 }
 .turn:where(.leaf *) > h2 {
   font-size: 1.3rem;
@@ -245,8 +288,8 @@
 /* Brighter means fuller, so the mood can be read without its colour. */
 .mood-ink {
   background:
-    linear-gradient(var(--series-1), var(--series-1)) bottom / 100% 0 no-repeat var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--series-1);
+    linear-gradient(var(--accent), var(--accent)) bottom / 100% 0 no-repeat var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .mood-ink[data-mood="1"] {
   background-size: 100% 20%;
@@ -276,17 +319,195 @@
     transform: scale(1.35);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .daybook .check-in,
-  .scale button[aria-pressed="true"] > :first-child {
-    animation: none;
-  }
-}
 .year-folio {
   padding: var(--inset);
   background: var(--grain), var(--card-stock);
   border-radius: var(--deckle);
   box-shadow: var(--rim);
+}
+/* How it is: five stones to press, on one line. The one that is meant fills with ink. */
+.scale.pebbles {
+  position: relative;
+  gap: 0;
+}
+.scale.pebbles[data-kind="mood"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--unit) + 1.625rem) 10% auto;
+  border-top: var(--rule);
+}
+.scale.pebbles > button {
+  position: relative;
+  align-content: end;
+  gap: var(--space-2);
+  min-height: 5.25rem;
+  padding: var(--unit) 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-weight: 540;
+}
+.scale.pebbles > button[aria-pressed="true"] {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.pebble {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  background: var(--card-stock);
+  box-shadow: var(--rim), var(--shadow-paper);
+  color: var(--text-primary);
+  transition: transform var(--tap) var(--ease-touch);
+}
+/* Energy rises. Every stone up to the chosen one is full. */
+.pebbles[data-kind="energy"] .pebble {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.pebbles > button:hover > .pebble {
+  background: var(--bg-surface-hover);
+}
+.pebbles > button:active > .pebble {
+  transform: scale(0.92);
+}
+.pebbles > button[aria-pressed="true"] > .pebble {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-tap);
+}
+.pebbles[data-kind="energy"] > button {
+  min-height: 4.75rem;
+}
+.pebbles[data-kind="energy"] > :nth-child(2) > .pebble {
+  height: 1.4rem;
+}
+.pebbles[data-kind="energy"] > :nth-child(3) > .pebble {
+  height: 1.8rem;
+}
+.pebbles[data-kind="energy"] > :nth-child(4) > .pebble {
+  height: 2.3rem;
+}
+.pebbles[data-kind="energy"] > :nth-child(5) > .pebble {
+  height: 2.8rem;
+}
+.pebbles[data-kind="energy"] .pebble[data-filled="true"] {
+  background: var(--accent);
+  box-shadow: none;
+}
+.compass {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-5) var(--inset);
+}
+.compass > fieldset {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.compass .chips .action {
+  padding-inline: var(--space-3);
+  background: none;
+  box-shadow: var(--rim);
+  font-weight: 540;
+}
+.compass .chips .action:not([aria-pressed="true"]):hover {
+  background: var(--bg-surface-hover);
+}
+.compass .chips .action[aria-pressed="true"] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+}
+.compass > fieldset > legend {
+  padding-top: var(--space-2);
+}
+@media (min-width: 768px) {
+  /* Four winds around one centre. The lines between them are the two scales above. */
+  .compass {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .compass > fieldset {
+    padding: var(--space-4);
+  }
+  .compass > :nth-child(odd) {
+    padding-inline-start: 0;
+    border-inline-end: var(--rule);
+  }
+  .compass > :nth-child(-n + 2) {
+    padding-top: 0;
+    border-bottom: var(--rule);
+  }
+  .compass > .compass-own {
+    grid-column: 1 / -1;
+    padding-inline: 0;
+    border: 0;
+    border-top: var(--rule);
+  }
+}
+/* The year as cloth: the squares on the left, and what their fullness means beside them. */
+.year-tapestry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--margin);
+  align-items: center;
+}
+.mood-key {
+  display: grid;
+  gap: var(--space-4);
+}
+.mood-key > ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.mood-key li {
+  display: grid;
+  justify-items: center;
+  gap: var(--micro);
+  font-size: var(--small);
+}
+.mood-key small {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.mood-key .mood-ink {
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-bottom: var(--unit);
+  border-radius: var(--tick);
+}
+@media (min-width: 1100px) {
+  .year-tapestry {
+    grid-template-columns: minmax(0, 38rem) minmax(12rem, 1fr);
+  }
+  .mood-key > ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .mood-key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--space-10);
+    border-bottom: var(--rule);
+    font: 460 1.1rem / 1.3 var(--font-display);
+  }
+  .mood-key li > .mood-ink {
+    margin: 0;
+  }
+  .mood-key li > small {
+    margin-inline-start: auto;
+    font-family: var(--font-sans);
+  }
 }
 .journal-pages input[type="search"] {
   width: 100%;
@@ -304,9 +525,14 @@
   letter-spacing: -0.02em;
   max-width: var(--measure);
 }
+.reflection + .reflection {
+  margin-top: var(--space-5);
+}
 .reflection > textarea {
-  min-height: 8rem;
+  min-height: 5.5rem;
   letter-spacing: normal;
+  field-sizing: content;
+  font: 400 1.12rem / 1.7 var(--font-display);
 }
 .kept-page {
   display: grid;
@@ -328,9 +554,87 @@
 .widget .question h2 {
   font-size: 1.5rem;
 }
+/* Answers of others lie folded until there is one's own. Then all of them open together. */
+.folded-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.folded-answers {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  gap: var(--space-2);
+}
+.folded-answers > i {
+  position: relative;
+  width: 2.75rem;
+  height: 1.9rem;
+  overflow: hidden;
+  border-radius: var(--tick);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status-shared) 55%, transparent);
+}
+.folded-answers > i::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 32%;
+  background: color-mix(in srgb, var(--status-shared) 42%, var(--bg-surface));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.voices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-4);
+}
+.voice {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--rim);
+  overflow-wrap: anywhere;
+}
+.voice > strong {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.voice > p {
+  font: 420 1.12rem / 1.6 var(--font-display);
+}
+.voice[data-here="true"] {
+  transform-origin: top;
+  animation: voice-open var(--reveal) var(--ease-calm);
+}
+@keyframes voice-open {
+  from {
+    transform: scaleY(0.72);
+  }
+}
+.question .paper {
+  min-height: 9rem;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
 @media (max-width: 767px) {
   .year-folio,
   .kept-page {
     padding: var(--space-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daybook .check-in,
+  .scale button[aria-pressed="true"] > :first-child,
+  .voice[data-here="true"] {
+    animation: none;
+  }
+  .pebble {
+    transition: none;
+  }
+  .pebbles > button:active > .pebble {
+    transform: none;
   }
 }

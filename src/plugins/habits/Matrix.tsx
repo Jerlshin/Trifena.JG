@@ -83,7 +83,7 @@ export function Matrix({
         <div className="matrix-days" aria-hidden="true">
           <span />
           {range.map((day) => (
-            <span key={day} data-today={day === model.today}>
+            <span key={day} data-today={day === model.today} data-here={day === date}>
               {format(day, undefined, { weekday: 'narrow' })}
               <strong>{Number(day.slice(8))}</strong>
             </span>
@@ -111,6 +111,7 @@ export function Matrix({
                   className="day-cell"
                   data-cell={`${r} ${c}`}
                   data-state={point.state}
+                  data-here={d === date}
                   tabIndex={r === row && c === column ? 0 : -1}
                   aria-label={`${h.payload.title}, ${day}: ${words(h, d)}`}
                   aria-pressed={asks ? point.credit === 1 : undefined}

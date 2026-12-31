@@ -139,23 +139,39 @@ function OneFinding() {
   );
 }
 
-export function DigestLines({ snapshot, count }: { snapshot: Snapshot; count?: () => void }) {
-  const { configs } = useSpace();
+export function DigestLines({
+  snapshot,
+  count,
+  names = false,
+}: {
+  snapshot: Snapshot;
+  count?: () => void;
+  /** Puts the name of its room over each story, on a page that has space for it. */
+  names?: boolean;
+}) {
+  const { configs, registry } = useSpace();
   const lines = snapshot.lines.filter((l) =>
     configs.some((c) => c.enabled && c.pluginId === l.pluginId),
   );
   const missing = snapshot.missing ?? [];
   return (
     <>
-      {snapshot.line && <p className="lead">{snapshot.line}</p>}
-      {lines.map((l) => (
-        <div key={l.pluginId} className="digest-line">
-          <strong className="digest-headline">{l.headline}</strong>
-          {l.highlights.map((h) => (
-            <p key={h}>{h}</p>
+      {snapshot.line && <p className="lead own-line">{snapshot.line}</p>}
+      {lines.length > 0 && (
+        <div className="digest-lines">
+          {lines.map((l) => (
+            <div key={l.pluginId} className="digest-line">
+              {names && (
+                <span className="eyebrow">{registry.getById(l.pluginId)?.displayName}</span>
+              )}
+              <strong className="digest-headline">{l.headline}</strong>
+              {l.highlights.map((h) => (
+                <p key={h}>{h}</p>
+              ))}
+            </div>
           ))}
         </div>
-      ))}
+      )}
       {!lines.length && !missing.length && (
         <p className="quiet">A quiet week. Nothing to report is a fine report.</p>
       )}

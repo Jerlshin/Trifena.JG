@@ -252,7 +252,7 @@ export function Entries({ model, history, row }: { model: Model; history: Histor
         </dl>
       )}
       {!goal.metric && <Months goal={goal} all={all} nameOf={nameOf} />}
-      <ul className="entries">
+      <ul className="entries goal-history">
         {lines.slice(0, more).map((e) => {
           const text = (
             <>

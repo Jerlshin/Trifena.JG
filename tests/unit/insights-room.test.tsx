@@ -147,8 +147,9 @@ describe('the room', () => {
     pick('Does this', 'body.movement');
     pick('go with this?', 'body.sleep');
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
-    await settle(80);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Does movement go with sleep?');
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveTextContent('Does movement go with sleep?'),
+    );
     expect(screen.getByRole('dialog')).toHaveTextContent(/Seen in 84 days\. Not a cause\./);
     const kept = server.sent
       .filter((c) => c.path.startsWith(own))
@@ -198,11 +199,12 @@ describe('the room', () => {
       target: { value: 'We moved.' },
     });
     fireEvent.blur(screen.getByLabelText('A line of your own'));
-    await settle(200);
-    expect(weeks().at(-1)).toMatchObject({
-      line: 'We moved.',
-      figures: expect.arrayContaining([expect.objectContaining({ id: 'body.sleep', avg: true })]),
-    });
+    await waitFor(() =>
+      expect(weeks().at(-1)).toMatchObject({
+        line: 'We moved.',
+        figures: expect.arrayContaining([expect.objectContaining({ id: 'body.sleep', avg: true })]),
+      }),
+    );
     expect(weeks().length).toBeLessThanOrEqual(count + 1);
     fireEvent.click(screen.getByRole('button', { name: 'Write it again' }));
     await waitFor(() =>

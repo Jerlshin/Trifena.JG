@@ -586,7 +586,7 @@ function TodaySheet({
   );
   const over = <div className="entries">{list(carried, { dated: true })}</div>;
   return (
-    <div className="stack">
+    <div className="stack task-day">
       {due.length > 0 ? (
         <section className="chapter">
           <h2>Due today</h2>
@@ -621,7 +621,7 @@ function TodaySheet({
           </section>
         ))}
       {done > 0 && (
-        <p className="quiet" role="status">
+        <p className="quiet task-kept" role="status">
           {count(done)} finished today.
         </p>
       )}

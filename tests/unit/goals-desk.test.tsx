@@ -90,7 +90,7 @@ it('says the day of a number that its module cannot tell now, and never makes on
   await goal('Walk', 5, { metric, unit: 'walks' });
   await goal('Never', 9, { metric, progress: { value: 0, asOf: '' } });
   await widget('2x2');
-  expect(screen.getByText(/^4 of 10 walks · as of /)).toBeInTheDocument();
+  expect(await screen.findByText(/^4 of 10 walks · as of /)).toBeInTheDocument();
   expect(screen.getByText('No number yet')).toBeInTheDocument();
   expect(screen.getAllByRole('progressbar')).toHaveLength(1);
 });

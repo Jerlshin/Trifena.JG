@@ -288,12 +288,16 @@ export function Measures({
           <Uncounted missing={report.missing} count={busy ? undefined : countThem} />
           <AsOf at={report.asOf} today={today} />
           {shown.length > 0 && (
-            <ul className="stats">
-              {shown.map((n) => {
+            <ul className="constellation">
+              {shown.map((n, i) => {
                 const own = series.find((s) => s.seriesId === n.id);
                 const old = earlier.find((s) => s.seriesId === n.id);
                 return (
-                  <li key={n.id}>
+                  <li
+                    key={n.id}
+                    // What someone pinned leads. Without a pin the first one does.
+                    data-lead={pinned(n.id) || (!i && !shown.some((s) => pinned(s.id)))}
+                  >
                     <button
                       type="button"
                       className="figure-open"

@@ -19,22 +19,36 @@
   border-bottom: 0;
 }
 .task-row > .entry {
-  min-height: var(--space-12);
-  padding-block: 0;
-  gap: var(--unit) var(--space-2);
+  position: relative;
+  flex-wrap: nowrap;
+  min-height: 3.75rem;
+  padding-block: var(--tight);
+  gap: var(--unit) var(--space-3);
   border-bottom: 0;
   touch-action: pan-y;
 }
 .task-row > :where(.entry) > .action {
   padding-inline: var(--space-2);
 }
-/* Weight stands in the margin, in ink. The words in the line say it too. */
-.task-row[data-priority="high"]::before {
+/* Weight is written inside the circle, in ink. The words in the line say it too. */
+.task-row:where([data-priority="high"]) > .entry:where(:not(:has(> .task-choose)))::before {
   content: "!" / "";
   position: absolute;
-  inset-inline-start: calc(-1 * var(--tight));
-  top: var(--breath);
-  font: 760 var(--body) / 1.5 var(--font-sans);
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  font: 760 var(--small) / 1 var(--font-sans);
+  pointer-events: none;
+}
+.task-row[data-priority="high"] .tick-box::before {
+  border-color: var(--text-primary);
+}
+/* The time leads the quiet line, where the eye looks for it first. */
+.task-row :where(.entry-name) > small > b {
+  color: var(--text-primary);
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
 }
 .task-row[data-current="true"] {
   background: var(--accent-soft);
@@ -51,6 +65,18 @@
 }
 .task-main :where(.lane .entry-name) > :is(strong, small) {
   white-space: normal;
+}
+/* A row stays a row: a long name of a person gives way before the task does. */
+.task-row .entry-name {
+  flex-basis: 6rem;
+}
+.task-row > .entry > .pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-row :where(.entry-name) > strong {
   position: relative;
@@ -104,6 +130,26 @@
     opacity: 0;
     transform: translateY(calc(-1 * var(--space-2)));
   }
+}
+
+/* The day sheet: ruled paper with one margin line, drawn once behind all of its rows. */
+.task-day {
+  gap: var(--space-6);
+}
+.task-main :is(.entries, .dated-body),
+.task-sheet .entries {
+  font-variant-numeric: tabular-nums;
+}
+.task-main .entries {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--water) 45%, transparent),
+      color-mix(in srgb, var(--water) 45%, transparent)
+    )
+    calc(var(--touch) + var(--tight)) 0 / 0.5px 100% no-repeat;
+}
+.task-kept {
+  padding-inline-start: calc(var(--touch) + var(--space-3));
 }
 
 /* The desk: filters, the sheet, and the task that is open */
@@ -189,9 +235,13 @@
   font-size: var(--subtitle);
 }
 .task-glance {
-  background: var(--grain), linear-gradient(155deg, var(--accent-soft) 18%, var(--card-stock));
+  background: var(--grain), var(--card-stock);
   border-radius: var(--deckle);
   box-shadow: var(--rim);
+}
+.task-glance > .line {
+  padding-top: var(--space-4);
+  border-top: var(--rule);
 }
 .task-inbox {
   max-width: 52rem;
@@ -224,13 +274,22 @@
   display: grid;
   justify-items: center;
   align-content: start;
+  gap: var(--micro);
   min-height: var(--touch);
   padding-block: var(--tight);
-  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
   font-size: var(--label);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+.task-days-strip > [data-free="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.task-days-strip small {
+  color: var(--text-secondary);
+  font-size: inherit;
 }
 .task-days-strip > [data-over="true"] {
   background: var(--accent-soft);
@@ -266,10 +325,17 @@
   min-width: 0;
 }
 .task-step > .action {
+  min-width: var(--space-8);
   padding-inline: var(--tight);
+  white-space: nowrap;
 }
 .task-step > .input {
   min-width: 0;
+  padding: var(--space-2) var(--unit);
+  border-color: transparent;
+  border-bottom-color: var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
 }
 .task-rule {
   display: grid;
@@ -287,6 +353,24 @@
 .task-choices > .action {
   display: grid;
   justify-items: center;
+}
+
+.task-title > input:not([type="checkbox"]) {
+  padding: var(--unit) 0 var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: transparent;
+  font: 480 var(--subtitle) / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.task-words > textarea {
+  min-height: 5.5rem;
+  field-sizing: content;
+}
+.task-part {
+  padding-top: var(--space-4);
+  border-top: var(--rule);
 }
 
 /* Focus: one task on a quiet page */
@@ -317,6 +401,60 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
+/* The session is one day of light over a quiet horizon. */
+.task-focus > h1 {
+  text-align: center;
+  text-wrap: balance;
+  font-size: var(--subtitle);
+}
+.task-dial {
+  display: grid;
+  justify-items: center;
+}
+.task-dial > .task-clock {
+  align-self: end;
+  padding-bottom: var(--space-8);
+  font-size: clamp(3.4rem, 14vw, 5.5rem);
+}
+.task-dial > * {
+  grid-area: 1 / 1;
+}
+.task-arc {
+  width: min(100%, 27rem);
+  overflow: visible;
+}
+.task-arc path {
+  fill: none;
+  stroke-linecap: round;
+}
+.task-arc-way {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 7;
+}
+.task-arc-gone {
+  stroke: var(--water);
+  stroke-width: 2.5;
+}
+.task-arc-land {
+  stroke: var(--border-subtle);
+  stroke-width: 1.5;
+}
+.task-arc-sun {
+  fill: var(--sun);
+}
+.task-arc-halo {
+  fill: var(--sunlit);
+}
+.task-arc[data-resting="true"] .task-arc-halo {
+  opacity: 0;
+}
+.task-hush {
+  text-align: center;
+}
+.task-hush.line {
+  justify-content: center;
+}
 
 /* A heading takes the focus when its page opens. Nothing can be done with it, so no ring. */
 :where(.task-focus > h1, .task-plan h2, .task-open h2):focus {
@@ -334,7 +472,10 @@
   align-items: start;
 }
 .task-plan .entry {
-  padding-block: 0;
+  padding-block: var(--tight);
+}
+.task-plan .action {
+  white-space: nowrap;
 }
 .task-plan .entry-name:where(:focus-visible) {
   background: var(--accent-soft);
@@ -390,14 +531,27 @@
 .lane article {
   display: flex;
   align-items: start;
-  padding: var(--unit) var(--space-2) var(--unit) 0;
+  padding-block: var(--unit);
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-paper), var(--rim);
 }
+/* What is done lies back on the desk, without an edge of its own. */
+.lane[data-stage="Done"] article {
+  background: none;
+  box-shadow: none;
+}
+.lane:where([data-stage="Done"]) .entry-name {
+  padding-block: var(--space-2);
+}
+.lane[data-stage="Done"] article + article {
+  border-top: var(--rule);
+  border-radius: 0;
+}
 .lane article > .drag {
   background: none;
   color: var(--text-muted);
+  min-width: var(--space-6);
   padding-inline: 0;
 }
 .lane .task-row {
@@ -405,15 +559,38 @@
   border-bottom: 0;
   min-width: 0;
 }
+/* On a card the words have the width, and its actions share one narrow column. */
 .lane .entry {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch);
+  align-items: start;
   gap: 0;
+  min-height: 0;
+  padding-block: 0;
 }
-/* On a card the words give way first, so that its buttons stay in one line. */
+.lane .entry::before {
+  height: var(--touch);
+}
 .lane .entry-name {
-  flex-basis: 4rem;
+  grid-row: 1 / span 2;
+  grid-column: 2;
   align-content: start;
-  padding-block: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.lane .entry > .action {
+  grid-column: 3;
+}
+.lane .entry > .task-steps {
+  grid-row: 3;
+  grid-column: 2;
+  justify-self: start;
+  padding-inline: 0;
+}
+.lane .entry > .pill {
+  grid-row: 4;
+  grid-column: 2;
+  justify-self: start;
+  margin-bottom: var(--space-3);
 }
 
 /* On the dashboard */
@@ -426,6 +603,7 @@
   text-align: left;
 }
 .task-card {
+  padding-block: var(--unit);
   border-bottom: var(--rule);
 }
 .task-count > strong {
@@ -453,9 +631,6 @@
   .task-plan-sides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .task-sheet-body:has(> .figure) {
-    grid-template-columns: minmax(0, 1fr) 11rem;
-  }
   .task-week-days {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
@@ -465,6 +640,15 @@
   }
   .task-compose {
     max-width: 44rem;
+  }
+}
+@media (min-width: 1200px) {
+  .task-sheet-body:has(> .figure) {
+    grid-template-columns: minmax(0, 1fr) 9.5rem;
+    gap: var(--space-5);
+  }
+  .task-sheet .gauge[data-vertical="true"] {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (min-width: 1024px) {

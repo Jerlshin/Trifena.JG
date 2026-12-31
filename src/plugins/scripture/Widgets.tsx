@@ -15,7 +15,7 @@ import {
   portionLabel,
   type Verse,
 } from './engine';
-import { KeepVerse } from './Keep';
+import { Edition, KeepVerse } from './Keep';
 import { useWidgetDesk } from './store';
 
 type WidgetDesk = ReturnType<typeof useWidgetDesk>;
@@ -116,9 +116,9 @@ function OwnVerse({ model, verse }: { model: WidgetDesk; verse: Item<Verse> }) {
           {v.text.length > 420 && '…'}
         </blockquote>
       )}
-      <strong>
+      <strong className="own-verse-name">
         {label(v)}
-        {v.translation && <span className="quiet"> · {v.translation}</span>}
+        <Edition name={v.translation} />
       </strong>
       {!v.text && thought && (
         <p className="quiet" dir="auto">

@@ -57,18 +57,181 @@
   align-items: baseline;
   gap: var(--space-2) var(--space-3);
 }
-.water-level {
-  height: var(--unit);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-subtle);
-  overflow: hidden;
+/* The first thing of the day: one night, across midnight. */
+.night-hero {
+  min-width: 0;
+  padding: var(--inset);
+  border-radius: var(--deckle);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
 }
-.water-level > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
+.night-hero .vital-now {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 3rem);
+}
+.night-bar {
+  display: grid;
+  gap: var(--unit);
+  min-width: 0;
+}
+.night-sky {
+  position: relative;
+  height: 3.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--status-warning-bg),
+    var(--status-shared-bg) 24%,
+    var(--status-shared-bg) 62%,
+    var(--status-warning-bg)
+  );
+}
+.night-sky > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.night-hour {
+  width: 1px;
+  background: var(--border-subtle);
+}
+.night-hour[data-midnight="true"] {
+  background: var(--border-strong);
+}
+.night-sky > .night-usual {
+  inset-block: var(--tight);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.night-sky > .night-slept {
+  inset-block: var(--space-4);
+  border-radius: var(--radius-pill);
   background: var(--water);
-  transform-origin: left;
+}
+.night-hours {
+  position: relative;
+  height: 1.1rem;
+  font-size: var(--label);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.night-hours > span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.night-hours > :first-child {
+  transform: none;
+}
+.night-hours > :last-child {
+  transform: translateX(-100%);
+}
+.night-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--small);
+  color: var(--text-secondary);
+}
+.night-key > i {
+  width: 1.25rem;
+  height: var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--unit);
+}
+.night-ask,
+.night-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+/* A small drawing, then the words, then the one thing to press. */
+.vital-row {
+  gap: var(--space-3) var(--space-4);
+}
+.vital-row > .grow {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.tumbler {
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 3.25rem;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-top: 0;
+  border-radius: var(--micro) var(--micro) var(--radius-md) var(--radius-md);
+}
+.tumbler > i {
+  position: absolute;
+  inset-inline: 0;
+}
+.tumbler-water {
+  top: 0;
+  bottom: 0;
+  background:
+    linear-gradient(var(--water) 0 var(--micro), transparent 0),
+    color-mix(in srgb, var(--water) 38%, transparent);
+}
+/* What is usual, as a woven band behind the water. */
+.tumbler-usual {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--border-subtle) 0 var(--micro),
+    transparent var(--micro) var(--unit)
+  );
+}
+.seven {
+  display: flex;
+  flex: none;
+  gap: var(--unit);
+}
+.seven > span {
+  display: grid;
+  grid-template-rows: 2.25rem auto;
+  justify-items: center;
+  align-items: end;
+  gap: var(--micro);
+  width: 0.75rem;
+}
+.seven i {
+  width: var(--space-2);
+  border-radius: var(--unit) var(--unit) 0 0;
+  background: color-mix(in srgb, var(--water) 55%, var(--bg-surface));
+}
+.seven [data-now="true"] i {
+  background: var(--water);
+}
+.seven i[data-rest="true"] {
+  height: var(--space-2);
+  border-radius: 50%;
+}
+.seven i[data-empty="true"] {
+  height: 1px;
+  background: var(--border-strong);
+}
+.seven small {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+.seven [data-now="true"] small {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+/* Said on every page of this room, because it is the reason to trust it. */
+.only-you {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--tight) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--card-stock);
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--text-primary);
 }
 /* Two wheels. The one line in the middle is the value, and the list stops only there. */
 .wheels {
@@ -125,7 +288,9 @@
 /* What to take and when */
 .care-item {
   display: grid;
-  gap: var(--unit);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: center;
+  gap: var(--unit) var(--space-4);
 }
 .entries > .care-item {
   padding-block: var(--space-3);
@@ -177,6 +342,9 @@
     border-top: var(--rule);
     padding-top: var(--space-4);
   }
+  .night-hero {
+    margin-bottom: var(--inset);
+  }
 }
 @media (min-width: 1024px) {
   .body-day,
@@ -184,9 +352,21 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--margin);
   }
-  .wheels,
+  .night-hero {
+    grid-column: 1 / -1;
+  }
   .night-form {
     max-width: 26rem;
+  }
+  .night-hero .night-ask,
+  .night-hero .night-beside {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: var(--margin);
+    align-items: center;
+  }
+  .night-hero .night-beside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
 @media (max-width: 767px) {
@@ -198,7 +378,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .water-level > i {
+  .tumbler-water {
     transition: transform var(--tap) var(--ease-calm);
   }
 }

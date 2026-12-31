@@ -10,14 +10,14 @@ import {
   formatLocalDate as format,
   isValidLocalDate,
 } from '@shared/dates/localDate';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Moon, Sun, Sunrise } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 import { useMedia } from '../../design-system/useMedia';
 import { CheckIn } from './CheckIn';
 import { Editor } from './Editor';
-import { days, type Entry, groups, scheduled, upNext, weekday } from './engine';
+import { days, type Entry, groups, scheduled, tally, upNext, weekday } from './engine';
 import { Lead } from './Lead';
 import { Matrix } from './Matrix';
 import { Beside, HabitPage } from './Page';
@@ -38,6 +38,12 @@ function DayStrip({ model, wide, go }: { model: Model; wide: boolean; go: (day: 
   const range = wide
     ? Array.from({ length: 7 }, (_, i) => add(first, i))
     : days(date < add(today, -13) ? date : today, 14).reverse();
+  /** How much of a day was kept, for the days whose month is here. */
+  const share = (d: Day) => {
+    if (d > today || !model.follows.includes(d.slice(0, 7))) return undefined;
+    const { ratio, resting } = tally(model.active, d, model.marks, model.frame);
+    return ratio === null ? resting && 'rest' : ratio === 1 ? 'full' : ratio > 0 && 'part';
+  };
   const step = (by: number) => {
     const day = add(date, by);
     if (day < today) go(day);
@@ -73,9 +79,7 @@ function DayStrip({ model, wide, go }: { model: Model; wide: boolean; go: (day: 
             if (isValidLocalDate(value) && value <= today) go(assertLocalDate(value));
           }}
         />
-        <Action disabled={date === today} onClick={() => go(today)}>
-          Today
-        </Action>
+        {date !== today && <Action onClick={() => go(today)}>Today</Action>}
       </div>
       <div className={wide ? 'day-strip habit-week-line' : 'strip day-strip'}>
         {range.map((d) => (
@@ -89,6 +93,7 @@ function DayStrip({ model, wide, go }: { model: Model; wide: boolean; go: (day: 
           >
             {format(d, undefined, { weekday: 'short' })} <strong>{Number(d.slice(8))}</strong>
             <span className="sr-only"> {format(d, undefined, { month: 'long' })}</span>
+            <i aria-hidden="true" data-share={share(d) || undefined} />
           </button>
         ))}
       </div>
@@ -178,7 +183,7 @@ function Today({
       {parts.map(({ anchor, rows }) => {
         if (parts.length < 2)
           return (
-            <section key="all" aria-label="Habits">
+            <section key="all" className="habit-part" aria-label="Habits">
               {rows.map(row)}
             </section>
           );
@@ -188,6 +193,7 @@ function Today({
           <Fold
             key={`${anchor} ${here}`}
             title={anchor}
+            now={anchor === now}
             note={`${kept} of ${rows.length}`}
             open={here || rows.some((h) => h.id === next?.id)}
           >
@@ -202,7 +208,7 @@ function Today({
       )}
       <Cheers model={model} />
       {active.some(model.canEdit) && (
-        <div className="line">
+        <div className="line habit-care">
           {active.length > 1 && (
             <Action tone="ghost" onClick={() => arrange(true)}>
               Arrange
@@ -216,22 +222,33 @@ function Today({
     </div>
   );
 }
+const lights: Record<string, typeof Sun> = { Morning: Sunrise, Afternoon: Sun, Evening: Moon };
 function Fold({
   title,
   note,
+  now = false,
   open = false,
   children,
 }: {
   title: string;
   note?: string;
+  /** The time of day it is. Its group stands a little nearer. */
+  now?: boolean;
   open?: boolean;
   children: ReactNode;
 }) {
   // Opened once by itself. After that it is the person who opens and closes it.
   const [shown, show] = useState(open);
+  const Light = lights[title];
   return (
-    <details open={shown} onToggle={(e) => show(e.currentTarget.open)}>
+    <details
+      className="habit-part"
+      data-now={now}
+      open={shown}
+      onToggle={(e) => show(e.currentTarget.open)}
+    >
       <summary>
+        {Light && <Light size={15} aria-hidden="true" />}
         <h3 className="eyebrow">{title}</h3>
         {note && <small className="quiet">{note}</small>}
       </summary>

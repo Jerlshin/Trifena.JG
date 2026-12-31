@@ -7,6 +7,7 @@ import { Cloud, CloudLightning, CloudRain, CloudSun, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Action } from '../../design-system/Primitives';
+import { useMedia } from '../../design-system/useMedia';
 import {
   choicesOf,
   clockIn,
@@ -122,7 +123,7 @@ export function Scale({
   return (
     <fieldset className="choices">
       <legend>{label}</legend>
-      <div className="scale">
+      <div className="scale pebbles" data-kind={icons ? 'mood' : 'energy'}>
         {names.map((name, i) => {
           const Icon = weather[i] ?? Sun;
           return (
@@ -132,13 +133,9 @@ export function Scale({
               aria-pressed={value === i + 1}
               onClick={() => set(value === i + 1 ? 0 : i + 1)}
             >
-              {icons ? (
-                <Icon size={24} aria-hidden="true" />
-              ) : (
-                <span aria-hidden="true" className="scale-number">
-                  {i + 1}
-                </span>
-              )}
+              <span className="pebble" data-filled={i < value} aria-hidden="true">
+                {icons && <Icon size={24} />}
+              </span>
               {name}
             </button>
           );
@@ -197,10 +194,13 @@ function Words({
     </div>
   );
 }
+/** Lively above and quiet below, heavy on the left and light on the right, as in the year. */
+const compass = ['tense', 'bright', 'low', 'calm'] as const;
 /** A word or two. All four groups are drawn alike, and any word goes with any number. */
 export function Feelings({ writer: { moment, set } }: { writer: Writer }) {
   const { context } = useSpace();
   const { settings } = context('journal');
+  const wide = useMedia('(min-width: 768px)');
   if (!featureEnabled(settings, 'feelings')) return null;
   const { words } = choicesOf(settings);
   const chosen = moment.feelings ?? [];
@@ -216,14 +216,14 @@ export function Feelings({ writer: { moment, set } }: { writer: Writer }) {
       <div className="stack choices">
         {featureEnabled(settings, 'compass') ? (
           <div className="compass">
-            {groups.map((group) => (
+            {(wide ? compass : groups).map((group) => (
               <fieldset key={group}>
                 <legend>{groupNames[group]}</legend>
                 <Words words={words[group]} chosen={chosen} toggle={toggle} />
               </fieldset>
             ))}
             {own.length > 0 && (
-              <fieldset>
+              <fieldset className="compass-own">
                 <legend>Your own words</legend>
                 <Words words={own} chosen={chosen} toggle={toggle} />
               </fieldset>
@@ -297,7 +297,7 @@ export function Thread({
         )}
       </div>
       {known && (
-        <label className="field">
+        <label className="field thread-time">
           Time of this moment
           <input type="time" value={moment.at} onChange={(e) => set({ at: e.target.value })} />
         </label>

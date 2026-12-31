@@ -1,6 +1,14 @@
 import { useSpace } from '@core/connections/Spaces';
 import { Action } from '../../design-system/Primitives';
-import { coming, dateTitle, dateWords, longDay, warmthWords } from './engine';
+import {
+  coming,
+  dateTitle,
+  dateWords,
+  initials,
+  longDay,
+  relationships,
+  warmthWords,
+} from './engine';
 import { byName, type Friend, type Friends, useFriends, usePeople } from './store';
 import { YearOfDates } from './Year';
 
@@ -14,10 +22,19 @@ function next(model: Friends): Friend[] {
     : [];
 }
 function Hello({ model, friend }: { model: Friends; friend: Friend }) {
-  const { title } = friend.item.payload;
+  const { title, relationship } = friend.item.payload;
   const { left = 0, since } = friend.now;
   return (
     <div className="entry">
+      <span
+        className="portrait"
+        data-small="true"
+        data-group={relationships.indexOf(relationship)}
+        data-recent={since !== null && since <= 7}
+        aria-hidden="true"
+      >
+        {initials(title)}
+      </span>
       <button
         type="button"
         className="entry-name"
@@ -31,7 +48,7 @@ function Hello({ model, friend }: { model: Friends; friend: Friend }) {
       {model.canNote(friend) && since !== 0 && (
         <Action
           tone="tonal"
-          aria-label={`Spoke with ${title} today`}
+          aria-label={`Spoke today with ${title}`}
           onClick={() => model.note(friend, { day: model.today })}
         >
           Spoke today
@@ -83,12 +100,16 @@ function Face({ model, size }: { model: Friends; size: string }) {
           ))}
         </div>
       )}
-      {(large || !shown.length) &&
-        near.slice(0, large ? 3 : 1).map((d) => (
-          <p key={`${d.person.id} ${d.id}`}>
-            {dateTitle(d, d.person.payload.title)} <span className="quiet">{dateWords(d)}</span>
-          </p>
-        ))}
+      {(large || !shown.length) && near.length > 0 && (
+        <div className="people-widget-dates">
+          {near.slice(0, large ? 3 : 1).map((d) => (
+            <p key={`${d.person.id} ${d.id}`} className="people-widget-date">
+              <span>{dateTitle(d, d.person.payload.title)}</span>
+              <span className="quiet">{dateWords(d)}</span>
+            </p>
+          ))}
+        </div>
+      )}
       {!shown.length && !near.length && (
         <p className="quiet">Nobody is waiting, and no date is near.</p>
       )}

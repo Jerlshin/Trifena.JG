@@ -149,51 +149,55 @@ export function Groceries({
   const before = inList.filter(({ day }) => diff(day, today) >= 2);
   return (
     <div className="chapter hearth-groceries">
-      {model.canAdd && (
-        <div className="hearth-add">
-          <QuickAdd
-            label="Add groceries"
-            placeholder="Milk, 6 eggs, bread…"
-            maxLength={500}
-            add={(line) => model.addLine(line, list || undefined)}
-          />
+      {(model.canAdd || left > 0 || names.length > 1) && (
+        <div className="kitchen-bar">
+          {model.canAdd && (
+            <div className="hearth-add">
+              <QuickAdd
+                label="Add groceries"
+                placeholder="Milk, 6 eggs, bread…"
+                maxLength={500}
+                add={(line) => model.addLine(line, list || undefined)}
+              />
+            </div>
+          )}
+          <div className="kitchen-meta">
+            <p className="quiet" aria-live="polite">
+              {left ? `${things(left)} to buy` : ''}
+            </p>
+            {names.length > 1 && (
+              <div className="filters">
+                <Action aria-pressed={list === undefined} onClick={() => choose(undefined)}>
+                  All
+                </Action>
+                {names.map((name) => (
+                  <Action key={name} aria-pressed={list === name} onClick={() => choose(name)}>
+                    {name || 'Main list'}
+                  </Action>
+                ))}
+              </div>
+            )}
+            {left > 0 && (
+              <Action tone="tonal" onClick={() => shop(true)}>
+                <ShoppingBasket size={17} aria-hidden="true" />
+                Shop
+              </Action>
+            )}
+            {left > 0 && model.updateModuleSettings && (
+              <Action tone="ghost" aria-label="Order of the aisles" onClick={() => sort(true)}>
+                <ArrowUpDown size={16} aria-hidden="true" />
+              </Action>
+            )}
+          </div>
         </div>
       )}
-      <div className="line">
-        <p className="quiet grow" aria-live="polite">
-          {left ? `${things(left)} to buy` : ''}
-        </p>
-        {names.length > 1 && (
-          <div className="filters">
-            <Action aria-pressed={list === undefined} onClick={() => choose(undefined)}>
-              All
-            </Action>
-            {names.map((name) => (
-              <Action key={name} aria-pressed={list === name} onClick={() => choose(name)}>
-                {name || 'Main list'}
-              </Action>
-            ))}
-          </div>
-        )}
-        {left > 0 && (
-          <Action tone="tonal" onClick={() => shop(true)}>
-            <ShoppingBasket size={17} aria-hidden="true" />
-            Shop
-          </Action>
-        )}
-        {left > 0 && model.updateModuleSettings && (
-          <Action tone="ghost" aria-label="Order of the aisles" onClick={() => sort(true)}>
-            <ArrowUpDown size={16} aria-hidden="true" />
-          </Action>
-        )}
-      </div>
       {groups.length ? (
         <div className="aisles">
           {groups.map(({ name, rows }) => (
             <section key={name}>
               <h2 className="eyebrow line">
                 <span className="grow">{name}</span>
-                <span>{rows.filter((r) => !r.payload.checked).length}</span>
+                <span className="aisle-count">{rows.filter((r) => !r.payload.checked).length}</span>
               </h2>
               {rows.map((item) => (
                 <GroceryRow
@@ -366,7 +370,9 @@ function Shop({
         <section key={group.name} className="shop-aisle">
           <h3 className="eyebrow line">
             <span className="grow">{group.name}</span>
-            <span>{group.rows.filter((r) => !r.payload.checked).length}</span>
+            <span className="aisle-count">
+              {group.rows.filter((r) => !r.payload.checked).length}
+            </span>
           </h3>
           {group.rows.map((item) => (
             <GroceryRow key={item.id} model={model} item={item} list={!list} ticked={ticked} />
@@ -401,7 +407,7 @@ export function Usuals({ model }: { model: Model }) {
     });
   const lasting = ({ title, every: gap, last }: Usual) => ({ title, every: gap, last });
   return (
-    <section className="leaf plain" aria-label="Usuals">
+    <section className="leaf plain usuals-sheet" aria-label="Usuals">
       <h2 className="eyebrow">About time again</h2>
       {due.length ? (
         <ul className="entries">

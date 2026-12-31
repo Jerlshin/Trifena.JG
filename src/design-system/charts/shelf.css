@@ -31,7 +31,7 @@
   position: relative;
   writing-mode: vertical-rl;
   max-height: 100%;
-  padding-block: var(--space-4) var(--space-2);
+  padding-inline: var(--space-4) var(--space-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

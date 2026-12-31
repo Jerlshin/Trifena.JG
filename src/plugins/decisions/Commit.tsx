@@ -122,7 +122,7 @@ export function Commit({ item, model }: { item: Row; model: Model }) {
           </div>
         </details>
       )}
-      <Action type="submit" tone="primary" className="start" disabled={!chosen || unclear}>
+      <Action type="submit" tone="primary" className="commit" disabled={!chosen || unclear}>
         Decide and close the page
       </Action>
       <p className="quiet">

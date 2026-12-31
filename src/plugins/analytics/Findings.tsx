@@ -12,7 +12,7 @@ import { chosen, type Finder } from './find';
 import { AsOf, Uncounted } from './Glance';
 import { providers } from './rooms';
 import { usePrefs } from './store';
-import { days as count, say, sentence, shortDay, link as strength } from './words';
+import { days as count, proof, say, sentence, shortDay, link as strength } from './words';
 
 /** Both measures over the same dates. Each has its own scale, because hours and money share none. */
 export function Together({
@@ -51,6 +51,28 @@ export function Together({
       />
       {behind && <Behind source={behind} close={() => open(undefined)} />}
     </>
+  );
+}
+
+/** The two averages of a finding, drawn from zero, so a small difference looks small. */
+export function Proof({ link }: { link: Link }) {
+  const rows = proof(link);
+  const most = Math.max(...rows.map((r) => Math.abs(r.value)));
+  return (
+    <dl className="proof-bars">
+      {rows.map((r, i) => (
+        <div key={r.id} data-first={!i}>
+          <dt>{r.label}</dt>
+          <dd>
+            <i
+              aria-hidden="true"
+              style={{ width: `${most ? (Math.abs(r.value) / most) * 100 : 0}%` }}
+            />
+            <strong>{r.words}</strong>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -136,6 +158,7 @@ export function Findings({ finder }: { finder: Finder }) {
               <h2 className="finding-title">{words.title}</h2>
               <p className="quiet">{words.detail}</p>
             </div>
+            <Proof link={link} />
             {links.length > 1 && (
               <div className="line">
                 <Action aria-label="Finding before" onClick={() => turn(-1)}>

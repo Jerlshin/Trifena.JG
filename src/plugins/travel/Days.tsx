@@ -355,10 +355,10 @@ function BookedLine({
   );
 }
 
-function DaySlot({ day, children }: { day: Day; children: ReactNode }) {
+function DaySlot({ day, empty, children }: { day: Day; empty?: boolean; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}` });
   return (
-    <div ref={setNodeRef} className="day-slot" data-over={isOver} data-day={day}>
+    <div ref={setNodeRef} className="day-slot" data-over={isOver} data-day={day} data-empty={empty}>
       {children}
     </div>
   );
@@ -448,8 +448,9 @@ export function Board({
       {shown.map((day) => {
         const list = entries.get(day) ?? [];
         const arrived = stops.filter((s) => s.from === day);
+        const empty = !list.length && !arrived.length && !told.has(day);
         return (
-          <DaySlot key={day} day={day}>
+          <DaySlot key={day} day={day} empty={empty}>
             <Dated day={day} today={stage.day}>
               {arrived.map((s) => (
                 <p key={s.id} className="day-place">

@@ -11,6 +11,7 @@ import {
   getTodayLocalDate,
   isValidLocalDate,
 } from '@shared/dates/localDate';
+import { Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
@@ -186,6 +187,10 @@ export default function Body() {
   return (
     <div className="page broad showcase body-page" ref={page}>
       <Heading title="Body" kicker={`Private to you · ${format(day)}`}>
+        <span className="only-you">
+          <Lock size={14} aria-hidden="true" />
+          Only you can see this
+        </span>
         <ModuleMenu pluginId="body">
           <div className="option">
             <div className="grow">
@@ -211,8 +216,8 @@ export default function Body() {
             {tab !== 'Look back' && <DayBar day={day} today={today} go={go} />}
             {tab === 'Today' && (
               <div className="body-day" key={day}>
-                <div className="vital-list">
-                  {sleep && (
+                {sleep && (
+                  <div className="night-hero">
                     <LastNight
                       diary={diary}
                       prefs={prefs}
@@ -220,7 +225,9 @@ export default function Body() {
                       changing={changing}
                       change={change}
                     />
-                  )}
+                  </div>
+                )}
+                <div className="vital-list">
                   {thirst && <Water diary={diary} prefs={prefs} />}
                   <Movement diary={diary} prefs={prefs} add={(m) => move({ move: m })} />
                   <Feeling diary={diary} />

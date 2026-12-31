@@ -2,9 +2,14 @@
 .writing {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--unit);
   min-width: 0;
+}
+.writing > :not(.tabs, .writing-bar, .writing-keys) {
+  flex: 1 0 100%;
 }
 .writing-pages {
   display: grid;
@@ -25,6 +30,11 @@
   /* The page grows with the letter. Where that is unknown it scrolls inside, as before. */
   field-sizing: content;
 }
+@supports (field-sizing: content) {
+  .writing .paper {
+    resize: none;
+  }
+}
 .writing .prose > :first-child {
   margin-top: 0;
 }
@@ -44,21 +54,43 @@
 
 /* Tools. One row beside a wide page, six keys above the keyboard on a phone. */
 .writing-bar {
+  position: sticky;
+  top: calc(var(--sky-clearance) + var(--space-2));
+  z-index: var(--layer-tip);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--micro);
-  padding: var(--unit);
-  background: var(--paper-wash);
+  gap: 0;
+  padding: 0;
+  background: var(--bg-surface);
   border-radius: var(--radius-md);
   width: fit-content;
   max-width: 100%;
 }
-.writing-bar .action,
 .writing-keys fieldset .action {
   padding-inline: var(--space-2);
 }
-.writing-bar .action[data-apart="true"] {
-  margin-left: var(--space-3);
+.writing > .writing-bar > .action:is(button) {
+  min-width: 2.125rem;
+  padding-inline: var(--tight);
+  background: none;
+  color: var(--text-secondary);
+}
+.writing > .writing-bar > .action:is(button):hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.writing > .writing-bar > .action[data-apart="true"] {
+  margin-left: var(--space-2);
+}
+@media (pointer: coarse) {
+  .writing > .writing-bar > .action:is(button) {
+    min-width: var(--touch);
+  }
+}
+@media (max-width: 767px) {
+  .writing {
+    justify-content: start;
+  }
 }
 .desk[data-quiet="true"] .writing-bar {
   display: none;
@@ -127,6 +159,9 @@
 }
 .writing-menu button:hover {
   background: var(--bg-surface-hover);
+}
+.writing > .tabs button {
+  padding-inline: var(--space-2);
 }
 /* The edge says which one is chosen without relying on colour. */
 .writing-menu [aria-selected="true"] {

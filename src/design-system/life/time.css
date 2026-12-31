@@ -1,4 +1,11 @@
 /* Time */
+:where(.slot[data-phase="over"]) strong {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.to-plan strong {
+  line-height: 1.3;
+}
 .rhythm-days .dated {
   border: 0;
   gap: var(--inset);
@@ -12,25 +19,45 @@
   font-style: italic;
   color: var(--water);
 }
+/* One thread runs through the day, and what happens hangs on it like beads. */
+.time-thread {
+  background:
+    linear-gradient(var(--border-subtle), var(--border-subtle)) 4.75rem 0 / 1px 100% no-repeat;
+}
 .slot {
+  position: relative;
   display: grid;
-  grid-template-columns: 6.25rem minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: var(--space-8);
   align-items: start;
   width: 100%;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-2) var(--space-3) 0;
   text-align: left;
   border-radius: var(--radius-md);
 }
+.slot::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4.75rem;
+  top: 1.25rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-inline-start: calc(-1 * var(--tight));
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--card-stock);
+}
 .slot:hover {
-  background: var(--bg-surface);
-}
-.slot + .slot {
-  margin-top: var(--space-2);
-}
-.slot[data-kind="timeblock"] {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
+}
+.slot[data-phase="now"]::before {
+  background: var(--sun);
+  box-shadow:
+    0 0 0 3px var(--card-stock),
+    0 0 0 8px var(--sunlit);
+}
+.slot[data-phase="over"]::before {
+  background: var(--text-muted);
 }
 .slot:where(:hover) strong {
   text-decoration: underline;
@@ -43,7 +70,19 @@
   overflow-wrap: anywhere;
 }
 .slot-time {
+  align-content: start;
+  justify-items: end;
   font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+:where(.slot[data-kind="timeblock"]) > .slot-name {
+  align-self: stretch;
+  align-content: start;
+  margin-block: calc(-1 * var(--unit));
+  padding: var(--unit) var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
 }
 .slot small {
   font-size: var(--small);
@@ -60,35 +99,102 @@
   color: var(--accent);
   margin-inline-end: var(--unit);
 }
+/* The year as the face of a clock, with the way that is still to go. */
+.time-dial {
+  width: 4.25rem;
+  height: auto;
+  overflow: visible;
+}
+.time-dial[data-large="true"] {
+  width: 100%;
+}
+.dial-face {
+  fill: var(--bg-surface);
+  stroke: var(--border-subtle);
+}
+.dial-year {
+  fill: none;
+  stroke: color-mix(in srgb, var(--water) 16%, transparent);
+  stroke-width: 3;
+}
+.dial-tick {
+  stroke: var(--text-muted);
+  stroke-width: 0.8;
+}
+.dial-month {
+  font: 500 6px / 1 var(--font-sans);
+  fill: var(--text-secondary);
+  text-anchor: middle;
+}
+.dial-way {
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.time-dial:where(:not([data-large="true"])) :is(.dial-year, .dial-way) {
+  stroke-width: 6;
+}
+.dial-now {
+  fill: var(--text-primary);
+}
+.dial-day {
+  fill: var(--sun);
+  stroke: var(--bg-surface);
+  stroke-width: 2;
+}
+.countdown-first {
+  display: grid;
+  gap: var(--inset) var(--margin);
+  align-items: center;
+}
+.countdown-first > * {
+  min-width: 0;
+}
 .countdown-lead {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 11.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
   text-align: left;
   background: var(--grain), linear-gradient(155deg, var(--accent-soft) 18%, var(--card-stock));
   border-radius: var(--deckle);
   box-shadow: var(--rim);
 }
+.countdown-words {
+  display: grid;
+  gap: var(--unit);
+  min-width: 0;
+}
 .countdown-lead .interval {
   font-size: var(--body);
 }
 .countdown-lead .interval > strong {
-  font-size: clamp(3.6rem, 8vw, 6.5rem);
+  font-size: clamp(3.4rem, 6vw, 5rem);
 }
 .countdown-lead .interval > strong[data-word="true"] {
-  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
 }
 .countdowns {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: var(--inset);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-4);
 }
 .countdown {
   display: grid;
-  align-content: start;
-  gap: var(--unit);
-  padding: var(--inset);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-4);
   background: var(--grain), var(--card-stock);
   border-radius: var(--deckle);
   box-shadow: var(--rim);
   text-align: left;
+}
+.countdown > .time-dial {
+  grid-row: 1 / span 3;
+  align-self: center;
 }
 .countdown:hover {
   background: var(--bg-surface);
@@ -105,25 +211,28 @@
 .slot.guest {
   padding-block: var(--space-2);
 }
+.slot.guest::before {
+  background: var(--card-stock);
+  border: 1.5px solid var(--text-muted);
+  top: 0.95rem;
+}
 .guest .slot-time {
   font-weight: 450;
   color: var(--text-secondary);
 }
-.slot-name small {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--unit) var(--space-2);
-}
 .slot-name svg {
-  flex: none;
+  display: inline-block;
+  margin-inline-end: var(--tight);
+  vertical-align: -0.2em;
 }
 .free {
   width: 100%;
   min-height: var(--touch);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2);
+  padding-inline-start: calc(var(--space-12) + var(--space-10));
   text-align: left;
-  font-size: var(--small);
+  font: italic 420 var(--small) / 1.4 var(--font-display);
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   border-radius: var(--radius-md);
 }
@@ -194,6 +303,9 @@ button.free:hover {
   .time-quarter {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .countdown-first:has(> .figure) {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  }
 }
 /* The week at a desk: what helps to find and plan stands in a narrow column beside it. */
 .time-desk {
@@ -209,10 +321,37 @@ button.free:hover {
 /* Morning, noon and evening light on the paper. It means nothing by itself. */
 .time-week .week tbody {
   background: linear-gradient(
-    color-mix(in srgb, var(--sun) 5%, transparent),
-    transparent 45%,
-    color-mix(in srgb, var(--water) 6%, transparent)
+    color-mix(in srgb, var(--glow) 45%, transparent),
+    transparent 40%,
+    color-mix(in srgb, var(--water) 5%, transparent)
   );
+}
+/* The lines are there to measure by, not to be seen. Today stands in the light. */
+.time-week .week :is(tbody, .week-over) td {
+  border-color: color-mix(in srgb, var(--border-subtle) 62%, transparent);
+}
+.time-week .week [data-half="true"] td {
+  border-top-color: transparent;
+}
+.time-week .week tbody td[data-today="true"] {
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface));
+}
+.time-week .week-block {
+  border-radius: var(--radius-sm);
+}
+.time-week .week-long[data-kind="outline"] {
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+  box-shadow: none;
+  border-radius: var(--tick);
+}
+:is(.time-week .week-block, .time-month .month-entry)[data-kind="hatched"] {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tone) 11%, transparent) 0 2px,
+      transparent 2px 7px
+    ),
+    var(--bg-surface);
 }
 .week-turn {
   overflow-x: clip;
@@ -243,8 +382,12 @@ button.free:hover {
   align-items: center;
   gap: var(--space-2);
   min-height: var(--touch);
+  padding-block: var(--tight);
   border-top: var(--rule);
   overflow-wrap: anywhere;
+}
+.to-plan + .action {
+  align-self: start;
 }
 .to-plan small {
   display: block;
@@ -258,10 +401,6 @@ button.free:hover {
 }
 .day-beside {
   width: 100%;
-}
-.day-beside .slot {
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  padding-inline: var(--space-2);
 }
 
 /* Seven days on a dashboard */
@@ -321,9 +460,16 @@ button.free:hover {
   .week-glance > li > :not(h3) {
     grid-column: 2;
   }
-  .slot {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    padding-inline: var(--space-3);
+  .time-head > .tabs {
+    gap: 0;
+  }
+  .time-head > .tabs button {
+    padding-inline: var(--space-2);
+    font-size: 0.82rem;
+  }
+  .countdown-lead {
+    grid-template-columns: 8.25rem minmax(0, 1fr);
+    gap: var(--space-4);
   }
   .rhythm-days .dated {
     gap: 0;

@@ -1,9 +1,10 @@
 import { cut, Figure, Readout, Rows, useRove, useWidth } from '../../design-system/Figure';
 import { Action } from '../../design-system/Primitives';
-import { initials, longDay, rhythmWords, ringOf, warmthWords } from './engine';
+import { initials, longDay, relationships, rhythmWords, ringOf, warmthWords } from './engine';
 import type { Friend } from './store';
 
 const names = ['Every week or so', 'Every month or so', 'A few times a year'];
+const shortNames = ['Weekly', 'Monthly', 'Seasonal'];
 /** Everyone with a rhythm on three rings. Whoever would enjoy a hello stands nearer to the middle. */
 export function Rings({ friends, open }: { friends: Friend[]; open: (id: string) => void }) {
   const { ref, width } = useWidth();
@@ -72,8 +73,19 @@ export function Rings({ friends, open }: { friends: Friend[]; open: (id: string)
           style={{ width: size, height: size }}
         >
           <svg width={size} height={size} aria-hidden="true">
-            {[1, 2, 3].map((n) => (
-              <circle key={n} cx={middle} cy={middle} r={step * n} />
+            {[3, 2, 1].map((n) => (
+              <circle key={n} className="ring-wash" cx={middle} cy={middle} r={step * n} />
+            ))}
+            <circle className="ring-core" cx={middle} cy={middle} r={5} />
+            {shortNames.map((ringLabel, i) => (
+              <text
+                key={ringLabel}
+                className="ring-label"
+                x={middle - Math.round(step * (i + 1) * 0.62)}
+                y={middle - Math.round(step * (i + 1) * 0.72)}
+              >
+                {ringLabel}
+              </text>
             ))}
           </svg>
           {stones.map(({ friend, named, x, y, due: wanted }, i) => {
@@ -84,6 +96,7 @@ export function Rings({ friends, open }: { friends: Friend[]; open: (id: string)
                 type="button"
                 className="ring-stone"
                 data-due={wanted}
+                data-group={relationships.indexOf(payload.relationship)}
                 style={{ transform: `translate(${x}px, ${y}px)` }}
                 onClick={() => open(id)}
                 {...rove.stop(i)}

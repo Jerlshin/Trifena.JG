@@ -5,7 +5,7 @@ import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
 import { Comments, Totals } from '@core/ui/Sharing';
 import { plain } from '@core/writing/markdown';
-import { X } from 'lucide-react';
+import { LayoutTemplate, Pin, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
@@ -266,7 +266,12 @@ export default function Notes() {
         </ModuleMenu>
         {canAdd && on('daily') && <Action onClick={daily}>Today’s note</Action>}
         {canAdd && on('templates') && (
-          <Action onClick={() => show('templates')}>From a template</Action>
+          <Action
+            aria-label={phone ? 'From a template' : undefined}
+            onClick={() => show('templates')}
+          >
+            {phone ? <LayoutTemplate size={18} aria-hidden="true" /> : 'From a template'}
+          </Action>
         )}
         {canAdd && (
           <Action tone="primary" onClick={create}>
@@ -288,7 +293,7 @@ export default function Notes() {
                 className="input grow"
                 type="search"
                 aria-label="Search notes"
-                placeholder="Titles, text and #tags"
+                placeholder={wide || phone ? 'Titles, text and #tags' : 'Search'}
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
@@ -477,6 +482,7 @@ function Row({
       onClick={open}
     >
       <strong>{n.title || 'Untitled'}</strong>
+      {n.pinned && !sealed(n) && <Pin className="note-mark" size={14} aria-hidden="true" />}
       {snippet ? (
         <Snippet {...snippet} />
       ) : (

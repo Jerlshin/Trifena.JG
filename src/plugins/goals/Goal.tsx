@@ -6,6 +6,7 @@ import { type ReactNode, type Ref, type TouchEvent, useEffect, useRef, useState 
 import { SettledInput } from '../../design-system/Fields';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
 import { added, Entries, EntryForm, stands, stepOf, stepWords } from './Entries';
 import {
   aimOf,
@@ -27,6 +28,7 @@ import {
   turnedDown,
 } from './engine';
 import { GoalForm } from './Form';
+import { Hill, shareOf } from './Hill';
 import { Milestones } from './Milestones';
 import { Ahead, Path, short, useWay, Weeks } from './Path';
 import { isNow, type Reading, type Row } from './reading';
@@ -352,6 +354,7 @@ export function GoalPage({
   const { today, parts } = model;
   const { payload: goal, id } = row;
   const { rest, wake } = useMoves(model);
+  const roomy = useMedia('(min-width: 768px)');
   const [looking, look] = useState(false);
   // What people say about a goal is a read of its own, so it waits until it is opened.
   const told = !!model.space.circle || row.shared;
@@ -365,13 +368,33 @@ export function GoalPage({
   const known = now !== undefined || !!goal.progress.asOf || !goal.metric;
   const reached = active && now !== undefined && isReached(goal, now, today);
   const kept = isKept(goal);
+  /** A few words stand under the title. A longer text has its own place further down. */
+  const why = !!goal.body && goal.body.length <= 220;
   const down = editable && now !== undefined && seemsDown(goal, way.points);
   return (
     <article className="goal" data-state={goal.state} aria-labelledby={`goal-${id}`}>
       <Ends model={model} row={row} id={`goal-${id}`} />
+      {why && (
+        <section aria-label="Why it matters">
+          <p className="goal-why" dir="auto">
+            {goal.body}
+          </p>
+        </section>
+      )}
       {children}
+      {(counted || goal.milestones.length > 0) && (
+        <Hill
+          as={roomy ? 'wide' : 'hand'}
+          goal={goal}
+          share={shareOf(goal, known ? (now ?? goal.progress.value) : undefined, today)}
+          stones={parts.milestones}
+        />
+      )}
+      {canNote(model, history, row) && <Step history={history} row={row} more={() => note(true)} />}
       {kept ? (
-        <Weeks model={model} history={history} row={row} />
+        <div className="goal-weeks">
+          <Weeks model={model} history={history} row={row} />
+        </div>
       ) : counted || (parts.milestones && goal.milestones.length > 0) ? (
         known && <Path model={model} row={row} way={way} />
       ) : (
@@ -384,7 +407,6 @@ export function GoalPage({
         week={lastSeven(way.points, today)}
         relink={() => edit(true)}
       />
-      {canNote(model, history, row) && <Step history={history} row={row} more={() => note(true)} />}
       {down && now !== undefined && (
         <div className="leaf plain">
           <p>
@@ -408,7 +430,7 @@ export function GoalPage({
       <div className="goal-below">
         <div className="stack">
           {parts.milestones && <Milestones model={model} row={row} />}
-          {goal.body && (
+          {goal.body && !why && (
             <section aria-label="Why it matters" className="record-block">
               <h3 className="eyebrow">Why it matters</h3>
               <p className="record-text" dir="auto">
@@ -453,10 +475,12 @@ export function GoalPage({
               {goal.links.length > 0 && (
                 <section aria-label="What moves this" className="record-block">
                   <h3 className="eyebrow">What moves this</h3>
-                  <ul className="chips">
+                  <ul className="goal-threads">
                     {goal.links.map((l) => (
                       <li key={`${l.targetPlugin}:${l.targetId}`}>
+                        <small>{model.registry.getById(l.targetPlugin)?.displayName}</small>
                         <Action
+                          tone="ghost"
                           onClick={() => model.jump({ id: l.targetId, pluginId: l.targetPlugin })}
                         >
                           {l.label}

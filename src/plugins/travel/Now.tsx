@@ -1,5 +1,6 @@
 import { wallAt } from '@shared/calendar/zones';
 import { diffDaysLocalDate as diff } from '@shared/dates/localDate';
+import { Clock, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
@@ -101,7 +102,8 @@ export function Now({ model, row, edit, comment }: Props) {
   return (
     <div className="stack">
       {!online && (
-        <p className="quiet" role="status">
+        <p className="offline-ready" role="status">
+          <WifiOff size={15} aria-hidden="true" />
           No connection. Everything for today is here.
         </p>
       )}
@@ -127,7 +129,11 @@ export function Now({ model, row, edit, comment }: Props) {
               .filter(Boolean)
               .join(' · ')}
           </p>
-          {booking.code && <Code large code={booking.code} title={booking.title} />}
+          {booking.code && (
+            <div className="now-code">
+              <Code large code={booking.code} title={booking.title} />
+            </div>
+          )}
           <div className="line">
             {place && <MapButton place={place}>{place}</MapButton>}
             <LinkButton url={booking.url} title={booking.title} />
@@ -162,7 +168,8 @@ function Clocks({ model, row }: { model: Travel; row: Row }) {
   const [here, there] = [tz, home].map((z) => wallAt(now.getTime(), z).time);
   if (tz === home || here === there) return null;
   return (
-    <p className="quiet">
+    <p className="travel-clocks">
+      <Clock size={14} aria-hidden="true" />
       {here} in {zoneName(tz)}, {there} in {zoneName(home)}
     </p>
   );

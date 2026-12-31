@@ -41,24 +41,83 @@
 .day-key:disabled {
   opacity: 0.5;
 }
+/* The date itself is said beside it. The field is only the way to a day further back. */
+.date-line:where(.habit-week *) > span {
+  display: block;
+  font-size: var(--subtitle);
+}
+.habits .date-line > .input {
+  width: auto;
+  min-height: var(--touch);
+  padding: var(--unit) var(--space-3);
+  background: none;
+  border-color: transparent;
+  color: var(--text-secondary);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.habits .date-line > .input:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+/* What became of the day: a stone, half a stone, or only the place for one. */
+.day-key > [data-share] {
+  width: 0.4rem;
+  height: 0.4rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.day-key > [data-share="full"] {
+  background: currentColor;
+}
+.day-key > [data-share="part"] {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.day-key > [data-share="rest"] {
+  width: 0.55rem;
+  height: 0.25rem;
+  border-width: 0 0 1.5px;
+  border-radius: 0;
+}
 
-/* The next one, on the largest thing in the room */
+/* The tray: one bead for each habit of the day, and the next one beside it */
+.tray {
+  flex: none;
+  overflow: visible;
+}
+.tray-bed {
+  stroke: color-mix(in srgb, var(--accent) 17%, var(--bg-surface));
+}
+.tray-bead {
+  stroke: var(--accent);
+}
+.tray-rest {
+  fill: var(--text-secondary);
+}
+.tray-sun {
+  fill: var(--sun);
+}
 .habit-lead {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   width: 100%;
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-5);
   text-align: left;
-  background: var(--grain), linear-gradient(165deg, var(--accent-soft) 15%, var(--card-stock));
+  background:
+    var(--grain), radial-gradient(circle at 16% 42%, var(--glow), transparent 46%),
+    linear-gradient(165deg, var(--accent-soft) 12%, var(--card-stock) 88%);
   border-radius: var(--deckle);
-  box-shadow: var(--rim);
+  box-shadow: var(--rim), var(--sheet-rim);
   overflow-wrap: anywhere;
 }
 .habit-lead h2 {
   font: 425 var(--subtitle) / 1.15 var(--font-display);
   letter-spacing: -0.035em;
+}
+.habit-lead:where([data-done="true"]) h2 {
+  font-style: italic;
 }
 .habit-lead-ring {
   position: relative;
@@ -74,22 +133,21 @@
   width: 100%;
   height: auto;
 }
-/* The numbers stand where a tick would be. */
-.habit-lead-ring path,
-.habit-lead-ring circle + circle + circle {
-  visibility: hidden;
-}
 .habit-lead-ring > span {
+  display: grid;
+  justify-items: center;
+  gap: var(--unit);
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 .habit-lead-ring small {
-  display: block;
   font-size: var(--small);
 }
 .habit-lead-ring strong {
-  font: 440 var(--subtitle) / 1 var(--font-display);
+  font: 420 2.6rem / 0.9 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
   color: var(--text-primary);
 }
 .habit-next {
@@ -98,23 +156,93 @@
   min-width: 0;
 }
 .habit-next strong {
-  font: 440 var(--subtitle) / 1.15 var(--font-display);
-  letter-spacing: -0.03em;
+  font: 440 clamp(1.45rem, 2.2vw, 2.1rem) / 1.12 var(--font-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
-.habit-next small {
+.habit-next :where(small:not(.eyebrow)) {
   color: var(--text-secondary);
   font-size: var(--small);
 }
 .widget .habit-lead {
-  padding: var(--space-2);
+  padding: var(--space-3);
   gap: var(--space-3);
 }
 .widget :where(.habit-lead) .habit-lead-ring {
-  max-width: 5rem;
+  max-width: 5.5rem;
+}
+.widget :where(.habit-lead-ring) > span {
+  gap: 0;
+}
+.widget :where(.habit-lead) small {
   font-size: var(--label);
 }
-.widget :where(.habit-lead) strong {
-  font-size: 1.05rem;
+@media (prefers-reduced-motion: no-preference) {
+  /* A bead takes its colour, and the number settles where it lands. */
+  .tray-bead {
+    animation: bead-in var(--draw) var(--ease-calm);
+  }
+  .tray[data-whole="true"] {
+    animation: bead-set var(--draw) var(--spring);
+  }
+  .habit-lead-ring strong {
+    animation: bead-set var(--reveal) var(--spring);
+  }
+  .habit-lead .habit-next {
+    transition: transform var(--reveal) var(--ease-calm);
+  }
+  .habit-lead .tray {
+    transition: transform var(--tap) var(--ease-calm);
+  }
+  .habit-lead:active .tray {
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  button.habit-lead:hover .habit-next {
+    transform: translateX(var(--unit));
+  }
+}
+@keyframes bead-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bead-set {
+  from {
+    transform: scale(0.9);
+  }
+}
+
+/* A time of day. The one it is now stands a little nearer, and the rings keep one line. */
+.habit-part {
+  padding-inline: var(--space-4);
+  border-radius: var(--deckle);
+}
+.habit-part > summary {
+  min-height: var(--space-12);
+}
+.habit-part > :where(summary) > svg {
+  color: var(--accent);
+  margin-inline-end: calc(-1 * var(--unit));
+}
+.habit-part[data-now="true"] {
+  background: var(--bg-surface);
+  box-shadow: var(--rim), var(--shadow-paper);
+}
+.habit-part[open] {
+  padding-bottom: var(--unit);
+}
+.habit-today :where(summary) small {
+  font-variant-numeric: tabular-nums;
+}
+/* What is seldom needed is said quietly. */
+.habit-care {
+  gap: 0;
+  margin-inline: calc(-1 * var(--unit));
+}
+.habit-care > .action {
+  padding-inline: var(--space-3);
 }
 
 /* One habit on one line, its ring under the thumb */
@@ -123,8 +251,9 @@
   align-items: center;
   gap: var(--unit);
   min-width: 0;
-  min-height: 3.5rem;
-  border-bottom: var(--rule);
+  min-height: 4rem;
+  padding-block: var(--tight);
+  border-bottom: var(--fine-rule);
   touch-action: pan-y;
 }
 :where(section, details, div) > .habit-row:last-child {
@@ -139,6 +268,14 @@
 .habit-row[data-current="true"] {
   background: var(--accent-soft);
   border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 var(--tight) var(--accent-soft);
+}
+/* Done is at rest: the words step back, and the ring keeps the colour. */
+.habit-row:where([data-state="kept"], [data-state="rest"]) strong {
+  color: var(--text-secondary);
+}
+.habit-row :where(.entry-name) small {
+  font-variant-numeric: tabular-nums;
 }
 .habit-ring {
   display: grid;
@@ -164,9 +301,9 @@
 }
 
 .routine-steps {
-  padding-block: var(--space-2);
+  padding-block: var(--unit) var(--space-3);
 }
-.habit-row .action[aria-expanded="true"] svg {
+.habit-row :where(.action[aria-expanded="true"]) svg {
   transform: rotate(180deg);
 }
 
@@ -238,9 +375,9 @@
 .matrix-line,
 .matrix-days {
   display: grid;
-  grid-template-columns: 6.5rem;
+  grid-template-columns: minmax(5.5rem, 7.5rem);
   grid-auto-flow: column;
-  grid-auto-columns: minmax(1.9rem, 1fr);
+  grid-auto-columns: minmax(1.7rem, 1fr);
   align-items: center;
   font-size: var(--small);
 }
@@ -251,8 +388,9 @@
 }
 .matrix-days > span {
   display: grid;
+  padding-top: var(--unit);
 }
-.matrix-days > [data-today="true"] strong {
+.matrix-days > :where([data-today="true"]) strong {
   color: var(--accent);
 }
 .matrix-name,
@@ -267,18 +405,48 @@
   padding-inline-end: var(--space-2);
   text-align: left;
   font-weight: 620;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 .matrix-name:hover {
   color: var(--accent);
 }
 .day-cell {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: var(--touch);
-  border-radius: var(--radius-sm);
+}
+/* The day in hand runs through the sheet as one soft band. */
+.habit-matrix [data-here="true"] {
+  background: var(--accent-soft);
+}
+.matrix-days > [data-here="true"] {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.matrix-line:last-child > [data-here="true"] {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+/* Days that follow each other hang on one thread. A rest, or a day not needed, does not cut it. */
+.matrix-line
+  > .day-cell:is(
+    [data-state="kept"],
+    [data-state="rest"],
+    [data-state="break"],
+    [data-state="free"]
+  )
+  + .day-cell:is(
+    [data-state="kept"],
+    [data-state="rest"],
+    [data-state="break"],
+    [data-state="free"]
+  )::before {
+  content: "";
+  position: absolute;
+  inset: 50% calc(50% + 0.675rem) auto calc(-50% + 0.675rem);
+  height: 0.3rem;
+  transform: translateY(-50%);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .day-cell:where([aria-disabled="true"]) {
   cursor: default;
@@ -293,11 +461,21 @@
 .day-cell > i {
   width: 1.35rem;
   height: 1.35rem;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
   border-radius: 50%;
 }
-.day-cell:hover > i {
+.day-cell:where(:hover) > i {
   border-color: var(--accent);
+}
+.habit-us i {
+  position: relative;
+}
+.habit-people td > i {
+  display: block;
+  width: min(1.1rem, 80%);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
 }
 .day-cell[data-state="kept"] > i {
   background: var(--accent);
@@ -324,7 +502,11 @@
   flex-wrap: wrap;
   gap: var(--unit) var(--space-4);
   color: var(--text-secondary);
-  font-size: var(--small);
+  font-size: 0.78rem;
+}
+.habit-legend .day-cell > i {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 .habit-legend > li {
   display: flex;
@@ -352,6 +534,40 @@
 .habit-year {
   max-width: 9rem;
 }
+.habit-page .habit-now {
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  background: var(--grain), linear-gradient(120deg, var(--accent-soft), transparent 90%);
+  border-radius: var(--deckle);
+}
+.habit-now strong {
+  font: 440 var(--subtitle) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+/* Three figures on one line, ruled and never boxed. */
+.habit-figures {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding-block: var(--space-4);
+  border-block: var(--fine-rule);
+}
+.habit-figures > .stat {
+  padding: 0 var(--space-3);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--small);
+}
+.habit-figures > .stat:first-child {
+  padding-inline-start: 0;
+}
+.habit-figures > .stat + .stat {
+  border-inline-start: var(--fine-rule);
+}
+.habit-figures > .stat strong {
+  font: 430 var(--subtitle) / 1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
 .habit-notes {
   display: grid;
   gap: var(--space-3);
@@ -361,8 +577,43 @@
 }
 
 /* All of us */
+/* Everyone's day side by side. Rings that belong together stand together. */
+.habit-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--deckle);
+}
+.habit-pulse > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+.habit-pulse li {
+  display: grid;
+  justify-items: center;
+  min-width: 3.5rem;
+  text-align: center;
+}
+.habit-pulse li > svg {
+  margin-bottom: var(--unit);
+}
+.habit-pulse :where(li) > small {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.habit-pulse > .grow {
+  flex: 1 1 9rem;
+}
+.widget .habit-pulse {
+  padding: var(--space-3);
+}
 .habit-people {
   width: 100%;
+  max-width: 54rem;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
@@ -370,26 +621,38 @@
 }
 .habit-people th,
 .habit-people td {
-  min-width: 1.75rem;
-  height: 2.25rem;
+  height: 2.4rem;
+  padding: 0;
   font-weight: 500;
 }
+.habit-people td {
+  position: relative;
+}
 .habit-people th:first-child {
-  position: sticky;
-  left: 0;
-  min-width: 6rem;
-  max-width: 8rem;
+  width: 5rem;
   padding-inline-end: var(--space-2);
-  background: var(--bg-surface);
   text-align: left;
   overflow-wrap: anywhere;
 }
 .habit-people .habit-us > * {
-  border-top: var(--rule);
+  height: 3rem;
+  border-top: var(--fine-rule);
   font-weight: 640;
+}
+/* Full days next to each other are one stretch of time together. */
+.habit-us > td:has(> [data-state="full"]) + td:has(> [data-state="full"])::before {
+  content: "";
+  position: absolute;
+  inset: 50% calc(50% + 0.45rem) auto calc(-50% + 0.45rem);
+  height: 0.4rem;
+  transform: translateY(-50%);
+  background: color-mix(in srgb, var(--scope) 34%, transparent);
 }
 :is(.habit-people td, .habit-legend > li) > i[data-state="full"] {
   background: var(--accent);
+}
+.habit-people .habit-us td > i[data-state="full"] {
+  background: var(--scope);
 }
 :is(.habit-people td, .habit-legend > li) > i[data-state="part"] {
   background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
@@ -438,6 +701,19 @@
   .habit-keys {
     display: none;
   }
+  .habit-lead {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  .habit-part {
+    padding-inline: var(--space-3);
+  }
+  .habit-figures > .stat {
+    padding-inline: var(--space-2);
+  }
+  .habit-matrix {
+    padding-inline: var(--space-3);
+  }
 }
 @media (min-width: 768px) {
   .habit-desk[data-open="true"] {
@@ -454,8 +730,34 @@
   .rhythm-report > .habit-wide {
     grid-column: 1 / -1;
   }
+  /* The long list stands alone on one side, so the short chapters fill the other. */
+  .rhythm-report > .habit-each {
+    grid-row: span 2;
+  }
   .rhythm-report > .chapter:nth-child(-n + 3) {
     border-top: 0;
     padding-top: 0;
+  }
+}
+
+.habit-week .day-key > i:not([data-share]) {
+  height: 0.4rem;
+}
+
+.widget .habit-lead :is(.habit-lead-ring, .habit-next) strong {
+  font-size: 1.35rem;
+}
+
+.habit-legend .day-cell[data-state="rest"] > i {
+  width: var(--tight);
+  height: var(--tight);
+}
+
+/* In the narrow column of a tablet six whole days are seen, and the earlier ones scroll in. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .habit-week .day-strip .day-key {
+    flex: 0 0 calc((100% - 5 * var(--unit)) / 6);
+    min-width: 0;
+    padding-inline: 0;
   }
 }

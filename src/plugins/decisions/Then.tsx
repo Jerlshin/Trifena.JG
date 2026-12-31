@@ -27,6 +27,7 @@ import {
   type Undo,
   undoWords,
 } from './engine';
+import { Door, Sureness } from './Marks';
 import type { Model } from './store';
 
 type Side = 'for' | 'against';
@@ -161,7 +162,12 @@ function Option({
         </h4>
         {chosen && <span className="pill accent">Chosen</span>}
       </div>
-      {facts && <p className="quiet">{facts}</p>}
+      {facts && (
+        <p className="stakes">
+          {of.undo && <Door undo={of.undo} />}
+          {facts}
+        </p>
+      )}
       <div className="for-against">
         {sides.map((side) => (
           <Reasons key={side[0]} of={of} side={side} set={set} />
@@ -352,12 +358,17 @@ function Expectation({ item, model, editable }: { item: Row; model: Model; edita
   const asks = model.on('confidence');
   if (!editable)
     return p.expect || p.assumptions ? (
-      <section className="record-block" aria-label="What you expected">
+      <section className="record-block expected" aria-label="What you expected">
         <h3 className="eyebrow">{p.expect ? 'What you expected' : 'What you assumed'}</h3>
         <p className="record-text" dir="auto">
           {p.expect || p.assumptions}
         </p>
-        {p.expect && p.sure && asks && <p className="quiet">You were {p.sure}% sure.</p>}
+        {p.expect && p.sure && asks && (
+          <p className="stakes">
+            <Sureness sure={p.sure} />
+            You were {p.sure}% sure.
+          </p>
+        )}
         {p.expect && p.assumptions && p.assumptions !== p.expect && (
           <>
             <h3 className="eyebrow">What you assumed</h3>
@@ -371,7 +382,7 @@ function Expectation({ item, model, editable }: { item: Row; model: Model; edita
   return (
     <section className="record-block" aria-label="What you expect">
       <h3 className="eyebrow">What you expect</h3>
-      <label className="field">
+      <label className="field expectation">
         One sentence you can check later
         <SettledInput
           maxLength={300}
@@ -391,17 +402,25 @@ function Expectation({ item, model, editable }: { item: Row; model: Model; edita
         />
       </label>
       {asks && p.expect && (
-        <fieldset className="filters">
+        <fieldset>
           <legend className="quiet">How sure are you?</legend>
-          {levels.map((level) => (
-            <Action
-              key={level}
-              aria-pressed={p.sure === level}
-              onClick={() => model.change(item, { sure: p.sure === level ? undefined : level })}
-            >
-              {level}%
-            </Action>
-          ))}
+          <div className="sureness">
+            {levels.map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={p.sure === level}
+                data-on={level <= (p.sure ?? 0)}
+                onClick={() => model.change(item, { sure: p.sure === level ? undefined : level })}
+              >
+                {level}%
+              </button>
+            ))}
+          </div>
+          <p className="sureness-ends quiet" aria-hidden="true">
+            <span>Even odds</span>
+            <span>Nearly certain</span>
+          </p>
         </fieldset>
       )}
     </section>

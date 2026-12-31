@@ -92,6 +92,7 @@ export function Related({ id, pluginId }: { id: string; pluginId?: string }) {
     ) : (
       <Action
         tone="ghost"
+        className="start"
         onClick={() => {
           look(true);
           survey();

@@ -238,8 +238,8 @@ button:disabled {
   opacity: 0.65;
 }
 .tabs {
-  flex-shrink: 0;
-
+  min-width: 0;
+  max-width: 100%;
   align-items: stretch;
   gap: var(--unit);
   border: 0;

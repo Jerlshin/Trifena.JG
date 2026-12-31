@@ -42,7 +42,9 @@ export function WeekAhead({
         finding={finding(days, today)}
         by="Day"
         height={132}
-        labels={days.map((d) => dayName(d.day, today))}
+        labels={days.map((d, i) =>
+          i ? formatLocalDate(d.day, undefined, { weekday: 'short', day: 'numeric' }) : 'Today',
+        )}
         series={[
           { id: 'once', label: 'Planned', values: days.map((d) => d.once), slot: 1 },
           { id: 'again', label: 'Repeating', values: days.map((d) => d.repeating), slot: 2 },
@@ -67,11 +69,14 @@ export function WeekAhead({
 function Target({ load, model }: { load: Load; model: Model }) {
   const { setNodeRef, isOver } = useDroppable({ id: load.day });
   return (
-    <li ref={setNodeRef} data-over={isOver}>
+    <li ref={setNodeRef} data-over={isOver} data-free={!total(load)}>
       <strong>{formatLocalDate(load.day, undefined, { weekday: 'short' })}</strong>
       <small>
-        {total(load)}
-        {load.minutes > 0 && model.on('estimates') ? ` · ${span(load.minutes)}` : ''}
+        {load.minutes > 0 && model.on('estimates')
+          ? span(load.minutes)
+          : total(load)
+            ? count(total(load))
+            : 'Free'}
       </small>
     </li>
   );

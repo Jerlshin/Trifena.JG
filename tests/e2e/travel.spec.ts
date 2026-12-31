@@ -323,7 +323,7 @@ test.describe('on a phone, on the way', () => {
     await expect(next.getByRole('link', { name: 'Open Rua das Flores 103' })).toBeVisible();
     await expect(next.getByText('TBL-9')).toBeInViewport();
     await next.getByRole('button', { name: /^Copy code/ }).click();
-    await expect(next.getByRole('button', { name: /^Copy code/ })).toContainText('Copied');
+    await expect(next.getByRole('button', { name: /^Copied code/ })).toContainText('Copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('TBL-9');
     // Two taps put something into the bag.
     await press(page, 'Packing');
