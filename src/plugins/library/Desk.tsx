@@ -217,6 +217,11 @@ export function Volume({
           {p.creator}
         </p>
       )}
+      {p.why && !brief && (
+        <p className="volume-why" dir="auto">
+          {p.why}
+        </p>
+      )}
       <div className="volume-foot">
         <p>{placeWords({ ...p, ...now }, now.progress)}</p>
         <Far {...shelved} />

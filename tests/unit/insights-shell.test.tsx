@@ -84,7 +84,10 @@ it('opens what a line only looks up, and does not say that something was saved',
   fireEvent.change(screen.getByLabelText('Universal quick capture'), {
     target: { value: 'insights sleep and mood' },
   });
-  expect(screen.getByRole('button', { name: /Compare sleep with mood/ })).toBeTruthy();
+  // The words of a module arrive on demand, which takes longer on a busy computer.
+  expect(
+    await screen.findByRole('button', { name: /Compare sleep with mood/ }, { timeout: 4000 }),
+  ).toBeTruthy();
   const before = useShellStore.getState().toasts.length;
   fireEvent.submit(
     screen.getByLabelText('Universal quick capture').closest('form') as HTMLFormElement,

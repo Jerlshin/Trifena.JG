@@ -1,6 +1,7 @@
 import { base, type Change, change } from '@core/data/documents';
 import type { Item } from '@core/data/item';
 import {
+  addDaysLocalDate as addDays,
   assertLocalDate,
   type LocalDateString as Day,
   daysInMonth,
@@ -74,6 +75,19 @@ export function balancesAt(balances: Record<string, number>, entries: Posted[], 
     if (e.day > end)
       for (const [wallet, value] of Object.entries(legs(e)))
         then[wallet] = (then[wallet] ?? 0) - value;
+  return then;
+}
+/** One wallet on every seventh day up to today, for a line that shows how it moved. */
+export function trail(balance: number, entries: Posted[], wallet: string, today: Day, points = 14) {
+  const days = Array.from({ length: points }, (_, i) => addDays(today, (i + 1 - points) * 7));
+  const then = days.map(() => balance);
+  for (const e of entries) {
+    // Entries stand newest first, so nothing older than the first day matters.
+    if (e.day <= (days[0] ?? today)) break;
+    const moved = legs(e)[wallet];
+    if (moved)
+      for (const [i, day] of days.entries()) if (e.day > day) then[i] = (then[i] ?? 0) - moved;
+  }
   return then;
 }
 /** Rates that entries of a month were frozen with. The last one is the closest to its end. */

@@ -128,7 +128,11 @@ export function Letter({ start, turn }: { start: Day; turn: (start: Day) => void
   const { snapshot, busy, latest } = week;
   return (
     <>
-      <article className="weekly-letter">
+      <article className="weekly-letter issue">
+        <p className="masthead">
+          <span>Your week, in print</span>
+          <span>{week.over ? 'Complete' : 'Still being written'}</span>
+        </p>
         <Turn
           name={stretch(start, addDays(start, 6))}
           unit="week"
@@ -137,10 +141,10 @@ export function Letter({ start, turn }: { start: Day; turn: (start: Day) => void
         />
         {snapshot ? (
           <>
-            <DigestLines snapshot={snapshot} count={busy ? undefined : week.count} />
+            <DigestLines names snapshot={snapshot} count={busy ? undefined : week.count} />
             <AsOf at={week.asOf} today={week.over ? addDays(start, 7) : today} />
             {mine && (
-              <label className="field">
+              <label className="field issue-line">
                 A line of your own
                 <SettledInput
                   key={start}
@@ -151,12 +155,14 @@ export function Letter({ start, turn }: { start: Day; turn: (start: Day) => void
                 />
               </label>
             )}
-            <CopyDigest snapshot={snapshot} />
-            {week.canRefresh && (
-              <Action className="start" disabled={busy} onClick={week.refresh}>
-                {busy ? 'Writing…' : 'Write it again'}
-              </Action>
-            )}
+            <footer className="issue-foot">
+              <CopyDigest snapshot={snapshot} />
+              {week.canRefresh && (
+                <Action disabled={busy} onClick={week.refresh}>
+                  {busy ? 'Writing…' : 'Write it again'}
+                </Action>
+              )}
+            </footer>
           </>
         ) : (
           <Skeleton label="Writing your digest…" shape="reading" />
