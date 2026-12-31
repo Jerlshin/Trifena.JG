@@ -1,203 +1,171 @@
 import { useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
-import type { Item } from '@core/data/items';
-import { useRows } from '@core/data/useRows';
-import { weeklyReport } from '@core/insights/digest';
+import type { Item } from '@core/data/item';
 import { useShellStore } from '@core/state/shellStore';
 import {
   addDaysLocalDate as addDays,
-  formatLocalDate as format,
+  type LocalDateString as Day,
   getTodayLocalDate,
-  type LocalDateString,
 } from '@shared/dates/localDate';
-import { useEffect, useRef, useState } from 'react';
+import type { WidgetSize } from '@shared/schemas/base';
 import { Stat } from '../../design-system/Figures';
-import { Action } from '../../design-system/Primitives';
-import { digestText, digestWeek, rangeFor, type Snapshot } from './engine';
-import { asked, gather, providers } from './useSeries';
+import { Action, Skeleton } from '../../design-system/Primitives';
+import { digestText, digestWeek, type Link, type Snapshot } from './engine';
+import { flat, numbersIn, past, providers, seriesIn, useNames, useRooms } from './rooms';
+import { type Found, useBudget, useOwn, usePrefs, useWeek } from './store';
+import { sentence, shortDay, stretch } from './words';
 
-const sixHours = 6 * 3_600_000;
-/** Keeps a result as a small private record. It is worked out again only when it has gone stale. */
-function useSnapshot(
-  id: string,
-  recent: (s: Snapshot) => boolean,
-  build: (all: boolean) => Promise<Snapshot>,
-) {
-  const { repo, profile, mine, space, settled, unseen } = useSpace();
-  // What was left out joins as soon as its records are here, not when the result has gone stale.
-  const fresh = (s: Snapshot) =>
-    recent(s) && (s.missing ?? []).every((plugin) => unseen.includes(plugin));
-  const uid = profile.uid;
-  const path = `users/${uid}/modules/analytics/items`;
-  const [made, set] = useState<Snapshot>();
-  const [failed, fail] = useState(false);
-  const kept = useRows<Item<Snapshot>>(repo, mine ? path : '', { id }, 1);
-  const stored = kept.rows?.[0];
-  const [busy, wait] = useState(false);
-  const maker = useRef(build);
-  maker.current = build;
-  const check = useRef(fresh);
-  check.current = fresh;
-  async function refresh(all: boolean, prior?: Item<Snapshot> | null) {
-    wait(true);
-    try {
-      const payload = await maker.current(all);
-      set(payload);
-      if (!mine) return;
-      const old = prior ?? stored;
-      const item: Item<Snapshot> = {
-        ...(old ?? base(id)),
-        updatedAt: new Date().toISOString(),
-        revision: (old?.revision ?? 0) + 1,
-        author: uid,
-        shared: false,
-        cap: 'full_edit',
-        payload,
-      };
-      repo.post([change(path, item)]);
-    } catch {
-      fail(true);
-      useShellStore.getState().pushToast({ message: 'Insights will refresh when you reconnect.' });
-    } finally {
-      wait(false);
-    }
-  }
-  const run = useRef(refresh);
-  run.current = refresh;
-  const latest = useRef(stored);
-  latest.current = stored;
-  const known = settled && kept.settled;
-  const stale = !!stored && !fresh(stored.payload);
-  useEffect(() => {
-    set(undefined);
-    // Reading someone else's modules costs reads for both, so it waits to be asked.
-    if (!mine || !known) return;
-    const item = latest.current;
-    if (!item || !check.current(item.payload)) void run.current(false, item);
-  }, [path, id, mine, known, stale, space.root]);
-  // Undefined while the answer is still open, null when there is none.
-  const snapshot = made ?? stored?.payload ?? (mine && !failed ? undefined : null);
-  return { snapshot, busy, refresh: () => refresh(true) };
+/** One size, one question: what was found, how the last days were, or the week in words. */
+export function Glance({ size = '2x2' }: { size?: WidgetSize }) {
+  const { has } = usePrefs();
+  if (size === '2x1' || size === '1x1') return <OneFinding />;
+  return size[0] === '4' && has('digest') ? <Digest /> : <Numbers />;
 }
+
+/** A number that is missing without a word would look like nothing had happened. */
+export function Uncounted({ missing, count }: { missing: readonly string[]; count?: () => void }) {
+  const names = useNames(missing);
+  if (!names) return null;
+  return (
+    <>
+      <p className="quiet">Not counted yet: {names}.</p>
+      {count && <Action onClick={count}>Count {missing.length === 1 ? 'it' : 'them'} too</Action>}
+    </>
+  );
+}
+/** Says how old the answers are, once a day has begun that they know nothing about. */
+export function AsOf({ at, today }: { at: number; today: Day }) {
+  const { profile } = useSpace();
+  if (!at) return null;
+  const day = getTodayLocalDate(profile.timezone, new Date(at));
+  return day < today ? <p className="quiet">As of {shortDay(day)}.</p> : null;
+}
+
 export function Numbers() {
   const session = useSpace();
+  const { prefs } = usePrefs();
+  const budget = useBudget();
   const today = getTodayLocalDate(session.profile.timezone);
-  const enabled = providers(session).map((p) => p.id);
-  const { snapshot, busy, refresh } = useSnapshot(
-    'numbers',
-    (s) => s.day === today && Date.now() - Date.parse(s.asOf) < sixHours,
-    async (all) => {
-      const range = rangeFor('7 days', today);
-      const { numbers, absent } = await gather(session, range, false, all);
-      return {
-        kind: 'numbers',
-        title: 'Last seven days',
-        day: today,
-        asOf: new Date().toISOString(),
-        final: true,
-        numbers: numbers.map(({ id, pluginId, label, formattedValue }) => ({
-          id,
-          pluginId,
-          label,
-          formattedValue,
-        })),
-        lines: [],
-        missing: absent,
-      };
+  const { report, busy, count, renew } = useRooms(
+    `numbers ${today}`,
+    async (hand) => {
+      const told = await numbersIn(hand, past(today, 7));
+      return { ...told, value: flat(told) };
     },
+    budget,
   );
-  const shown = snapshot?.numbers.filter((n) => enabled.includes(n.pluginId)) ?? [];
+  const rank = (id: string) => (prefs.pins.includes(id) ? prefs.pins.indexOf(id) : 99);
+  // Pinned ones first, then whatever has something to tell.
+  const shown = [...(report?.value ?? [])]
+    .sort((a, b) => rank(a.id) - rank(b.id) || Number(!a.value) - Number(!b.value))
+    .slice(0, 8);
   return (
     <div className="widget stack">
       <div className="line">
         <h2 className="grow">Last seven days</h2>
-        <Action disabled={busy} onClick={() => void refresh()}>
-          {busy ? 'Adding up…' : snapshot ? 'Refresh' : 'Show numbers'}
+        <Action disabled={busy} onClick={report?.missing.length ? count : renew}>
+          {busy ? 'Adding up…' : 'Refresh'}
         </Action>
-        <Action onClick={() => session.navigate('/p/analytics')}>Open insights</Action>
       </div>
       {shown.length ? (
         <div className="stats">
-          {shown.slice(0, 8).map((n) => (
+          {shown.map((n) => (
             <Stat key={n.id} label={n.label} value={n.formattedValue} />
           ))}
         </div>
       ) : (
         <p className="quiet">
-          {enabled.length
+          {providers(session).length
             ? 'Numbers from the modules you use will settle here.'
             : 'Turn on a module and its numbers will settle here.'}
         </p>
       )}
-      <Uncounted snapshot={snapshot} />
+      <Uncounted missing={report?.missing ?? []} />
+      {report && <AsOf at={report.asOf} today={today} />}
+      <Action onClick={() => session.navigate('/p/analytics')}>Open insights</Action>
     </div>
   );
 }
-/** A number that is missing without a word would look like nothing had happened. */
-function Uncounted({ snapshot, count }: { snapshot?: Snapshot | null; count?: () => void }) {
-  const { configs, registry } = useSpace();
-  const names = (snapshot?.missing ?? []).flatMap((id) =>
-    configs.some((c) => c.enabled && c.pluginId === id)
-      ? (registry.getById(id)?.displayName ?? [])
-      : [],
-  );
-  if (!names.length) return null;
-  const list = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(names);
-  return (
-    <>
-      <p className="quiet">Not counted yet: {list}.</p>
-      {count && <Action onClick={count}>Count {names.length === 1 ? 'it' : 'them'} too</Action>}
-    </>
-  );
+
+/** Turns kept ids back into measures. Undefined when a measure is not on this device or is gone. */
+export function linkOf(
+  kept: Found['links'][number],
+  series: readonly Link['a'][],
+): Link | undefined {
+  const [a, b] = [kept.a, kept.b].map((id) => series.find((s) => s.seriesId === id));
+  return a && b ? { ...kept, a, b, r: 0, low: 0, high: 0, strength: 'slight' } : undefined;
 }
-export function useDigest(start: LocalDateString, final: boolean) {
+function OneFinding() {
   const session = useSpace();
-  return useSnapshot(
-    `digest_${start}`,
-    (s) => s.final || (!final && Date.now() - Date.parse(s.asOf) < sixHours),
-    async (all) => {
-      const context = asked(session.context, all);
-      const { lines, missing } = await weeklyReport({ ...session, context }, start);
-      return {
-        kind: 'digest',
-        title: `Week of ${format(start)}`,
-        day: start,
-        asOf: new Date().toISOString(),
-        final,
-        numbers: [],
-        lines: lines.filter((l) => l.pluginId !== 'analytics'),
-        missing,
-      };
+  const budget = useBudget();
+  const today = getTodayLocalDate(session.profile.timezone);
+  const { item, settled } = useOwn<Found>('findings');
+  const found = item?.payload.kind === 'findings' ? item.payload : undefined;
+  const { report } = useRooms(
+    found?.links.length ? `finding ${today}` : '',
+    async (hand) => {
+      const told = await seriesIn(hand, past(today, 84));
+      return { ...told, value: flat(told) };
     },
+    budget,
+  );
+  const links = (found?.links ?? []).flatMap((l) => linkOf(l, report?.value ?? []) ?? []);
+  // Another one each day, so the same sentence does not stay for weeks.
+  const link = links[new Date(`${today}T12:00:00Z`).getUTCDate() % Math.max(1, links.length)];
+  const words = link && sentence(link);
+  return (
+    <div className="widget stack">
+      <span className="eyebrow">{session.mine ? 'Mine only' : session.space.title}</span>
+      {!settled && !found ? (
+        <Skeleton shape="widget" label="Looking for the last finding…" />
+      ) : words ? (
+        <>
+          <p className="lead">{words.title}</p>
+          <p className="quiet">{words.detail}</p>
+        </>
+      ) : (
+        <p className="quiet">
+          {found?.links.length
+            ? 'Something in your days goes together.'
+            : found
+              ? `Nothing new since ${shortDay(found.since)}.`
+              : 'What goes together in your days appears here once you have looked in Insights.'}
+        </p>
+      )}
+      <Action onClick={() => session.navigate('/p/analytics')}>
+        {found ? 'Open insights' : 'Look now'}
+      </Action>
+    </div>
   );
 }
+
 export function DigestLines({ snapshot, count }: { snapshot: Snapshot; count?: () => void }) {
   const { configs } = useSpace();
   const lines = snapshot.lines.filter((l) =>
     configs.some((c) => c.enabled && c.pluginId === l.pluginId),
   );
-  const missing = <Uncounted snapshot={snapshot} count={count} />;
-  if (!lines.length && snapshot.missing?.length) return missing;
-  if (!lines.length)
-    return <p className="quiet">A quiet week. Nothing to report is a fine report.</p>;
-  const said = lines.map((l) => (
-    <div key={l.pluginId} className="digest-line">
-      <strong className="digest-headline">{l.headline}</strong>
-      {l.highlights.map((h) => (
-        <p key={h}>{h}</p>
-      ))}
-    </div>
-  ));
+  const missing = snapshot.missing ?? [];
   return (
     <>
-      {said}
-      {missing}
+      {snapshot.line && <p className="lead">{snapshot.line}</p>}
+      {lines.map((l) => (
+        <div key={l.pluginId} className="digest-line">
+          <strong className="digest-headline">{l.headline}</strong>
+          {l.highlights.map((h) => (
+            <p key={h}>{h}</p>
+          ))}
+        </div>
+      ))}
+      {!lines.length && !missing.length && (
+        <p className="quiet">A quiet week. Nothing to report is a fine report.</p>
+      )}
+      <Uncounted missing={missing} count={count} />
     </>
   );
 }
 export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
   const { repo, space, profile, configs } = useSpace();
-  const text = digestText(snapshot.lines, snapshot.day, snapshot.title);
+  const text = digestText(snapshot);
   const notesEnabled = configs.some((c) => c.enabled && c.pluginId === 'notes');
   const say = (message: string, tone?: 'positive') =>
     useShellStore.getState().pushToast({ message, ...(tone ? { tone } : {}) });
@@ -255,24 +223,20 @@ export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
 export function Digest() {
   const session = useSpace();
   const today = getTodayLocalDate(session.profile.timezone);
-  const { start, final } = digestWeek(today);
-  const { snapshot, busy, refresh } = useDigest(start, final);
+  const { start } = digestWeek(today, session.weekStart);
+  const { snapshot, busy, over, count, asOf } = useWeek(start, useBudget());
   return (
     <div className="widget stack">
-      <span className="eyebrow">
-        {format(start, undefined, { month: 'short', day: 'numeric' })} to{' '}
-        {format(addDays(start, 6), undefined, { month: 'short', day: 'numeric' })}
-      </span>
-      <h2>{final ? 'Last week' : 'Your week'}</h2>
+      <span className="eyebrow">{stretch(start, addDays(start, 6))}</span>
+      <h2>{over ? 'Last week' : 'Your week'}</h2>
       {snapshot ? (
         <>
-          <DigestLines snapshot={snapshot} count={busy ? undefined : () => void refresh()} />
+          <DigestLines snapshot={snapshot} count={busy ? undefined : count} />
+          <AsOf at={asOf} today={today} />
           <CopyDigest snapshot={snapshot} />
         </>
       ) : (
-        <Action disabled={busy} onClick={() => void refresh()}>
-          {busy || snapshot === undefined ? 'Writing your digest…' : 'Write this week’s digest'}
-        </Action>
+        <Skeleton shape="widget" label="Writing your digest…" />
       )}
     </div>
   );

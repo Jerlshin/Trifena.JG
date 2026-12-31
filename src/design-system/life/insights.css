@@ -1,4 +1,4 @@
-/* Insights */
+/* Insights: an observatory. Few things, far apart, precisely drawn. */
 .insights .stat {
   border: 0;
   padding: var(--space-4);
@@ -12,14 +12,6 @@
   border-radius: var(--deckle);
   box-shadow: var(--rim);
   border-top: 0;
-}
-.observation {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--inset);
-  background: var(--grain), var(--card-stock);
-  border-radius: var(--deckle);
-  box-shadow: var(--rim);
 }
 .period {
   max-width: 26rem;
@@ -53,9 +45,140 @@
   font: 620 var(--body) / 1.4 var(--font-sans);
   letter-spacing: normal;
 }
+/* One finding: the sentence in the left third, the drawing beside it. */
+.one-finding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--margin);
+  align-items: center;
+  padding-block: var(--inset);
+}
+.one-finding > * {
+  min-width: 0;
+}
+.finding-words {
+  display: grid;
+  gap: var(--inset);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finding-title {
+  font: 440 var(--subtitle) / 1.3 var(--font-display);
+  letter-spacing: -0.02em;
+  max-width: 30ch;
+}
+.finding-none {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--margin);
+}
+.question-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+.question-form select {
+  width: 100%;
+  min-height: var(--control);
+}
+.intent {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  border-bottom: var(--rule);
+}
+.intent legend {
+  font-weight: 600;
+}
+.figure-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+.figure-open > .stat {
+  height: 100%;
+}
+/* Rooms by days. A mark grows with its day and is empty where nothing was noted. */
+.week-matrix {
+  display: grid;
+  min-width: 0;
+}
+.week-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 12rem) repeat(7, minmax(0, 1fr)) minmax(5rem, 8rem);
+  align-items: center;
+  border-bottom: var(--rule);
+}
+.week-row > .quiet {
+  text-align: center;
+  padding-block: var(--space-2);
+}
+.week-row > [data-today] {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.week-room {
+  overflow-wrap: anywhere;
+  font-size: var(--small);
+  font-weight: 600;
+}
+.week-spark {
+  padding-inline-start: var(--space-3);
+}
+.week-cell {
+  display: grid;
+  place-items: center;
+  min-height: var(--touch);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+.week-cell > i {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+}
+.week-cell:not([data-level="0"]) > i {
+  border: 0;
+  background: var(--water);
+}
+.week-cell[data-level="1"] > i {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+.week-cell[data-level="2"] > i {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.week-cell[data-level="3"] > i {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.week-cell[data-level="4"] > i {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+@media (max-width: 1023px) {
+  .one-finding {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--inset);
+  }
+}
+@media (max-width: 767px) {
+  .question-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .week-row {
+    grid-template-columns: minmax(4.5rem, 1.6fr) repeat(7, minmax(0, 1fr));
+  }
+  .week-row > :last-child {
+    display: none;
+  }
+}
 @media (max-width: 767px) {
   .explorer-folio,
-  .observation,
   .weekly-letter {
     padding: var(--space-4);
   }
