@@ -1,3 +1,4 @@
+import { base } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/items';
 import { expect, type Page, test } from '@playwright/test';
 import { newPerson, type Person } from '@plugins/people/engine';
@@ -6,7 +7,7 @@ import {
   getTodayLocalDate,
   getWeekStartLocalDate,
 } from '@shared/dates/localDate';
-import { offlineRates, settle, uid, zone } from './seed';
+import { company, offlineRates, settle, uid, zone } from './seed';
 
 /** Journeys through several rooms. The rooms know nothing of each other, only the core does. */
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
@@ -108,4 +109,49 @@ test('a call noted from anywhere shows in People, in The River and in a goal', a
   await expect(page.locator('main')).toContainText('Mum');
   await page.goto('/p/goals');
   await expect(page.getByText('1 of 10 contacts').first()).toBeVisible();
+});
+
+test('sleep and mood stand side by side in the Journal, and a circle hears of neither', async ({
+  page,
+}) => {
+  // A set day, because the year shown begins on 1 January.
+  await page.clock.setFixedTime(new Date('2026-05-28T07:40:00.000Z'));
+  await offlineRates(page);
+  const month = '2026-05';
+  const days = Array.from({ length: 28 }, (_, i) => i + 1).map(
+    (n) => `${month}-${String(n).padStart(2, '0')}`,
+  );
+  const packed = (name: string, mark: (i: number) => object): [string, unknown] => [
+    `users/${uid}/${name}/${month}`,
+    { ...base(month), marks: Object.fromEntries(days.map((day, i) => [day, mark(i)])) },
+  ];
+  await settle(page, [
+    ...company(),
+    packed('bodyRollups', (i) => ({ sleepHours: 6.25 + (i % 3), day: days[i] })),
+    packed('journalRollups', (i) => ({ mood: 2 + (i % 3), energy: 3 })),
+  ]);
+  await page.goto('/p/journal');
+  await page.locator('main .tabs').getByRole('button', { name: 'Year', exact: true }).click();
+  await page.getByText('Sleep beside mood', { exact: true }).click();
+  const chart = page.getByRole('figure', { name: 'Sleep beside mood' });
+  await expect(chart).toBeVisible();
+  await expect(chart).toContainText('Sleep');
+  await expect(chart).toContainText('Mood');
+
+  // In a circle there is no word of either, also where all rooms come together.
+  await page.goto('/river');
+  await button(page, /^Switch space/).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Garden/ })
+    .click();
+  await expect(button(page, /^Switch space, Garden/)).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/slept|sleep|mood/i);
+  const shared = await page.evaluate(() =>
+    (JSON.parse(localStorage.getItem('trifena.sandbox.documents') ?? '[]') as [string, unknown][])
+      .filter(([path]) => path.startsWith('circles/') || path.includes('/summaries/'))
+      .map((row) => JSON.stringify(row))
+      .join(),
+  );
+  expect(shared).not.toMatch(/sleepHours|"mood"/);
 });
