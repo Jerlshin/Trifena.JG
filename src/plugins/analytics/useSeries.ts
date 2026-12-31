@@ -7,8 +7,9 @@ export interface Report {
   series: NormalizedTimeSeries[];
   earlier: NormalizedTimeSeries[];
   numbers: NormalizedKPI[];
-  /** Modules that could not be read just now. */
+  /** Modules that could not be read just now, by name and by id. */
   missing: string[];
+  absent: string[];
 }
 export function providers({ configs, registry }: Pick<Session, 'configs' | 'registry'>) {
   return configs
@@ -17,12 +18,17 @@ export function providers({ configs, registry }: Pick<Session, 'configs' | 'regi
     .filter((p) => p !== undefined)
     .filter((p) => p.analyticsProvider);
 }
-export async function gather(session: Session, range: DateRange, compare: boolean) {
-  const report: Report = { series: [], earlier: [], numbers: [], missing: [] };
+export const asked =
+  (context: Session['context'], all: boolean): Session['context'] =>
+  (plugin) =>
+    all ? { ...context(plugin), thrifty: false } : context(plugin);
+/** `all` reads lists this device does not have yet. On a dashboard only a person may ask for that. */
+export async function gather(session: Session, range: DateRange, compare: boolean, all = false) {
+  const report: Report = { series: [], earlier: [], numbers: [], missing: [], absent: [] };
   await Promise.all(
     providers(session).map(async (p) => {
       const source = p.analyticsProvider;
-      const c = session.context(p.id);
+      const c = asked(session.context, all)(p.id);
       if (!source) return;
       try {
         const [series, numbers, earlier] = await Promise.all([
@@ -35,6 +41,7 @@ export async function gather(session: Session, range: DateRange, compare: boolea
         report.earlier.push(...earlier);
       } catch {
         report.missing.push(p.displayName);
+        report.absent.push(p.id);
       }
     }),
   );

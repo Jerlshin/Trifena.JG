@@ -2,7 +2,7 @@ import { useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import type { Item } from '@core/data/items';
 import { useRows } from '@core/data/useRows';
-import { weeklyDigest } from '@core/insights/digest';
+import { weeklyReport } from '@core/insights/digest';
 import { useShellStore } from '@core/state/shellStore';
 import {
   addDaysLocalDate as addDays,
@@ -14,12 +14,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Stat } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { digestText, digestWeek, rangeFor, type Snapshot } from './engine';
-import { gather, providers } from './useSeries';
+import { asked, gather, providers } from './useSeries';
 
 const sixHours = 6 * 3_600_000;
 /** Keeps a result as a small private record. It is worked out again only when it has gone stale. */
-function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => Promise<Snapshot>) {
-  const { repo, profile, mine, space, settled } = useSpace();
+function useSnapshot(
+  id: string,
+  recent: (s: Snapshot) => boolean,
+  build: (all: boolean) => Promise<Snapshot>,
+) {
+  const { repo, profile, mine, space, settled, unseen } = useSpace();
+  // What was left out joins as soon as its records are here, not when the result has gone stale.
+  const fresh = (s: Snapshot) =>
+    recent(s) && (s.missing ?? []).every((plugin) => unseen.includes(plugin));
   const uid = profile.uid;
   const path = `users/${uid}/modules/analytics/items`;
   const [made, set] = useState<Snapshot>();
@@ -31,10 +38,10 @@ function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => P
   maker.current = build;
   const check = useRef(fresh);
   check.current = fresh;
-  async function refresh(prior?: Item<Snapshot> | null) {
+  async function refresh(all: boolean, prior?: Item<Snapshot> | null) {
     wait(true);
     try {
-      const payload = await maker.current();
+      const payload = await maker.current(all);
       set(payload);
       if (!mine) return;
       const old = prior ?? stored;
@@ -60,16 +67,17 @@ function useSnapshot(id: string, fresh: (s: Snapshot) => boolean, build: () => P
   const latest = useRef(stored);
   latest.current = stored;
   const known = settled && kept.settled;
+  const stale = !!stored && !fresh(stored.payload);
   useEffect(() => {
     set(undefined);
     // Reading someone else's modules costs reads for both, so it waits to be asked.
     if (!mine || !known) return;
     const item = latest.current;
-    if (!item || !check.current(item.payload)) void run.current(item);
-  }, [path, id, mine, known, space.root]);
+    if (!item || !check.current(item.payload)) void run.current(false, item);
+  }, [path, id, mine, known, stale, space.root]);
   // Undefined while the answer is still open, null when there is none.
   const snapshot = made ?? stored?.payload ?? (mine && !failed ? undefined : null);
-  return { snapshot, busy, refresh: () => refresh() };
+  return { snapshot, busy, refresh: () => refresh(true) };
 }
 export function Numbers() {
   const session = useSpace();
@@ -78,8 +86,9 @@ export function Numbers() {
   const { snapshot, busy, refresh } = useSnapshot(
     'numbers',
     (s) => s.day === today && Date.now() - Date.parse(s.asOf) < sixHours,
-    async () => {
-      const { numbers } = await gather(session, rangeFor('7 days', today), false);
+    async (all) => {
+      const range = rangeFor('7 days', today);
+      const { numbers, absent } = await gather(session, range, false, all);
       return {
         kind: 'numbers',
         title: 'Last seven days',
@@ -93,6 +102,7 @@ export function Numbers() {
           formattedValue,
         })),
         lines: [],
+        missing: absent,
       };
     },
   );
@@ -119,7 +129,25 @@ export function Numbers() {
             : 'Turn on a module and its numbers will settle here.'}
         </p>
       )}
+      <Uncounted snapshot={snapshot} />
     </div>
+  );
+}
+/** A number that is missing without a word would look like nothing had happened. */
+function Uncounted({ snapshot, count }: { snapshot?: Snapshot | null; count?: () => void }) {
+  const { configs, registry } = useSpace();
+  const names = (snapshot?.missing ?? []).flatMap((id) =>
+    configs.some((c) => c.enabled && c.pluginId === id)
+      ? (registry.getById(id)?.displayName ?? [])
+      : [],
+  );
+  if (!names.length) return null;
+  const list = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(names);
+  return (
+    <>
+      <p className="quiet">Not counted yet: {list}.</p>
+      {count && <Action onClick={count}>Count {names.length === 1 ? 'it' : 'them'} too</Action>}
+    </>
   );
 }
 export function useDigest(start: LocalDateString, final: boolean) {
@@ -127,25 +155,32 @@ export function useDigest(start: LocalDateString, final: boolean) {
   return useSnapshot(
     `digest_${start}`,
     (s) => s.final || (!final && Date.now() - Date.parse(s.asOf) < sixHours),
-    async () => ({
-      kind: 'digest',
-      title: `Week of ${format(start)}`,
-      day: start,
-      asOf: new Date().toISOString(),
-      final,
-      numbers: [],
-      lines: (await weeklyDigest(session, start)).filter((l) => l.pluginId !== 'analytics'),
-    }),
+    async (all) => {
+      const context = asked(session.context, all);
+      const { lines, missing } = await weeklyReport({ ...session, context }, start);
+      return {
+        kind: 'digest',
+        title: `Week of ${format(start)}`,
+        day: start,
+        asOf: new Date().toISOString(),
+        final,
+        numbers: [],
+        lines: lines.filter((l) => l.pluginId !== 'analytics'),
+        missing,
+      };
+    },
   );
 }
-export function DigestLines({ snapshot }: { snapshot: Snapshot }) {
+export function DigestLines({ snapshot, count }: { snapshot: Snapshot; count?: () => void }) {
   const { configs } = useSpace();
   const lines = snapshot.lines.filter((l) =>
     configs.some((c) => c.enabled && c.pluginId === l.pluginId),
   );
+  const missing = <Uncounted snapshot={snapshot} count={count} />;
+  if (!lines.length && snapshot.missing?.length) return missing;
   if (!lines.length)
     return <p className="quiet">A quiet week. Nothing to report is a fine report.</p>;
-  return lines.map((l) => (
+  const said = lines.map((l) => (
     <div key={l.pluginId} className="digest-line">
       <strong className="digest-headline">{l.headline}</strong>
       {l.highlights.map((h) => (
@@ -153,6 +188,12 @@ export function DigestLines({ snapshot }: { snapshot: Snapshot }) {
       ))}
     </div>
   ));
+  return (
+    <>
+      {said}
+      {missing}
+    </>
+  );
 }
 export function CopyDigest({ snapshot }: { snapshot: Snapshot }) {
   const { repo, space, profile, configs } = useSpace();
@@ -225,7 +266,7 @@ export function Digest() {
       <h2>{final ? 'Last week' : 'Your week'}</h2>
       {snapshot ? (
         <>
-          <DigestLines snapshot={snapshot} />
+          <DigestLines snapshot={snapshot} count={busy ? undefined : () => void refresh()} />
           <CopyDigest snapshot={snapshot} />
         </>
       ) : (

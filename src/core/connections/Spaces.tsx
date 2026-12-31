@@ -98,6 +98,8 @@ export interface Session {
   index: SearchableItem[];
   /** Fetches the titles of modules nobody has opened yet, for links and search. */
   survey: () => void;
+  /** Modules whose records are not all known here yet, so a link from them may be missing. */
+  unseen: string[];
   /** The record an address or a search asked for. It may not exist any more. */
   focus?: Pick<SearchableItem, 'id' | 'pluginId'>;
   /** Counts jumps, so asking for the same record twice opens it twice. */
@@ -534,6 +536,10 @@ export function Spaces({
     records,
     index,
     survey: () => survey(activeIdentity),
+    unseen: open.filter((p) => {
+      if (alone || registry.getById(p)?.fullQuery?.(day)?.size === 0) return false;
+      return mine || space.circle ? !repo.holds(pathOf(p)) : !whole[p];
+    }),
     focus: deepPlugin && deepId ? { pluginId: deepPlugin, id: deepId } : focus,
     visit,
     jump: ({ id, pluginId }) => {
