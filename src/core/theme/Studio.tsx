@@ -204,6 +204,17 @@ export default function Studio({
         value={p.glass ?? 'auto'}
         set={(glass) => save({ glass })}
       />
+      <Options
+        title="Living Dock"
+        options={
+          [
+            ['adaptive', 'Steps back while you work'],
+            ['expanded', 'Always open'],
+          ] as const
+        }
+        value={p.dock ?? 'adaptive'}
+        set={(dock) => save({ dock })}
+      />
       <SwitchRow
         label="Left-handed dial"
         title="Left-handed dial"

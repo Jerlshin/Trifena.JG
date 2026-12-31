@@ -9,6 +9,7 @@ import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { ModuleConfig, UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
   Archive,
+  ArrowDownToLine,
   BatteryLow,
   BookOpen,
   CheckCircle2,
@@ -39,6 +40,7 @@ import { Landscape } from '../../design-system/Landscape';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 import { useMedia } from '../../design-system/useMedia';
+import { useChrome } from './chrome';
 import { Dial } from './Dial';
 import {
   type Daylight,
@@ -130,15 +132,20 @@ export function AppShell({
   const [studio, showStudio] = useState(false);
   const page = pageOf(currentPath);
   const [tray, show] = useState<'horizon' | 'almanac' | 'dial' | 'shelf'>();
-  const [tucked, tuck] = useState(false);
   const [quiet, sanctuary] = useState(false);
   const [keyboard, typing] = useState(false);
   const [parked, park] = useState('');
   const [signals, signal] = useState<Record<string, Daylight>>({});
   const registry = useRef<Verbs>([]);
   const grip = useRef<number | undefined>(undefined);
+  /** The pull began on the thread, so it first brings the dock and only much later the Almanac. */
+  const thread = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dock = useRef<HTMLElement>(null);
+  const home = currentPath === '/' || currentPath.startsWith('/scene/');
+  const [chrome, stir] = useChrome(home, dock);
   const pinned = preferences.horizonPinned ?? false;
+  const steady = preferences.dock === 'expanded';
   const left = !!preferences.leftHand;
   const small = useMedia('(max-width: 767px)');
   const tablet = useMedia('(max-width: 1023px)');
@@ -169,7 +176,7 @@ export function AppShell({
   useLayoutEffect(() => {
     if (!page || location.hash) return;
     show(undefined);
-    tuck(false);
+    stir({ is: 'arrive', home });
     if (shelf.current) shelf.restore();
     else {
       window.scrollTo(0, 0);
@@ -199,7 +206,6 @@ export function AppShell({
   const enabledManifests = defaultPluginRegistry.getEnabledManifests(moduleConfigs);
   const enabled = new Set(enabledManifests.map((m) => m.id));
   const activeId = currentPath.startsWith('/p/') ? currentPath.split('/')[2] : undefined;
-  const home = currentPath === '/' || currentPath.startsWith('/scene/');
   const kind = session.mine ? 'private' : session.space.circle ? 'circle' : 'partner';
   const progress = (id: string) =>
     enabled.has(id) && signals[id]?.day === today ? signals[id] : undefined;
@@ -213,6 +219,29 @@ export function AppShell({
     lowBattery ||
     preferences.glass === 'light' ||
     (preferences.glass !== 'full' && (saveData || navigator.hardwareConcurrency <= 4 || small));
+  // The painting keeps moving on a phone, where the glass is always the lighter one.
+  const still =
+    lowBattery ||
+    preferences.glass === 'light' ||
+    !!saveData ||
+    quiet ||
+    !!grace ||
+    preferences.richness === 'paper';
+  // What a bar does must not draw the page behind it again.
+  const room = useMemo(() => children(currentPath), [children, currentPath]);
+  const awake = steady || chrome.dock || chrome.near;
+  // Then it opens under the pointer that came near. A press in that first moment was meant for the
+  // thread, not for whichever room happens to appear there.
+  const beneath = chrome.near && !chrome.dock && !steady;
+  const settled = useRef(true);
+  useEffect(() => {
+    settled.current = !beneath;
+    const timer = window.setTimeout(() => {
+      settled.current = true;
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [beneath]);
+  const tucked = !chrome.sky && !pinned && !tray;
   const scene = session.mine
     ? preferences.scenes?.find((s) => s.id === preferences.activeSceneId)
     : undefined;
@@ -252,7 +281,7 @@ export function AppShell({
     showStudio(true);
   }
   function toggleHorizon() {
-    tuck(false);
+    stir({ is: 'sky' });
     show(tray === 'horizon' ? undefined : 'horizon');
   }
   function verbs(): Verb[] {
@@ -272,28 +301,23 @@ export function AppShell({
     room.push(['Sanctuary', focus], ['Art studio', enterStudio], ['Almanac', almanac]);
     return room;
   }
+  /** Where the attention was before the dock was called, and where Escape takes it back to. */
+  const before = useRef<HTMLElement>(null);
+  function wake() {
+    before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    stir({ is: 'call' });
+    dock.current?.querySelector<HTMLElement>('.destination')?.focus({ preventScroll: true });
+  }
   useEffect(() => {
-    let last = window.scrollY;
-    const scroll = () => {
-      const y = window.scrollY;
-      if (y > 0 && Math.abs(y - last) < 12) return;
-      tuck(y > last && y > 90);
-      last = y;
-    };
     const approach = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.clientY < 12) {
-        tuck(false);
-        sanctuary(false);
-      }
+      if (e.pointerType === 'mouse' && e.clientY < 12) sanctuary(false);
     };
     const viewport = window.visualViewport;
     const resize = () =>
       typing(!!viewport && viewport.height < window.innerHeight * 0.76 && viewport.scale === 1);
-    window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('pointermove', approach, { passive: true });
     viewport?.addEventListener('resize', resize);
     return () => {
-      window.removeEventListener('scroll', scroll);
       window.removeEventListener('pointermove', approach);
       viewport?.removeEventListener('resize', resize);
     };
@@ -328,21 +352,28 @@ export function AppShell({
       if (key === 'escape') {
         if (quiet) {
           sanctuary(false);
-          tuck(false);
+          stir({ is: 'sky' });
         } else if (tray === 'horizon') {
           show(undefined);
           trigger.current?.focus();
         }
         return;
       }
-      if (e.altKey && ['s', 'h', 'a'].includes(key)) {
+      // Option turns a letter into another sign on a Mac. The key itself is still the same.
+      const alt = !e.altKey
+        ? ''
+        : ['s', 'h', 'a', 'l'].includes(key)
+          ? key
+          : e.code.replace('Key', '').toLowerCase();
+      if (['s', 'h', 'a', 'l'].includes(alt)) {
         e.preventDefault();
-        if (key === 's') {
+        if (alt === 's') {
           if (quiet) sanctuary(false);
           else focus();
         } else {
           sanctuary(false);
-          if (key === 'a') almanac();
+          if (alt === 'a') almanac();
+          else if (alt === 'l') wake();
           else {
             toggleHorizon();
             trigger.current?.focus();
@@ -527,18 +558,18 @@ export function AppShell({
         data-keyboard={keyboard}
         data-room={activeId ?? page.slice(1)}
         data-tray={tray}
+        data-home={home || undefined}
+        data-dock={awake ? 'open' : 'low'}
       >
-        <Landscape
-          quiet={!!(light || quiet || grace || preferences.richness === 'paper')}
-          warmth={warmth}
-        />
+        <Landscape quiet={light || still} still={still} warmth={warmth} scroll={home && !quiet} />
         <a href="#workspace" className="skip">
           Skip to workspace
         </a>
         <section
           className="horizon"
           aria-label="Horizon Bar"
-          data-tucked={tucked && !pinned && !tray}
+          data-tucked={tucked}
+          onFocus={() => stir({ is: 'sky' })}
           inert={quiet}
           aria-hidden={quiet}
         >
@@ -621,6 +652,17 @@ export function AppShell({
               {link('/settings/trash', 'Trash', <Trash2 />)}
               {link('/settings', 'Settings', <Settings />)}
               {battery}
+              <Action
+                tone="ghost"
+                aria-pressed={steady}
+                title="Keep the Living Dock open while you work"
+                onClick={() =>
+                  void session.savePreferences?.({ dock: steady ? 'adaptive' : 'expanded' })
+                }
+              >
+                <ArrowDownToLine size={18} />
+                Keep the dock open
+              </Action>
               <Action tone="ghost" onClick={focus}>
                 <Leaf size={18} />
                 Sanctuary <kbd>Alt S</kbd>
@@ -632,6 +674,20 @@ export function AppShell({
             </nav>
           )}
         </section>
+        {!quiet && (
+          <button
+            type="button"
+            className="ribbon"
+            aria-label="Show Horizon Bar"
+            title="Show the Horizon Bar · Alt H"
+            data-out={tucked}
+            inert={!tucked}
+            onClick={() => {
+              stir({ is: 'sky' });
+              trigger.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
         {quiet && (
           <button
             type="button"
@@ -640,7 +696,7 @@ export function AppShell({
             title="Leave Sanctuary · Esc"
             onClick={() => {
               sanctuary(false);
-              tuck(false);
+              stir({ is: 'sky' });
             }}
           >
             <Leaf size={17} />
@@ -680,23 +736,41 @@ export function AppShell({
             )}
 
             <Pages path={page} session={session} {...shelf}>
-              {() => children(currentPath)}
+              {() => room}
             </Pages>
           </main>
         </div>
         <nav
+          ref={dock}
           className="dock"
           aria-label="Living Dock"
+          data-low={!awake}
           inert={quiet || keyboard || tray === 'dial'}
           aria-hidden={quiet || keyboard || tray === 'dial'}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            const held = document.activeElement;
+            const back = before.current;
+            if (back?.isConnected && !dock.current?.contains(back)) back.focus();
+            if (document.activeElement === held && held instanceof HTMLElement) held.blur();
+          }}
+          onClickCapture={(e) => {
+            const pressed = e.target instanceof Element && e.target.closest('.berth');
+            if (pressed && e.detail > 0 && !settled.current) e.stopPropagation();
+          }}
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return;
             if (e.target instanceof Element)
               e.target.closest('button')?.setPointerCapture(e.pointerId);
             grip.current = e.clientY;
+            thread.current = !awake;
           }}
           onPointerMove={(e) => {
-            if (grip.current !== undefined && grip.current - e.clientY > 34 && e.buttons) {
+            if (grip.current === undefined || !e.buttons) return;
+            const up = grip.current - e.clientY;
+            // One pull opens the dock out of its whisper. Pulled on, it becomes the Almanac.
+            if (!awake && up > 12) stir({ is: 'call' });
+            if (up > (thread.current ? 96 : 34)) {
               grip.current = undefined;
               almanac();
             }
@@ -708,37 +782,48 @@ export function AppShell({
             grip.current = undefined;
           }}
         >
-          {link('/', 'Home', <Home />, home)}
-          {roomIds.map(moduleLink)}
-          {!small && (session.space.circle ? rituals() : river())}
           <button
             type="button"
-            className="destination atlas"
-            aria-label="Almanac"
-            title="Almanac · Alt A"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="Alt+A"
-            onClick={almanac}
-          >
-            <BookOpen />
-            <span>Almanac</span>
-          </button>
-          {drafts.length > 0 && (
+            className="whisper"
+            aria-label="Show Living Dock"
+            title="Living Dock · Alt L"
+            aria-keyshortcuts="Alt+L"
+            inert={awake}
+            onClick={wake}
+          />
+          <div className="berth">
+            {link('/', 'Home', <Home />, home)}
+            {roomIds.map(moduleLink)}
+            {!small && (session.space.circle ? rituals() : river())}
             <button
-              className="drafts"
-              aria-label={`Draft Shelf · ${drafts.length}`}
-              title="Draft Shelf"
               type="button"
-              onClick={() => {
-                const only = drafts[0];
-                if (drafts.length === 1 && only) resume(only.path);
-                else show('shelf');
-              }}
+              className="destination atlas"
+              aria-label="Almanac"
+              title="Almanac · Alt A"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Alt+A"
+              onClick={almanac}
             >
-              <Feather size={19} />
-              <span>{drafts.length}</span>
+              <BookOpen />
+              <span>Almanac</span>
             </button>
-          )}
+            {drafts.length > 0 && (
+              <button
+                className="drafts"
+                aria-label={`Draft Shelf · ${drafts.length}`}
+                title="Draft Shelf"
+                type="button"
+                onClick={() => {
+                  const only = drafts[0];
+                  if (drafts.length === 1 && only) resume(only.path);
+                  else show('shelf');
+                }}
+              >
+                <Feather size={19} />
+                <span>{drafts.length}</span>
+              </button>
+            )}
+          </div>
         </nav>
         {!quiet && !keyboard && (
           <Dial

@@ -4,9 +4,13 @@ import { expect, type Page, test } from '@playwright/test';
 async function scan(page: Page) {
   // Colours count once a page has faded in. Axe measures them halfway on a busy computer.
   await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+    document.getAnimations().every(
+      (a) =>
+        // A page that rises with the scroll follows the finger, not the clock, and never ends.
+        a.timeline !== document.timeline ||
+        a.playState !== 'running' ||
+        a.effect?.getTiming().iterations === Infinity,
+    ),
   );
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -42,7 +46,7 @@ for (const [width, height] of [
       await button(/Choose modules/).click();
       await button(/Review & launch/).click();
       await button(/Open my dashboard/).click();
-      await button('Open habits').click();
+      await button('Habits').click();
       await button('New habit').click();
       await page.getByLabel('Habit name').fill('Walk');
       await button('Save habit').click();

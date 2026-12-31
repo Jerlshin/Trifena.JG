@@ -6,6 +6,7 @@ import { Totals } from '@core/ui/Sharing';
 import type { WidgetSize } from '@shared/schemas/base';
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
+import { Crest } from '../../design-system/Crest';
 import { Action } from '../../design-system/Primitives';
 import {
   longest,
@@ -157,8 +158,12 @@ export function Widget({ config, size = '2x1' }: Props) {
     .slice(0, 3);
   return (
     <div className="widget stack notebook-widget">
-      <span className="eyebrow">Notes</span>
-      <h2>{custom || 'Pinned Scratchpad'}</h2>
+      <Crest
+        kicker="Notes"
+        title={custom || 'Pinned Scratchpad'}
+        door="Open notes"
+        go={() => (pinned ? open(pinned.id) : model.navigate('/p/notes'))}
+      />
       {pinned ? (
         <Scratchpad key={pinned.id} item={pinned} model={model} />
       ) : known ? (
@@ -187,9 +192,6 @@ export function Widget({ config, size = '2x1' }: Props) {
             : sealedWords(capsule.unlockDate, !!model.space.circle)}
         </p>
       )}
-      <Action onClick={() => (pinned ? open(pinned.id) : model.navigate('/p/notes'))}>
-        Open notes
-      </Action>
     </div>
   );
 }

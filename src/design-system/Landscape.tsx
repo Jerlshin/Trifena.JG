@@ -1,8 +1,48 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useMedia } from './useMedia';
 
-/** The art never owns an event target. One sample per frame moves two painted layers. */
-export function Landscape({ quiet = false, warmth = 0 }: { quiet?: boolean; warmth?: number }) {
+/** What drifts over Home: petals by day, small lights after dark. The stylesheet decides which. */
+const drifting = Array.from({ length: 9 }, (_, i) => <i key={i} />);
+
+/** Below the print the water holds it upside down, and the page ends on the near bank. */
+function Scroll() {
+  return (
+    <>
+      <div className="lagoon">
+        <i className="mirror" />
+        <i className="ripple" />
+        <i className="ripple" />
+      </div>
+      <div className="near-bank" />
+      <div className="fogbanks">
+        <i />
+        <i />
+        <i />
+      </div>
+      <svg className="flock" viewBox="0 0 120 40" fill="currentColor" aria-hidden="true">
+        <path d="M8 20Q14 15 19 19Q25 14 31 18Q25 17 20 22Q14 18 8 20M42 9Q47 5 51 8Q56 4 62 8Q56 7 52 11Q47 8 42 9M52 28Q58 23 62 27Q68 22 74 27Q68 25 63 30Q57 26 52 28M83 17Q88 13 92 16Q97 12 102 16Q97 15 93 19Q88 16 83 17" />
+      </svg>
+      <div className="petals">{drifting}</div>
+    </>
+  );
+}
+
+/**
+ * The art never owns an event target. One sample per frame moves two painted layers. `quiet` leaves
+ * out what follows a pointer, `still` also what moves by itself.
+ */
+export function Landscape({
+  quiet = false,
+  still = quiet,
+  warmth = 0,
+  scroll = false,
+}: {
+  quiet?: boolean;
+  still?: boolean;
+  warmth?: number;
+  /** The whole length of the page is painted, not only the window. */
+  scroll?: boolean;
+}) {
   const plane = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
@@ -75,9 +115,17 @@ export function Landscape({ quiet = false, warmth = 0 }: { quiet?: boolean; warm
     };
   }, [reduced, quiet]);
   return (
-    <div className="landscape" aria-hidden="true" data-still={quiet || reduced}>
-      <div ref={plane} className="woodcut" />
-      <div className="day-glow" style={{ opacity: warmth }} />
+    <div
+      className="landscape"
+      aria-hidden="true"
+      data-still={still || reduced}
+      data-scroll={scroll || undefined}
+    >
+      <div className="plane">
+        <div ref={plane} className="woodcut" />
+        <div className="day-glow" style={{ opacity: warmth }} />
+      </div>
+      {scroll && <Scroll />}
       <div ref={glow} className="lamplight" />
       <div className="pollen" />
     </div>

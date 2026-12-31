@@ -5,9 +5,9 @@ import {
   listDaysLocalDate as listDays,
 } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
+import { Crest } from '../../design-system/Crest';
 import { Stat } from '../../design-system/Figures';
 import { Gauge } from '../../design-system/Gauge';
-import { Action } from '../../design-system/Primitives';
 import { reach, usualOf } from './engine';
 import { Nights } from './Nights';
 import { useBody, usePrefs } from './useBody';
@@ -27,15 +27,6 @@ export function Widget({ size = '2x1' }: { size?: WidgetSize }) {
   const thirst = feature('hydration');
   const { slept, ml, moved, moves, rest } = noted;
   const [cup = 250] = prefs.cups;
-  const pour = thirst && (
-    <Action
-      tone="tonal"
-      aria-label={`Add ${water(cup, prefs)} of water`}
-      onClick={() => drink(cup)}
-    >
-      +{water(cup, prefs)}
-    </Action>
-  );
   const drunk = ml === null ? 'Not noted' : water(ml, prefs);
   const active = moved ? length(moved) : rest ? 'Rest day' : moves.length ? 'Noted' : 'Not noted';
   const night = slept === null ? 'Not noted' : length(slept);
@@ -49,47 +40,69 @@ export function Widget({ size = '2x1' }: { size?: WidgetSize }) {
       : size === '2x1' && sleep
         ? 'Last night'
         : 'Today';
+  const full = (usualOf(days, today, (d) => d.ml)?.high ?? 2000) * 1.15;
+  const vessel = thirst && (
+    <button
+      type="button"
+      className="vessel"
+      aria-label={`Add ${water(cup, prefs)} of water`}
+      onClick={() => drink(cup)}
+    >
+      <span className="vessel-glass" aria-hidden="true">
+        <i style={{ transform: `translateY(${100 - Math.min(1, (ml ?? 0) / full) * 100}%)` }}>
+          <svg viewBox="0 0 240 24" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 12Q15 2 30 12T60 12T90 12T120 12T150 12T180 12T210 12T240 12V24H0Z" />
+          </svg>
+        </i>
+      </span>
+      <span className="vessel-words">
+        {ml !== null && (
+          <strong className={size === '1x1' ? 'vital-now' : undefined}>{drunk}</strong>
+        )}
+        <small>+{water(cup, prefs)}</small>
+      </span>
+    </button>
+  );
+  const last =
+    slept !== null && usual ? (
+      <Gauge
+        label="Last night beside your usual"
+        finding={`${night}. ${besideUsual(slept, usual)}`}
+        value={slept}
+        low={usual.low}
+        high={usual.high}
+        format={length}
+        valueLabel="Slept"
+        table={false}
+      />
+    ) : (
+      <p className="slept-line">
+        <strong className="vital-now">{night}</strong>
+        <span className="quiet">{slept === null ? 'How did you sleep?' : nightWords(noted)}</span>
+      </p>
+    );
   return (
     <div className="widget stack">
-      <span className="eyebrow">Body</span>
-      <h2>{head}</h2>
+      <Crest kicker="Body" title={head} door="Open body" go={() => navigate('/p/body')} />
       {wide ? (
         <Nights {...week} note={false} />
       ) : size === '1x1' && thirst ? (
-        <strong className="vital-now">{drunk}</strong>
-      ) : size === '2x1' && sleep ? (
-        slept !== null && usual ? (
-          <Gauge
-            label="Last night beside your usual"
-            finding={`${night}. ${besideUsual(slept, usual)}`}
-            value={slept}
-            low={usual.low}
-            high={usual.high}
-            format={length}
-            valueLabel="Slept"
-            table={false}
-          />
-        ) : (
-          <p className="night-line">
-            <strong className="vital-now">{night}</strong>
-            <span className="quiet">
-              {slept === null ? 'How did you sleep?' : nightWords(noted)}
-            </span>
-          </p>
-        )
+        vessel
       ) : (
-        <div className="stats">
-          {sleep && <Stat label="Sleep" value={night} />}
-          <Stat label="Movement" value={active} />
-          {thirst && <Stat label="Water" value={drunk} />}
+        <div className="night-and-glass">
+          <div className="stack tight">
+            {size === '2x1' && sleep ? (
+              last
+            ) : (
+              <div className="stats">
+                {sleep && <Stat label="Sleep" value={night} />}
+                <Stat label="Movement" value={active} />
+              </div>
+            )}
+          </div>
+          {vessel}
         </div>
       )}
-      <div className="line">
-        {!wide && !(size === '2x1' && sleep) && pour}
-        <Action className="grow" onClick={() => navigate('/p/body')}>
-          Open body
-        </Action>
-      </div>
     </div>
   );
 }

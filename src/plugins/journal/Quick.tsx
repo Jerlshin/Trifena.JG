@@ -14,6 +14,7 @@ import {
 import type { WidgetSize } from '@shared/schemas/base';
 import { Command } from 'cmdk';
 import { useEffect, useRef, useState } from 'react';
+import { Crest } from '../../design-system/Crest';
 import { Heat } from '../../design-system/Heat';
 import { Action, Problem, Skeleton } from '../../design-system/Primitives';
 import { describe, useMonth } from './Calendar';
@@ -152,11 +153,14 @@ export function Widget({ size = '2x1' }: { size?: WidgetSize }) {
   const wide = size.startsWith('4');
   return (
     <div className="widget stack">
-      <span className="eyebrow">Journal</span>
-      <h2>10-Second Check-In</h2>
+      <Crest
+        kicker="Journal"
+        title="10-Second Check-In"
+        door="Open journal"
+        go={() => navigate('/p/journal')}
+      />
       {wide && <Month today={today} />}
       {size !== '4x1' && <Quick day={today} size={size.endsWith('x2') ? 'line' : 'rate'} />}
-      <Action onClick={() => navigate('/p/journal')}>Open journal</Action>
     </div>
   );
 }

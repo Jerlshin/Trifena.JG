@@ -1,5 +1,5 @@
-import { Action } from '../../design-system/Primitives';
-import { phaseOf, type Row, reviewDay } from './engine';
+import { Crest } from '../../design-system/Crest';
+import { casesOf, phaseOf, type Row, reviewDay } from './engine';
 import { type Model, useDecisions } from './store';
 
 const dayOf = ({ payload: p }: Row) =>
@@ -15,8 +15,12 @@ function Line({ item, model }: { item: Row; model: Model }) {
       : day <= model.today
         ? 'Waiting to be looked at again'
         : `Look back on ${model.dayOf(day)}`;
+  // The ways someone is choosing between, as the ends of a path that parts. The one taken is drawn on.
+  const ways = casesOf(p)
+    .map((c) => c.option)
+    .slice(0, 3);
   return (
-    <li className="entry">
+    <li>
       <button
         type="button"
         className="entry-name"
@@ -25,6 +29,15 @@ function Line({ item, model }: { item: Row; model: Model }) {
         <strong>{p.title}</strong>
         <small>{when}</small>
       </button>
+      {ways.length > 1 && (
+        <ul className="ways" data-ways={ways.length} aria-label="Options">
+          {ways.map((way) => (
+            <li key={way} data-taken={p.chosen === way || undefined}>
+              <span dir="auto">{way}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
@@ -43,18 +56,22 @@ export function Widget({ size = '2x1' }: { size?: string }) {
   const count = `${due.length}${due.length > 3 && !model.whole ? ' or more' : ''}`;
   return (
     <div className="widget stack">
-      <span className="eyebrow">Decisions</span>
-      <h2>
-        {due.length
-          ? `${count} to look back on`
-          : open.some((r) => r.payload.decideBy === today)
-            ? 'To decide today'
-            : open.length
-              ? 'What you are weighing up'
-              : 'Decisions'}
-      </h2>
+      <Crest
+        kicker="Decisions"
+        title={
+          due.length
+            ? `${count} to look back on`
+            : open.some((r) => r.payload.decideBy === today)
+              ? 'To decide today'
+              : open.length
+                ? 'What you are weighing up'
+                : 'Decisions'
+        }
+        door="Open decisions"
+        go={() => model.navigate('/p/decisions')}
+      />
       {size === '1x1' ? null : rows.length ? (
-        <ul className="entries">
+        <ul className="crossroads">
           {rows.map((item) => (
             <Line key={item.id} item={item} model={model} />
           ))}
@@ -62,9 +79,6 @@ export function Widget({ size = '2x1' }: { size?: string }) {
       ) : (
         <p className="quiet">Questions with a date and pages to look back on wait here.</p>
       )}
-      <Action className="start" onClick={() => model.navigate('/p/decisions')}>
-        Open decisions
-      </Action>
     </div>
   );
 }

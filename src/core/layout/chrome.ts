@@ -1,0 +1,165 @@
+import { type RefObject, useEffect, useReducer, useRef } from 'react';
+
+/** What the bars know. `calm` is the top of Home, the one place where the dock stays by itself. */
+export interface Stance {
+  /** The Horizon Bar is in view. */
+  sky: boolean;
+  /** The dock is open. Otherwise only its whisper is left. */
+  dock: boolean;
+  /** A mouse rests where the dock lives. */
+  near: boolean;
+  /** Someone is writing in the page. */
+  writing: boolean;
+}
+export type Stir =
+  /** Another page, or the top of this one. */
+  | { is: 'arrive'; home: boolean }
+  | { is: 'down' }
+  | { is: 'up' }
+  | { is: 'top'; home: boolean }
+  /** The page stood still for a moment after a scroll. */
+  | { is: 'pause'; home: boolean }
+  | { is: 'near' | 'far' | 'write' | 'sky' | 'call' }
+  /** Writing ended, or the attention went elsewhere. */
+  | { is: 'lift' | 'leave'; calm: boolean };
+
+export const arrived = (home: boolean): Stance => ({
+  sky: true,
+  dock: home,
+  near: false,
+  writing: false,
+});
+export function stir(s: Stance, e: Stir): Stance {
+  const next = move(s, e);
+  // The same object when nothing changed, so a scroll does not draw the shell again.
+  return next.sky === s.sky &&
+    next.dock === s.dock &&
+    next.near === s.near &&
+    next.writing === s.writing
+    ? s
+    : next;
+}
+function move(s: Stance, e: Stir): Stance {
+  switch (e.is) {
+    case 'arrive':
+      return { ...arrived(e.home), near: s.near };
+    case 'down':
+      return { ...s, sky: false, dock: false };
+    case 'up':
+      return s.writing ? s : { ...s, sky: true };
+    case 'top':
+      return s.writing ? s : { ...s, sky: true, dock: s.dock || e.home };
+    case 'pause':
+      // Only after a move upwards. Reading on should not bring the dock back over the words.
+      return s.writing || !s.sky || !e.home ? s : { ...s, dock: true };
+    case 'near':
+      return { ...s, near: true };
+    case 'far':
+      return { ...s, near: false };
+    case 'write':
+      return { ...s, writing: true, sky: false, dock: false };
+    case 'lift':
+      return { ...s, writing: false, sky: s.sky || e.calm, dock: s.dock };
+    case 'leave':
+      return { ...s, dock: e.calm };
+    case 'sky':
+      return { ...s, sky: true };
+    case 'call':
+      return { ...s, dock: true };
+  }
+}
+
+const edge = 90;
+const still = 700;
+const fields =
+  'textarea,select,[contenteditable=true],input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=file])';
+
+/**
+ * Listens to the page and says how much of the bars it wants to see. Only transforms and opacity
+ * follow from this, never the layout, so a form does not move while someone writes in it.
+ */
+export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
+  const [stance, turn] = useReducer(stir, home, arrived);
+  const at = useRef({ home });
+  at.current = { home };
+  useEffect(() => {
+    let last = window.scrollY;
+    let timer = 0;
+    let near = false;
+    const calm = () => at.current.home && window.scrollY < edge;
+    const scroll = () => {
+      const y = Math.max(0, window.scrollY);
+      const by = y - last;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => turn({ is: 'pause', home: at.current.home }), still);
+      if (y < 8) {
+        last = y;
+        turn({ is: 'top', home: at.current.home });
+        return;
+      }
+      if (Math.abs(by) < 12) return;
+      last = y;
+      if (by > 0) {
+        if (y > edge) turn({ is: 'down' });
+      } else turn({ is: 'up' });
+    };
+    const approach = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      if (e.clientY < 12) turn({ is: 'sky' });
+      const box = dock.current?.getBoundingClientRect();
+      if (!box) return;
+      // Close to the whisper it opens. Once open it stays for as long as the pointer is around it.
+      const room = near ? 28 : 6;
+      const over =
+        e.clientY > box.top - room && e.clientX > box.left - room && e.clientX < box.right + room;
+      const low = dock.current?.dataset.low === 'true';
+      const centre = (box.left + box.right) / 2;
+      const next =
+        low && !near
+          ? e.clientY > window.innerHeight - 40 && Math.abs(e.clientX - centre) < 150
+          : over;
+      if (next === near) return;
+      near = next;
+      turn({ is: near ? 'near' : 'far' });
+    };
+    const out = (e: PointerEvent) => {
+      if (e.relatedTarget || !near) return;
+      near = false;
+      turn({ is: 'far' });
+    };
+    const inPage = (node: EventTarget | null) =>
+      node instanceof Element && !!node.closest('.room-pages') && node.matches(fields);
+    const focus = (e: FocusEvent) => {
+      if (inPage(e.target)) turn({ is: 'write' });
+      else if (dock.current?.contains(e.target as Node)) turn({ is: 'call' });
+    };
+    const blur = (e: FocusEvent) => {
+      if (inPage(e.target) && !inPage(e.relatedTarget))
+        turn({ is: 'lift', calm: window.scrollY < edge });
+      else if (
+        dock.current?.contains(e.target as Node) &&
+        !dock.current.contains(e.relatedTarget as Node)
+      )
+        turn({ is: 'leave', calm: calm() });
+    };
+    const press = (e: PointerEvent) => {
+      if (!dock.current?.contains(e.target as Node)) turn({ is: 'leave', calm: calm() });
+    };
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pointermove', approach, { passive: true });
+    window.addEventListener('pointerdown', press, { passive: true });
+    document.addEventListener('pointerout', out, { passive: true });
+    document.addEventListener('focusin', focus);
+    document.addEventListener('focusout', blur);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pointermove', approach);
+      window.removeEventListener('pointerdown', press);
+      document.removeEventListener('pointerout', out);
+      document.removeEventListener('focusin', focus);
+      document.removeEventListener('focusout', blur);
+    };
+  }, [dock]);
+  return [stance, turn] as const;
+}

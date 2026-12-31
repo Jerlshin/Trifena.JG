@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { summon } from './look';
 
 async function completePhase1SignInAndOnboarding(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -34,8 +35,10 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     const lightScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(lightScan.violations).toEqual([]);
 
-    // Verify Bento canvas displays enabled Habits widget initially
-    await expect(page.getByText(/Today’s Habits & Momentum/i)).toBeVisible();
+    // An enabled module without entries waits among the quiet rooms, never as an empty card.
+    const seed = page.locator('.seed', { hasText: 'Habits' });
+    await expect(seed).toBeVisible();
+    await expect(page.getByText(/Today’s Habits & Momentum/i)).toHaveCount(0);
 
     // Navigate to Plugins and disable Habits (zero-bloat soft-state toggle)
     await page.getByRole('button', { name: 'Trifena Horizon menu' }).click();
@@ -44,8 +47,11 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await page.getByRole('switch', { name: /Toggle Habits & Routines/i }).click();
     await expect(page.getByText(/Habits & Routines is off/i)).toBeVisible();
 
-    // Return to Dashboard — disabled plugin renders 0 widgets
+    // Return to Dashboard — disabled plugin renders 0 widgets, and no seed either
+    await summon(page);
     await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
+    await expect(seed).toHaveCount(0);
     await expect(page.getByText(/Today’s Habits & Momentum/i)).toHaveCount(0);
 
     // Open Settings -> Switch to Dark mode -> Run WCAG AA scan in Dark mode

@@ -75,13 +75,13 @@
   --print-position: 75% 23%;
   background: var(--shade);
 }
-.desk .woodcut {
+.desk .landscape:where(:not([data-scroll])) .woodcut {
   background-position: var(--print-position);
   bottom: auto;
   height: max(41rem, 54vw);
   mask-image: linear-gradient(black 38%, transparent 100%);
 }
-.desk .landscape::after {
+.desk .landscape:where(:not([data-scroll]))::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -95,14 +95,17 @@
     linear-gradient(0deg, var(--shade), transparent 62%);
 }
 @media (min-width: 1051px) {
-  :root[data-theme="light"][data-world="river"] .desk .woodcut {
+  :root[data-theme="light"][data-world="river"]
+    .desk
+    .landscape:where(:not([data-scroll]))
+    .woodcut {
     --print-position: 75% 63%;
     height: clamp(27rem, 34vw, 36rem);
     mask-image: linear-gradient(black 54%, transparent);
   }
 }
 @media (min-width: 768px) and (max-width: 1050px) {
-  :root[data-theme="dark"] .desk .woodcut {
+  :root[data-theme="dark"] .desk .landscape:where(:not([data-scroll])) .woodcut {
     height: 40rem;
   }
 }
@@ -110,7 +113,7 @@
   .desk > .landscape {
     --print-position: 70% 26%;
   }
-  .desk .woodcut {
+  .desk .landscape:where(:not([data-scroll])) .woodcut {
     height: 36rem;
   }
 }
@@ -118,10 +121,10 @@
   .desk > .landscape {
     --print-position: 69% 25%;
   }
-  .desk .woodcut {
+  .desk .landscape:where(:not([data-scroll])) .woodcut {
     height: 26rem;
   }
-  .desk .landscape::after {
+  .desk .landscape:where(:not([data-scroll]))::after {
     background:
       linear-gradient(
         100deg,
@@ -180,7 +183,7 @@
   }
 }
 /* A second impression of the foreground runs under the page to the floating dock. */
-.desk .landscape::before {
+.desk .landscape:where(:not([data-scroll]))::before {
   position: absolute;
   content: "";
   inset: auto 0 0;
@@ -189,6 +192,289 @@
   mask-image: linear-gradient(transparent, black);
   opacity: calc(var(--print-opacity) * 0.62);
 }
-.desk .landscape::after {
+.desk .landscape:where(:not([data-scroll]))::after {
   mask-image: linear-gradient(black 65%, transparent);
+}
+
+/* ── Home: one scroll from the sky down to the near bank ─────────────────── */
+.desk > .landscape[data-scroll] {
+  position: absolute;
+  background: linear-gradient(
+    var(--paper-sky),
+    var(--shade) calc(var(--land) * 0.62),
+    var(--lagoon-tint) var(--land),
+    var(--shade) 100%
+  );
+}
+.landscape[data-scroll] .plane {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--land);
+  mask-image: linear-gradient(black 58%, transparent 97%);
+}
+.landscape[data-scroll] .woodcut {
+  background-position: var(--print-position);
+}
+/* The words of the day stand in the open part of the sky. */
+.landscape[data-scroll] .plane::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    color-mix(in srgb, var(--paper-sky) 92%, transparent) 8%,
+    color-mix(in srgb, var(--paper-sky) 74%, transparent) 38%,
+    transparent 62%
+  );
+}
+.landscape[data-scroll] .day-glow {
+  background:
+    radial-gradient(ellipse 27% 30% at var(--sun-x) var(--sun-y), var(--sunlit), transparent),
+    radial-gradient(ellipse 7% 34% at 71% 66%, var(--halo), transparent);
+}
+/* Still water: the hills upside down, and light carved into it. */
+.lagoon {
+  position: absolute;
+  inset: var(--shoreline) 0 auto;
+  height: calc(var(--land) * 0.9);
+  overflow: hidden;
+  opacity: var(--print-opacity);
+  mask-image: linear-gradient(transparent, black 22%, black 44%, transparent);
+}
+.mirror {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--weather),
+    var(--plate) 60% 40% / cover;
+  transform: scaleY(-1);
+  opacity: 0.2;
+}
+.ripple {
+  position: absolute;
+  inset: 0 -6% auto;
+  height: 20rem;
+  background: var(--drifting);
+  mask-image: var(--ripples);
+  mask-size: 56rem 20rem;
+  opacity: 0.6;
+}
+.ripple:nth-of-type(3) {
+  top: 17rem;
+  mask-position: 21rem 0;
+  opacity: 0.4;
+}
+.near-bank {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--near-bank);
+  background:
+    var(--weather),
+    var(--plate) 50% 100% / cover;
+  mask-image: linear-gradient(transparent, black 78%);
+  opacity: calc(var(--print-opacity) * 0.86);
+}
+.fogbanks > i {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  height: 15rem;
+  background: var(--drifting);
+  mask-image: var(--mist);
+  mask-size: 50% 100%;
+  opacity: calc(var(--print-opacity) * 0.62);
+}
+.fogbanks > :nth-child(1) {
+  top: calc(var(--land) * 0.5);
+}
+.fogbanks > :nth-child(2) {
+  top: calc(var(--land) * 0.74);
+  height: 20rem;
+  opacity: calc(var(--print-opacity) * 0.9);
+}
+.fogbanks > :nth-child(3) {
+  bottom: calc(var(--near-bank) * 0.5);
+  height: 17rem;
+  opacity: calc(var(--print-opacity) * 0.8);
+}
+.flock {
+  position: absolute;
+  top: calc(var(--land) * 0.18);
+  left: 52%;
+  width: clamp(4rem, 7vw, 7.5rem);
+  color: var(--ink-sky);
+  opacity: 0;
+}
+.petals > i {
+  position: absolute;
+  top: calc(var(--land) * 0.12);
+  left: 62%;
+  width: 0.5rem;
+  height: 0.42rem;
+  border-radius: 70% 20% 70% 30%;
+  background: var(--drift-ink);
+  opacity: 0;
+}
+:root[data-theme="dark"] .petals > i {
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+}
+.petals > :nth-child(2) {
+  left: 71%;
+}
+.petals > :nth-child(3) {
+  left: 79%;
+}
+.petals > :nth-child(4) {
+  left: 86%;
+}
+.petals > :nth-child(5) {
+  left: 92%;
+}
+.petals > :nth-child(6) {
+  left: 55%;
+}
+.petals > :nth-child(7) {
+  left: 96%;
+}
+.petals > :nth-child(8) {
+  left: 66%;
+}
+.petals > :nth-child(9) {
+  left: 83%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landscape:where([data-still="false"]) .petals > i {
+    animation: fall var(--fall) linear infinite;
+  }
+  .petals > i:nth-child(2) {
+    animation-delay: calc(var(--fall) * -0.61);
+  }
+  .petals > i:nth-child(3) {
+    animation-delay: calc(var(--fall) * -0.27);
+  }
+  .petals > i:nth-child(4) {
+    animation-delay: calc(var(--fall) * -0.83);
+  }
+  .petals > i:nth-child(5) {
+    animation-delay: calc(var(--fall) * -0.44);
+  }
+  .petals > i:nth-child(6) {
+    animation-delay: calc(var(--fall) * -0.12);
+  }
+  .petals > i:nth-child(7) {
+    animation-delay: calc(var(--fall) * -0.72);
+  }
+  .petals > i:nth-child(8) {
+    animation-delay: calc(var(--fall) * -0.36);
+  }
+  .petals > i:nth-child(9) {
+    animation-delay: calc(var(--fall) * -0.94);
+  }
+  .landscape[data-scroll][data-still="false"] .fogbanks > i {
+    animation: voyage var(--voyage) linear infinite;
+  }
+  .landscape[data-scroll][data-still="false"] .fogbanks > :nth-child(2) {
+    animation-duration: calc(var(--voyage) * 1.45);
+    animation-direction: reverse;
+  }
+  .landscape[data-scroll][data-still="false"] .ripple {
+    animation: lap var(--tide) var(--ease-tide) infinite alternate;
+  }
+  .landscape[data-scroll][data-still="false"] .ripple:nth-of-type(3) {
+    animation-duration: calc(var(--tide) * 1.35);
+    animation-direction: alternate-reverse;
+  }
+  .landscape[data-scroll][data-still="false"] .mirror {
+    animation: shimmer calc(var(--tide) * 0.8) var(--ease-tide) infinite alternate;
+  }
+  .landscape[data-scroll][data-still="false"] .flock {
+    animation: passage calc(var(--fall) * 3) linear infinite;
+  }
+}
+@keyframes voyage {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes lap {
+  from {
+    transform: translate3d(-1.8%, 0, 0);
+  }
+  to {
+    transform: translate3d(1.8%, var(--space-2), 0);
+  }
+}
+@keyframes shimmer {
+  from {
+    transform: scaleY(-1) translate3d(-0.5%, 0, 0);
+  }
+  to {
+    transform: scaleY(-1.025) translate3d(0.5%, 0, 0);
+  }
+}
+@keyframes passage {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.62;
+  }
+  56% {
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: translate3d(46vw, -7rem, 0) scale(0.34);
+    opacity: 0;
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(-11rem, 17rem, 0) rotate(230deg);
+  }
+  88% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(-24rem, 36rem, 0) rotate(520deg);
+    opacity: 0;
+  }
+}
+@media (max-width: 767px) {
+  /* Here the greeting reaches over the flight of birds in the print. */
+  .desk > .landscape[data-scroll] {
+    --print-position: 64% 25%;
+  }
+  .landscape[data-scroll] .plane::after {
+    background:
+      radial-gradient(ellipse 27% 14% at 58% 25%, var(--paper-sky) 58%, transparent),
+      linear-gradient(
+        96deg,
+        color-mix(in srgb, var(--paper-sky) 88%, transparent) 4%,
+        color-mix(in srgb, var(--paper-sky) 62%, transparent) 44%,
+        transparent 78%
+      );
+  }
+  /* A phone carries less of the weather, so scrolling stays light. */
+  .flock,
+  .fogbanks > :nth-child(1),
+  .petals > :nth-child(n + 6) {
+    display: none;
+  }
+  .fogbanks > i {
+    width: 400%;
+  }
+}
+[data-richness="paper"] .landscape[data-scroll] > :is(.fogbanks, .petals, .flock, .lagoon) {
+  display: none;
 }

@@ -122,6 +122,8 @@ test('preview is reversible and never loads a plugin', async ({ page, context })
 
 test('scenes, keyboard handoff and return to the full day', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  // Nothing is written yet, so the room of habits is one of the seeds.
+  const habits = page.locator('.seed', { hasText: 'Habits' });
   await page.goto('/');
   await page.getByRole('button', { name: /Continue/ }).click();
   await button('Choose modules').click();
@@ -131,7 +133,7 @@ test('scenes, keyboard handoff and return to the full day', async ({ page }) => 
   await page.getByRole('button', { name: /Deep Work/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(button('Deep Work')).toBeVisible();
-  await expect(button('Open habits')).toHaveCount(0);
+  await expect(habits).toHaveCount(0);
   await page.keyboard.press('Control+k');
   const input = page.getByPlaceholder('Jump to a module or action…');
   await input.fill('collect flowers tomorrow');
@@ -140,10 +142,10 @@ test('scenes, keyboard handoff and return to the full day', async ({ page }) => 
   await page.keyboard.press('Escape');
   await button('Deep Work').click();
   await button('All widgets').click();
-  await expect(button('Open habits')).toBeVisible();
+  await expect(habits).toBeVisible();
   await page.goto('/scene/focus');
   await expect(button('Deep Work')).toBeVisible();
   await button('Deep Work').click();
   await button('All widgets').click();
-  await expect(button('Open habits')).toBeVisible();
+  await expect(habits).toBeVisible();
 });

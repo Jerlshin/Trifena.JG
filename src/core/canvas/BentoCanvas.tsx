@@ -34,11 +34,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Flow } from '../../design-system/Flow';
 import { Action, Skeleton } from '../../design-system/Primitives';
-import { Print } from '../../design-system/Print';
 import { Empty, Sheet } from '../../design-system/Surface';
+import { blessingFor, lightNames, lightNow } from './blessings';
+import { standingOf } from './quiet';
+import { type Seed, Seeds } from './Seeds';
 
 interface BentoCanvasProps {
   profile: UserProfile;
@@ -105,6 +107,67 @@ export function BentoCanvas({
     [placements, enabledPluginIds],
   );
 
+  // What cannot say anything yet waits with the seeds. While someone arranges, everything is here.
+  const [late, wait] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => wait(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const standings = visiblePlacements.map((p) => {
+    const manifest = defaultPluginRegistry.getById(p.pluginId);
+    return manifest ? standingOf(p, manifest, session) : 'quiet';
+  });
+  const isSky = (p: BentoWidgetPlacement) =>
+    !!defaultPluginRegistry
+      .getById(p.pluginId)
+      ?.dashboardWidgets.some((w) => w.widgetId === p.widgetId && w.sky);
+  // The verse of the day opens Home from the sky, whether or not one was kept already.
+  const verse = customizeCanvas ? undefined : visiblePlacements.find(isSky);
+  const shown = visiblePlacements.filter(
+    (p, i) =>
+      customizeCanvas ||
+      (p !== verse && (standings[i] === 'open' || (standings[i] === 'unknown' && late))),
+  );
+  const seeds = visiblePlacements.flatMap((p, i): Seed[] => {
+    const manifest = defaultPluginRegistry.getById(p.pluginId);
+    if (customizeCanvas || !manifest || standings[i] !== 'quiet') return [];
+    if (visiblePlacements.findIndex((o) => o.pluginId === p.pluginId) !== i) return [];
+    // The words in the sky offer this one themselves.
+    if (p.pluginId === verse?.pluginId) return [];
+    const may = !session.context(p.pluginId).readOnly;
+    return [
+      {
+        id: p.pluginId,
+        name:
+          p.pluginId === 'home'
+            ? 'Upkeep'
+            : (manifest.displayName.split(/ & |, /)[0] ?? manifest.displayName),
+        icon: manifest.icon,
+        first: (may && manifest.quickCaptureAction?.label) || 'Look inside',
+      },
+    ];
+  });
+  // A room that stood among the seeds a moment ago opens on the canvas.
+  const planted = useRef(new Set<string>());
+  const awaited = useRef('');
+  for (const { id } of seeds) planted.current.add(id);
+  const blooming = shown.find((p) => p.pluginId === awaited.current)?.instanceId;
+  useEffect(() => {
+    if (!blooming) return;
+    awaited.current = '';
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector(`[data-instance="${CSS.escape(blooming)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  }, [blooming]);
+  function plant(id: string) {
+    const manifest = defaultPluginRegistry.getById(id);
+    awaited.current = id;
+    if (manifest?.quickCaptureAction && !session.context(id).readOnly)
+      useShellStore.getState().setQuickCaptureOpen(true, id);
+    else onNavigate(`/p/${id}`);
+  }
+
   const availableWidgets = useMemo(
     () => defaultPluginRegistry.getAvailableWidgets(moduleConfigs),
     [moduleConfigs],
@@ -127,6 +190,9 @@ export function BentoCanvas({
     month: 'long',
     day: 'numeric',
   });
+
+  const light = lightNow(profile.timezone);
+  const blessing = blessingFor(todayStr, light);
 
   const commitDevicePlacements = (nextList: BentoWidgetPlacement[]) => {
     const normalized = nextList.map((item, idx) => ({ ...item, order: idx }));
@@ -263,7 +329,10 @@ export function BentoCanvas({
   return (
     <div className="daily">
       <header className="panorama">
-        <p className="eyebrow">{formattedToday}</p>
+        <p className="eyebrow">
+          {formattedToday}
+          <span className="light-of-day">{lightNames[light]}</span>
+        </p>
         <h1>
           {session.mine ? (
             <>
@@ -273,9 +342,12 @@ export function BentoCanvas({
             session.space.title
           )}
         </h1>
+        <div className="daybreak">
+          <Opening verse={verse} blessing={blessing} />
+        </div>
         <div className="line">
           {session.mine && (
-            <Action tone="primary" onClick={() => setSceneSheetOpen(true)}>
+            <Action onClick={() => setSceneSheetOpen(true)}>
               <Sparkles size={16} />
               {activeScene?.name ?? 'Scenes'}
             </Action>
@@ -376,12 +448,12 @@ export function BentoCanvas({
           )}
         </Empty>
       ) : (
-        <Flow order={JSON.stringify(visiblePlacements.map((p) => p.instanceId))}>
+        <Flow order={JSON.stringify(shown.map((p) => p.instanceId))}>
           <Sort
-            ids={visiblePlacements.map((p) => p.instanceId)}
+            ids={shown.map((p) => p.instanceId)}
             drop={(from, to) => handleMove(from, to - from)}
           >
-            {visiblePlacements.map((placement, index) => {
+            {shown.map((placement, index) => {
               const manifest = defaultPluginRegistry.getById(placement.pluginId);
               const widgetDef = manifest?.dashboardWidgets.find(
                 (w) => w.widgetId === placement.widgetId,
@@ -396,20 +468,12 @@ export function BentoCanvas({
                   label={widgetDef.title}
                   key={placement.instanceId}
                   className={`tile tile-${placement.size}`}
+                  data-form={
+                    placement.pluginId.startsWith('custom_') ? 'crafted' : placement.pluginId
+                  }
+                  data-instance={placement.instanceId}
+                  data-bloom={planted.current.has(placement.pluginId) || undefined}
                 >
-                  <Print
-                    motif={
-                      ['notes', 'journal', 'scripture', 'library', 'decisions'].includes(
-                        placement.pluginId,
-                      )
-                        ? 'quill'
-                        : ['habits', 'body', 'people', 'hearth'].includes(placement.pluginId)
-                          ? 'sprig'
-                          : ['money', 'travel', 'analytics'].includes(placement.pluginId)
-                            ? 'boat'
-                            : 'hill'
-                    }
-                  />
                   {customizeCanvas && (
                     <div className="line widget-controls">
                       <Action
@@ -468,6 +532,7 @@ export function BentoCanvas({
           </Sort>
         </Flow>
       )}
+      <Seeds seeds={seeds} plant={plant} />
 
       {addWidgetOpen && (
         <Sheet title="Add widget" close={() => setAddWidgetOpen(false)}>
@@ -591,5 +656,23 @@ export function BentoCanvas({
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** A verse of one's own where one was kept, and a blessing for the hour everywhere else. */
+function Opening({ verse, blessing }: { verse?: BentoWidgetPlacement; blessing: string }) {
+  const session = useSpace();
+  const words = <p className="blessing">{blessing}</p>;
+  const View = verse && widgetView(verse.pluginId, verse.widgetId);
+  if (!verse || !View) return words;
+  return (
+    <SafeView label="Today’s verse">
+      <View
+        waiting={<p className="sr-only">Turning the page…</p>}
+        context={session.context(verse.pluginId)}
+        size={verse.size}
+        config={{ ...verse.config, sky: true, blessing }}
+      />
+    </SafeView>
   );
 }

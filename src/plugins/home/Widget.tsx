@@ -1,5 +1,5 @@
 import type { DashboardWidgetDefinition } from '@core/plugins/types';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import { list, roomKey, warrantyEnds, warrantyWords } from './engine';
 import { ChoreRow, nextOf } from './House';
 import { type Model, useHome } from './model';
@@ -53,8 +53,12 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
         : waiting;
   return (
     <div className="widget stack">
-      <span className="eyebrow">Upkeep</span>
-      <h2>{title}</h2>
+      <Crest
+        kicker="Upkeep"
+        title={title}
+        door="Open upkeep"
+        go={() => model.navigate('/p/home')}
+      />
       {wide && rooms.length > 0 && (
         <ul className="rooms-waiting">
           {rooms.slice(0, 4).map((room) => (
@@ -66,7 +70,7 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
         </ul>
       )}
       {known && rows > 0 && (
-        <div>
+        <div className="stem">
           {chores.slice(0, rows).map((care) => (
             <ChoreRow key={care.item.id} model={model} care={care} room />
           ))}
@@ -81,7 +85,6 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
             {a.payload.title}: warranty until {warrantyWords(a.payload.warrantyUntil, today)}
           </p>
         ))}
-      <Action onClick={() => model.navigate('/p/home')}>Open upkeep</Action>
     </div>
   );
 }

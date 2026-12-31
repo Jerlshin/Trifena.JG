@@ -5,7 +5,7 @@ import {
   listDaysLocalDate as list,
 } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import {
   type Happening,
   happeningsIn,
@@ -40,7 +40,18 @@ function useGlance(filter: string) {
 }
 type Glance = ReturnType<typeof useGlance>;
 
-function Line({ model, h, day = h.day }: { model: Model; h: Happening; day?: Day }) {
+function Line({
+  model,
+  h,
+  day = h.day,
+  bare,
+}: {
+  model: Model;
+  h: Happening;
+  day?: Day;
+  /** The dial beside it says how long it is until then. */
+  bare?: boolean;
+}) {
   const { today, now } = model;
   return (
     <div className="entry">
@@ -62,7 +73,52 @@ function Line({ model, h, day = h.day }: { model: Model; h: Happening; day?: Day
             .join(' · ') || 'All day'}
         </small>
       </button>
-      <span className="pill accent">{untilWords(h, today, now)}</span>
+      {!bare && <span className="pill accent">{untilWords(h, today, now)}</span>}
+    </div>
+  );
+}
+const turn = (time: string) => {
+  const [h = 0, m = 0] = time.split(':').map(Number);
+  return ((h * 60 + m) / 1440) * 360;
+};
+/**
+ * A sundial of the whole day, midnight at the foot and noon at the top. The gold mark is when the
+ * next thing begins, the hand is now, and the words in the middle say how long until then.
+ */
+function Timepiece({ model, h }: { model: Model; h: Happening }) {
+  const { today, now } = model;
+  const words = untilWords(h, today, now);
+  return (
+    <div className="timepiece">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="93" className="sundial-face" />
+        <path d="M22 100A78 78 0 0 0 178 100" className="sundial-night" />
+        {Array.from({ length: 24 }, (_, i) => (
+          <path
+            key={i}
+            d={i % 6 ? 'M100 15V20' : 'M100 13V25'}
+            transform={`rotate(${i * 15} 100 100)`}
+            className="sundial-tick"
+          />
+        ))}
+        <path
+          d="M100 30L103 46H97Z"
+          transform={`rotate(${turn(now) + 180} 100 100)`}
+          className="sundial-hand"
+        />
+        {h.time && (
+          <circle
+            cx="100"
+            cy="22"
+            r="7"
+            transform={`rotate(${turn(h.time) + 180} 100 100)`}
+            className="sundial-sun"
+          />
+        )}
+      </svg>
+      <span className="timepiece-words" data-long={words.length > 11 || undefined}>
+        {words}
+      </span>
     </div>
   );
 }
@@ -163,16 +219,23 @@ export function Widget({
   const week = size === '4x1' || size === '4x2';
   return (
     <div className="widget stack">
-      <h2>{text('label') || 'Coming Up'}</h2>
+      <Crest
+        title={text('label') || 'Coming Up'}
+        door="Open Time"
+        go={() => model.navigate('/p/rhythm')}
+      />
       {week && model.rows.length > 0 ? (
         <Week model={model} tall={size === '4x2'} />
       ) : (
         (three ??
         (next.length ? (
-          <div className="entries">
-            {next.map((h) => (
-              <Line key={h.id} model={model} h={h} />
-            ))}
+          <div className="hour-and-words">
+            {next[0] && <Timepiece model={model} h={next[0]} />}
+            <div className="entries">
+              {next.map((h, i) => (
+                <Line key={h.id} model={model} h={h} bare={!i} />
+              ))}
+            </div>
           </div>
         ) : (
           <p className="quiet">
@@ -182,7 +245,6 @@ export function Widget({
           </p>
         )))
       )}
-      <Action onClick={() => model.navigate('/p/rhythm')}>Open Time</Action>
     </div>
   );
 }

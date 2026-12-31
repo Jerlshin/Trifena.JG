@@ -8,6 +8,7 @@ import {
   getTodayLocalDate,
 } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
+import { Crest } from '../../design-system/Crest';
 import { Stat } from '../../design-system/Figures';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { digestText, digestWeek, type Link, type Snapshot } from './engine';
@@ -18,7 +19,7 @@ import { sentence, shortDay, stretch } from './words';
 /** One size, one question: what was found, how the last days were, or the week in words. */
 export function Glance({ size = '2x2' }: { size?: WidgetSize }) {
   const { has } = usePrefs();
-  if (size === '2x1' || size === '1x1') return <OneFinding />;
+  if (size === '2x1' || size === '1x1') return <OneFinding wide={size === '2x1'} />;
   return size[0] === '4' && has('digest') ? <Digest /> : <Numbers />;
 }
 
@@ -41,7 +42,7 @@ export function AsOf({ at, today }: { at: number; today: Day }) {
   return day < today ? <p className="quiet">As of {shortDay(day)}.</p> : null;
 }
 
-export function Numbers() {
+export function Numbers({ most = 8 }: { most?: number }) {
   const session = useSpace();
   const { prefs } = usePrefs();
   const budget = useBudget();
@@ -55,18 +56,19 @@ export function Numbers() {
     budget,
   );
   const rank = (id: string) => (prefs.pins.includes(id) ? prefs.pins.indexOf(id) : 99);
-  // Pinned ones first, then whatever has something to tell.
+  // Pinned ones first, then whatever has something to tell. A row of zeros tells nothing.
   const shown = [...(report?.value ?? [])]
-    .sort((a, b) => rank(a.id) - rank(b.id) || Number(!a.value) - Number(!b.value))
-    .slice(0, 8);
+    .filter((n) => n.value || prefs.pins.includes(n.id))
+    .sort((a, b) => rank(a.id) - rank(b.id))
+    .slice(0, most);
   return (
     <div className="widget stack">
-      <div className="line">
-        <h2 className="grow">Last seven days</h2>
-        <Action disabled={busy} onClick={report?.missing.length ? count : renew}>
-          {busy ? 'Adding up…' : 'Refresh'}
-        </Action>
-      </div>
+      <Crest
+        kicker="Insights"
+        title="Last seven days"
+        door="Open insights"
+        go={() => session.navigate('/p/analytics')}
+      />
       {shown.length ? (
         <div className="stats">
           {shown.map((n) => (
@@ -80,9 +82,16 @@ export function Numbers() {
             : 'Turn on a module and its numbers will settle here.'}
         </p>
       )}
-      <Uncounted missing={report?.missing ?? []} />
-      {report && <AsOf at={report.asOf} today={today} />}
-      <Action onClick={() => session.navigate('/p/analytics')}>Open insights</Action>
+      <div className="line almanac-foot">
+        {report?.missing.length === 1 && <Uncounted missing={report.missing} />}
+        {report && report.missing.length > 1 && (
+          <p className="quiet">{report.missing.length} rooms are not counted yet.</p>
+        )}
+        {report && <AsOf at={report.asOf} today={today} />}
+        <Action tone="ghost" disabled={busy} onClick={report?.missing.length ? count : renew}>
+          {busy ? 'Adding up…' : report?.missing.length ? 'Count now' : 'Refresh'}
+        </Action>
+      </div>
     </div>
   );
 }
@@ -95,7 +104,7 @@ export function linkOf(
   const [a, b] = [kept.a, kept.b].map((id) => series.find((s) => s.seriesId === id));
   return a && b ? { ...kept, a, b, r: 0, low: 0, high: 0, strength: 'slight' } : undefined;
 }
-function OneFinding() {
+function OneFinding({ wide }: { wide: boolean }) {
   const session = useSpace();
   const budget = useBudget();
   const today = getTodayLocalDate(session.profile.timezone);
@@ -113,9 +122,16 @@ function OneFinding() {
   // Another one each day, so the same sentence does not stay for weeks.
   const link = links[new Date(`${today}T12:00:00Z`).getUTCDate() % Math.max(1, links.length)];
   const words = link && sentence(link);
+  // Until two things were seen to go together, the numbers of the week have more to say.
+  if (wide && settled && !found) return <Numbers most={5} />;
   return (
     <div className="widget stack">
-      <span className="eyebrow">{session.mine ? 'Mine only' : session.space.title}</span>
+      <Crest
+        kicker={session.mine ? 'Mine only' : session.space.title}
+        title="What goes together"
+        door={found ? 'Open insights' : 'Look now'}
+        go={() => session.navigate('/p/analytics')}
+      />
       {!settled && !found ? (
         <Skeleton shape="widget" label="Looking for the last finding…" />
       ) : words ? (
@@ -132,9 +148,6 @@ function OneFinding() {
               : 'What goes together in your days appears here once you have looked in Insights.'}
         </p>
       )}
-      <Action onClick={() => session.navigate('/p/analytics')}>
-        {found ? 'Open insights' : 'Look now'}
-      </Action>
     </div>
   );
 }
@@ -243,8 +256,12 @@ export function Digest() {
   const { snapshot, busy, over, count, asOf } = useWeek(start, useBudget());
   return (
     <div className="widget stack">
-      <span className="eyebrow">{stretch(start, addDays(start, 6))}</span>
-      <h2>{over ? 'Last week' : 'Your week'}</h2>
+      <Crest
+        kicker={stretch(start, addDays(start, 6))}
+        title={over ? 'Last week' : 'Your week'}
+        door="Open insights"
+        go={() => session.navigate('/p/analytics')}
+      />
       {snapshot ? (
         <>
           <DigestLines snapshot={snapshot} count={busy ? undefined : count} />

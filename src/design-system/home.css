@@ -1,0 +1,1713 @@
+/* Home. The day opens in the sky, and every room answers in its own material: stones in water, a
+   letter, a ticket, a sundial. They share the light, the ink and the type, and nothing else. */
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+}
+
+/* ── The opening, written on the sky ─────────────────────────────────────── */
+.panorama {
+  color: var(--ink-sky);
+  min-height: var(--horizon);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  position: relative;
+  isolation: isolate;
+}
+.daily > .panorama {
+  min-height: var(--opening-height);
+  justify-content: flex-start;
+  padding-block: var(--space-4) var(--space-8);
+}
+.panorama .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+}
+.panorama .eyebrow::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--sun);
+  border-radius: 50%;
+}
+.light-of-day {
+  font: italic 440 var(--body) / 1 var(--font-display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.panorama h1 {
+  max-width: 62%;
+  font: 415 var(--greeting) / 1.02 var(--font-display);
+  letter-spacing: -0.048em;
+  overflow-wrap: anywhere;
+}
+.panorama em {
+  font-weight: 370;
+}
+.panorama .line {
+  gap: var(--space-2);
+}
+:where(.panorama) .action:where(:not(.primary, [aria-pressed="true"])) {
+  background: var(--brook);
+  box-shadow: var(--brook-edge);
+  color: var(--ink-sky);
+}
+.daybreak {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  max-width: min(37rem, 54%);
+  min-height: 8.5rem;
+}
+/* A stroke of gold leaf stands over the words, as in an old book of hours. */
+.daybreak::before {
+  content: "";
+  height: var(--micro);
+  margin-block: var(--unit) var(--space-3);
+  background: var(--gilded);
+  transform-origin: left;
+}
+.blessing,
+.daily-verse blockquote {
+  font: italic 400 var(--verse) / 1.32 var(--font-display);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.daily-verse {
+  display: grid;
+  gap: var(--space-3);
+}
+.daily-verse[data-long] blockquote {
+  font-size: var(--verse-long);
+  line-height: 1.5;
+}
+.daily-verse figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit) var(--space-4);
+  font-size: var(--small);
+  font-weight: 640;
+}
+.daily-verse .own-verse-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.reflect-on,
+.portion-next {
+  min-height: var(--touch);
+  text-align: start;
+}
+.reflect-on {
+  text-decoration: underline;
+  text-decoration-color: var(--gold-leaf);
+  text-underline-offset: var(--tight);
+}
+/* The place, what comes next and its button share one line where there is room. */
+.daybreak:has(> .next-portion) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: 0 var(--space-6);
+}
+.daybreak:has(> .next-portion)::before,
+.daybreak > .blessing {
+  flex: 1 0 100%;
+}
+.daybreak:has(> .next-portion) > .daily-verse {
+  display: contents;
+}
+.daybreak:has(> .next-portion) blockquote {
+  flex: 1 0 100%;
+  margin-bottom: var(--space-3);
+}
+.next-portion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--small);
+}
+.portion-next {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.daily > .notice {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--brook);
+  box-shadow: var(--brook-edge);
+  color: var(--ink-sky);
+}
+.daily > .scope {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--brook);
+  box-shadow: var(--brook-edge);
+}
+.daily > .empty {
+  background: var(--card-stock);
+  max-width: 32rem;
+  box-shadow: var(--binding);
+}
+
+/* ── How the pages lie ───────────────────────────────────────────────────── */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1.17fr)) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: var(--leaf-gutter);
+}
+.tile {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--leaf-gap);
+}
+.tile:is(.tile-2x1, .tile-2x2) {
+  grid-column: span 2;
+}
+.tile:is(.tile-4x1, .tile-4x2) {
+  grid-column: span 4;
+}
+.tile .widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  position: relative;
+}
+.tile .empty {
+  border: 0;
+  padding: var(--space-3) 0;
+}
+.tile .empty .cut {
+  display: none;
+}
+.tile .widget .panel {
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.crest {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.crest > div {
+  display: grid;
+  gap: var(--unit);
+  flex: 1;
+  min-width: 0;
+}
+.crest h2 {
+  font: 450 1.38rem / 1.2 var(--font-display);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.way-in {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.way-name {
+  position: absolute;
+  right: calc(100% - var(--space-2));
+  padding: var(--unit) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  box-shadow: var(--rim);
+  font-size: var(--small);
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.way-in:is(:hover, :focus-visible) > .way-name {
+  opacity: 1;
+}
+.way-in:hover {
+  background: var(--accent-soft);
+}
+.widget-controls {
+  position: relative;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
+}
+.widget-controls button {
+  padding-inline: var(--space-2);
+}
+.tile > .drag {
+  margin-bottom: var(--space-2);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
+}
+:where(.tile .widget, .tile .widget > form) > .action {
+  align-self: flex-start;
+}
+.almanac-foot {
+  justify-content: space-between;
+}
+.almanac-foot > .action:last-child {
+  margin-left: auto;
+}
+[data-dragging="true"] {
+  z-index: var(--layer-tip);
+  outline: var(--focus-ring);
+  outline-offset: var(--space-2);
+}
+@media (min-width: 768px) {
+  .tiles[data-packed] {
+    grid-auto-rows: var(--grid-step);
+  }
+}
+
+/* ── Quiet rooms: seeds along the near bank ──────────────────────────────── */
+.seeds {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--unit);
+  justify-items: center;
+  margin-top: var(--space-6);
+  text-align: center;
+}
+.seeds::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: calc(-1 * var(--space-12)) 0 calc(-1 * var(--space-10));
+  background: radial-gradient(ellipse 50% 56% at 50% 56%, var(--fog) 52%, transparent);
+  pointer-events: none;
+}
+.seeds h2 {
+  font: italic 430 1.6rem / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.seeds > ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 68rem;
+  padding: var(--space-4) 0 0;
+  margin: 0;
+  list-style: none;
+}
+/* Two even rows, rather than one long one and a rest. */
+.seeds > ul:has(> :nth-child(10)) {
+  max-width: 46rem;
+}
+:where(.seeds > ul) > li {
+  flex: 0 1 7.2rem;
+  min-width: 0;
+}
+.seed {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: var(--unit) var(--unit) var(--space-3);
+  border-radius: var(--radius-lg);
+  line-height: 1.25;
+}
+.seed > svg {
+  width: 3.2rem;
+  height: 3.8rem;
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 50% 100%;
+}
+.seed-name > svg {
+  display: none;
+}
+:where(.seeds li:nth-child(3n + 2)) .seed > svg {
+  transform: scale(0.8);
+}
+:where(.seeds li:nth-child(4n)) .seed > svg {
+  transform: scale(1.14);
+}
+/* The ground is one line from the first to the last. */
+.seed-name {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding-top: var(--space-2);
+  font-size: 0.92rem;
+  font-weight: 640;
+}
+.seed-name::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--unit)) auto;
+  height: var(--hairline);
+  background: var(--border-strong);
+}
+.seed > small {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.seed:hover {
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+
+/* What is written on the page itself stands in a pool of mist, so the picture never crosses a word. */
+.tile:is(
+  [data-form="tasks"],
+  [data-form="journal"],
+  [data-form="money"],
+  [data-form="analytics"],
+  [data-form="people"],
+  [data-form="home"],
+  [data-form="decisions"],
+  [data-form="rhythm"],
+  [data-form="crafted"]
+)::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: calc(-1 * var(--space-12)) calc(-1 * var(--leaf-gutter));
+  background: var(--fog);
+  opacity: 0.93;
+  mask:
+    linear-gradient(90deg, transparent, black 15% 85%, transparent),
+    linear-gradient(transparent, black 26% 74%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+/* ── Habits: stones in shallow water ─────────────────────────────────────── */
+.tile[data-form="habits"] {
+  padding: var(--space-6) var(--space-6) var(--space-8);
+  border-radius: 9% 6% 11% 7% / 17% 12% 15% 20%;
+  background: var(--pool);
+  box-shadow: var(--pool-edge);
+}
+.tile[data-form="habits"]::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: 24% var(--space-3) var(--space-3);
+  background: var(--pearl);
+  mask:
+    var(--ripples) 0 0 / 46rem 17rem,
+    linear-gradient(transparent, black 40%, transparent);
+  mask-composite: intersect;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.tracking-widget {
+  font-variant-numeric: tabular-nums;
+}
+:where(.stone-name:hover) strong {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+.tide-line {
+  font: italic 420 1.08rem / 1.3 var(--font-display);
+  margin-top: calc(-1 * var(--space-2));
+}
+.tide-line strong {
+  font-weight: 560;
+}
+.tide-line :is(small, span) {
+  color: var(--text-secondary);
+}
+.stones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.stone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.stone-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 6.2rem);
+  aspect-ratio: 1.06;
+  border-radius: 48% 52% 50% 50% / 53% 49% 51% 47%;
+  background: var(--stone-face);
+  box-shadow: var(--stone-rest);
+  color: var(--accent);
+}
+.stone:nth-child(3n + 2) > .stone-face {
+  border-radius: 53% 47% 49% 51% / 49% 53% 47% 51%;
+  margin-top: var(--space-3);
+}
+.stone:nth-child(3n) > .stone-face {
+  border-radius: 50% 50% 46% 54% / 47% 51% 49% 53%;
+}
+.stone-face > svg {
+  position: absolute;
+  inset: 7%;
+  width: 86%;
+  height: 86%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 15%, transparent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.stone-kept {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.stone-face > span {
+  display: grid;
+}
+/* A stone nobody touched yet holds one drop of dew. */
+.stone-face b {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.stone[data-state="kept"] > .stone-face {
+  background:
+    radial-gradient(circle at 34% 20%, var(--pearl), transparent 44%),
+    linear-gradient(155deg, var(--accent-soft), color-mix(in srgb, var(--accent) 24%, var(--shade)));
+}
+.stone[data-state="rest"] > .stone-face {
+  background:
+    radial-gradient(circle at 34% 20%, var(--pearl), transparent 44%),
+    linear-gradient(155deg, var(--warm-stock), color-mix(in srgb, var(--sun) 13%, var(--shade)));
+  color: var(--warm-ink);
+}
+.stone-name {
+  display: grid;
+  gap: var(--micro);
+  width: 100%;
+  min-height: var(--touch);
+  align-content: start;
+  text-align: center;
+  line-height: 1.25;
+}
+.stone-name strong {
+  font-size: 0.95rem;
+  font-weight: 640;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.stone-name small {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.stone-grace {
+  position: absolute;
+  top: calc(-1 * var(--unit));
+  right: max(0rem, calc(50% - 4.2rem));
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 60% 40% 60% 40%;
+  color: var(--accent);
+  background: var(--card-stock);
+  box-shadow: var(--rim), var(--shadow-paper);
+}
+.stone-grace[aria-pressed="true"] {
+  color: var(--warm-ink);
+  background: var(--warm-stock);
+}
+.stone-wake,
+.stone-wake::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 var(--micro) color-mix(in srgb, var(--water) 58%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.stone-wake::after {
+  content: "";
+}
+.tile .habit-lead,
+.tile .habit-pulse {
+  background: none;
+  box-shadow: none;
+}
+/* The other person's day, as a lantern on the far side. */
+.tile .habit-pulse {
+  padding: var(--space-3) 0 0;
+  border-top: var(--fine-rule);
+  border-radius: 0;
+}
+
+/* ── Tasks: the one thing, in ink ────────────────────────────────────────── */
+.tile[data-form="tasks"] {
+  padding: var(--space-2) 0 var(--space-4) var(--space-6);
+}
+/* One pull of a brush, thick at the top and dry at the foot. */
+.tile[data-form="tasks"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--space-2);
+  bottom: var(--space-4);
+  width: var(--tight);
+  background: linear-gradient(
+    var(--sun),
+    color-mix(in srgb, var(--sun) 30%, transparent) 78%,
+    transparent
+  );
+  clip-path: polygon(20% 0, 100% 2%, 74% 46%, 58% 100%, 34% 100%, 30% 52%, 0 6%);
+}
+.focus-lines .task-card {
+  padding-block: var(--space-2);
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.focus-lines strong {
+  font: 440 1.2rem / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.focus-lines :where(.task-card:first-child) strong {
+  font-size: clamp(1.55rem, 2.3vw, 2.15rem);
+  line-height: 1.1;
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+}
+.tile[data-form="tasks"] .task-compose .line {
+  border-bottom: var(--hairline) solid var(--border-strong);
+}
+.tile[data-form="tasks"] .task-compose .line:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 var(--hairline) 0 var(--accent);
+}
+.tile[data-form="tasks"] .task-compose .input {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+}
+.tile[data-form="tasks"] .task-compose .action.primary {
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+}
+.tile[data-form="tasks"] .task-compose .action.primary:disabled {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* ── Body: a night, and a glass of water ─────────────────────────────────── */
+.tile[data-form="body"] {
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg) var(--shoulder) var(--radius-lg) var(--radius-lg);
+  background: var(--refraction), color-mix(in srgb, var(--card-stock) 95%, transparent);
+  box-shadow: var(--lens-edge), var(--shadow-paper);
+}
+.tile[data-form="body"] .crest {
+  padding-right: var(--space-6);
+}
+.night-and-glass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: end;
+}
+.slept-line {
+  display: grid;
+  gap: var(--unit);
+}
+.vessel {
+  /* It stands under the arrow, beside the title. */
+  margin-top: calc(-1 * var(--space-8));
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  min-width: 5.6rem;
+  text-align: center;
+}
+.vessel-glass {
+  position: relative;
+  width: 4.9rem;
+  height: 6.4rem;
+  overflow: hidden;
+  border-radius: 14% 14% 42% 42% / 6% 6% 26% 26%;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--water) 13%, transparent),
+    transparent 34% 74%,
+    color-mix(in srgb, var(--water) 17%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 var(--hairline) color-mix(in srgb, var(--water) 46%, transparent),
+    inset var(--unit) 0 var(--space-2) calc(-1 * var(--unit)) var(--pearl);
+}
+.vessel-glass > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    color-mix(in srgb, var(--water) 48%, var(--shade)),
+    color-mix(in srgb, var(--water) 72%, var(--shade))
+  );
+}
+.vessel-glass svg {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - var(--hairline));
+  width: 200%;
+  height: var(--space-2);
+  fill: color-mix(in srgb, var(--water) 48%, var(--shade));
+}
+.vessel-words {
+  display: grid;
+  line-height: 1.2;
+}
+.vessel-words strong:where(:not(.vital-now)) {
+  font-size: 0.95rem;
+}
+.vessel-words small {
+  color: var(--accent);
+  font-size: var(--small);
+  font-weight: 660;
+}
+.tile-1x1[data-form="body"] .vessel {
+  margin-top: 0;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: var(--space-4);
+  text-align: start;
+  justify-items: start;
+}
+
+/* ── Journal: a wash of colour that follows the mood ─────────────────────── */
+.tile[data-form="journal"] {
+  padding: var(--space-4) var(--space-2);
+}
+.tile[data-form="journal"]::after {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: calc(-1 * var(--space-8)) calc(-1 * var(--space-6));
+  background:
+    radial-gradient(ellipse 34% 42% at 34% 44%, var(--mood-ink), transparent),
+    radial-gradient(ellipse 31% 44% at 68% 42%, var(--mood-ink), transparent),
+    radial-gradient(ellipse 40% 32% at 52% 66%, var(--mood-ink), transparent);
+  opacity: 0.27;
+  pointer-events: none;
+}
+.tile[data-form="journal"]:has([data-kind="mood"] > :nth-child(1)[aria-pressed="true"]) {
+  --mood-ink: var(--series-3);
+}
+.tile[data-form="journal"]:has([data-kind="mood"] > :nth-child(2)[aria-pressed="true"]) {
+  --mood-ink: var(--swatch-slate);
+}
+.tile[data-form="journal"]:has([data-kind="mood"] > :nth-child(3)[aria-pressed="true"]) {
+  --mood-ink: var(--water);
+}
+.tile[data-form="journal"]:has([data-kind="mood"] > :nth-child(4)[aria-pressed="true"]) {
+  --mood-ink: var(--swatch-ochre);
+}
+.tile[data-form="journal"]:has([data-kind="mood"] > :nth-child(5)[aria-pressed="true"]) {
+  --mood-ink: var(--sun);
+}
+/* The five weathers stand on the path of the sun, from below the hill to noon. */
+.tile[data-form="journal"] .pebbles[data-kind="mood"] {
+  padding-top: var(--space-2);
+}
+.tile[data-form="journal"] .pebbles[data-kind="mood"]::before {
+  inset: 2.4rem 9% auto;
+  height: 3.2rem;
+  border: 0;
+  border-top: var(--hairline) dashed var(--border-strong);
+  border-radius: 50%;
+}
+.tile[data-form="journal"] .pebbles[data-kind="mood"] > :is(:nth-child(2), :nth-child(4)) {
+  transform: translateY(calc(-1 * var(--space-2)));
+}
+.tile[data-form="journal"] .pebbles[data-kind="mood"] > :nth-child(3) {
+  transform: translateY(calc(-1 * var(--space-3)));
+}
+.tile[data-form="journal"] .choices > legend {
+  font: italic 440 1.02rem / 1.2 var(--font-display);
+  color: var(--text-primary);
+}
+.tile[data-form="journal"] .journal-line {
+  font: italic 420 1.14rem / 1.45 var(--font-display);
+}
+
+.tile[data-form="journal"] textarea {
+  border-color: var(--letter-rule);
+  border-radius: var(--radius-sm);
+  background: var(--letter-sheet);
+  font-family: var(--font-display);
+}
+
+/* ── Notes: a ruled leaf, sewn on the left ───────────────────────────────── */
+.tile[data-form="notes"] {
+  padding: var(--space-5) var(--space-6) var(--space-5) var(--space-12);
+  border-radius: var(--micro) var(--radius-sm) var(--space-8) var(--micro);
+  background:
+    linear-gradient(var(--drift-ink), var(--drift-ink)) 2.3rem 0 / var(--hairline) 100% no-repeat,
+    var(--letter-sheet);
+  box-shadow: var(--letter-fall);
+}
+/* Three stitches of linen thread. */
+.tile[data-form="notes"]::before {
+  content: "";
+  position: absolute;
+  left: var(--space-3);
+  top: 14%;
+  bottom: 14%;
+  width: var(--micro);
+  background: repeating-linear-gradient(
+    var(--water) 0 var(--space-4),
+    transparent var(--space-4) calc(50% - var(--space-2))
+  );
+  opacity: 0.6;
+}
+/* The foot of the leaf turns up a little. */
+.tile[data-form="notes"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-top-left-radius: var(--radius-md);
+  background: linear-gradient(
+    315deg,
+    transparent 48%,
+    var(--letter-rule) 50%,
+    var(--card-stock) 62%
+  );
+  box-shadow: calc(-1 * var(--micro)) calc(-1 * var(--micro)) var(--space-2) var(--crease);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.tile[data-form="notes"] textarea {
+  field-sizing: content;
+  min-height: calc(var(--ruled) * 3);
+  max-height: calc(var(--ruled) * 9);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+      transparent 0 calc(var(--ruled) - var(--hairline)),
+      var(--letter-rule) calc(var(--ruled) - var(--hairline)) var(--ruled)
+    )
+    local;
+  font: 420 1.12rem / var(--ruled) var(--font-display);
+  letter-spacing: -0.01em;
+  resize: none;
+}
+
+/* ── Money: one figure over a wide horizon ───────────────────────────────── */
+.tile[data-form="money"] {
+  padding: var(--space-5) var(--space-2) var(--space-2);
+}
+.tile[data-form="money"] .crest::after,
+.tile[data-form="analytics"] .crest::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--space-4)) 0 auto;
+  height: var(--hairline);
+  background: var(--gilded);
+}
+.tile[data-form="money"] :is(.amount, .finding:first-child) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tile[data-form="money"] .amount {
+  display: block;
+  font: 380 var(--figure-size) / 1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.045em;
+}
+.money-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+.tile[data-form="money"] .line.rule:last-child {
+  border-bottom: 0;
+}
+
+/* ── Insights: a leaf from an almanac ────────────────────────────────────── */
+.tile[data-form="analytics"] {
+  padding: var(--space-5) var(--space-2) var(--space-2);
+}
+.tile[data-form="analytics"] .stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 var(--space-8);
+}
+.tile[data-form="analytics"] .stat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--compact-inset) 0;
+  border: 0;
+  border-bottom: var(--fine-rule);
+  border-radius: 0;
+  background: none;
+}
+.tile[data-form="analytics"] .stat > :first-child {
+  flex: 1;
+}
+:where(.tile[data-form="analytics"]) .stat strong {
+  font: 440 1.42rem / 1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+/* ── Goals: the hill through an arched window ────────────────────────────── */
+.tile[data-form="goals"] {
+  overflow: clip;
+  padding: var(--space-8) var(--space-6) var(--space-5);
+  border-radius: var(--arch);
+  background:
+    radial-gradient(ellipse 60% 44% at 50% 24%, var(--halo), transparent),
+    linear-gradient(
+      color-mix(in srgb, var(--paper-sky) 72%, var(--card-stock)),
+      var(--card-stock) 74%
+    );
+  box-shadow:
+    inset 0 0 0 var(--hairline) color-mix(in srgb, var(--gold-leaf) 42%, transparent),
+    inset 0 0 0 var(--tight) color-mix(in srgb, var(--bg-elevated) 62%, transparent),
+    var(--shadow-paper);
+}
+.tile[data-form="goals"] .crest {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.tile[data-form="goals"] .way-in {
+  position: absolute;
+  right: 0;
+  bottom: calc(-1 * var(--space-2));
+  margin: 0;
+}
+.ascent {
+  display: grid;
+  gap: var(--space-2);
+}
+.ascent[data-lead] {
+  margin-inline: calc(-1 * var(--space-6) + var(--tight));
+}
+.ascent[data-lead] > :not(svg) {
+  margin-inline: calc(var(--space-6) - var(--tight));
+}
+.ascent[data-lead] > p {
+  padding-right: var(--touch);
+}
+.tile[data-form="goals"] .meter {
+  height: var(--unit);
+}
+
+/* ── Time: a sundial ─────────────────────────────────────────────────────── */
+.tile[data-form="rhythm"] {
+  padding: var(--space-3) var(--space-2);
+}
+.hour-and-words {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+.timepiece {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: var(--stone-rest);
+}
+.timepiece > * {
+  grid-area: 1 / 1;
+}
+.timepiece > svg {
+  width: 100%;
+  height: auto;
+}
+.sundial-face {
+  fill: var(--card-stock);
+  stroke: color-mix(in srgb, var(--gold-leaf) 58%, transparent);
+  stroke-width: 2;
+}
+/* From six in the evening until six in the morning. */
+.sundial-night {
+  fill: color-mix(in srgb, var(--water) 15%, transparent);
+}
+.sundial-tick {
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.sundial-hand {
+  fill: var(--text-primary);
+}
+.sundial-sun {
+  fill: var(--sun);
+}
+.timepiece-words {
+  max-width: 68%;
+  overflow-wrap: normal;
+  font: 450 1.18rem / 1.08 var(--font-display);
+  letter-spacing: -0.03em;
+  text-align: center;
+  text-wrap: balance;
+}
+.timepiece-words[data-long] {
+  font-size: var(--body);
+}
+
+/* ── People: faces in lamplight ──────────────────────────────────────────── */
+.tile[data-form="people"] {
+  padding: var(--space-3) var(--space-2);
+}
+.hello {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.hello + .hello {
+  margin-top: var(--space-3);
+}
+.hello .portrait,
+.company .portrait {
+  position: relative;
+  width: 4.1rem;
+  height: 4.1rem;
+  font-size: 1.5rem;
+}
+.hello .portrait::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glint) 62%, transparent),
+    transparent
+  );
+}
+.company {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.company button {
+  display: grid;
+  justify-items: center;
+  gap: var(--unit);
+  max-width: 5rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.company .portrait {
+  width: 2.9rem;
+  height: 2.9rem;
+  font-size: 1.05rem;
+}
+
+/* ── Travel: a ticket with its stub ──────────────────────────────────────── */
+.tile[data-form="travel"] {
+  filter: drop-shadow(0 var(--space-3) var(--space-3) var(--crease));
+}
+.tile[data-form="travel"] .widget {
+  --ticket-stub: 7.4rem;
+  gap: 0;
+  padding: var(--space-5) 0 0;
+  background: linear-gradient(
+    100deg,
+    var(--letter-sheet),
+    color-mix(in srgb, var(--water) 13%, var(--letter-sheet))
+  );
+  border-radius: var(--radius-md);
+  mask:
+    radial-gradient(circle 0.7rem at calc(100% - var(--ticket-stub)) 0, transparent 97%, black),
+    radial-gradient(circle 0.7rem at calc(100% - var(--ticket-stub)) 100%, transparent 97%, black);
+  mask-composite: intersect;
+}
+.tile[data-form="travel"] .crest {
+  padding-inline: var(--space-6) calc(var(--ticket-stub) + var(--space-4));
+}
+.tile[data-form="travel"] .crest h2 {
+  font-size: 1.7rem;
+}
+.tile[data-form="travel"] .way-in {
+  position: absolute;
+  right: var(--space-3);
+  top: var(--space-2);
+  margin: 0;
+}
+.tile[data-form="travel"] .widget > p {
+  padding: var(--space-2) var(--space-6) var(--space-5);
+}
+.boarding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ticket-stub);
+}
+.fare {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-5) var(--space-5) var(--space-6);
+}
+.stub {
+  position: relative;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: var(--unit);
+  padding: var(--space-8) var(--space-2) var(--space-5);
+  text-align: center;
+}
+/* The perforation runs the whole height of the ticket. */
+.stub::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: var(--space-4);
+  height: 40rem;
+  border-left: var(--micro) dashed var(--border-strong);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.stub strong {
+  overflow-wrap: normal;
+  font: 400 clamp(2.4rem, 3.6vw, 3.3rem) / 0.9 var(--font-display);
+  letter-spacing: -0.05em;
+}
+.stub strong[data-long] {
+  font-size: 1.3rem;
+  line-height: 1.05;
+}
+.stub small {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.flight {
+  width: 100%;
+  max-width: 22rem;
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 1.6;
+  overflow: visible;
+}
+.flight > path:not(.flight-goes) {
+  stroke-dasharray: 1.4 1.6;
+}
+.flight > circle:last-child {
+  fill: var(--sun);
+  stroke: none;
+}
+.flight-goes {
+  fill: var(--water);
+  stroke: none;
+}
+
+/* ── Upkeep: leaves on one stem ──────────────────────────────────────────── */
+.tile[data-form="home"] {
+  padding: var(--space-3) var(--space-2);
+}
+.stem {
+  position: relative;
+  padding-left: var(--space-10);
+}
+.stem::before {
+  content: "";
+  position: absolute;
+  left: 0.9rem;
+  top: calc(-1 * var(--space-2));
+  bottom: var(--space-3);
+  width: var(--space-3);
+  border-left: var(--micro) solid var(--accent);
+  border-radius: 100% 0 0 100% / 50%;
+}
+.stem > .chore {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+.stem > .chore::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-6));
+  top: calc(50% - 0.7rem);
+  width: 1.5rem;
+  height: 1.1rem;
+  border-radius: 0 100% 0 100%;
+  background: linear-gradient(
+    28deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 62%, var(--shade))
+  );
+  transform: rotate(-14deg);
+}
+.stem > .chore[data-care="ready"]::before {
+  background: linear-gradient(28deg, var(--swatch-ochre), var(--accent));
+}
+.stem > .chore[data-care="long"]::before {
+  background: linear-gradient(28deg, var(--swatch-clay), var(--swatch-ochre));
+}
+.stem > .chore[data-care="new"]::before {
+  background: none;
+  box-shadow: inset 0 0 0 var(--micro) var(--accent);
+}
+
+/* ── Hearth: a linen on the table ────────────────────────────────────────── */
+.tile[data-form="hearth"] {
+  padding: var(--space-6);
+  border-radius: var(--radius-sm);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--sun) 11%, transparent) 0 var(--space-3),
+      transparent var(--space-3) var(--space-6)
+    ),
+    repeating-linear-gradient(
+      color-mix(in srgb, var(--sun) 11%, transparent) 0 var(--space-3),
+      transparent var(--space-3) var(--space-6)
+    ),
+    var(--letter-sheet);
+  box-shadow: var(--letter-fall);
+}
+.tile[data-form="hearth"] .widget {
+  padding: var(--space-5);
+  border-radius: var(--space-8);
+  background: var(--letter-sheet);
+  box-shadow:
+    0 0 0 var(--unit) var(--letter-sheet),
+    0 0 0 calc(var(--unit) + var(--hairline)) color-mix(in srgb, var(--warm-ink) 34%, transparent),
+    var(--shadow-paper);
+}
+.linen-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 var(--space-5);
+}
+
+/* ── Library: the book that lies open ────────────────────────────────────── */
+.tile[data-form="library"] {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border-radius:
+    var(--radius-sm) var(--radius-sm) var(--space-4) var(--space-4) / var(--radius-sm)
+    var(--radius-sm) var(--space-2) var(--space-2);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 44%,
+      var(--crease) 49.7%,
+      transparent 50.3%,
+      color-mix(in srgb, var(--crease) 60%, transparent) 51%,
+      transparent 58%
+    ),
+    var(--letter-sheet);
+  box-shadow:
+    0 var(--unit) 0 calc(-1 * var(--hairline)) var(--card-stock),
+    0 calc(var(--unit) + var(--hairline)) 0 var(--border-subtle),
+    0 var(--space-2) 0 calc(-1 * var(--micro)) var(--card-stock),
+    var(--letter-fall);
+}
+/* The ribbon marks the page. */
+.tile[data-form="library"]::after {
+  content: "";
+  position: absolute;
+  left: 53%;
+  top: calc(-1 * var(--unit));
+  width: 0.62rem;
+  height: 2.9rem;
+  background: linear-gradient(
+    var(--swatch-clay),
+    color-mix(in srgb, var(--swatch-clay) 76%, var(--sun))
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+}
+.open-book {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-3) var(--space-12);
+}
+.open-book > .entry-name strong {
+  font: 460 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.025em;
+}
+.open-book > :not(.place-form) {
+  grid-column: 1;
+}
+.open-book > .place-form {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.tile-1x1[data-form="library"] .open-book {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ── Decisions: where the path parts ─────────────────────────────────────── */
+.tile[data-form="decisions"] {
+  padding: var(--space-3) var(--space-2);
+}
+.crossroads {
+  display: grid;
+  gap: var(--space-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.crossroads > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-12);
+}
+.crossroads > li > .entry-name strong {
+  font: italic 430 1.5rem / 1.18 var(--font-display);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.ways {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ways > li {
+  position: relative;
+  font-size: var(--small);
+  font-weight: 600;
+}
+.ways > li::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + var(--space-2));
+  top: 50%;
+  width: var(--space-8);
+  height: calc(50% + var(--space-3));
+  border: solid var(--water);
+  border-width: var(--micro) 0 0 var(--micro);
+  border-top-left-radius: var(--space-4);
+}
+.ways > li:last-child::before {
+  top: auto;
+  bottom: 50%;
+  border-width: 0 0 var(--micro) var(--micro);
+  border-radius: 0 0 0 var(--space-4);
+}
+.ways > li:not([data-taken])::before {
+  border-style: dashed;
+  opacity: 0.8;
+}
+.ways[data-ways="3"] > li:nth-child(2)::before {
+  height: 0;
+  border-width: var(--micro) 0 0;
+  border-radius: 0;
+}
+
+/* ── Scripture, when it stands among the others ──────────────────────────── */
+.tile[data-form="scripture"] {
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(170deg, var(--letter-sheet), var(--warm-stock));
+  box-shadow: var(--letter-fall);
+}
+.tile[data-form="scripture"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-3);
+  border: var(--hairline) solid color-mix(in srgb, var(--gold-leaf) 62%, transparent);
+  outline: var(--hairline) solid color-mix(in srgb, var(--gold-leaf) 30%, transparent);
+  outline-offset: calc(-1 * var(--unit));
+  pointer-events: none;
+}
+.tile[data-form="scripture"] .passage::first-letter {
+  float: left;
+  padding-right: var(--tight);
+  font-size: 3.1em;
+  line-height: 0.82;
+  color: var(--warm-ink);
+}
+
+/* ── A module someone made, on a plain waxed card ────────────────────────── */
+.tile[data-form="crafted"] {
+  padding: var(--space-4) var(--space-2);
+}
+.tile[data-form="crafted"] .widget {
+  padding-top: var(--space-4);
+  border-top: var(--unit) solid var(--accent-soft);
+}
+
+/* ── Tablet and phone ────────────────────────────────────────────────────── */
+@media (max-width: 1199px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles .tile {
+    grid-column: span 1;
+  }
+  .tiles .tile:is(.tile-4x1, .tile-4x2) {
+    grid-column: span 2;
+  }
+  .panorama h1 {
+    max-width: 74%;
+  }
+  .daybreak {
+    max-width: min(34rem, 66%);
+  }
+  .open-book,
+  .crossroads > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stem > .chore .freshness {
+    display: none;
+  }
+  .open-book > .place-form {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .ways {
+    padding-left: var(--space-10);
+  }
+  .tile[data-form="library"] {
+    background: linear-gradient(90deg, var(--crease), transparent 7%), var(--letter-sheet);
+  }
+  .tile[data-form="library"]::after {
+    left: auto;
+    right: var(--space-8);
+  }
+  .tile[data-form="library"] .crest {
+    padding-right: var(--space-10);
+  }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .hour-and-words {
+    grid-template-columns: 8.4rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .timepiece-words {
+    font-size: var(--body);
+  }
+  .tile[data-form="travel"] .widget {
+    --ticket-stub: 6rem;
+  }
+  .hello {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .hello > .action {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 767px) {
+  .tiles {
+    align-items: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .panorama {
+    padding: var(--space-2);
+    gap: var(--space-3);
+  }
+  .panorama h1 {
+    max-width: 82%;
+  }
+  .panorama em {
+    display: block;
+  }
+  .daybreak {
+    max-width: 100%;
+    min-height: 7.5rem;
+  }
+  .tile[data-form="habits"] {
+    margin-inline: calc(-1 * var(--unit));
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    border-radius: 11% 8% 13% 9% / 11% 9% 10% 13%;
+  }
+  .stones {
+    gap: var(--space-4) var(--space-2);
+  }
+  .tile[data-form="goals"] {
+    border-radius: var(--arch);
+  }
+  .hour-and-words {
+    grid-template-columns: 8.4rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .timepiece-words {
+    font-size: var(--body);
+  }
+  .tile[data-form="travel"] .widget {
+    --ticket-stub: 6rem;
+  }
+  .hello {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .hello > .action {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .tile[data-form="hearth"] {
+    padding: var(--space-4);
+  }
+  .tile:is(
+    [data-form="tasks"],
+    [data-form="journal"],
+    [data-form="money"],
+    [data-form="analytics"],
+    [data-form="people"],
+    [data-form="home"],
+    [data-form="decisions"],
+    [data-form="rhythm"],
+    [data-form="crafted"]
+  )::before {
+    inset-inline: calc(-1 * var(--space-3));
+    mask: linear-gradient(transparent, black 12% 88%, transparent);
+  }
+  :where(.seeds > ul) > li {
+    flex-basis: 25%;
+  }
+  .hello + .hello .action {
+    display: none;
+  }
+}
+
+/* A quarter of the page: everything stands under each other, and nothing breaks inside a word. */
+@media (min-width: 1200px) {
+  .tile-1x1 .crest h2 {
+    font-size: 1.24rem;
+  }
+  .tile-1x1 .hour-and-words,
+  .tile-1x1 .hello {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .tile-1x1 .timepiece {
+    width: 9.5rem;
+  }
+  .tile-1x1 .hour-and-words > .entries {
+    width: 100%;
+  }
+  .tile-1x1[data-form="travel"] .widget {
+    --ticket-stub: 4.7rem;
+  }
+  .tile-1x1[data-form="travel"] .crest {
+    padding-inline: var(--space-5) calc(var(--ticket-stub) + var(--space-2));
+  }
+  .tile-1x1[data-form="travel"] .crest h2 {
+    font-size: 1.2rem;
+    overflow-wrap: break-word;
+  }
+  .tile-1x1[data-form="travel"] .way-in {
+    right: var(--unit);
+  }
+  .tile-1x1[data-form="library"] {
+    background: linear-gradient(90deg, var(--crease), transparent 9%), var(--letter-sheet);
+  }
+  .tile-1x1[data-form="library"]::after {
+    left: auto;
+    right: var(--space-5);
+  }
+  .tile-1x1[data-form="library"] .crest {
+    padding-right: var(--space-6);
+  }
+}
+/* While someone arranges, the handle needs the corner the arch would take. */
+.tile[data-form="goals"]:has(> .widget-controls) {
+  border-radius: var(--radius-lg);
+}
+/* Across the whole page the arch stays low, so a sentence can start in its corner. */
+.tile:is(.tile-4x1, .tile-4x2)[data-form="goals"] {
+  padding-inline: var(--space-10);
+  border-radius: var(--low-arch);
+}
+.tile-2x2[data-form="goals"] .ascent:not([data-lead]) {
+  padding-top: var(--space-6);
+}
+
+/* The columns do not line up like shelves: each leaf keeps the width its own form asks for. */
+@media (min-width: 1200px) {
+  .tile-2x1[data-form="goals"] {
+    margin-inline: var(--space-8);
+  }
+  .tile-2x1[data-form="notes"] {
+    margin-right: var(--space-8);
+  }
+  .tile-2x1[data-form="body"] {
+    margin-left: var(--space-10);
+  }
+  .tile-2x1[data-form="travel"] {
+    margin-inline: calc(-1 * var(--space-4)) var(--space-4);
+  }
+  .tile-2x1[data-form="library"] {
+    margin-inline: calc(-1 * var(--space-3)) var(--space-6);
+  }
+  .tile-2x1[data-form="hearth"] {
+    margin-left: var(--space-8);
+  }
+}
+
+/* ── How each one moves ──────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  /* Words of the morning come like breath on glass. */
+  .daybreak > * {
+    animation: breathe-in var(--unfold) var(--ease-calm) backwards;
+  }
+  .daybreak::before {
+    animation: gild var(--unfold) var(--ease-calm) backwards;
+  }
+  .way-name {
+    transition:
+      opacity var(--tap) var(--ease-calm),
+      transform var(--reveal) var(--ease-calm);
+    transform: translateX(var(--space-2));
+  }
+  .way-in:is(:hover, :focus-visible) > .way-name {
+    transform: none;
+  }
+  .seed > svg {
+    transition: transform var(--draw) var(--spring);
+  }
+  .way-in > svg {
+    transition: transform var(--reveal) var(--spring);
+  }
+  .way-in:hover > svg {
+    transform: translate(var(--micro), calc(-1 * var(--micro)));
+  }
+  .seed:hover > svg {
+    transform: scale(1.22) rotate(-3deg);
+  }
+  .stone-face,
+  .stone-grace,
+  .vessel-glass {
+    transition: transform var(--reveal) var(--spring);
+  }
+  .stone-face:active {
+    transform: translateY(var(--micro)) scale(0.93);
+  }
+  .stone-grace:active {
+    transform: rotate(-16deg) scale(0.9);
+  }
+  .stone-wake {
+    animation: wake var(--unfold) var(--ease-calm);
+  }
+  .stone-wake::after {
+    animation: wake var(--unfold) var(--ease-calm) calc(3 * var(--beat));
+  }
+  .stone[data-state="kept"] > .stone-face > span > svg {
+    animation: impress var(--reveal) var(--spring);
+  }
+  .vessel:active > .vessel-glass {
+    transform: scale(0.96);
+  }
+  .vessel-glass > i {
+    transition: transform var(--unfold) var(--spring);
+  }
+  .desk:has(.landscape[data-still="false"]) .vessel-glass svg {
+    animation: slosh calc(var(--breathe) * 3) linear infinite;
+  }
+  .desk:has(.landscape[data-still="false"]) .hello .portrait[data-recent="true"]::before {
+    animation: lamplit calc(var(--breathe) * 3) var(--ease-tide) infinite alternate;
+  }
+  .desk:has(.landscape[data-still="false"]) .tile[data-form="habits"]::before {
+    animation: lap var(--tide) var(--ease-tide) infinite alternate;
+  }
+  .tile[data-bloom] > .widget {
+    animation: open-bud var(--unfold) var(--spring) backwards;
+  }
+  .focus-lines .tick-box {
+    transition: transform var(--tap) var(--spring);
+  }
+  .focus-lines .tick-box:active {
+    transform: scale(0.84);
+  }
+  /* A page rises a little as it comes into view, driven by the scroll itself. */
+  @supports (animation-timeline: view()) {
+    .tile:not([data-bloom]) > .widget {
+      animation: surface linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 42%;
+    }
+  }
+}
+@keyframes breathe-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+@keyframes gild {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wake {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+@keyframes slosh {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes lamplit {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes open-bud {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+@keyframes surface {
+  from {
+    transform: translateY(var(--space-8));
+  }
+}

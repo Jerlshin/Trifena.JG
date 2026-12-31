@@ -262,11 +262,11 @@ describe('the widget', () => {
     }),
   );
   it('answers one question for each size', async () => {
-    expect(await show('1x1')).toMatch(/Water today500 ml/);
+    expect(await show('1x1')).toMatch(/Water today.*500 ml/);
     cleanup();
-    expect(await show('2x1')).toMatch(/Last night7 h 30/);
+    expect(await show('2x1')).toMatch(/Last night.*7 h 30/);
     cleanup();
-    expect(await show('2x2')).toMatch(/Sleep7 h 30Movement28 minWater500 ml/);
+    expect(await show('2x2')).toMatch(/Sleep7 h 30Movement28 min500 ml/);
   });
   it('says nothing of what is off', async () => {
     for (const size of ['1x1', '2x1', '2x2', '4x2'] as WidgetSize[]) {

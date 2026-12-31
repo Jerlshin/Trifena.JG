@@ -3,7 +3,8 @@ import { addDaysLocalDate as addDays } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
 import { useMemo } from 'react';
 import { Trend } from '../../design-system/Charts';
-import { Action, Skeleton } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
+import { Skeleton } from '../../design-system/Primitives';
 import { flow } from './engine';
 import { cash, short } from './figures';
 import { Ahead, hasLiquid, useLeft } from './Overview';
@@ -13,9 +14,9 @@ import { type Money, useMoney } from './useMoney';
 import { monthName, paceWords } from './words';
 
 type Sized = { size?: WidgetSize };
-/** Stands last in every size, where all rooms have their way in. */
-const Open = ({ model }: { model: Money }) => (
-  <Action onClick={() => model.navigate('/p/money')}>Open money</Action>
+/** Every size begins with the name of what it shows and the way into the room. */
+const Head = ({ model, title }: { model: Money; title: string }) => (
+  <Crest kicker="Money" title={title} door="Open money" go={() => model.navigate('/p/money')} />
 );
 function Left({ model }: { model: Money }) {
   const { left, words, unknown } = useLeft(model);
@@ -45,20 +46,26 @@ function Spent({ model, chart }: { model: Money; chart: boolean }) {
         <strong className="amount">{cash(spent, home)}</strong>
       </>
     );
+  const amount = cash(spent, home);
   return (
-    <Trend
-      label="Running total of spending"
-      finding={paceWords(pace, month, today, home)}
-      by="Day of the month"
-      labels={pace.now.map((_, i) => String(i + 1))}
-      series={[{ id: 'now', label: monthName(month), values: pace.now, slot: 'water' }]}
-      band={pace.band ?? undefined}
-      bandLabel="Usual"
-      format={(v) => cash(v, home)}
-      axis={(v) => short(v, home)}
-      height={120}
-      table={false}
-    />
+    <>
+      <p className="money-now">
+        <strong className="amount">{amount}</strong>
+        <span className="quiet">{paceWords(pace, month, today, home).slice(amount.length)}</span>
+      </p>
+      <Trend
+        label="Running total of spending"
+        by="Day of the month"
+        labels={pace.now.map((_, i) => String(i + 1))}
+        series={[{ id: 'now', label: monthName(month), values: pace.now, slot: 'water' }]}
+        band={pace.band ?? undefined}
+        bandLabel="Usual"
+        format={(v) => cash(v, home)}
+        axis={(v) => short(v, home)}
+        height={110}
+        table={false}
+      />
+    </>
   );
 }
 function Balances({ model }: { model: Money }) {
@@ -98,8 +105,10 @@ export function Cashflow({ size = '2x1' }: Sized) {
   const known = model.feature('runway') && hasLiquid(model) && sure;
   return (
     <div className="widget stack">
-      <span className="eyebrow">Money</span>
-      <h2>{space.circle ? 'Shared this month' : size[0] === '4' && known ? 'Ahead' : 'Now'}</h2>
+      <Head
+        model={model}
+        title={space.circle ? 'Shared this month' : size[0] === '4' && known ? 'Ahead' : 'Now'}
+      />
       {!wallets.length && !entries.length ? (
         <p className="quiet">Add a wallet to see what comes in and goes out.</p>
       ) : size === '1x1' ? (
@@ -115,7 +124,6 @@ export function Cashflow({ size = '2x1' }: Sized) {
       ) : (
         <Spent model={model} chart />
       )}
-      <Open model={model} />
     </div>
   );
 }
@@ -131,8 +139,7 @@ export function Plans({ size = '2x1' }: Sized) {
   const open = (id: string) => navigate(`/p/money/item/${id}`);
   return (
     <div className="widget stack">
-      <span className="eyebrow">Money</span>
-      <h2>{budgets.length || !due.length ? 'Budgets and bills' : 'Bills'}</h2>
+      <Head model={model} title={budgets.length || !due.length ? 'Budgets and bills' : 'Bills'} />
       {due.length > 0 && (
         <ul className="entries">
           {due.slice(0, most).map((b) => (
@@ -146,7 +153,6 @@ export function Plans({ size = '2x1' }: Sized) {
       {!budgets.length && !due.length && (
         <p className="quiet">No budgets yet, and nothing due this week.</p>
       )}
-      <Open model={model} />
     </div>
   );
 }

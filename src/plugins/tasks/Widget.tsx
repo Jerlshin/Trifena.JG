@@ -1,7 +1,7 @@
 import { Totals } from '@core/ui/Sharing';
 import { addDaysLocalDate as add, formatLocalDate } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
-import { Action } from '../../design-system/Primitives';
+import { Crest } from '../../design-system/Crest';
 import { Tick } from '../../design-system/Tick';
 import { Compose } from './Compose';
 import { details } from './Entry';
@@ -69,12 +69,7 @@ export default function Widget({
       byTime(a, b),
   );
   const goto = () => model.navigate('/p/tasks');
-  const head = (
-    <>
-      <span className="eyebrow">Focus</span>
-      <h2>{title}</h2>
-    </>
-  );
+  const head = <Crest kicker="Focus" title={title} door="Open tasks" go={goto} />;
 
   if (size === '1x1')
     return (
@@ -86,7 +81,6 @@ export default function Widget({
             {today.length ? 'left today' : 'left today. The sheet is yours.'}
           </span>
         </p>
-        <Action onClick={goto}>Open tasks</Action>
       </div>
     );
   if (size === '4x1' || size === '4x2') {
@@ -134,7 +128,6 @@ export default function Widget({
             {count(model.items.length)}. Tasks has all of them.
           </p>
         )}
-        <Action onClick={goto}>Open tasks</Action>
       </div>
     );
   }
@@ -145,7 +138,7 @@ export default function Widget({
     <div className="widget stack">
       {head}
       {list.length ? (
-        <div>
+        <div className="focus-lines">
           {list.slice(0, room).map((i) => (
             <Card key={i.id} item={i} model={model} />
           ))}
@@ -163,7 +156,6 @@ export default function Widget({
         </p>
       )}
       <Compose model={model} />
-      <Action onClick={goto}>Open tasks</Action>
     </div>
   );
 }

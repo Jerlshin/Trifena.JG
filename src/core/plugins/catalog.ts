@@ -32,6 +32,8 @@ interface Spec {
   widgetDescription: string;
   defaultSize: '1x1' | '2x1' | '2x2' | '4x1';
   supportsSummaryOnlyView: boolean;
+  instrument?: boolean;
+  sky?: boolean;
   highlights: string[];
 }
 
@@ -68,6 +70,7 @@ const SPECS: readonly Spec[] = [
     widgetDescription: 'Calm highlight list with inline shorthand capture and overdue awareness.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: true,
+    instrument: true,
     highlights: [
       'One typed line sets the day, repeat, priority and tags',
       'Today, Upcoming, Inbox, Board and Logbook',
@@ -87,6 +90,7 @@ const SPECS: readonly Spec[] = [
     widgetDescription: 'Fast live-editable Markdown jot pad with conflict-copy protection.',
     defaultSize: '2x2',
     supportsSummaryOnlyView: true,
+    instrument: true,
     highlights: [
       'Markdown with [[links]] in both directions',
       'Folders, tags and a pinned note on your dashboard',
@@ -125,6 +129,7 @@ const SPECS: readonly Spec[] = [
     widgetDescription: 'Rotates calmly through your own saved verses & reflections offline.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: false,
+    sky: true,
     highlights: [
       'Your own passages, for 66 or 73 books',
       'Reading plans that wait for you',
@@ -182,6 +187,7 @@ const SPECS: readonly Spec[] = [
     widgetDescription: 'Private by default with calm tactile mood tags.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: false,
+    instrument: true,
     highlights: [
       'Mood, energy and one line in ten seconds',
       'Nobody else can ever open a page',
@@ -219,6 +225,7 @@ const SPECS: readonly Spec[] = [
     widgetDescription: 'Fast 1-tap sleep, movement, water & care log behind a personal wall.',
     defaultSize: '2x1',
     supportsSummaryOnlyView: false,
+    instrument: true,
     highlights: [
       'Sleep, movement, water and care in a few taps',
       'Training with sets, weights and your bests',
@@ -378,6 +385,8 @@ function outline(spec: Spec): TrifenaPluginManifest {
         supportedSizes: widgetSizes,
         defaultSize: spec.defaultSize,
         minRequiredScope: spec.supportsSummaryOnlyView ? 'summary_only' : 'view_only',
+        instrument: spec.instrument,
+        sky: spec.sky,
         lazyComponent: pending,
       },
     ],

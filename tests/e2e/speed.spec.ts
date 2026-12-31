@@ -1,4 +1,5 @@
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
+import { summon } from './look';
 import { life, offlineRates, settle, zone } from './seed';
 
 /**
@@ -318,12 +319,14 @@ test.describe('code that is no longer there', () => {
     await notice.getByText('Technical details').click();
     await expect(notice.locator('pre')).toContainText('module');
     // The rest of the place still works.
+    await summon(page);
     await page.getByRole('button', { name: 'Tasks', exact: true }).first().click();
     await expect(
       page.getByRole('button', { name: 'Complete Order seeds for the balcony' }),
     ).toBeVisible();
     // Once the part is back, one press is enough and nothing was lost.
     await page.unroute(chunk);
+    await summon(page);
     await page.getByRole('button', { name: 'Money', exact: true }).first().click();
     if (await notice.isVisible())
       await notice.getByRole('button', { name: /Clear local cache/ }).click();

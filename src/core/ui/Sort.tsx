@@ -42,12 +42,17 @@ export function Movable({
   children,
   className,
   enabled = true,
+  ...marks
 }: {
   id: string;
   label: string;
   children: ReactNode;
   className?: string;
   enabled?: boolean;
+  /** Which of the forms of Home this one takes, and whether it was planted just now. */
+  'data-form'?: string;
+  'data-instance'?: string;
+  'data-bloom'?: boolean;
 }) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id,
@@ -57,6 +62,7 @@ export function Movable({
     <article
       ref={setNodeRef}
       data-dragging={isDragging}
+      {...marks}
       className={className}
       style={{
         transform: CSS.Transform.toString(transform),

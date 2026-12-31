@@ -1,6 +1,9 @@
 import type { Item } from '@core/data/items';
 import { everyItem } from '@core/plugins/live';
+import { useShellStore } from '@core/state/shellStore';
+import { Check, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Crest } from '../../design-system/Crest';
 import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
@@ -100,7 +103,6 @@ function Portion({ model, item, meter }: { model: WidgetDesk; item: Item<Plan>; 
             Done
           </Action>
         )}
-        <Action onClick={() => model.navigate('/p/scripture')}>Open scripture</Action>
       </div>
     </>
   );
@@ -132,8 +134,89 @@ function OwnVerse({ model, verse }: { model: WidgetDesk; verse: Item<Verse> }) {
   );
 }
 
+/** Written straight onto the sky over Home: a verse of one's own, or the blessing of the hour. */
+function Sky({ blessing }: { blessing: string }) {
+  const model = useWidgetDesk();
+  const plans = model.on('plans');
+  const first = plans ? model.current : undefined;
+  const found = useFound(model, { plan: plans && !first, verse: 'yes' });
+  if (!found) return <p className="sr-only">Turning the page…</p>;
+  const plan = first ?? (plans ? found.plan : undefined);
+  const v = found.verse?.payload;
+  const thought = v?.reflections?.at(-1)?.text || v?.body;
+  const words = v && (v.text || thought || label(v));
+  const next = plan && model.placeOf(plan).next;
+  const mayRead =
+    plan && model.own && (model.canEdit(plan) || (model.circle && model.canAdd)) && next;
+  return (
+    <>
+      {v && words ? (
+        <figure className="daily-verse" data-long={words.length > 150 || undefined}>
+          <h2 className="sr-only">
+            {model.space.circle ? 'A verse from our circle' : 'A verse you kept'}
+          </h2>
+          <blockquote dir="auto">
+            {words.slice(0, 340)}
+            {words.length > 340 && '…'}
+          </blockquote>
+          <figcaption>
+            <span className="own-verse-name">
+              {label(v)}
+              <Edition name={v.translation} />
+            </span>
+            <button
+              type="button"
+              className="reflect-on"
+              onClick={() =>
+                found.verse && model.jump({ id: found.verse.id, pluginId: 'scripture' })
+              }
+            >
+              Reflect
+            </button>
+          </figcaption>
+        </figure>
+      ) : (
+        <p className="blessing">{blessing}</p>
+      )}
+      {!v && model.canAdd && (
+        <p className="next-portion">
+          <button
+            type="button"
+            className="portion-next"
+            onClick={() => useShellStore.getState().setQuickCaptureOpen(true, 'scripture')}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <strong>Keep a verse here</strong>
+          </button>
+        </p>
+      )}
+      {plan && next && (
+        <p className="next-portion">
+          <button
+            type="button"
+            className="portion-next"
+            onClick={() => model.jump({ id: plan.id, pluginId: 'scripture' })}
+          >
+            <small>Next to read</small>
+            <strong>{portionLabel(next)}</strong>
+          </button>
+          {mayRead && (
+            <Action aria-label={`Done: ${portionLabel(next)}`} onClick={() => model.finish(plan)}>
+              <Check size={17} aria-hidden="true" />
+              Done
+            </Action>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Small: the portion to read. Large: a verse of one's own. Each falls back to the other. */
-export function Daily({ size = '2x1' }: { size?: string }) {
+export function Daily({ size, config }: { size?: string; config?: Record<string, unknown> }) {
+  return config?.sky ? <Sky blessing={String(config.blessing ?? '')} /> : <Card size={size} />;
+}
+function Card({ size = '2x1' }: { size?: string }) {
   const model = useWidgetDesk();
   const [adding, add] = useState(false);
   const large = size === '2x2' || size === '4x2';
@@ -147,8 +230,12 @@ export function Daily({ size = '2x1' }: { size?: string }) {
   const portion = !large || verse === null ? plan : undefined;
   return (
     <div className="widget stack">
-      <span className="eyebrow">{model.space.circle ? 'From our circle' : 'Today'}</span>
-      <h2>{portion ? 'Your next reading' : 'A verse you kept'}</h2>
+      <Crest
+        kicker={model.space.circle ? 'From our circle' : 'Today'}
+        title={portion ? 'Your next reading' : 'A verse you kept'}
+        door="Open scripture"
+        go={() => model.navigate('/p/scripture')}
+      />
       {portion ? (
         <Portion model={model} item={portion} meter={size !== '1x1'} />
       ) : verse ? (
@@ -182,19 +269,20 @@ export function Reading({ size = '1x1' }: { size?: string }) {
   const plan = wanted ? (model.current ?? found?.plan) : undefined;
   return (
     <div className="widget stack">
-      <span className="eyebrow">Scripture</span>
-      <h2>Reading Plan</h2>
+      <Crest
+        kicker="Scripture"
+        title="Reading Plan"
+        door="Open scripture"
+        go={() => model.navigate('/p/scripture')}
+      />
       {plan ? (
         <Portion model={model} item={plan} meter={size !== '1x1'} />
       ) : (
-        <>
-          <p className="quiet">
-            {model.on('plans')
-              ? 'Start a plan and its next portion waits here.'
-              : 'Reading plans are switched off in Scripture.'}
-          </p>
-          <Action onClick={() => model.navigate('/p/scripture')}>Open scripture</Action>
-        </>
+        <p className="quiet">
+          {model.on('plans')
+            ? 'Start a plan and its next portion waits here.'
+            : 'Reading plans are switched off in Scripture.'}
+        </p>
       )}
     </div>
   );

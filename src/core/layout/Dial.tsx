@@ -128,7 +128,7 @@ export function Dial({
       }
       if (
         e.altKey &&
-        e.key.toLowerCase() === 'v' &&
+        (e.key.toLowerCase() === 'v' || e.code === 'KeyV') &&
         !Array.from(document.querySelectorAll('[role=dialog]')).some(
           (d) => d.getClientRects().length,
         ) &&

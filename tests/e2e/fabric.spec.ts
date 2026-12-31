@@ -123,22 +123,24 @@ test('a link is there before its target has arrived, and one tap looks through e
   await expect(page.getByText(/^Looking through/)).toHaveCount(0);
 });
 
-test('a dashboard names what it could not count, and counts it when asked', async ({ page }) => {
+test('a dashboard says how much it could not count, and counts it when asked', async ({ page }) => {
   await offlineRates(page);
   await settle(page, fullLife());
   await page.goto('/');
   const week = page.locator('.widget').filter({ hasText: 'Last seven days' });
-  await expect(week.getByText(/^Not counted yet: .*Tasks/)).toBeVisible();
-  await week.getByRole('button', { name: 'Refresh' }).click();
+  await expect(week.getByText(/^\d+ rooms are not counted yet/)).toBeVisible();
+  await week.getByRole('button', { name: 'Count now' }).click();
   await expect(week.getByText('Tasks finished')).toBeVisible();
-  await expect(week.getByText(/^Not counted yet/)).toHaveCount(0);
+  await expect(week.getByText(/not counted yet/i)).toHaveCount(0);
+  await expect(week.getByRole('button', { name: 'Refresh' })).toBeVisible();
 });
 
 test('a new account is told nothing is missing, because nothing is', async ({ page }) => {
   await offlineRates(page);
   await settle(page, []);
   await page.goto('/');
-  const week = page.locator('.widget').filter({ hasText: 'Last seven days' });
-  await expect(week.getByText('Habits kept')).toBeVisible();
-  await expect(week.getByText(/^Not counted yet/)).toHaveCount(0);
+  // Numbers have nothing to add up yet, so Insights waits with the other quiet rooms.
+  await expect(page.locator('.seed', { hasText: 'Insights' })).toBeVisible();
+  await expect(page.locator('.widget', { hasText: 'Last seven days' })).toHaveCount(0);
+  await expect(page.getByText(/not counted yet/i)).toHaveCount(0);
 });
