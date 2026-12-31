@@ -424,8 +424,8 @@ describe('filling the list', () => {
       aisle: 'Produce',
       dishes: ['Soup', 'Tart'],
       from: [
-        { meal: '2026-06-11_dinner_a', ingredient: 'o', qty: 2000 },
-        { meal: '2026-06-12_dinner_b', ingredient: 'o', qty: 3000 },
+        { meal: '2026-06-11_dinner_a', ingredient: `${soup.id}.o`, qty: 2000 },
+        { meal: '2026-06-12_dinner_b', ingredient: `${tart.id}.o`, qty: 3000 },
       ],
     });
   });
@@ -482,6 +482,28 @@ describe('filling the list', () => {
       '1.5 kg Lentils',
       '7 Onions',
     ]);
+  });
+  it('shops for another dish on the same evening', () => {
+    const rows = stored(fillOf(both, recipes, [], { days: week, today }));
+    const pie = row({
+      kind: 'recipe',
+      title: 'Pie',
+      parts: [{ id: 'o', name: 'Leek', qty: 1000 }],
+    });
+    const plan = [...meal('2026-06-11_dinner_a', pie), ...both.slice(1)];
+    const other = fillOf(plan, [...recipes, pie], rows, { days: week, today });
+    expect(other.add.map((l) => goodsText(l.title, l, 'en'))).toEqual(['1 Leek']);
+    expect(other.change.map(({ to }) => goodsText(to.title, to, 'en')).sort()).toEqual([
+      '1 kg Lentils',
+      '3 Onions',
+    ]);
+  });
+  it('counts a plan once when someone else wrote down that it was cooked', () => {
+    const marks: Marks = {
+      '2026-06-11_dinner_a': { by: 'sam', title: 'Soup', state: 'planned', recipe: soup.id },
+      '2026-06-11_dinner_b': { by: 'ida', title: 'Soup', state: 'cooked', recipe: soup.id },
+    };
+    expect(mealsOf(marks).map((m) => m.state)).toEqual(['cooked']);
   });
   it('shops only for days to come, and only for meals to be cooked', () => {
     const run = (meals: Planned[]) => fillOf(meals, recipes, [], { days: week, today }).add.length;

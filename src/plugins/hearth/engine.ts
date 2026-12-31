@@ -361,7 +361,19 @@ export function boughtDay({ payload: p, updatedAt }: Row, timezone?: string): Da
   const when = new Date(updatedAt);
   return Number.isNaN(when.getTime()) ? undefined : getTodayLocalDate(timezone, when);
 }
-export const bought = (day: Day, uid: string) => ({ checked: true, boughtOn: day, boughtBy: uid });
+/** The fields a tick changes. Someone else's row takes exactly these and no others (R-3). */
+export function ticked({ activity, boughtOn }: HearthEntry, on: boolean, today: Day, uid: string) {
+  const day = on ? today : boughtOn;
+  const count = day ? (activity[day] ?? 0) + (on ? 1 : -1) : 0;
+  const rest = Object.fromEntries(Object.entries(activity).filter(([d]) => d !== day));
+  return {
+    checked: on,
+    boughtOn: on ? today : undefined,
+    boughtBy: on ? uid : undefined,
+    activity: day && count > 0 ? { ...rest, [day]: count } : rest,
+  };
+}
+export const tickFields = ['checked', 'boughtOn', 'boughtBy', 'activity', 'soon'] as const;
 
 export interface Usual {
   key: string;
@@ -460,12 +472,19 @@ export function mealsOf(marks: Marks): Planned[] {
     if (!isValidLocalDate(day) || !SLOTS.includes(slot as Slot) || !mark.title) continue;
     all.push({ ...mark, key, day, slot: slot as Slot });
   }
-  return all.sort(
-    (a, b) =>
-      a.day.localeCompare(b.day) ||
-      SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) ||
-      a.key.localeCompare(b.key),
-  );
+  const same = (a: Planned, b: Planned) =>
+    a.day === b.day &&
+    a.slot === b.slot &&
+    (a.recipe ? a.recipe === b.recipe : goodKey(a.title) === goodKey(b.title));
+  // In a circle someone who may not change a plan writes down next to it that it was cooked.
+  return all
+    .filter((m) => m.state !== 'planned' || !all.some((o) => o.state === 'cooked' && same(m, o)))
+    .sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) ||
+        a.key.localeCompare(b.key),
+    );
 }
 export function weekDays(day: Day, weekStart: 'monday' | 'sunday' = 'monday') {
   const first = getWeekStartLocalDate(day, weekStart);
@@ -655,18 +674,25 @@ export function fillOf(
   { days: week, today }: { days: readonly Day[]; today: Day },
 ): Fill {
   const cookbook = new Map(recipes.map((r) => [r.id, r]));
-  const wanted = new Map<string, { part: Part; amount: Amount; dish: string; meal: Planned }>();
+  const wanted = new Map<
+    string,
+    { part: Part; amount: Amount; dish: string; meal: Planned; ingredient: string }
+  >();
   for (const meal of meals) {
     const recipe = meal.recipe ? cookbook.get(meal.recipe) : undefined;
     if (!recipe || meal.state !== 'planned') continue;
     const { servings } = recipe.payload;
-    for (const part of partsOf(recipe.payload))
-      wanted.set(sourceKey({ meal: meal.key, ingredient: part.id }), {
+    for (const part of partsOf(recipe.payload)) {
+      // Another dish on the same evening is another reason to shop, so the recipe is part of the name.
+      const ingredient = `${recipe.id}.${part.id}`;
+      wanted.set(sourceKey({ meal: meal.key, ingredient }), {
         part,
+        ingredient,
         amount: scaled(part, meal.eat ?? servings ?? 1, servings ?? meal.eat ?? 1),
         dish: meal.title,
         meal,
       });
+    }
   }
   const lineOf = (key: string, from: Source[]): Line | undefined => {
     const all = from.flatMap((s) => wanted.get(sourceKey(s)) ?? []);
@@ -702,9 +728,9 @@ export function fillOf(
     if (!past) open.push({ row, from: still, touched: other || still.length !== from.length });
   }
   const groups = new Map<string, Source[]>();
-  for (const [id, { part, meal, amount }] of wanted) {
+  for (const [id, { part, meal, amount, ingredient }] of wanted) {
     if (covered.has(id) || !week.includes(meal.day) || meal.day < today) continue;
-    const source = { meal: meal.key, ingredient: part.id };
+    const source = { meal: meal.key, ingredient };
     const name = goodKey(goodsName(part));
     const mine = open.find(
       ({ row, from }) => goodKey(row.payload.title) === name && !!lineOf(name, [...from, source]),
@@ -728,7 +754,8 @@ export function fillOf(
       if (!from.length) fill.drop.push(row);
       continue;
     }
-    if (touched) fill.change.push({ row, to });
+    const { title, aisle = to.aisle } = row.payload;
+    if (touched) fill.change.push({ row, to: { ...to, title, aisle } });
   }
   fill.add.sort((a, b) => a.title.localeCompare(b.title));
   return fill;
@@ -810,8 +837,11 @@ export const dayWords = (day: Day, today: Day) => {
   const away = diff(today, day);
   if (away === 0) return 'today';
   if (away === 1) return 'tomorrow';
-  return format(day, undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return dateWords(day);
 };
+/** A date that still says the right thing next week. */
+export const dateWords = (day: Day) =>
+  format(day, undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
 export interface WishLine {
   title: string;
