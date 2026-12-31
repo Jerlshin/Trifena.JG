@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { addDaysLocalDate as add, assertLocalDate } from '@shared/dates/localDate';
 import { sound } from './look';
@@ -352,6 +353,59 @@ test('the dashboard keeps what was ticked in sight until the next ones have thei
   await expect(names).toHaveText(['Morning walk', 'Drink water', 'Evening tidy']);
   await expect(button(page, 'Check Morning walk')).toHaveAttribute('aria-pressed', 'true');
 });
+test('a file for the calendar, a habit put away and taken up again, and one by its name', async ({
+  page,
+}) => {
+  await arrive(page, some, laptop);
+  await page.goto('/p/habits/item/walk');
+  const pane = page.getByRole('region', { name: 'Morning walk' });
+  await pane.getByRole('button', { name: 'Put it in your calendar' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Put it in your calendar' });
+  await expect(sheet.getByText('Trifena sends no reminders.')).toBeVisible();
+  await sheet.getByLabel('Time').fill('06:45');
+  await sound(page);
+  const file = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Make the calendar file' }).click();
+  const text = await readFile(await (await file).path(), 'utf8');
+  expect(text).toContain('SUMMARY:Morning walk');
+  expect(text).toMatch(/DTSTART;TZID=[^:]+:20260618T064500/);
+  expect(text).toContain('RRULE:FREQ=DAILY');
+  await pane.getByRole('button', { name: 'Put away' }).click();
+  await expect(pane.getByText('Put away. Its history stays here.')).toBeVisible();
+  await expect(lead(page)).toHaveAccessibleName(/^0 of 4 kept/);
+  await pane.getByRole('button', { name: 'Take it up again' }).click();
+  await expect(lead(page)).toHaveAccessibleName(/^0 of 5 kept/);
+  // From anywhere, by its name.
+  await page.goto('/p/notes');
+  await expect(page.locator('h1').first()).toBeVisible();
+  await expect(page.locator('.skeleton')).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await page.getByPlaceholder('Jump to a module or action…').fill('Check Run');
+  await page.getByRole('option', { name: 'Check Run', exact: true }).click();
+  await expect.poll(() => mark(page, 'run', today)).toMatchObject({ score: 1 });
+});
+for (const size of [phone, laptop])
+  test(`each size of the widget answers its own question, ${size.width}`, async ({ page }) => {
+    await arrive(page, some, size);
+    await page.goto('/');
+    await button(page, 'Customize').click();
+    const tile = page.locator('.tile').filter({ has: page.locator('.tracking-widget') });
+    // Of the thirteen days before today none had everything, because the evening was never noted.
+    const answers = {
+      '1x1': ['0 of 5', 'Morning walk'],
+      '2x1': ['0 of 5 kept', 'Morning walk', 'Drink water', 'Run'],
+      '2x2': ['0 of 5 kept', 'Morning', 'Reading', 'Evening tidy'],
+      '4x1': ['0 of the last 14 days with everything kept. Today 0 of 5.'],
+      '4x2': ['0 of the last 14 days with everything kept. Today 0 of 5.'],
+    };
+    for (const [name, words] of Object.entries(answers)) {
+      await tile.getByRole('button', { name, exact: true }).click();
+      for (const word of words) await expect(tile).toContainText(word);
+      await sound(page);
+      if (process.env.SHOTS)
+        await tile.screenshot({ path: `${process.env.SHOTS}/widget-${size.width}-${name}.png` });
+    }
+  });
 test('days together, with one of us resting', async ({ page }) => {
   const [circle] = [
     company()
