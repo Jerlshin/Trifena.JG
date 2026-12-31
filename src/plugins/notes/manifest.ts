@@ -79,7 +79,7 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         size: 2,
         order: { by: 'payload.soon' },
       }),
-      commands: async () => ({ default: (await import('./Notes')).Commands }),
+      commands: async () => ({ default: (await import('./Quick')).Commands }),
     },
     {
       omnibox: () => import('./capture'),
@@ -90,8 +90,8 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         await page.Editor.preload();
         return page;
       },
-      widget: async () => ({ default: (await import('./Notes')).Widget }),
-      capture: async () => ({ default: (await import('./Notes')).Capture }),
+      widget: async () => ({ default: (await import('./Quick')).Widget }),
+      capture: async () => ({ default: (await import('./Quick')).Capture }),
       label: 'Quick note',
     },
   );

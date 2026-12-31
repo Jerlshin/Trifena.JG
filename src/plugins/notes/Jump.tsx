@@ -2,7 +2,7 @@ import type { Item } from '@core/data/items';
 import { Command } from 'cmdk';
 import { useState } from 'react';
 import { Sheet } from '../../design-system/Surface';
-import type { Note } from './engine';
+import type { Found, Note } from './engine';
 import { useFound } from './find';
 
 const most = 20;
@@ -20,7 +20,9 @@ export function Jump({
 }) {
   const [query, type] = useState('');
   const found = useFound(notes, query);
-  const rows = query.trim() ? (found ?? []) : notes.slice(0, most).map((item) => ({ item, score: 0 }));
+  const rows: Found[] = query.trim()
+    ? (found ?? [])
+    : notes.slice(0, most).map((item) => ({ item, score: 0 }));
   return (
     <Sheet title={title} close={close}>
       <Command shouldFilter={false} label={title} className="stack">
@@ -33,17 +35,19 @@ export function Jump({
         />
         <Command.List>
           {found && !rows.length && <Command.Empty>No note has these words.</Command.Empty>}
-          {rows.slice(0, most).map(({ item, ...hit }) => (
+          {rows.slice(0, most).map(({ item, snippet }) => (
             <Command.Item key={item.id} value={item.id} onSelect={() => open(item.id)}>
               <span className="note-found">
                 <strong>{item.payload.title || 'Untitled'}</strong>
-                {'snippet' in hit && hit.snippet && <Snippet {...hit.snippet} />}
+                {snippet && <Snippet {...snippet} />}
               </span>
             </Command.Item>
           ))}
         </Command.List>
         {rows.length > most && (
-          <p className="quiet">The first {most} of {rows.length}. More words narrow it down.</p>
+          <p className="quiet">
+            The first {most} of {rows.length}. More words narrow it down.
+          </p>
         )}
       </Command>
     </Sheet>

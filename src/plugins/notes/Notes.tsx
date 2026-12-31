@@ -13,6 +13,7 @@ import { Empty, Sheet } from '../../design-system/Surface';
 import { useMedia } from '../../design-system/useMedia';
 import { Sealed } from './Capsule';
 import {
+  cleanFolder,
   dayId,
   dayOf,
   type Filter,
@@ -22,11 +23,12 @@ import {
   type Note,
   opensIn,
   sealed,
+  unwritten,
   written,
 } from './engine';
 import { useFound, useKeys } from './find';
 import { Jump, Snippet } from './Jump';
-import { type NotesModel, type Started, useNotes } from './model';
+import { type NotesModel, type Started, type Template, useNotes } from './model';
 import {
   CapsuleLine,
   DailyTemplate,
@@ -75,11 +77,19 @@ export default function Notes() {
     narrow({});
     search('');
   }, [focused, model.visit]);
+  const arrived = !!fresh && active?.id === fresh.id;
+  useEffect(() => {
+    // From here on the stored note is shown, also when it is deleted on another device.
+    if (arrived) begin(undefined);
+  }, [arrived]);
   // Wide pages have room for a note from the start. It stays the same one while the list moves on.
   const first = useRef('');
-  if (!phone && ready && !items.some((i) => i.id === first.current)) first.current = items[0]?.id ?? '';
+  if (!phone && ready && !items.some((i) => i.id === first.current))
+    first.current = items[0]?.id ?? '';
   const stored = active ?? items.find((i) => i.id === (chosen ? '' : first.current));
-  const item = (chosen && active?.id !== chosen && fresh?.id === chosen ? fresh : undefined) ?? (phone && !chosen ? undefined : stored);
+  const item =
+    (chosen && active?.id !== chosen && fresh?.id === chosen ? fresh : undefined) ??
+    (phone && !chosen ? undefined : stored);
 
   function start(entry: Item<Note>) {
     begin(entry);
@@ -91,7 +101,14 @@ export default function Notes() {
     );
   }
   const place = (): Started => (filter.folder ? { folder: filter.folder } : {});
-  const create = () => start(model.page('', '', place()));
+  function create() {
+    // An empty page that was left behind is used first, so pages nobody wrote on never pile up.
+    const blank = items.find((n) => unwritten(n) && n.author === model.uid && model.canEdit(n));
+    if (blank && cleanFolder(blank.payload.folder) === (filter.folder ?? '')) start(blank);
+    else begun(model.add('', '', place()));
+  }
+  /** Shows what was just stored. When nothing could be kept, the page says so and stays. */
+  const begun = (note?: Item<Note>) => note && start(note);
   const daily = () => {
     const note = model.ofToday();
     if (note.revision) open(note.id);
@@ -100,7 +117,7 @@ export default function Notes() {
   const scratchpad = () => {
     const pinned = items.find((i) => i.payload.pinned && !sealed(i.payload));
     if (pinned) open(pinned.id);
-    else start(model.page('Scratchpad', '', { pinned: true }));
+    else begun(model.add('Scratchpad', '', { pinned: true }));
   };
   function look() {
     if (phone) open();
@@ -186,7 +203,12 @@ export default function Notes() {
   const chips: [string, Filter][] = [
     ...(filter.tag ? [[`#${filter.tag}`, { ...filter, tag: undefined }] as [string, Filter]] : []),
     ...(filter.month
-      ? [[monthWords(filter.month, shown.length), { ...filter, month: undefined }] as [string, Filter]]
+      ? [
+          [monthWords(filter.month, shown.length), { ...filter, month: undefined }] as [
+            string,
+            Filter,
+          ],
+        ]
       : []),
     ...(filter.linked
       ? [
@@ -213,7 +235,7 @@ export default function Notes() {
           beside={side}
           open={side ? putBeside : open}
           close={() => (side ? putBeside('') : open())}
-          start={(title, body, rest) => start(model.page(title, body, rest))}
+          start={(title, body, rest) => begun(model.add(title, body, rest))}
           mentions={(id) => set({ linked: id })}
         />
       )}
@@ -222,10 +244,11 @@ export default function Notes() {
       )}
     </div>
   );
-  const beside = wide && second && second !== item?.id ? items.find((i) => i.id === second) : undefined;
+  const beside =
+    wide && second && second !== item?.id ? items.find((i) => i.id === second) : undefined;
 
   return (
-    <div className="page notes codex showcase" data-page={!!(phone && item)}>
+    <div className="page broad notes codex showcase" data-page={!!(phone && item)}>
       <Heading
         title="Notes"
         kicker={`${space.title} · ${space.circle ? 'Shared notebooks' : 'Notebooks'}`}
@@ -252,7 +275,7 @@ export default function Notes() {
           </nav>
         )}
         {(phone ? !item : columns || !wide) && (
-          <section className="binder-list stack" aria-label="List of notes">
+          <section className="binder-list" aria-label="List of notes">
             <div className="line one-row">
               <input
                 className="input grow"
@@ -287,7 +310,12 @@ export default function Notes() {
             {chips.length > 0 && (
               <div className="chips">
                 {chips.map(([label, without]) => (
-                  <Action key={label} className="tag" aria-label={`Remove filter ${label}`} onClick={() => set(without)}>
+                  <Action
+                    key={label}
+                    className="tag"
+                    aria-label={`Remove filter ${label}`}
+                    onClick={() => set(without)}
+                  >
                     {label}
                     <X size={14} aria-hidden="true" />
                   </Action>
@@ -303,15 +331,17 @@ export default function Notes() {
               {line ? (
                 <CapsuleLine model={model} open={open} />
               ) : (
-                rows.slice(0, size).map((hit) => (
-                  <Row
-                    key={hit.item.id}
-                    {...hit}
-                    model={model}
-                    on={hit.item.id === item?.id}
-                    open={() => open(hit.item.id)}
-                  />
-                ))
+                rows
+                  .slice(0, size)
+                  .map((hit) => (
+                    <Row
+                      key={hit.item.id}
+                      {...hit}
+                      model={model}
+                      on={hit.item.id === item?.id}
+                      open={() => open(hit.item.id)}
+                    />
+                  ))
               )}
             </div>
             {rows.length > size && !line && (
@@ -333,7 +363,9 @@ export default function Notes() {
                 )}
               </div>
             )}
-            {phone && !items.length && <Blank model={model} start={start} write={create} />}
+            {phone && !items.length && (
+              <Blank model={model} begin={(t) => begun(model.from(t))} write={create} />
+            )}
             {phone && canAdd && (
               <div className="binder-add">
                 <QuickAdd
@@ -356,7 +388,7 @@ export default function Notes() {
             ) : chosen && !missing ? (
               <Skeleton shape="reading" label="Opening notebook…" />
             ) : (
-              <Blank model={model} start={start} write={create} />
+              <Blank model={model} begin={(t) => begun(model.from(t))} write={create} />
             )}
           </div>
         )}
@@ -378,7 +410,7 @@ export default function Notes() {
       {over === 'templates' && (
         <TemplateSheet
           model={model}
-          pick={(t) => start(model.from(t, place()))}
+          pick={(t) => begun(model.from(t, place()))}
           close={() => show(undefined)}
         />
       )}
@@ -417,7 +449,13 @@ function Row({
   const n = item.payload;
   const { today, profile } = model;
   const day = n.day ?? dayOf(item, profile.timezone);
-  const begins = n.body.split('\n').find((l) => l.trim());
+  // How it begins, without the signs that only mean something on the page itself.
+  const begins = plain(
+    (n.body.split('\n').find((l) => l.trim()) ?? '').replace(
+      /^\s*(?:#{1,6}|>|\d+[.)]|[-*+](?:\s+\[[ x]\])?)\s+/i,
+      '',
+    ),
+  );
   return (
     <button
       type="button"
@@ -431,7 +469,7 @@ function Row({
       {snippet ? (
         <Snippet {...snippet} />
       ) : (
-        begins && <small className="snippet">{plain(begins).slice(0, 90)}</small>
+        begins && <small className="snippet">{begins.slice(0, 90)}</small>
       )}
       <small>
         {[
@@ -450,11 +488,11 @@ function Row({
 
 function Blank({
   model,
-  start,
+  begin,
   write,
 }: {
   model: NotesModel;
-  start: (note: Item<Note>) => void;
+  begin: (template: Template) => void;
   write: () => void;
 }) {
   if (!model.canAdd)
@@ -474,7 +512,7 @@ function Blank({
           {['Checklist', 'Meeting', 'Reflection'].flatMap((name) => {
             const template = model.templates.find((t) => t.id === `starter-${name}`);
             return template ? (
-              <Action key={name} onClick={() => start(model.from(template))}>
+              <Action key={name} onClick={() => begin(template)}>
                 {name}
               </Action>
             ) : (

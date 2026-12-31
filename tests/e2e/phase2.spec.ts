@@ -70,7 +70,7 @@ for (const [width, height] of [
       await button('New note').click();
       await page.getByLabel('Note title').fill('Daily thoughts');
       await page.getByLabel('Note body').fill('Today [[');
-      await button('Walk').click();
+      await page.getByRole('option', { name: /^Walk\s*Habits/ }).click();
       await expect(page.getByLabel('Note body')).toHaveValue('Today [[Walk]]');
       await button('Pin note').click();
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();

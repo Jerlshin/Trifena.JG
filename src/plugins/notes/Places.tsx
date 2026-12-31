@@ -1,5 +1,10 @@
 import type { Item } from '@core/data/items';
-import { formatLocalDate as format, type LocalDateString } from '@shared/dates/localDate';
+import {
+  addDaysLocalDate as addDays,
+  assertLocalDate,
+  formatLocalDate as format,
+  type LocalDateString,
+} from '@shared/dates/localDate';
 import {
   CalendarDays,
   Clock,
@@ -15,6 +20,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Dated } from '../../design-system/Dated';
+import { Heat } from '../../design-system/Heat';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 import {
@@ -42,8 +48,7 @@ const shelves: [Shelf, string, LucideIcon][] = [
   ['templates', 'Templates', LayoutTemplate],
   ['versions', 'Two versions', Copy],
 ];
-export const shelfName = (shelf: Shelf) =>
-  shelves.find(([id]) => id === shelf)?.[1] ?? 'All notes';
+export const shelfName = (shelf: Shelf) => shelves.find(([id]) => id === shelf)?.[1] ?? 'All notes';
 
 /** Where notes are kept: a few fixed shelves, one's own folders, and two ways to look things up. */
 export function Places({
@@ -69,7 +74,7 @@ export function Places({
   const row = (name: string, count: number, Icon: LucideIcon, on: boolean, next: Filter) => (
     <button
       type="button"
-      className="place"
+      className="binder-place"
       aria-current={on || undefined}
       onClick={() => choose(next)}
     >
@@ -98,7 +103,7 @@ export function Places({
           <h2 className="eyebrow">Folders</h2>
           <ul>
             {tree.map((f) => (
-              <li key={f.path} data-level={Math.min(f.level, 4)}>
+              <li key={f.path} data-level={Math.min(f.level, 3)}>
                 {row(f.name, f.count, FolderIcon, filter.folder === f.path, { folder: f.path })}
               </li>
             ))}
@@ -107,13 +112,13 @@ export function Places({
       )}
       <ul>
         <li>
-          <button type="button" className="place" onClick={() => look('tags')}>
+          <button type="button" className="binder-place" onClick={() => look('tags')}>
             <Tag size={16} aria-hidden="true" />
             <span className="grow">Tags</span>
           </button>
         </li>
         <li>
-          <button type="button" className="place" onClick={() => look('months')}>
+          <button type="button" className="binder-place" onClick={() => look('months')}>
             <CalendarDays size={16} aria-hidden="true" />
             <span className="grow">When you wrote</span>
           </button>
@@ -180,6 +185,9 @@ export function Months({
   });
   const total = counts.reduce((sum, m) => sum + m.count, 0);
   const written = [...days].filter(([day]) => day.startsWith(year)).length;
+  const range = useMemo(() => daysOf(year, today), [year, today]);
+  const count = (n: number) => (n === 1 ? '1 note' : `${n.toLocaleString()} notes`);
+  const best = counts.reduce((a, b) => (b.count > a.count ? b : a));
   return (
     <Sheet title="When you wrote" close={close}>
       <div className="line">
@@ -191,34 +199,49 @@ export function Months({
           Year after
         </Action>
       </div>
-      <p>
-        {total
-          ? `${total === 1 ? '1 note' : `${total} notes`} on ${written === 1 ? 'one day' : `${written} days`} in ${year}.`
-          : `No notes from ${year}.`}
-      </p>
-      <ul className="entries">
-        {counts
-          .filter((m) => m.count)
-          .map(({ month, count }) => (
-            <li key={month} className="entry">
-              <button type="button" className="entry-name" onClick={() => choose(month)}>
-                <strong>{monthWords(month, count)}</strong>
-              </button>
-            </li>
-          ))}
-      </ul>
+      <Heat
+        key={year}
+        layout="year"
+        label={`Days with notes in ${year}`}
+        finding={`${count(total)} on ${written === 1 ? 'one day' : `${written} days`} in ${year}. The most in one month: ${monthWords(best.month, best.count)}.`}
+        need={total ? undefined : `No notes from ${year}.`}
+        range={range}
+        values={range.map((day) => Math.min(full, days.get(day) ?? 0) / full)}
+        steps={full}
+        say={(day) => {
+          const n = days.get(day) ?? 0;
+          return n ? count(n) : 'No notes';
+        }}
+        onOpen={(day) => days.get(day) && choose(day.slice(0, 7))}
+      />
+      {total > 0 && (
+        <ul className="entries" aria-label="Months">
+          {counts
+            .filter((m) => m.count)
+            .map((m) => (
+              <li key={m.month} className="entry">
+                <button type="button" className="entry-name" onClick={() => choose(m.month)}>
+                  <strong>{monthWords(m.month, m.count)}</strong>
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
     </Sheet>
   );
 }
+/** A day with this many notes is drawn full. */
+const full = 3;
+function daysOf(year: string, today: LocalDateString) {
+  const days: LocalDateString[] = [];
+  const last = year === today.slice(0, 4) ? today : assertLocalDate(`${year}-12-31`);
+  for (let day = assertLocalDate(`${year}-01-01`); day <= last; day = addDays(day, 1))
+    days.push(day);
+  return days;
+}
 
 /** Sealed notes on the days they open. Titles only: nobody has read them yet. */
-export function CapsuleLine({
-  model,
-  open,
-}: {
-  model: NotesModel;
-  open: (id: string) => void;
-}) {
+export function CapsuleLine({ model, open }: { model: NotesModel; open: (id: string) => void }) {
   const { items, today } = model;
   return waiting(items).map((n) => {
     const { capsule, title } = n.payload;
@@ -314,8 +337,8 @@ export function TemplateSheet({
         ))}
       </ul>
       <p className="quiet">
-        Any note can be a template. Open it and switch on “Use as a template”, under “More about this
-        note”.
+        Any note can be a template. Open it and switch on “Use as a template”, under “More about
+        this note”.
       </p>
     </Sheet>
   );
@@ -330,9 +353,7 @@ export function DailyTemplate({ model }: { model: NotesModel }) {
       Today’s note starts with
       <select
         value={own.some((t) => t.id === settings.daily) ? String(settings.daily) : ''}
-        onChange={(e) =>
-          void updateModuleSettings('notes', { ...settings, daily: e.target.value })
-        }
+        onChange={(e) => void updateModuleSettings('notes', { ...settings, daily: e.target.value })}
       >
         <option value="">An empty page</option>
         {own.map((t) => (

@@ -59,10 +59,12 @@ export function Neighbours({
     <details className="disclosure">
       <summary>Neighbours · {out + into}</summary>
       <p className="quiet">{said}</p>
-      <figure className="kinship" data-plain={plain}>
-        {side('Mentioned in', mentions, 'left')}
-        <p className="kin-self">{nameOf(item)}</p>
-        {side('Links to', links, 'right')}
+      <figure className="kinship">
+        <div className="kin-grid" data-plain={plain}>
+          {side('Mentioned in', mentions, 'left')}
+          <p className="kin-self">{nameOf(item)}</p>
+          {side('Links to', links, 'right')}
+        </div>
       </figure>
       <div className="line">
         <Action tone="ghost" aria-pressed={further} onClick={() => go(!further)}>
@@ -99,9 +101,7 @@ function Lines({ count, place }: { count: number; place: 'left' | 'right' }) {
       {Array.from({ length: count }, (_, i) => {
         const y = ((i + 0.5) / count) * 100;
         const d =
-          place === 'right'
-            ? `M0 50C55 50 45 ${y} 100 ${y}`
-            : `M100 50C45 50 55 ${y} 0 ${y}`;
+          place === 'right' ? `M0 50C55 50 45 ${y} 100 ${y}` : `M100 50C45 50 55 ${y} 0 ${y}`;
         return <path key={y} d={d} vectorEffect="non-scaling-stroke" />;
       })}
     </svg>

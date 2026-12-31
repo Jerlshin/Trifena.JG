@@ -2,7 +2,6 @@ import { download } from '@core/backup/download';
 import { useHandoff } from '@core/capture/handoff';
 import { saveRevision } from '@core/data/drafts';
 import type { Item } from '@core/data/items';
-import { useDraft } from '@core/data/useDraft';
 import { linkable, linked, references, renamed } from '@core/links/graph';
 import { Related } from '@core/links/Related';
 import type { SearchableItem } from '@core/plugins/types';
@@ -13,7 +12,7 @@ import { Compare } from '@core/writing/Compare';
 import { Versions } from '@core/writing/History';
 import { measure, outline } from '@core/writing/markdown';
 import { type Mode, Writing, type WritingHandle } from '@core/writing/Writing';
-import { getTodayLocalDate, formatLocalDate as format } from '@shared/dates/localDate';
+import { formatLocalDate as format, getTodayLocalDate } from '@shared/dates/localDate';
 import { ChevronLeft, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
@@ -33,7 +32,7 @@ import {
   withAliases,
   written,
 } from './engine';
-import type { NotesModel, Started } from './model';
+import { type NotesModel, type Started, useNoteDraft } from './model';
 import { Neighbours } from './Neighbours';
 
 const none: SearchableItem[] = [];
@@ -75,17 +74,7 @@ export default function Editor({
     const mine = index.filter((i) => i.pluginId === 'notes' && seen.has(i.id));
     return mine.length ? mine : none;
   }, [index, items, circle, item.shared]);
-  const revision = useRef(item.revision);
-  const draft = useDraft<Note>(item, path, {
-    place: 'Notes',
-    derive: (n) => ({
-      ...n,
-      links: references(n.body, targets, n.links, root),
-      ...(circle ? { changed: { by: uid, revision: revision.current + 1 } } : {}),
-    }),
-  });
-  const { row, status, edit, patch, flush, current, settled } = draft;
-  revision.current = row.revision;
+  const { row, status, edit, patch, flush, current, settled } = useNoteDraft(item, model, targets);
   const n = row.payload;
   const stored = row.revision > 0;
 
@@ -99,7 +88,7 @@ export default function Editor({
   const original = n.conflictOf ? items.find((x) => x.id === n.conflictOf) : undefined;
 
   // A line sent here from the capture sheet is written on this page, not underneath it.
-  const writer = useRef((_: (body: string) => string | undefined) => false);
+  const writer = useRef<(change: (body: string) => string | undefined) => boolean>(() => false);
   writer.current = (change) => {
     const body = change(current().payload.body);
     if (body === undefined || body.length > longest) return false;
@@ -390,9 +379,7 @@ export default function Editor({
         links={n.links}
         survey={model.survey}
         onOpen={go}
-        onLinked={(to, label) =>
-          patch({ links: linked(current().payload.links, to, label, root) })
-        }
+        onLinked={(to, label) => patch({ links: linked(current().payload.links, to, label, root) })}
         onCreate={model.canAdd ? create : undefined}
         createLabel={(title) => `New note: ${title}`}
         onMissing={
@@ -405,7 +392,9 @@ export default function Editor({
         }
         onLine={lineToTask('x') ? (_, text) => lineToTask(text)?.() : undefined}
         lineLabel="Make a task"
-        nearEnd={model.canAdd && <Action onClick={() => void goOn()}>Continue in a second note</Action>}
+        nearEnd={
+          model.canAdd && <Action onClick={() => void goOn()}>Continue in a second note</Action>
+        }
       >
         {selection}
       </Writing>

@@ -441,6 +441,15 @@ export function monthWords(month: string, count: number) {
   });
   return `${count || 'No'} ${count === 1 ? 'note' : 'notes'} in ${name}`;
 }
+/** A page that was opened and never written on. */
+export const unwritten = ({ payload: n }: Item<Note>) =>
+  !n.title.trim() &&
+  !n.body.trim() &&
+  !n.pinned &&
+  !n.tags.length &&
+  !n.template &&
+  !n.capsule &&
+  !n.conflictOf;
 /** Sealed notes in the order they open. */
 export const waiting = (notes: readonly Item<Note>[]) =>
   notes
@@ -463,17 +472,3 @@ export const fileName = (title: string) =>
       .slice(0, 80)
       .trim() || 'note'
   }.md`;
-
-// ---- Used by the old editor until the writing surface takes its place ----
-
-export const blocks = {
-  Heading: '## ',
-  Checklist: '- [ ] ',
-  Callout: '> ',
-  Bullet: '- ',
-  Code: '```\n\n```\n',
-  Divider: '---\n',
-};
-export function continued(line: string) {
-  return /^- \[[x ]\] /.test(line) ? '\n- [ ] ' : line.startsWith('- ') ? '\n- ' : null;
-}

@@ -1,8 +1,11 @@
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { useDraft } from '@core/data/useDraft';
+import { references } from '@core/links/graph';
 import { featureEnabled } from '@core/plugins/live';
+import type { SearchableItem } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   blanksFor,
   cleanFolder,
@@ -50,30 +53,25 @@ export function useNotes() {
     const entry = make(title, body, more);
     return model.save(entry) && entry;
   }
-  /**
-   * A page nobody has written on yet. Its first words store it, so an empty note is never left behind.
-   * Revision 0 makes that first save a new record, or a second copy when the same one exists already.
-   */
-  const page = (title: string, body: string, more?: Started) => ({
-    ...make(title, body, more),
-    revision: 0,
-  });
-  function from(template: Template, more?: Started) {
-    const blanks = { space: space.title, timezone: profile.timezone };
-    const title = template.body
-      ? expandTemplate(template.name, blanksFor(today, { ...blanks, title: '' })).trim()
-      : '';
-    return page(title, expandTemplate(template.body, blanksFor(today, { ...blanks, title })), more);
+  const blanks = { space: space.title, timezone: profile.timezone };
+  const filled = (text: string, title: string) =>
+    expandTemplate(text, blanksFor(today, { ...blanks, title }));
+  function from({ name, body }: Template, more?: Started) {
+    const title = body ? filled(name, '').trim() : '';
+    return add(title, filled(body, title), more);
   }
-  /** The same identifier on every device, so a day never has two notes. */
+  /**
+   * The same identifier on every device, so a day never has two notes. It is stored with its first
+   * words. Revision 0 makes that a new record, or a second copy when another device wrote one.
+   */
   function ofToday() {
     const id = dayId(today);
     const known = items.find((i) => i.id === id);
     if (known) return known;
     const chosen = own.find((t) => t.id === settings.daily);
     const title = dayTitle(today);
-    const fresh = from(chosen ?? { id: '', name: '', body: '' }, { day: today });
-    return { ...fresh, id, payload: { ...fresh.payload, title } };
+    const body = chosen ? filled(chosen.body, title) : '';
+    return { ...make(title, body, { day: today }), id, revision: 0 };
   }
   /** A small change made on the spot. In a circle it says who made it. */
   function update(item: Item<Note>, patch: Partial<Note>, say?: string) {
@@ -112,7 +110,6 @@ export function useNotes() {
     templates: [...own, ...starters],
     own,
     add,
-    page,
     from,
     ofToday,
     update,
@@ -121,3 +118,22 @@ export function useNotes() {
 }
 export type NotesModel = ReturnType<typeof useNotes>;
 
+/** One note while it is being written. Its links follow the text, and a circle sees who changed it. */
+export function useNoteDraft(
+  item: Item<Note>,
+  { path, uid, space }: Pick<NotesModel, 'path' | 'uid' | 'space'>,
+  index: SearchableItem[],
+  place = 'Notes',
+) {
+  const revision = useRef(item.revision);
+  const draft = useDraft<Note>(item, path, {
+    place,
+    derive: (n) => ({
+      ...n,
+      links: references(n.body, index, n.links, space.root),
+      ...(space.circle ? { changed: { by: uid, revision: revision.current + 1 } } : {}),
+    }),
+  });
+  revision.current = draft.row.revision;
+  return draft;
+}
