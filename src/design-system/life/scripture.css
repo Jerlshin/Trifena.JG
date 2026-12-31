@@ -116,8 +116,8 @@
   letter-spacing: -0.02em;
 }
 .find-passage {
-  flex: 1 1 13rem;
-  max-width: 22rem;
+  width: 20rem;
+  max-width: 100%;
 }
 
 /* The page of a passage: words in the column, one's own notes level with them in the margin. */
@@ -181,6 +181,13 @@
   position: relative;
   padding-left: var(--space-8);
   font-size: 1.35rem;
+}
+/* The name under a verse begins where its words begin. */
+.kept-verse .action {
+  margin-left: var(--space-4);
+}
+.passage-head .reference {
+  justify-self: start;
 }
 .verse-number {
   position: absolute;
@@ -312,7 +319,8 @@
   }
 }
 @media (max-width: 767px) {
-  .codex-bar {
+  .codex-bar,
+  .find-passage {
     width: 100%;
   }
   .desk-today,

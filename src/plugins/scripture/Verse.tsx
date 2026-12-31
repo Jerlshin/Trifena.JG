@@ -177,9 +177,12 @@ export function VersePage({
   item,
   model,
   read,
+  gone,
 }: {
   item: Item<Verse>;
   model: Model;
+  /** It went into Trash, so nothing is open any more. */
+  gone: () => void;
   /** Opens the page of a passage. */
   read: (p: Passage) => void;
 }) {
@@ -454,7 +457,9 @@ export function VersePage({
           space: model.space,
           trash: () =>
             void flush().then(() => {
-              if (settled() && current().id === item.id) model.trash(current() as Item<Entry>);
+              if (!settled() || current().id !== item.id) return;
+              model.trash(current() as Item<Entry>);
+              gone();
             }),
         }}
         item={row}

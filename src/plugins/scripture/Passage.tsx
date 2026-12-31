@@ -161,6 +161,7 @@ export function PassagePage({
     () => (mine ? mentionsOf(index, p, new Set(ids.split(','))) : []),
     [index, mine, name, ids],
   );
+  const [asked, ask] = useState(false);
   const looked = !unseen.some((id) => id === 'notes' || id === 'journal');
   const inside = model.on('plans')
     ? model.plans.flatMap((item) => {
@@ -286,7 +287,7 @@ export function PassagePage({
           </ul>
         </Section>
       )}
-      {mine && (found.length > 0 || !looked) && (
+      {mine && (found.length > 0 || !looked || asked) && (
         <Section title="Where you wrote about it">
           {found.length > 0 && (
             <ul className="entries">
@@ -300,8 +301,19 @@ export function PassagePage({
               ))}
             </ul>
           )}
+          {looked && !found.length && (
+            <p className="quiet" role="status">
+              Neither your notes nor your journal name it yet.
+            </p>
+          )}
           {!looked && (
-            <Action className="start" onClick={model.survey}>
+            <Action
+              className="start"
+              onClick={() => {
+                ask(true);
+                model.survey();
+              }}
+            >
               Look in your notes and journal
             </Action>
           )}

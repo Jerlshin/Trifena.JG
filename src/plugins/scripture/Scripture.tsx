@@ -100,7 +100,7 @@ export default function Scripture() {
     practise(undefined);
     view(next);
   };
-  const openVerse = (id: string) => {
+  const openVerse = (id: string | undefined) => {
     open(id);
     show('Verses');
     browse(false);

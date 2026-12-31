@@ -68,7 +68,7 @@ for (const [device, width, height, theme] of [
 
 const inner = [
   ['p/money', ['Activity', 'Wallets', 'Budgets', 'Bills']],
-  ['p/scripture', ['Reading plans']],
+  ['p/scripture', ['Reading', 'Verses', 'Memory', 'Prayers']],
   ['p/journal', ['Week', 'Year']],
   ['p/analytics', ['90 days', 'Weekly digest']],
   ['p/habits', ['Graphs']],

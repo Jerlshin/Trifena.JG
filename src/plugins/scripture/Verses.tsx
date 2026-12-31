@@ -56,7 +56,7 @@ export function Verses({
   sieve: Sieve;
   sift: (next: Sieve) => void;
   active: Item<Verse> | undefined;
-  open: (id: string) => void;
+  open: (id: string | undefined) => void;
   browsing: boolean;
   read: (p: Passage) => void;
   add: () => void;
@@ -167,7 +167,13 @@ export function Verses({
         </div>
       </div>
       {item ? (
-        <VersePage key={item.id} item={item} model={model} read={read} />
+        <VersePage
+          key={item.id}
+          item={item}
+          model={model}
+          read={read}
+          gone={() => open(undefined)}
+        />
       ) : (
         <Empty motif="quill">
           <h2>No verses match that filter.</h2>

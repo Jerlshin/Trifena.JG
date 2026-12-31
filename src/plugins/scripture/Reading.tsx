@@ -10,6 +10,7 @@ import { Heat } from '../../design-system/Heat';
 import { Action } from '../../design-system/Primitives';
 import { Shelf } from '../../design-system/Shelf';
 import { Empty, Sheet } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
 import {
   bookName,
   bookOrder,
@@ -205,25 +206,44 @@ export function shelfFinding(
   const all = `${total} ${total === 1 ? 'chapter' : 'chapters'} read in ${begun.length} ${begun.length === 1 ? 'book' : 'books'}.`;
   return at ? `${at.name}: ${at.read} of ${at.chapters.length} chapters read. ${all}` : all;
 }
+/** Two parts with a single book stand beside their neighbours. */
+const shelves: Record<string, string> = {
+  Gospels: 'Gospels and Acts',
+  Acts: 'Gospels and Acts',
+  Letters: 'Letters and Revelation',
+  Revelation: 'Letters and Revelation',
+};
 function Books({ model, covered, read }: { model: Model; covered: Coverage; read: Read }) {
+  const small = useMedia('(max-width: 767px)');
+  const [all, show] = useState(false);
   const books = canonOf(model.ways.canon).map((b) => ({ ...b, read: readOf(covered, b) }));
+  const begun = books.filter((b) => b.read > 0);
+  // On a phone the shelf is a list, so it begins with the books somebody has opened.
+  const short = small && !all && begun.length > 0;
   const [next] = model.current ? model.placeOf(model.current).next : [];
   return (
-    <Shelf
-      label="Books you have read from"
-      finding={shelfFinding(books, next && bookName(next.book))}
-      unit="chapters"
-      most={73}
-      spines={books.map((b) => ({
-        id: b.id,
-        title: b.name,
-        length: b.chapters.length,
-        done: b.read,
-        format: bookOrder(b.id) < bookOrder('MAT') ? 'Old Testament' : 'New Testament',
-        group: b.section,
-      }))}
-      open={(id) => read({ book: id, chapter: 1, verse: 0, toChapter: 1, toVerse: 0 })}
-    />
+    <>
+      <Shelf
+        label="Books you have read from"
+        finding={shelfFinding(books, next && bookName(next.book))}
+        unit="chapters"
+        most={73}
+        spines={(short ? begun : books).map((b) => ({
+          id: b.id,
+          title: b.name,
+          length: b.chapters.length,
+          done: b.read,
+          format: bookOrder(b.id) < bookOrder('MAT') ? 'Old Testament' : 'New Testament',
+          group: shelves[b.section] ?? b.section,
+        }))}
+        open={(id) => read({ book: id, chapter: 1, verse: 0, toChapter: 1, toVerse: 0 })}
+      />
+      {short && (
+        <Action className="start" onClick={() => show(true)}>
+          All {books.length} books
+        </Action>
+      )}
+    </>
   );
 }
 type Read = (p: Passage) => void;
