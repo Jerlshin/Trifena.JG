@@ -64,6 +64,8 @@ export interface CaptureContext {
   spaceType: 'personal' | 'circle';
   weekStart: 'monday' | 'sunday';
   index: readonly SearchableItem[];
+  /** Settings of the module that reads the line. A part that is switched off must not answer. */
+  settings?: Record<string, unknown>;
 }
 export type CommitResult =
   | {

@@ -145,15 +145,20 @@ export function CommandPalette({
   const { displayCurrency: currency, timezone } = session.profile;
   const candidates = useMemo(
     () =>
-      scoreOmnibox(omniText, readers, {
-        today,
-        timezone,
-        currency,
-        weekStart,
-        spaceType: space.circle ? 'circle' : 'personal',
-        index,
-      }),
-    [omniText, readers, today, timezone, currency, weekStart, space.circle, index],
+      scoreOmnibox(
+        omniText,
+        readers,
+        {
+          today,
+          timezone,
+          currency,
+          weekStart,
+          spaceType: space.circle ? 'circle' : 'personal',
+          index,
+        },
+        (id) => moduleConfigs.find((c) => c.pluginId === id)?.settings,
+      ),
+    [omniText, readers, today, timezone, currency, weekStart, space.circle, index, moduleConfigs],
   );
   const chosen = omniChoice < candidates.length ? omniChoice : 0;
   const winning = candidates[chosen];
