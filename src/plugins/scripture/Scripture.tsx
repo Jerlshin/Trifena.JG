@@ -1,432 +1,221 @@
-import { type Item, makeItem } from '@core/data/items';
+import type { Item } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
-import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
+import { useOpenRecord } from '@core/ui/Record';
 import { formatLocalDate as format } from '@shared/dates/localDate';
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
-import { Empty, Sheet, Tabs } from '../../design-system/Surface';
+import { Sheet, Tabs } from '../../design-system/Surface';
 import {
-  bookName,
-  type Entry,
+  isPlan,
   isPrayer,
-  maskVerseText,
+  isVerse,
+  type Passage,
   type Prayer,
-  scheduleMemory,
+  parsePassage,
   type Verse,
 } from './engine';
-import { Plans } from './Plans';
-import { byCanon, KeepVerse, type Model, useScripture, VersePage } from './Verses';
+import { KeepVerse } from './Keep';
+import { Memory, PracticePage } from './Memory';
+import { Options } from './Options';
+import { PassagePage } from './Passage';
+import { Prayers } from './Prayers';
+import { Reading, Today } from './Reading';
+import { season } from './season';
+import { useScripture } from './store';
+import { everything, type Sieve, Verses } from './Verses';
 
-const stages = ['Reveal full', 'Half hidden', 'First letters'] as const;
-function MemoryStudio({ model, verses }: { model: Model; verses: Item<Verse>[] }) {
-  const withText = verses.filter((v) => v.payload.text.trim().length > 0);
-  const due = withText.filter(
-    (v) => !v.payload.memory || v.payload.memory.nextReview <= model.today,
-  );
-  const [extra, more] = useState(false);
-  const [stage, setStage] = useState<0 | 1 | 2>(2);
-  // A verse leaves the queue once it is rated, so the first one waiting is always the next.
-  const current = due[0] ?? (extra ? withText[0] : undefined);
+type Tab = 'Reading' | 'Verses' | 'Memory' | 'Prayers';
 
-  if (!withText.length)
-    return (
-      <Empty motif="quill">
-        <h2>Bring a passage to practise.</h2>
-        <p>
-          Add the words of any saved verse from your own Bible, and practise recalling it here a
-          little at a time.
-        </p>
-      </Empty>
-    );
-  if (!current) {
-    const [next] = withText.flatMap((v) => v.payload.memory?.nextReview ?? []).sort();
-    return (
-      <Empty motif="quill">
-        <h2>All caught up for today</h2>
-        {next && <p>The next verse comes back on {format(next)}.</p>}
-        <Action onClick={() => more(true)}>Practise anyway</Action>
-      </Empty>
-    );
+/** Any passage, whether something is kept there or not. */
+function Find({ read }: { read: (p: Passage) => void }) {
+  const [typed, type] = useState('');
+  const passage = parsePassage(typed);
+  function go(e: FormEvent) {
+    e.preventDefault();
+    if (!passage) return;
+    type('');
+    read(passage);
   }
-  const { payload } = current;
-  const rate = (r: 'again' | 'good' | 'easy') => {
-    void model.update(
-      current as Item<Entry>,
-      {
-        memory: scheduleMemory(model.today, payload.memory, r),
-        activity: {
-          ...payload.activity,
-          [model.today]: (payload.activity[model.today] ?? 0) + 1,
-        },
-      } as Partial<Entry>,
-    );
-    setStage(2);
-    more(false);
-  };
   return (
-    <section className="recall">
-      <p className="eyebrow">
-        {due.length} due today · {withText.length} in practice · level {payload.memory?.level ?? 0}
-      </p>
-      <h2>
-        {payload.title}
-        {payload.translation && <span className="quiet"> {payload.translation}</span>}
-      </h2>
-      <blockquote className="passage">{maskVerseText(payload.text, stage)}</blockquote>
-      <div className="filters">
-        {([2, 1, 0] as const).map((n) => (
-          <Action key={n} aria-pressed={stage === n} onClick={() => setStage(n)}>
-            {stages[n]}
-          </Action>
-        ))}
-      </div>
-      {model.canEdit(current as Item<Entry>) && (
-        <div className="sheet-actions">
-          <Action onClick={() => rate('again')}>Practice tomorrow</Action>
-          <Action tone="tonal" onClick={() => rate('good')}>
-            Good
-          </Action>
-          <Action tone="tonal" onClick={() => rate('easy')}>
-            Easy
-          </Action>
-        </div>
+    <form className="line one-row find-passage" onSubmit={go}>
+      <input
+        className="input grow"
+        aria-label="Open a passage"
+        placeholder="Open a passage: Rom 8"
+        autoComplete="off"
+        maxLength={40}
+        value={typed}
+        onChange={(e) => type(e.target.value)}
+      />
+      {typed.trim() && (
+        <Action type="submit" tone="tonal" disabled={!passage}>
+          Open
+        </Action>
       )}
-    </section>
-  );
-}
-
-function PrayerList({ model }: { model: Model }) {
-  const prayers = model.items.filter(isPrayer);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [status, show] = useState<Prayer['status']>('Active');
-  const visible = prayers.filter((p) => p.payload.status === status);
-  function addPrayer() {
-    if (!title.trim()) return;
-    const prayer: Prayer = {
-      kind: 'prayer',
-      title: title.trim(),
-      body: body.trim(),
-      status: 'Active',
-      tags: [],
-      links: [],
-      activity: { [model.today]: 1 },
-    };
-    void model.save(makeItem<Entry>(model.uid, prayer, !model.mine));
-    setTitle('');
-    setBody('');
-  }
-  const answer = (p: Item<Prayer>) => {
-    const answered = p.payload.status === 'Active';
-    void model.update(
-      p as Item<Entry>,
-      {
-        status: answered ? 'Answered' : 'Active',
-        answeredOn: answered ? model.today : undefined,
-        activity: { ...p.payload.activity, [model.today]: 1 },
-      } as Partial<Entry>,
-    );
-  };
-  return (
-    <div className="spread">
-      <div className="stack">
-        <div className="filters">
-          {(['Active', 'Answered'] as const).map((s) => (
-            <Action key={s} aria-pressed={status === s} onClick={() => show(s)}>
-              {s} ({prayers.filter((p) => p.payload.status === s).length})
-            </Action>
-          ))}
-        </div>
-        {visible.length ? (
-          <div className="entries">
-            {visible.map((p) => (
-              <div key={p.id} className="entry">
-                <div className="entry-name">
-                  <strong>{p.payload.title}</strong>
-                  {p.payload.body && <span className="record-text">{p.payload.body}</span>}
-                  {p.payload.answeredOn && <small>Answered {format(p.payload.answeredOn)}</small>}
-                </div>
-                {model.canEdit(p as Item<Entry>) && (
-                  <>
-                    <Action
-                      tone="tonal"
-                      aria-label={`${status === 'Active' ? 'Mark answered' : 'Move back to active'}: ${p.payload.title}`}
-                      onClick={() => answer(p)}
-                    >
-                      {status === 'Active' ? 'Mark answered' : 'Move back to active'}
-                    </Action>
-                    <Action
-                      tone="ghost"
-                      aria-label={`Remove ${p.payload.title}`}
-                      onClick={() => model.trash(p as Item<Entry>)}
-                    >
-                      Remove
-                    </Action>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Empty motif="quill">
-            <h2>
-              {status === 'Answered' ? 'No answered prayers recorded yet.' : 'A quiet prayer list.'}
-            </h2>
-            <p>
-              {status === 'Answered'
-                ? 'Answered prayers stay here to look back on.'
-                : 'Keep the intentions and people you are carrying quietly here.'}
-            </p>
-          </Empty>
-        )}
-      </div>
-      {model.canAdd && (
-        <form
-          className="leaf"
-          onSubmit={(e) => {
-            e.preventDefault();
-            addPrayer();
-          }}
-        >
-          <h2>Keep an intention</h2>
-          <label className="field">
-            Prayer intention
-            <input
-              placeholder="For peace and wisdom this week…"
-              maxLength={140}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Prayer details
-            <textarea
-              rows={3}
-              placeholder="Optional note"
-              maxLength={2000}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-            />
-          </label>
-          <Action type="submit" tone="primary" disabled={!title.trim()}>
-            Add intention
-          </Action>
-        </form>
-      )}
-    </div>
+    </form>
   );
 }
 
 export default function Scripture() {
-  const model = useScripture();
-  const ctx = model.context('scripture');
-  const showPlans = featureEnabled(ctx.settings, 'plans', true);
-  const showMemory = featureEnabled(ctx.settings, 'memory', true);
-  const showPrayers = featureEnabled(ctx.settings, 'prayers', true);
-  const tabs = [
-    'Verses',
-    ...(showPlans ? (['Reading plans'] as const) : []),
-    ...(showMemory ? (['Memory'] as const) : []),
-    ...(showPrayers ? (['Prayers'] as const) : []),
-  ] as const;
-  type TabName = (typeof tabs)[number];
-
-  const [tab, view] = useState<TabName>('Verses');
-  const [query, search] = useState('');
-  const [book, only] = useState('');
-  const [chain, setChain] = useState('');
-  const [active, open] = useState('');
+  const [chosen, view] = useState<Tab>();
+  const [sieve, sift] = useState<Sieve>(everything);
   const [browsing, browse] = useState(false);
-  const [adding, add] = useState(false);
-  const focused = model.focus?.pluginId === 'scripture' ? model.focus.id : null;
+  const [adding, add] = useState<{ start?: Passage }>();
+  const [passage, turn] = useState<Passage>();
+  const [practising, practise] = useState<{ only?: string }>();
+  const wantsShelf = !passage && !practising && (!chosen || chosen === 'Reading');
+  const model = useScripture(wantsShelf);
+  const { on, own, ready } = model;
+  const tabs = [
+    ...(on('plans') || on('record') ? (['Reading'] as const) : []),
+    'Verses',
+    ...(on('memory') && own ? (['Memory'] as const) : []),
+    ...(on('prayers') ? (['Prayers'] as const) : []),
+  ] as Tab[];
+  // Where the room begins is decided once, so finishing a plan does not turn the page.
+  const start = useRef<Tab>(undefined);
+  const usual: Tab = model.current && on('plans') ? 'Reading' : 'Verses';
+  if (ready) start.current ??= usual;
+  const wanted = chosen ?? start.current ?? usual;
+  const tab = tabs.includes(wanted) ? wanted : 'Verses';
 
+  const { active, open, missing } = useOpenRecord(model, 'scripture');
+  const opened = active?.id;
   useEffect(() => {
-    if (!focused) return;
-    view('Verses');
-    search('');
-    only('');
-    setChain('');
-    open(focused);
+    if (!active) return;
+    // A link may lead to a verse, a plan or a prayer. Each has its own page.
+    turn(undefined);
+    practise(undefined);
+    view(isVerse(active) ? 'Verses' : isPrayer(active) ? 'Prayers' : 'Reading');
     browse(false);
-  }, [focused]);
-
-  const text = query.trim().toLowerCase();
-  const verses = model.verses.toSorted(byCanon);
-  const chains = [
-    ...new Set(verses.map((v) => v.payload.chain).filter(Boolean) as string[]),
-  ].sort();
-  const visible = verses.filter(
-    ({ payload: v }) =>
-      (!book || v.book === book) &&
-      (!chain || v.chain === chain) &&
-      (!text ||
-        [v.title, v.text, v.body, v.translation, v.chain ?? '', ...v.tags, ...v.codes]
-          .join(' ')
-          .toLowerCase()
-          .includes(text)),
-  );
-  const item = visible.find((v) => v.id === active) ?? visible[0];
-
-  let shelf = '';
-
+  }, [opened]);
+  const read = (p: Passage) => {
+    turn(p);
+    practise(undefined);
+    window.scrollTo({ top: 0 });
+  };
+  const show = (next: Tab) => {
+    turn(undefined);
+    practise(undefined);
+    view(next);
+  };
+  const openVerse = (id: string | undefined) => {
+    open(id);
+    show('Verses');
+    browse(false);
+  };
   useRoomVerbs([
-    model.canAdd && ['Keep verse', () => add(true)],
-    showPrayers && ['Prayer', () => view('Prayers')],
-    showPlans && ['Reading plan', () => view('Reading plans')],
-    ['Verses', () => view('Verses')],
-    showMemory && ['Memory', () => view('Memory')],
+    on('plans') && own && ['Continue reading', () => show('Reading')],
+    on('memory') &&
+      own && [
+        'Review verses',
+        () => {
+          show('Memory');
+          if (model.due.length) practise({});
+        },
+      ],
+    model.canAdd && ['Keep a verse', () => add({})],
   ]);
+  const verse = active && isVerse(active) ? (active as Item<Verse>) : undefined;
+  const prayer = active && isPrayer(active) ? (active as Item<Prayer>) : undefined;
+  const plan = active && isPlan(active) ? active : undefined;
+  const kicker = [
+    model.space.title,
+    format(model.today),
+    ...(on('seasons') ? [season(model.today)] : []),
+  ].join(' · ');
+  const body = passage ? (
+    <PassagePage
+      passage={passage}
+      model={model}
+      go={read}
+      back={() => turn(undefined)}
+      keep={() => add({ start: passage })}
+      open={openVerse}
+      plans={() => show('Reading')}
+    />
+  ) : practising ? (
+    <PracticePage
+      key={practising.only ?? 'due'}
+      model={model}
+      only={practising.only}
+      close={() => practise(undefined)}
+    />
+  ) : (
+    <>
+      {tab === 'Reading' && <Today model={model} open={openVerse} />}
+      <div className="codex-bar line">
+        <Tabs values={tabs} value={tab} set={show} />
+        {tab === 'Verses' && model.verses.length > 0 && (
+          <Action
+            className="mobile-only"
+            aria-expanded={browsing}
+            onClick={() => browse(!browsing)}
+          >
+            {browsing ? 'Close verses' : `Browse verses · ${model.verses.length}`}
+          </Action>
+        )}
+        {(tab === 'Reading' || tab === 'Verses') && <Find read={read} />}
+      </div>
+      {missing && (
+        <p className="quiet" role="status">
+          What this link led to is not here any more. It may be in Trash, or somebody stopped
+          sharing it.
+        </p>
+      )}
+      {tab === 'Verses' ? (
+        <Verses
+          model={model}
+          sieve={sieve}
+          sift={(next) => {
+            sift(next);
+            open(undefined);
+          }}
+          active={verse}
+          open={openVerse}
+          browsing={browsing}
+          read={read}
+          add={() => add({})}
+        />
+      ) : (
+        <div className="page-stock">
+          {tab === 'Reading' ? (
+            <Reading model={model} read={read} named={plan?.id} />
+          ) : tab === 'Memory' ? (
+            <Memory model={model} practise={(only) => practise({ only })} />
+          ) : (
+            <Prayers model={model} active={prayer} open={(id) => open(id)} />
+          )}
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="page broad codex showcase">
-      <Heading title="Scripture" kicker={`${model.space.title} · ${format(model.today)}`}>
-        <ModuleMenu pluginId="scripture" />
+      <Heading title="Scripture" kicker={kicker}>
+        <ModuleMenu pluginId="scripture">
+          {model.mine ? <Options model={model} /> : undefined}
+        </ModuleMenu>
         {model.canAdd && (
-          <Action tone="primary" onClick={() => add(true)}>
+          <Action tone="primary" onClick={() => add({})}>
             Keep a verse
           </Action>
         )}
       </Heading>
-      {tab === 'Verses' ? (
-        <>
-          <div className="codex-bar line">
-            <Tabs values={tabs} value={tab} set={view} />
-            {verses.length > 0 && (
-              <Action
-                className="mobile-only"
-                aria-expanded={browsing}
-                onClick={() => browse(!browsing)}
-              >
-                {browsing ? 'Close verses' : `Browse verses · ${verses.length}`}
-              </Action>
-            )}
-          </div>
-          {verses.length ? (
-            <div className="notebooks" data-browse={browsing || !item}>
-              <div className="stack">
-                <input
-                  className="input"
-                  type="search"
-                  aria-label="Search verses"
-                  placeholder="Words, tags or references"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <select
-                  className="input"
-                  aria-label="Filter by book"
-                  value={book}
-                  onChange={(e) => only(e.target.value)}
-                >
-                  <option value="">Every book</option>
-                  {[...new Set(verses.map((v) => v.payload.book))].map((b) => (
-                    <option key={b} value={b}>
-                      {bookName(b)}
-                    </option>
-                  ))}
-                </select>
-                {chains.length > 0 && (
-                  <select
-                    className="input"
-                    aria-label="Filter by study chain"
-                    value={chain}
-                    onChange={(e) => setChain(e.target.value)}
-                  >
-                    <option value="">All study chains</option>
-                    {chains.map((c) => (
-                      <option key={c} value={c}>
-                        Chain: {c}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <div className="stack library">
-                  {visible.map((v) => {
-                    const first = v.payload.book !== shelf;
-                    shelf = v.payload.book;
-                    return (
-                      <div key={v.id}>
-                        {first && <h2 className="eyebrow book-name">{bookName(shelf)}</h2>}
-                        <button
-                          type="button"
-                          className="note-index"
-                          aria-pressed={v.id === item?.id}
-                          onClick={() => {
-                            open(v.id);
-                            browse(false);
-                          }}
-                        >
-                          <strong>{v.payload.title}</strong>
-                          <span>
-                            {[v.payload.translation, v.payload.text.slice(0, 60)]
-                              .filter(Boolean)
-                              .join(' · ') || 'Reference only'}
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              {item ? (
-                <VersePage key={item.id} item={item} model={model} />
-              ) : (
-                <Empty motif="quill">
-                  <h2>No verses match that filter.</h2>
-                  <p>Nothing kept matches that yet.</p>
-                  <Action
-                    tone="tonal"
-                    onClick={() => {
-                      search('');
-                      only('');
-                      setChain('');
-                    }}
-                  >
-                    Clear filters
-                  </Action>
-                </Empty>
-              )}
-            </div>
-          ) : (
-            <div className="page-stock">
-              <Empty motif="quill">
-                <h2>An open study margin.</h2>
-                <p>
-                  Keep the first verse that stayed with you. You bring the words, from your own
-                  Bible.
-                </p>
-                {model.canAdd && (
-                  <Action tone="tonal" onClick={() => add(true)}>
-                    Keep your first verse
-                  </Action>
-                )}
-              </Empty>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="page-stock">
-          <Tabs values={tabs} value={tab} set={view} />
-          {tab === 'Reading plans' ? (
-            <Plans model={model} />
-          ) : tab === 'Memory' ? (
-            <MemoryStudio model={model} verses={verses} />
-          ) : (
-            <PrayerList model={model} />
-          )}
-        </div>
-      )}
+      {body}
       {adding && (
-        <Sheet stowable title="Keep a verse" close={() => add(false)}>
+        <Sheet stowable title="Keep a verse" close={() => add(undefined)}>
           <KeepVerse
             model={model}
+            start={adding.start}
             done={(id) => {
-              add(false);
-              view('Verses');
-              search('');
-              only('');
-              open(id);
-              browse(false);
+              const { start: from } = adding;
+              add(undefined);
+              // Someone in the middle of a passage stays there and sees the new verse in its place.
+              if (from) return;
+              sift(everything);
+              openVerse(id);
             }}
           />
         </Sheet>
