@@ -1,0 +1,100 @@
+/* A week of places at a table */
+.places-table th {
+  padding: var(--space-2);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.places-table thead th strong {
+  color: var(--text-primary);
+}
+.places-table thead > tr > :first-child {
+  width: 5.5rem;
+}
+.places-table tbody th {
+  text-align: left;
+  padding-left: 0;
+}
+.places-table td {
+  height: 1px;
+  padding: var(--micro);
+}
+.places-table :where([data-today="true"]) {
+  font-weight: 640;
+}
+.places-table tbody td[data-today="true"],
+.places-table thead th[data-today="true"] {
+  background: var(--accent-soft);
+}
+.place {
+  display: grid;
+  align-content: center;
+  gap: var(--unit);
+  width: 100%;
+  height: 100%;
+  min-height: var(--touch);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  border-radius: var(--radius-sm);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
+}
+.place[data-lead="true"] {
+  min-height: 6.5rem;
+  font: 460 1.1rem / 1.25 var(--font-display);
+}
+.place small {
+  display: block;
+  font: 450 0.75rem / 1.3 var(--font-sans);
+  color: var(--text-secondary);
+}
+.place[data-kind="outline"] {
+  background: transparent;
+}
+.place[data-kind="hatched"] {
+  background: repeating-linear-gradient(135deg, var(--border-subtle) 0 2px, transparent 2px 7px);
+}
+.place[data-free="true"] {
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+.place[data-free="true"][data-lead="true"] {
+  border: 1px dashed var(--border-strong);
+}
+.place:hover {
+  background: var(--bg-surface-hover);
+}
+.place-free {
+  color: var(--text-secondary);
+}
+.places-table[data-narrow="true"] {
+  display: grid;
+  gap: var(--space-4);
+}
+.places-table[data-narrow="true"] > section {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.places-table[data-narrow="true"] > [data-today="true"] {
+  background: var(--accent-soft);
+}
+.places-table h3 small {
+  font: 450 0.8rem / 1.3 var(--font-sans);
+  color: var(--text-secondary);
+}
+.place-line {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.places-table[data-narrow="true"] .place[data-lead="true"] {
+  min-height: 3.5rem;
+}

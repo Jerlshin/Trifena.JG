@@ -1,0 +1,178 @@
+/* Spans */
+.spans {
+  position: relative;
+  direction: ltr;
+  padding-top: var(--space-10);
+}
+.spans-grid,
+.span-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+}
+.spans-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.spans-scale {
+  position: relative;
+  grid-column: 2;
+}
+.spans-scale > * {
+  position: absolute;
+}
+.spans-scale > span {
+  top: 1.1rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.spans-line {
+  top: 2.25rem;
+  bottom: 0;
+  border-left: 1px solid var(--border-subtle);
+}
+.spans-usual {
+  top: 2.25rem;
+  bottom: 0;
+  background: color-mix(in srgb, var(--water) 13%, transparent);
+  border-inline: 1px solid color-mix(in srgb, var(--water) 45%, transparent);
+}
+.spans-now {
+  top: 1.1rem;
+  bottom: 0;
+  width: 2px;
+  margin-left: calc(-1 * var(--hairline));
+  background: var(--sun);
+}
+.spans-today {
+  top: 0;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  color: var(--text-secondary);
+}
+.spans-fold {
+  top: 1.75rem;
+  height: 1rem;
+  width: 0.4rem;
+  transform: translateX(-50%) skewX(-18deg);
+  border-inline: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+}
+.spans-rows {
+  position: relative;
+}
+.span-heading {
+  padding-block: var(--space-3) var(--unit);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.span-row {
+  position: relative;
+  align-items: center;
+  min-height: 1.75rem;
+  border-radius: var(--tick);
+}
+.span-row[data-active="true"] {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.span-hit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.span-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.span-name {
+  font-size: 0.8rem;
+  padding-right: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.span-row[data-active="true"] > .span-name {
+  background: transparent;
+}
+.span-track {
+  position: relative;
+  height: 100%;
+  min-height: 1.75rem;
+  pointer-events: none;
+}
+.span-bar,
+.span-dot {
+  position: absolute;
+  top: 50%;
+  height: 0.75rem;
+  min-width: 0.35rem;
+  margin-top: calc(-1 * var(--tight));
+  border-radius: var(--tick);
+  background: var(--tone);
+}
+.span-dot {
+  width: 0.75rem;
+  border-radius: 50%;
+}
+.span-bar[data-kind="outline"],
+.span-dot[data-kind="outline"] {
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 2px var(--tone);
+}
+.span-bar[data-kind="hatched"],
+.span-dot[data-kind="hatched"] {
+  background: repeating-linear-gradient(135deg, var(--tone) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--tone);
+}
+.span-bar[data-open="true"] {
+  border-radius: var(--tick) 0 0 var(--tick);
+  mask-image: linear-gradient(90deg, currentColor 70%, transparent);
+}
+.span-mark {
+  position: absolute;
+  top: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.span-mark::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  transform: rotate(45deg);
+  background: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.span-mark:hover::before,
+.span-mark:focus-visible::before {
+  background: var(--accent);
+}
+.spans[data-axis="dates"] :is(.spans-grid, .span-row) {
+  grid-template-columns: 11rem minmax(0, 1fr);
+}
+@media (max-width: 767px) {
+  .spans[data-axis="dates"] :is(.spans-grid, .span-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spans[data-axis="dates"] .spans-scale {
+    grid-column: 1;
+  }
+  .spans[data-axis="dates"] .span-row {
+    padding-block: var(--tight);
+  }
+  .spans[data-axis="dates"] .span-name {
+    justify-self: start;
+    max-width: calc(100% - var(--unit));
+    margin-left: var(--unit);
+    padding-inline: var(--micro);
+    background: var(--bg-surface);
+    border-radius: var(--tick);
+  }
+}
