@@ -211,3 +211,5 @@ Found and fixed on the way:
 - A continuity test failed under load, on the previous release as well. The helper planted unstamped records while the app was running. It now leaves the app first.
 
 Physical touch, safe areas, on-screen keyboards, battery use, assistive technology and signing in with a real Google account remain manual checks.
+
+Merge `2ab623a` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` confirmed HTTP/2 200 with exact bytes and security headers for 25 routes and 23 assets, 404 for a missing chunk, and 403 `PERMISSION_DENIED` for four unauthenticated Firestore requests. Signed-out Chromium at 1440 × 900 and 390 × 844 reported no console errors, warnings, page errors, failed requests, CSP or axe violations and no overflow.
