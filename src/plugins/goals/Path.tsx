@@ -37,6 +37,7 @@ import {
   stampedOn,
   standing,
   sumIn,
+  unknownUntil,
   type Verdict,
   weeksOf,
   weeksWords,
@@ -52,7 +53,7 @@ export const short = (day: Day, year = false) =>
   });
 /** What someone decided, as it stands on the path and in the history. */
 export const verdicts: Record<Verdict, string> = {
-  kept: 'Kept as it is',
+  kept: 'Kept',
   changed: 'Changed',
   rested: 'Set down to rest',
   'let go': 'Let go',
@@ -89,6 +90,10 @@ export interface Way {
   points: Point[];
   /** The last day it moved on. */
   end: Day;
+  /** The last day whose number is known. An old number says nothing about the days after it. */
+  known: Day;
+  /** Until this day nobody knows how it grew. */
+  gap?: Day;
 }
 /** Everything a goal has passed, from the best source there is. */
 export function useWay(
@@ -127,7 +132,16 @@ export function useWay(
         ...(asOf ? [{ day: stampedOn(goal, zone) ?? end, value }] : []),
         ...(now ? [now] : []),
       ].filter((p, i, all) => all.findLastIndex((o) => o.day === p.day) === i);
-  return { goal, entries, days, points, end };
+  const fresh = !goal.metric || !!now;
+  return {
+    goal,
+    entries,
+    days,
+    points,
+    end,
+    known: fresh ? end : (points.at(-1)?.day ?? end),
+    gap: read && remembers(read) ? undefined : unknownUntil(goal, entries, points),
+  };
 }
 
 /** The first place on the axis that lies on a day or after it. */
@@ -159,13 +173,15 @@ function notesOf(row: Row, { days, entries, end }: Way, parts: Model['parts']): 
       : []),
     ...(parts.reviews
       ? entries.flatMap((e) =>
-          e.kind === 'review' && e.said ? at(e.day, `Review: ${verdicts[e.said]}`, 'mark') : [],
+          e.kind === 'review' && e.said
+            ? at(e.day, `Review: ${verdicts[e.said].toLowerCase()}`, 'mark')
+            : [],
         )
       : []),
   ];
 }
 
-export function finding(row: Row, { goal, points, end }: Way) {
+export function finding(row: Row, { goal, points, end, known }: Way) {
   const { payload } = row;
   const value = levelOn(points, end);
   if (value === undefined) return undefined;
@@ -174,16 +190,29 @@ export function finding(row: Row, { goal, points, end }: Way) {
     return `${amount(goal, value)}${days ? `, in ${days} ${days === 1 ? 'day' : 'days'}` : ''}.`;
   }
   if (payload.state === 'Resting') return `It stands at ${standing(goal, value)}.`;
+  // How far apart it is from an even pace can only be said for the day the number is from.
+  if (known < end) return `${standing(goal, value)} on ${short(known, true)}.`;
   const beside = besidePace(goal, value, end);
   return `${standing(goal, value)}${beside ? `, ${beside}` : ''}.`;
 }
 
 /** From the beginning to the date it has. Behind today there is only the even pace. */
 export function Path({ model, row, way }: { model: Model; row: Row; way: Way }) {
-  const { goal, days, points, end } = way;
+  const { goal, days, points, known, gap } = way;
   const names = days.map((d) => short(d, days[0]?.slice(0, 4) !== days.at(-1)?.slice(0, 4)));
-  const values = days.map((d) => (d <= end ? (levelOn(points, d) ?? null) : null));
-  const paced = goal.due ? days.map((d) => Math.round(evenly(goal, d) ?? fromOf(goal))) : undefined;
+  // The day itself may lie between two places on the axis. Its number then stands at the next one.
+  const last = days[placeOf(days, known)] ?? known;
+  const values = days.map((d) =>
+    d > last || (gap && d > goal.start && d < gap) ? null : (levelOn(points, d) ?? null),
+  );
+  // Whole steps make an even pace look uneven. Only where they are large do marks need them.
+  const whole = Math.abs(aimOf(goal) - fromOf(goal)) < 10;
+  const paced = goal.due
+    ? days.map((d) => {
+        const even = evenly(goal, d) ?? fromOf(goal);
+        return whole ? Math.round(even) : even;
+      })
+    : undefined;
   return (
     <Trend
       label={`Path of ${goal.title}`}
@@ -232,9 +261,12 @@ export function Ahead({ model, way }: { model: Model; way: Way }) {
   // The pace comes from the last eight weeks, so these are the ones to see beside it.
   const since = add(today, -56);
   const then = levelOn(points, since);
+  const yesterday = add(today, -1);
+  const before = levelOn(points, yesterday);
   const past = [
     ...(then === undefined ? [] : [{ day: since, value: then }]),
-    ...points.filter((p) => p.day > since && p.day < today),
+    ...points.filter((p) => p.day > since && p.day < yesterday),
+    ...(before === undefined ? [] : [{ day: yesterday, value: before }]),
   ];
   return (
     <section aria-label="Forecast" className="record-block">
@@ -249,6 +281,7 @@ export function Ahead({ model, way }: { model: Model; way: Way }) {
         format={(v) => amount(goal, v)}
         axis={ticksOf(goal)}
         from={scaleFrom(goal)}
+        names={{ value: 'Middle pace', range: 'Likely range', past: 'So far' }}
         low={false}
         smooth
       />
@@ -298,12 +331,12 @@ export function Weeks({ model, history, row }: { model: Model; history: History;
       range={all.map((w) => w.from)}
       values={all.map((w) => (w.value === null ? null : Math.max(0, Math.min(1, w.value / aim))))}
       breaks={open}
-      keys={{ breaks: 'Not over or not whole' }}
+      keys={{ breaks: 'Not a whole week' }}
       say={(day) => {
         const week = by.get(day);
         if (!week || week.value === null) return 'no number';
         const where = inside(week) ? 'inside' : week.value > 0 ? 'partly inside' : 'outside';
-        return `week to ${short(week.to)}, ${bare(goal, week.value)} of ${amount(goal, aim)}${week.running ? ' so far' : `, ${where}`}`;
+        return `week to ${short(week.to)}, ${bare(goal, week.value)} of ${amount(goal, aim)}${week.running ? '' : `, ${where}`}`;
       }}
     />
   );

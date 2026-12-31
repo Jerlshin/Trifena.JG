@@ -11,7 +11,7 @@ import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 import { type Horizon, named, reachedOn } from './engine';
 import { GoalForm } from './Form';
 import { addStep, canNote, GoalPage, useSwipe } from './Goal';
-import { byDate, horizonNames, List, Overview } from './Horizons';
+import { byDate, List, Overview } from './Horizons';
 import { tick } from './Milestones';
 import { askable, isDue, Review } from './Review';
 import type { Row } from './reading';
@@ -248,7 +248,9 @@ export default function Goals() {
           <ModuleMenu pluginId="goals">
             <Totals plugin="goals" />
           </ModuleMenu>
-          {ready.length > 0 && <Action onClick={review}>Review</Action>}
+          {ready.length > 0 && (
+            <Action onClick={review}>{due.length ? `Review · ${due.length}` : 'Review'}</Action>
+          )}
           {create && (
             <Action tone="primary" onClick={() => create()}>
               New goal
@@ -264,10 +266,13 @@ export default function Goals() {
         {head}
         <div className="page-stock">
           <Review
+            key={asking.join()}
             model={model}
             history={history}
             lookup={lookup}
             ids={asking}
+            rest={ready.map((r) => r.id).filter((id) => !asking.includes(id))}
+            ask={ask}
             close={() => ask(undefined)}
           />
         </div>
@@ -364,6 +369,26 @@ export default function Goals() {
       <div className="page-stock">
         <div className="goal-head">
           <Tabs values={tabs} value={tab} set={toTab} />
+          {parts.horizons && (horizons.length > 1 || horizon) && !(chosen && tab !== 'Active') && (
+            <label className="goal-horizon">
+              <span className="sr-only">Horizon</span>
+              <select
+                className="input"
+                value={horizon ?? ''}
+                onChange={(e) => {
+                  open(undefined);
+                  only((e.target.value || undefined) as Horizon | undefined);
+                }}
+              >
+                <option value="">All horizons</option>
+                {(['Quarter', 'Year', 'Life'] as const)
+                  .filter((h) => horizons.includes(h) || h === horizon)
+                  .map((h) => (
+                    <option key={h}>{h}</option>
+                  ))}
+              </select>
+            </label>
+          )}
           {current && (
             <Turn
               rows={at < 0 ? [] : shown}
@@ -379,16 +404,6 @@ export default function Goals() {
             />
           )}
         </div>
-        {due.length > 0 && tab === 'Active' && (
-          <div className="line">
-            <span className="quiet grow">
-              {due.length === 1
-                ? `${due[0]?.payload.title} is ready for another look.`
-                : `${due.length} goals are ready for another look.`}
-            </span>
-            <Action onClick={review}>Look at {due.length === 1 ? 'it' : 'them'}</Action>
-          </div>
-        )}
         {tab === 'Overview' && (
           <label className="field goal-find">
             Find a goal
@@ -400,25 +415,6 @@ export default function Goals() {
               onChange={(e) => look(e.target.value)}
             />
           </label>
-        )}
-        {parts.horizons && (horizons.length > 1 || horizon) && !(chosen && tab !== 'Active') && (
-          <fieldset className="chips">
-            <legend className="sr-only">Horizon</legend>
-            {([undefined, 'Quarter', 'Year', 'Life'] as const)
-              .filter((h) => !h || horizons.includes(h) || h === horizon)
-              .map((h) => (
-                <Action
-                  key={h ?? 'all'}
-                  aria-pressed={horizon === h}
-                  onClick={() => {
-                    open(undefined);
-                    only(h);
-                  }}
-                >
-                  {h ? horizonNames[h] : 'All'}
-                </Action>
-              ))}
-          </fieldset>
         )}
         {body()}
       </div>

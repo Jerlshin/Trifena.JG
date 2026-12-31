@@ -1,17 +1,12 @@
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { type Span, Spans } from '../../design-system/Spans';
 import { useMedia } from '../../design-system/useMedia';
-import { type Goal, grouped, type Horizon, isKept, percent, reachedOn, standing } from './engine';
+import { type Goal, grouped, isKept, percent, reachedOn, standing } from './engine';
 import { stateWords } from './Goal';
 import { short } from './Path';
 import { isPast, type Row } from './reading';
 import type { Lookup, Model } from './useGoals';
 
-export const horizonNames: Record<Horizon, string> = {
-  Quarter: 'This quarter',
-  Year: 'This year',
-  Life: 'Life',
-};
 /** How far it is, or that nobody knows yet. */
 export function farWords(model: Model, row: Row, lookup: Lookup) {
   const { payload: goal } = row;
@@ -75,9 +70,7 @@ export function Line({
             label: goal.title,
             ...spanOf(goal, today),
             kind: goal.state === 'Resting' ? 'outline' : 'solid',
-            ...(sorted && groups.length > 1
-              ? { group: horizon ? horizonNames[horizon] : 'Not sorted' }
-              : {}),
+            ...(sorted && groups.length > 1 ? { group: horizon ?? 'Not sorted' } : {}),
             words: [
               farWords(model, row, lookup),
               goal.due ? `${short(goal.start, true)} to ${short(goal.due, true)}` : 'no date',
@@ -161,7 +154,7 @@ export function Overview({
     <>
       {groups.map((g) => (
         <section key={g.horizon ?? 'none'} className="record-block">
-          <h3 className="eyebrow">{g.horizon ? horizonNames[g.horizon] : 'Not sorted'}</h3>
+          <h3 className="eyebrow">{g.horizon ?? 'Not sorted'}</h3>
           <List model={model} rows={g.rows} lookup={lookup} open={open} />
         </section>
       ))}

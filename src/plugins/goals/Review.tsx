@@ -143,6 +143,8 @@ export function Review({
   history,
   lookup,
   ids,
+  rest,
+  ask,
   close,
 }: {
   model: Model;
@@ -150,6 +152,9 @@ export function Review({
   lookup: Lookup;
   /** The goals this began with. A goal that is put to rest on the way does not move the others. */
   ids: readonly string[];
+  /** The others. They can be looked at as well, although their day has not come. */
+  rest: readonly string[];
+  ask: (ids: string[]) => void;
   close: () => void;
 }) {
   const { today, items } = model;
@@ -193,6 +198,11 @@ export function Review({
           <Action tone="primary" onClick={close}>
             Back to goals
           </Action>
+          {rest.length > 0 && (
+            <Action onClick={() => ask([...rest])}>
+              Look at {rest.length === 1 ? 'one more' : `the other ${rest.length}`}
+            </Action>
+          )}
         </div>
       </section>
     );

@@ -427,7 +427,8 @@ export function drawn(goal: Goal, entries: readonly Entry[]) {
       currency: '',
       metric: null,
       direction: undefined,
-      from: undefined,
+      // Some were done before their days were kept. The path begins with these.
+      from: base || undefined,
       scale: undefined,
       progress: { value: done.length, asOf: '', base },
     } satisfies Goal,
@@ -476,6 +477,9 @@ export function pathOf(
   };
   if (goal.metric) {
     if (goal.from !== undefined) start();
+    // The number kept on the goal is one more thing someone saw, on the day it was written.
+    const seen = read?.length ? undefined : stampedOn(goal, zone);
+    if (seen) points.set(seen, goal.progress.value);
     if (read?.length) for (const p of read) points.set(p.day, p.value);
     else
       for (const e of entries)
@@ -492,6 +496,22 @@ export function pathOf(
     .map(([day, value]) => ({ day, value }))
     .filter((p) => p.day >= goal.start)
     .sort((a, b) => a.day.localeCompare(b.day));
+}
+/**
+ * How long nobody knows how the number grew: from the beginning to the first thing that was noted.
+ * Nothing is drawn there, because a level line would say that nothing happened.
+ */
+export function unknownUntil(
+  goal: Goal,
+  entries: readonly Entry[],
+  points: readonly Point[],
+): Day | undefined {
+  const [begin, next] = points;
+  if (!next || begin?.day !== goal.start || next.value === begin.value) return undefined;
+  const [first] = entries.filter((e) => e.kind !== 'review');
+  if (goal.metric) return next.day;
+  if (!first) return next.day;
+  return first.first ? first.day : undefined;
 }
 /**
  * Whether a measure can tell about earlier days. A balance only knows today, and then all days

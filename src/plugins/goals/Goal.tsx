@@ -418,6 +418,14 @@ export function GoalPage({
           {active && parts.forecast && counted && !kept && !reached && now !== undefined && (
             <Ahead model={model} way={way} />
           )}
+          {editable && !goal.links.length && !goal.metric && (
+            <section aria-label="What moves this" className="record-block">
+              <h3 className="eyebrow">What moves this</h3>
+              <p className="quiet">
+                Link the habits, tasks, notes or trips that move it, and they stand here.
+              </p>
+            </section>
+          )}
           {goal.tags.map((tag) => (
             <Facts
               key={tag}
@@ -436,9 +444,7 @@ export function GoalPage({
           {editable && (
             <div className="line">
               {active ? (
-                <Action tone="ghost" onClick={() => rest(row) && moved('Resting')}>
-                  Let it rest
-                </Action>
+                <Action onClick={() => rest(row) && moved('Resting')}>Let it rest</Action>
               ) : (
                 <Action
                   aria-label={`Pick it up again: ${goal.title}`}

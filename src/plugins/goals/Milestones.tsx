@@ -141,7 +141,7 @@ export function Milestones({ model, row }: { model: Model; row: Row }) {
   const editable = model.canEdit(row);
   const [chosen, choose] = useState<string>();
   const all = named(goal.milestones);
-  if (!all.length && !editable) return null;
+  if (!all.length && (!editable || goal.state === 'Reached')) return null;
   const note = (m: Milestone) =>
     m.done
       ? m.doneOn && `Done ${short(m.doneOn)}`

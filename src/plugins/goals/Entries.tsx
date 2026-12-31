@@ -140,6 +140,9 @@ export function EntryForm({
   );
 }
 
+/** A change without its unit, which the page has said already. */
+const plain = (goal: Goal, value: number) =>
+  `${value < 0 ? '−' : '+'}${bare(goal, Math.abs(value))}`;
 const monthOf = (month: string, style: 'long' | 'short' = 'long') => {
   const day = `${month}-01`;
   return isValidLocalDate(day) ? format(day, undefined, { month: style, year: 'numeric' }) : month;
@@ -174,18 +177,24 @@ function Months({
             ? { note: goal.direction === 'down' ? 'Up in this month' : 'Down in this month' }
             : {}),
         }))}
-        format={(v) => amount(goal, v)}
+        format={(v) => bare(goal, v)}
       />
       <Rows
         label={label}
-        head={['Day', 'Change', 'After it', 'By', 'Note']}
+        head={[
+          'Day',
+          currencyOf(goal) || !goal.unit ? 'Change' : `Change in ${goal.unit}`,
+          'After it',
+          'By',
+          'Note',
+        ]}
         rows={() =>
           all
             .filter((e) => e.key)
             .map((e) => [
               short(e.day, true),
-              signed(goal, e.moved),
-              amount(goal, e.value),
+              plain(goal, e.moved),
+              bare(goal, e.value),
               nameOf(e.by),
               e.note ?? '',
             ])
@@ -226,7 +235,7 @@ export function Entries({ model, history, row }: { model: Model; history: Histor
         ? `${amount(goal, e.value)} at the beginning of this history`
         : e.at !== undefined && (goal.metric || e.add === undefined)
           ? `Stood at ${amount(goal, e.value)}`
-          : signed(goal, e.moved);
+          : plain(goal, e.moved);
   return (
     <section aria-label="History" className="record-block">
       <h3 className="eyebrow">History ({lines.length})</h3>
