@@ -418,12 +418,12 @@ export function saveRead(
         ...(unit === 'pages' ? {} : { unit }),
       };
       const same = old?.day === day;
-      const others = past.reads.filter((r) => r !== old);
+      const others = past.reads.filter((r) => r.key !== old?.key);
       const mine = others.filter((r) => r.by === (old?.by ?? uid));
       const own = !old || old.by === uid;
       const last =
         !mine.some((r) => r.day > day) &&
-        (!old || past.reads.findLast((r) => r.by === old.by) === old);
+        (!old || past.reads.findLast((r) => r.by === old.by)?.key === old.key);
       const moves = own && last && unit === p.unit && p.status === 'In Progress';
       return {
         label: old ? 'Changed' : `${p.title} · ${placeWords({ ...p, season: undefined }, rest.to)}`,
@@ -466,8 +466,8 @@ export function dropRead(
     given,
     (item) => {
       const p = item.payload;
-      const others = past.reads.filter((r) => r !== old);
-      const last = past.reads.findLast((r) => r.by === old.by) === old;
+      const others = past.reads.filter((r) => r.key !== old.key);
+      const last = past.reads.findLast((r) => r.by === old.by)?.key === old.key;
       const back = last && old.to === p.progress && old.unit === p.unit;
       return {
         label: 'Reading day removed',
@@ -553,7 +553,7 @@ export function dropTime(
     given,
     (item) => {
       const p = item.payload;
-      const others = timesOf(item, past).filter((t) => t !== old && t.key !== old.key);
+      const others = timesOf(item, past).filter((t) => t.key !== old.key);
       const before = others.at(-1);
       const latest = p.status === 'Finished' && (old.end ?? '') === endOf(p);
       return {

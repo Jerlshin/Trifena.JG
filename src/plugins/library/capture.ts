@@ -35,6 +35,8 @@ import { addWork, finishWork, noteProgress } from './store';
 const article = /^(?:the|a|an)\s+/;
 const nameOf = (title: string) => plainText(title).replace(article, '');
 interface Named {
+  /** As it was typed. */
+  name: string;
   items: SearchableItem[];
   rest: string;
 }
@@ -58,7 +60,7 @@ export function workIn(text: string, index: readonly SearchableItem[]): Named | 
     const partly =
       wanted.length > 3 ? works.filter((w) => nameOf(w.title).startsWith(`${wanted} `)) : [];
     const items = exact.length ? exact : partly;
-    if (items.length) return { items, rest };
+    if (items.length) return { name: bare, items, rest };
   }
   return undefined;
 }
@@ -167,7 +169,7 @@ function progress(text: string, ctx: CaptureContext): CaptureCandidate | null {
   const items = meant(named, ctx);
   const [item] = items;
   if (!item) return null;
-  if (items.length > 1) return which(named.items[0]?.title ?? '', items);
+  if (items.length > 1) return which(named.name, items);
   const held = heldOf(item.id, ctx)?.payload;
   const words =
     place.season && place.episode
@@ -201,7 +203,7 @@ function finish(text: string, ctx: CaptureContext): CaptureCandidate | null {
   const items = meant(named, ctx);
   const [item] = items;
   if (!item) return null;
-  if (items.length > 1) return which(named.items[0]?.title ?? '', items);
+  if (items.length > 1) return which(named.name, items);
   if (heldOf(item.id, ctx)?.payload.status === 'Finished' && ctx.spaceType === 'personal')
     return answer('library-finish', 0.8, item.title, [chip('Finished already')], {
       action: 'known',
