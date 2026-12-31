@@ -2,6 +2,7 @@ import { ArrowLeft, Pause, Play } from 'lucide-react';
 import { useEffect, useReducer, useRef } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { SwitchRow } from '../../design-system/Switch';
+import { Arc } from './Arc';
 import { clock, elapsed, type Row, type Session, span, spend, steps } from './engine';
 import { tone, useSession, useTick } from './session';
 import type { Model } from './useTasks';
@@ -89,10 +90,13 @@ export function Focus({ model, item, back }: { model: Model; item: Row; back: ()
         <h1 tabIndex={-1} ref={heading}>
           {t.title}
         </h1>
-        <p className="task-clock" role="timer" aria-label="Focus time">
-          {clock(over ? spent : left)}
-        </p>
-        <p className="quiet" aria-live="polite">
+        <div className="task-dial">
+          <Arc share={spent / (plan * minute)} resting={!running} />
+          <p className="task-clock" role="timer" aria-label="Focus time">
+            {clock(over ? spent : left)}
+          </p>
+        </div>
+        <p className="quiet task-hush" aria-live="polite">
           {!here
             ? `${span(plan)}, or as long as you like.`
             : over
@@ -101,7 +105,7 @@ export function Focus({ model, item, back }: { model: Model; item: Row; back: ()
                 ? 'Take your time. It keeps counting when the screen is locked.'
                 : 'Paused.'}
         </p>
-        <div className="line">
+        <div className="line task-hush">
           {!here && (
             <Action tone="primary" onClick={() => begin(model.space.root, item.id, plan)}>
               <Play size={16} aria-hidden="true" />

@@ -8,6 +8,7 @@ import { anchorOf, days, type Entry, groups, tally, upNext } from './engine';
 import { Lead } from './Lead';
 import { Row } from './Row';
 import { Cheers, Pulse } from './Together';
+import { beadsOf, Tray } from './Tray';
 import { type Model, useDay, useHabits } from './useHabits';
 
 /**
@@ -64,7 +65,11 @@ export default function Widget({
     if (!rows.length) return <Empty>Give one small ritual a place in your day.</Empty>;
     if (size === '1x1')
       return (
-        <Lead model={{ ...model, day }} next={upNext(asks, today, marks, frame, now)} size={76} />
+        <Lead
+          model={{ ...model, day, active: rows }}
+          next={upNext(asks, today, marks, frame, now)}
+          size={76}
+        />
       );
     if (wide) {
       const shares = range.map((d) => tally(rows, d, marks, frame));
@@ -96,7 +101,12 @@ export default function Widget({
     return (
       <>
         <div className="line one-row habit-sum">
-          <Ring size={46} value={day.ratio ?? 0} />
+          <Tray
+            beads={beadsOf({ ...model, active: rows })}
+            next={upNext(asks, today, marks, frame, now)?.id}
+            ratio={day.ratio ?? 0}
+            size={60}
+          />
           <p className="grow">
             {day.total
               ? day.kept === day.total

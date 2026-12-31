@@ -151,9 +151,12 @@ export function Slot({
   h,
   day = h.day,
   beside = [],
+  phase,
   open,
 }: {
   h: Happening;
+  /** Over already, or going on just now. */
+  phase?: 'over' | 'now';
   /** The day it is listed under, for something that began earlier. */
   day?: Day;
   beside?: Happening[];
@@ -161,6 +164,8 @@ export function Slot({
 }) {
   const { kind, title, place, body } = h.entry;
   const [other, ...more] = beside;
+  const [begin, end] = timeWords(h, day).split('–');
+  const length = h.minutes > 0 && day === h.day && lengthWords(h.minutes);
   const notes = [
     h.endDay > h.day && (!h.time || h.minutes > 1440) && `until ${format(h.endDay)}`,
     thereWords(h, undefined),
@@ -172,19 +177,24 @@ export function Slot({
       type="button"
       className="slot"
       data-kind={kind}
+      data-phase={phase}
       data-row
       // The length of a block follows its minutes, within what a list can hold.
-      style={{ minHeight: `${Math.min(9, 3.25 + h.minutes / 30)}rem` }}
+      style={{ minHeight: `${Math.min(7, 3 + h.minutes / 60)}rem` }}
       onClick={() => open(h)}
     >
       <span className="slot-time">
-        {timeWords(h, day)}
-        {h.minutes > 0 && day === h.day && <small>{lengthWords(h.minutes)}</small>}
+        <span className="sr-only">
+          {timeWords(h, day)} {length}
+        </span>
+        <span aria-hidden="true">{begin}</span>
+        {end && <small aria-hidden="true">–{end}</small>}
       </span>
       <span className="slot-name">
         <strong>{title}</strong>
         <small>
           {ruleOf(h.entry) && <Repeat2 size={13} aria-label="Repeats" />}
+          {length && <span aria-hidden="true">{length} · </span>}
           {notes.length ? notes.join(' · ') : body.split('\n')[0] || kinds[kind]}
         </small>
       </span>
@@ -202,15 +212,16 @@ export function Guest({ model, event }: { model: Model; event: TimelineEvent }) 
   const manifest = model.registry.getById(event.pluginId);
   return (
     <button type="button" className="slot guest" data-row onClick={() => visit(model, event)}>
-      <span className="slot-time">
-        {event.at ?? (event.endDate ? 'All day' : '')}
-        {event.minutes ? <small>{lengthWords(event.minutes)}</small> : null}
-      </span>
+      <span className="slot-time">{event.at ?? (event.endDate ? 'All day' : '')}</span>
       <span className="slot-name">
         <span>{event.title}</span>
         <small>
           {manifest && <PluginIcon name={manifest.icon} className="module-icon" />}
-          {[manifest?.displayName, event.endDate && `until ${format(event.endDate as Day)}`]
+          {[
+            manifest?.displayName,
+            event.minutes && lengthWords(event.minutes),
+            event.endDate && `until ${format(event.endDate as Day)}`,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </small>
@@ -239,11 +250,15 @@ export function DayRows({
   // What has passed today is no longer free.
   const from = day === today ? Math.max(480, Math.ceil(minuteOf(now) / 15) * 15) : 480;
   const free = day < today ? [] : freeOn(day, own, { from });
+  const phase = (h: Happening) => {
+    if (isOver(h, today, now)) return 'over';
+    return h.time && h.day === today && h.time <= now ? 'now' : undefined;
+  };
   const rows: { at: string; key: string; row: ReactNode }[] = [
     ...own.map((h) => ({
       at: h.day < day ? '' : (h.time ?? ''),
       key: `${h.id} ${h.of}`,
-      row: <Slot h={h} day={day} beside={crossing(h, own)} open={open} />,
+      row: <Slot h={h} day={day} beside={crossing(h, own)} phase={phase(h)} open={open} />,
     })),
     ...guests.map((event) => ({
       at: event.at ?? '~',
@@ -262,7 +277,13 @@ export function DayRows({
       ),
     })),
   ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return rows.map(({ key, row }) => <div key={key}>{row}</div>);
+  return (
+    <div className="time-thread">
+      {rows.map(({ key, row }) => (
+        <div key={key}>{row}</div>
+      ))}
+    </div>
+  );
 }
 function Free({ from, to, add }: { from: string; to: string; add?: () => void }) {
   const words = `Free ${from}–${to}`;

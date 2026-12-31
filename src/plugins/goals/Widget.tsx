@@ -13,6 +13,7 @@ import {
   stampedOn,
   standing,
 } from './engine';
+import { Hill, shareOf } from './Hill';
 import { Line } from './Horizons';
 import { short } from './Path';
 import { isPast, type Reading, type Row } from './reading';
@@ -53,6 +54,14 @@ function Far({
   const old = !!goal.metric && !!reading && !live && on && on < today;
   return (
     <div className="stack tight">
+      {next && (
+        <Hill
+          as="tile"
+          goal={goal}
+          share={shareOf(goal, known ? value : undefined, today)}
+          stones={model.parts.milestones}
+        />
+      )}
       {known ? (
         <Meter
           label={goal.title}

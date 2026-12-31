@@ -72,7 +72,7 @@ export function MonthView({
     choose(today.startsWith(next) ? today : assertLocalDate(`${next}-01`));
   };
   return (
-    <section className="stack" aria-label={nameOf(month)}>
+    <section className="stack time-month" aria-label={nameOf(month)}>
       <Turn
         words={nameOf(month)}
         step="month"

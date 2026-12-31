@@ -43,6 +43,12 @@ const words: Record<Standing, string> = {
   none: 'Nothing noted',
 };
 
+/** Those of a circle who can note something here. */
+const taking = (people: Model['people']) =>
+  people.filter(
+    (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
+  );
+
 /** Days a circle kept together. Whoever rests is drawn resting, and does not hold the day back. */
 export function Together({ model }: { model: Model }) {
   const { repo, space, people, today, active } = model;
@@ -50,9 +56,7 @@ export function Together({ model }: { model: Model }) {
   const [found, store] = useState<{ n: number; rows: Summary[] }>();
   const [failed, fail] = useState(false);
   const [tries, again] = useState(0);
-  const actors = people.filter(
-    (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
-  );
+  const actors = taking(people);
   const names = actors.map((a) => a.uid).join();
   const { root } = space;
   useEffect(() => {
@@ -200,9 +204,25 @@ export function Pulse({ model, root, title }: { model: Model; root: string; titl
   const sent = cheers.some((c) => c.actor === uid);
   const got = cheers.filter((c) => c.actor !== uid).length;
   const circle = root.startsWith('circles/');
+  const everyone = circle ? taking(model.people) : [];
   return (
-    <div className="line scope">
-      <Ring value={total ? done / total : 0} />
+    <div className="scope habit-pulse">
+      {everyone.length > 0 ? (
+        <ul>
+          {everyone.map((a) => {
+            const s = summaries.find((v) => v.actor === a.uid);
+            return (
+              <li key={a.uid}>
+                <Ring size={52} value={s?.total ? s.done / s.total : 0} />
+                <strong>{a.uid === uid ? 'You' : a.label}</strong>
+                <small>{s?.total ? `${s.done} of ${s.total}` : s ? 'Resting' : 'Not yet'}</small>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Ring value={total ? done / total : 0} />
+      )}
       <span className="grow">
         {title} · {total ? `${done} of ${total}` : resting ? 'Resting today' : 'Nothing noted yet'}
         {circle && got > 0 && ` · ${got} ${got === 1 ? 'cheer' : 'cheers'} today`}

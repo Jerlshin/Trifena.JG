@@ -163,8 +163,10 @@ export function Row({
     >
       <button type="button" className="entry-name" onClick={() => open(h)}>
         <strong>{p.title}</strong>
-        <small>{status(h, d, model)}</small>
-        {p.cue && model.on('cues') && <small>After {p.cue}</small>}
+        <small>
+          {status(h, d, model)}
+          {p.cue && model.on('cues') && ` · after ${p.cue}`}
+        </small>
       </button>
       {steps && (
         <Action

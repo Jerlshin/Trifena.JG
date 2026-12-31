@@ -2,6 +2,7 @@ import { addDaysLocalDate as add, formatLocalDate as format } from '@shared/date
 import { Action } from '../../design-system/Primitives';
 import { Spans } from '../../design-system/Spans';
 import { Empty } from '../../design-system/Surface';
+import { Dial } from './Dial';
 import { Remaining } from './Event';
 import { countWords, type Happening, laterDay, nextOf, repeatWords, ruleOf } from './engine';
 import type { Model, Row } from './useTime';
@@ -33,10 +34,13 @@ export function Lead({
   const [line] = h.entry.body.split('\n');
   return (
     <button type="button" className="leaf countdown-lead" data-row onClick={() => open(h)}>
-      <span className="eyebrow">{eyebrow}</span>
-      <Remaining day={h.day} today={model.today} />
-      <span className="lead">{h.entry.title}</span>
-      {line && <span className="quiet">{line}</span>}
+      <Dial large day={h.day} today={model.today} />
+      <span className="countdown-words">
+        <span className="eyebrow">{eyebrow}</span>
+        <Remaining day={h.day} today={model.today} />
+        <span className="lead">{h.entry.title}</span>
+        {line && <span className="quiet">{line}</span>}
+      </span>
     </button>
   );
 }
@@ -53,6 +57,7 @@ function Cards({
     <div className="countdowns">
       {list.map((h) => (
         <button key={h.id} type="button" className="countdown" data-row onClick={() => open(h)}>
+          <Dial day={h.day} today={model.today} />
           <Remaining day={h.day} today={model.today} since={h.entry.since} />
           <strong>{h.entry.title}</strong>
           <small>
@@ -126,8 +131,10 @@ export function Countdowns({
     );
   return (
     <>
-      {next && <Lead h={next} model={model} open={open} eyebrow={`Next · ${format(next.day)}`} />}
-      <Horizon list={ahead} model={model} open={open} />
+      <div className="countdown-first">
+        {next && <Lead h={next} model={model} open={open} eyebrow={`Next · ${format(next.day)}`} />}
+        <Horizon list={ahead} model={model} open={open} />
+      </div>
       {others.length > 0 && <Cards list={others} model={model} open={open} />}
       {since.length > 0 && (
         <section className="stack" aria-label="Counting on">

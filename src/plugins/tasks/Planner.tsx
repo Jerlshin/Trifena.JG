@@ -276,7 +276,7 @@ export function Edge({
 }: {
   tasks: Task[];
   model: Model;
-  /** Without anything to draw, a sentence is enough. */
+  /** Beside a list: lying down, and a sentence is enough when there is nothing to draw. */
   brief?: boolean;
 }) {
   const { today } = model;
@@ -293,7 +293,7 @@ export function Edge({
     );
   return (
     <Gauge
-      vertical
+      vertical={!brief}
       label="How full today is"
       finding={`${capacityWords(day)}${busy ? '' : '. The calendar could not be read just now'}`}
       value={day.planned}

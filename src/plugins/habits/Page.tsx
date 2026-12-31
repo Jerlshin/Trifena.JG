@@ -271,10 +271,20 @@ export function HabitPage({
         </div>
       )}
       {editable && (
-        <div className="line">
-          <Action onClick={edit}>Edit</Action>
-          {!resting && <Action onClick={pause}>Take a break</Action>}
-          {!resting && <Action onClick={remind}>Put it in your calendar</Action>}
+        <div className="line habit-care">
+          <Action tone="ghost" onClick={edit}>
+            Edit
+          </Action>
+          {!resting && (
+            <Action tone="ghost" onClick={pause}>
+              Take a break
+            </Action>
+          )}
+          {!resting && (
+            <Action tone="ghost" onClick={remind}>
+              Put it in your calendar
+            </Action>
+          )}
           {p.state !== 'Archived' && (
             <Action tone="ghost" onClick={() => model.archive(h)}>
               Put away
@@ -292,7 +302,7 @@ export function HabitPage({
         <Skeleton label="Opening its history…" shape="widget" />
       ) : (
         <>
-          <div className="stats">
+          <div className="stats habit-figures">
             {model.on('strength') && (
               <Stat
                 label="Strength"
@@ -348,7 +358,7 @@ export function HabitPage({
           <section className="chapter" aria-label="Day by day">
             {years.length > 1 && (
               <label className="field habit-year">
-                Year
+                <span className="sr-only">Year</span>
                 <select value={year} onChange={(e) => choose(Number(e.target.value))}>
                   {years.map((y) => (
                     <option key={y}>{y}</option>
