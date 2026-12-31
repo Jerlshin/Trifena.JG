@@ -9,8 +9,13 @@ export interface Days {
   missing: string[];
 }
 const kept = new Map<string, Days>();
+const keyOf = (root: string, { startDate, endDate }: DateRange, plans: boolean) =>
+  `${root} ${startDate} ${endDate}${plans ? ' plans' : ''}`;
 const timeOf = (e: TimelineEvent) => e.at ?? '99';
-/** What every module that is on says about a stretch of days. The same answer for every screen. */
+/**
+ * What every module that is on says about a stretch of days. The same answer for every screen. With
+ * `plans`, modules that only log are left out.
+ */
 export async function gatherDays(
   {
     configs,
@@ -19,10 +24,11 @@ export async function gatherDays(
     space,
   }: Pick<Session, 'configs' | 'registry' | 'context' | 'space'>,
   range: DateRange,
+  plans = false,
 ): Promise<Days> {
   const asked = configs.flatMap((c) => {
     const manifest = c.enabled ? registry.getById(c.pluginId) : undefined;
-    return manifest?.timelineProvider ? [manifest] : [];
+    return manifest?.timelineProvider && !(plans && manifest.onlyLogs) ? [manifest] : [];
   });
   const missing: string[] = [];
   const groups = await Promise.all(
@@ -43,21 +49,21 @@ export async function gatherDays(
     );
   const days = { events, missing };
   if (kept.size > 20) kept.clear();
-  kept.set(`${space.root} ${range.startDate} ${range.endDate}`, days);
+  kept.set(keyOf(space.root, range, plans), days);
   return days;
 }
 /**
  * The days a page wants to draw. What another screen gathered earlier is there at once, and a newer
  * answer takes its place when something changed. Undefined until anything is known.
  */
-export function useDays({ startDate, endDate }: DateRange): Days | undefined {
+export function useDays({ startDate, endDate }: DateRange, plans = false): Days | undefined {
   const session = useSpace();
-  const key = `${session.space.root} ${startDate} ${endDate}`;
+  const key = keyOf(session.space.root, { startDate, endDate }, plans);
   const [found, set] = useState<{ key: string; days: Days }>();
   const on = session.configs.flatMap((c) => (c.enabled ? [c.pluginId] : [])).join();
   useEffect(() => {
     let live = true;
-    void gatherDays(session, { startDate, endDate }).then((days) => {
+    void gatherDays(session, { startDate, endDate }, plans).then((days) => {
       if (live) set({ key, days });
     });
     return () => {

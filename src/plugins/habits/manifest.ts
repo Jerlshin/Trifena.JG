@@ -7,6 +7,7 @@ export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
     {
       ...spec,
+      onlyLogs: true,
       defaultAreaId: 'health',
       sharingTier: 'circle_and_grant',
       subFeatures: [

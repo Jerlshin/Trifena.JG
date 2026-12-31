@@ -44,7 +44,7 @@ function Asked({
   to: Day;
   children: (days: Days | undefined) => ReactNode;
 }) {
-  return children(useDays({ startDate: from, endDate: to }));
+  return children(useDays({ startDate: from, endDate: to }, true));
 }
 export function Sources({
   model,
