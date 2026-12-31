@@ -255,6 +255,29 @@ describe('Forms', () => {
       'Tue: Hours 6 h, Focus no entry, usual range 5 to 9, Moved house, Away',
     );
   });
+  it('puts the distance to a path into words, and keeps its values in the table', async () => {
+    render(
+      <Trend
+        label="Books"
+        labels={labels}
+        format={count}
+        series={[{ id: 'a', label: 'Read', slot: 'water', values: [2, 5, null] }]}
+        target={{
+          value: [1, 3, 5],
+          label: 'Even pace',
+          say: (i) => (i === 1 ? '2 ahead of an even pace' : undefined),
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
+    expect(read('Inspect Books')).toBe('Tue: Read 5, 2 ahead of an even pace');
+    expect(screen.getByText('2 ahead of an even pace')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '2' } });
+    expect(read('Inspect Books')).toBe('Wed: Read no entry, even pace 5');
+    fireEvent.click(screen.getByText('Show as a table'));
+    const row = await screen.findByRole('row', { name: /^Tue/ });
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('3');
+  });
   it('piles columns up and says the sum', async () => {
     render(
       <Columns
