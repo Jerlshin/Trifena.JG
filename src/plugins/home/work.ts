@@ -16,7 +16,7 @@ import {
   type Work,
   workKey,
 } from './engine';
-import { skipTo } from './rhythm';
+import { lastTime, skipTo } from './rhythm';
 
 /** One time something was done, as a form or a line of text tells it. */
 export interface Did {
@@ -120,9 +120,9 @@ export function markDone(
       const patch: Partial<HomeEntry> = donePatch(p, { day, who, active });
       // A helper may not write a cost on the chore of someone else. It stands in the history then.
       if (cost?.minor && reach(ctx, now) === 'edit') patch.cost = costFor(p, cost, day);
-      return { patch, mark: workOf(ctx, 'done', did, p.lastDone) };
+      return { patch, mark: workOf(ctx, 'done', did, lastTime(p)) };
     },
-    back: (now, before) => removePatch(now, day, before.lastDone),
+    back: (now, before) => removePatch(now, day, lastTime(before)),
   });
 }
 export const costFor = (p: HomeEntry, cost: Amount, day: string): HomeEntry['cost'] => ({

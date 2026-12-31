@@ -244,7 +244,7 @@ export const exportCsv: Insights['exportCsv'] = async (c) => {
           p.title,
           p.room,
           rhythmWords(p),
-          p.lastDone ?? '',
+          care(row).item.payload.lastDone ?? '',
           care(row).due ?? '',
           p.mins ?? '',
           p.asset?.label ?? '',

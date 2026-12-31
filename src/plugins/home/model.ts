@@ -31,7 +31,7 @@ import {
   type Work,
   whose,
 } from './engine';
-import { namedAfter, type Rhythm } from './rhythm';
+import { lastTime, namedAfter, type Rhythm } from './rhythm';
 import { costFor, type Did, freshKey, markDone, markSkipped, reach, workOf } from './work';
 
 /** What this person set for themselves. A circle has no settings of its own. */
@@ -264,7 +264,8 @@ export function useWork(model: Model) {
       const moved = did.day !== day;
       const chore = of.payload.kind === 'chore';
       const p = of.payload;
-      const latest = did.day >= (p.lastDone ?? '') || day === p.lastDone;
+      const last = lastTime(p) ?? '';
+      const latest = did.day >= last || day === last;
       const patch: Partial<HomeEntry> = {
         ...(moved && chore && work.kind === 'done' ? movePatch(p, day, did.day, work.was) : {}),
         ...(chore && latest && (did.cost || p.cost?.day === day) && model.may(of) === 'edit'

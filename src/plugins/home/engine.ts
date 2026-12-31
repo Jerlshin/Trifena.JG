@@ -13,6 +13,7 @@ import {
 import {
   dayOr,
   dueOf,
+  lastTime,
   nextAfter,
   type Rhythm,
   type Timed,
@@ -154,11 +155,14 @@ export interface Care {
   /** Someone moved it past its own date. */
   put: boolean;
 }
-export function careOf(item: Row, today: Day): Care {
+export function careOf(row: Row, today: Day): Care {
+  const last = lastTime(row.payload);
+  const item =
+    last === row.payload.lastDone ? row : { ...row, payload: { ...row.payload, lastDone: last } };
   const p = item.payload;
   const usual = usualDays(p);
   const due = dueOf(p);
-  const done = dayOr(p.lastDone);
+  const done = last;
   const left = due && diff(today, due);
   return {
     item,
@@ -266,7 +270,8 @@ export function donePatch(
   { day, who, active }: { day: Day; who?: string; active: readonly string[] },
 ): Partial<HomeEntry> {
   // Something entered later for an earlier day adds to its history and moves nothing.
-  const latest = !p.lastDone || day >= p.lastDone;
+  const last = lastTime(p);
+  const latest = !last || day >= last;
   const turn = who ? turnAfter(p, who, active) : undefined;
   return {
     ...recount(p, { more: day }),

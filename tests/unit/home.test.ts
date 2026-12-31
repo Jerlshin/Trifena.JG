@@ -1,6 +1,6 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { type CoreEventPayload, subscribeCoreEvents } from '@core/automations/engine';
-import { change } from '@core/data/documents';
+import { type Change, change } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/item';
 import { LocalDocuments } from '@core/data/local';
 import { type Log, logChange, readLog } from '@core/data/logs';
@@ -8,7 +8,7 @@ import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { CaptureContext, SearchableItem, SpaceContext } from '@core/plugins/types';
 import { cash } from '@core/ui/cash';
 import { commit, findDone, findMonths, match, root } from '@plugins/home/capture';
-import { type HomeEntry, helpFields, type Work } from '@plugins/home/engine';
+import { careOf, type HomeEntry, helpFields, type Work } from '@plugins/home/engine';
 import {
   digest,
   exportCsv,
@@ -507,4 +507,49 @@ it('keeps one log document a year', async () => {
     }),
   );
   expect((await stored(chore.id))?.payload.lastDone).toBe('2026-01-01');
+});
+
+it('two phones mark the same chore, one of them offline, and both times stay', async () => {
+  const server = new MemoryDocuments();
+  let connect = () => {};
+  const connected = new Promise<void>((resolve) => {
+    connect = resolve;
+  });
+  // Without a connection a write is not refused. It waits.
+  const patchy = Object.assign(Object.create(server) as MemoryDocuments, {
+    write: (changes: Change[]) => connected.then(() => server.write(changes)),
+  });
+  const phone = (id: string, store: MemoryDocuments) =>
+    new LocalDocuments(id, Promise.resolve(store), { status() {}, refused: vi.fn() });
+  const chore = item({ lastDone: '2026-06-01', activity: { '2026-06-01': 1 } });
+  await server.write([change(path, chore)]);
+  const done = async (store: LocalDocuments, day: Day) => {
+    // The list is on the screen of both phones.
+    const list = { path, filter: {}, whole: true };
+    store.follow(list, () => {});
+    await vi.waitFor(() => expect(store.rows(list).rows).toHaveLength(1));
+    markDone(context({ repo: store }), chore, { day }, { active: [] });
+  };
+  await done(phone('cellar', patchy), '2026-06-08');
+  await done(phone('kitchen', server), '2026-06-09');
+  const both = async () => {
+    const [log] = await server.page<Log<Work>>('users/me/modules/home/logs');
+    const now = await server.read<Item<HomeEntry>>(`${path}/${chore.id}`);
+    if (!now) throw Error('Gone');
+    const last = careOf(now, '2026-06-10').item.payload.lastDone;
+    return [Object.keys(log?.marks ?? {}).length, last, now.payload.activity];
+  };
+  await vi.waitFor(async () => expect((await both())[0]).toBe(1));
+  connect();
+  await vi.waitFor(async () =>
+    expect(await both()).toEqual([
+      2,
+      '2026-06-09',
+      { '2026-06-01': 1, '2026-06-08': 1, '2026-06-09': 1 },
+    ]),
+  );
+  // The next day it wants to be seen counts from the later one, too.
+  const { payload } = (await server.read<Item<HomeEntry>>(`${path}/${chore.id}`)) ?? chore;
+  const { soon } = manifest as unknown as { soon: (p: HomeEntry, day: string) => string };
+  expect(soon({ ...payload, cadenceDays: 14 }, '2026-06-10')).toBe('2026-06-23');
 });

@@ -28,7 +28,7 @@ import {
   roomKey,
 } from './engine';
 import { firstDay, type Model, referTo, useHome } from './model';
-import { dayOr, type Rhythm, type Unit } from './rhythm';
+import { dayOr, lastTime, type Rhythm, type Unit } from './rhythm';
 import type { Did } from './work';
 
 /** Empty fields are left out, so an old record and a new one look the same. */
@@ -139,6 +139,8 @@ function ChoreForm(props: Props) {
   const { model, item, draft, about } = props;
   const { today, active, uid } = model;
   const old = item?.payload;
+  // Once a day is counted, the history is the one place to put it right.
+  const counted = !!old && Object.values(old.activity).some(Boolean);
   const [title, setTitle] = useState(old?.title ?? draft?.title ?? '');
   const [room, setRoom] = useState(
     old?.room ?? about?.payload.room ?? model.rooms.find((r) => r.items.length)?.name ?? '',
@@ -150,9 +152,9 @@ function ChoreForm(props: Props) {
   const [unit, setUnit] = useState<Unit>(old ? (old.every?.unit ?? 'day') : 'month');
   const [months, setMonths] = useState<number[]>(old?.months ?? []);
   const [fixed, setFixed] = useState(old?.fixed ?? { m: Number(today.slice(5, 7)), d: 1 });
-  const [last, setLast] = useState(old?.lastDone ?? '');
+  const [last, setLast] = useState<string>((old && lastTime(old)) ?? '');
   const [first, setFirst] = useState(
-    old ? (old.lastDone ? '' : (old.snoozeUntil ?? '')) : (draft?.day ?? ''),
+    old ? (lastTime(old) ? '' : (old.snoozeUntil ?? '')) : (draft?.day ?? ''),
   );
   const [mins, setMins] = useState(old?.mins ? String(old.mins) : '');
   const [thing, setThing] = useState(old?.asset?.targetId ?? about?.id ?? '');
@@ -171,7 +173,7 @@ function ChoreForm(props: Props) {
     notYet: dayOr(last) ? undefined : (true as const),
     snoozeUntil: dayOr(last)
       ? // A later date someone chose stays, unless the form just gave the rhythm a new start.
-        last === old?.lastDone && rhythmWords(rhythm) === rhythmWords(old)
+        old && last === lastTime(old) && rhythmWords(rhythm) === rhythmWords(old)
         ? old.snoozeUntil
         : undefined
       : (dayOr(first) ?? firstDay(rhythm, today)),
@@ -313,11 +315,13 @@ function ChoreForm(props: Props) {
         </div>
       )}
       <div className="controls">
-        <label className="field">
-          Last done
-          <input type="date" max={today} value={last} onChange={(e) => setLast(e.target.value)} />
-          <small>Leave it empty if it was not done yet.</small>
-        </label>
+        {!counted && (
+          <label className="field">
+            Last done
+            <input type="date" max={today} value={last} onChange={(e) => setLast(e.target.value)} />
+            <small>Leave it empty if it was not done yet.</small>
+          </label>
+        )}
         {!last && (
           <label className="field">
             First time
@@ -343,6 +347,9 @@ function ChoreForm(props: Props) {
             today,
           )}
           .
+          {counted && dayOr(last) && (
+            <> Last done on {onDay(last as Day, today)}. The history on its page puts that right.</>
+          )}
         </p>
       )}
       {model.on('assets') && model.assets.length > 0 && (
