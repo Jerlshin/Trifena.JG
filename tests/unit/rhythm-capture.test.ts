@@ -128,7 +128,7 @@ describe('what is stored', () => {
       manifest: createDefaultPluginRegistry().getById('rhythm'),
     };
   });
-  afterEach(() => repo.close());
+  afterEach(() => repo.close(false));
   const stored = async () => {
     const items = await repo.all<Item<RhythmEntry>>('users/me/modules/rhythm/items');
     return items.filter((d) => !d.deletedAt).map((d) => d.payload);

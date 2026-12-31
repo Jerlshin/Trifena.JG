@@ -12,7 +12,15 @@ import {
 import { describe, type Repeat } from '@shared/repeat';
 import { daysLong, daysOf, firstDay, type RhythmEntry, ruleOf } from './when';
 
-export { daysOf, firstDay, type Kind, type RhythmEntry, ruleOf, soon } from './when';
+export {
+  type Answer,
+  daysOf,
+  firstDay,
+  type Kind,
+  type RhythmEntry,
+  ruleOf,
+  soon,
+} from './when';
 
 export const kinds = { event: 'Event', countdown: 'Countdown', timeblock: 'Time block' } as const;
 
@@ -269,6 +277,17 @@ export function lengthWords(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return [h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
+}
+/** How long until it begins: "in 40 min", "in 3 h 10 min", "Tomorrow", or that it is on now. */
+export function untilWords(h: Happening, today: Day, now: string) {
+  if (h.day < today)
+    return h.time && h.endDay === today && h.endTime ? `Now, until ${h.endTime}` : 'Going on now';
+  if (h.time) {
+    const gap = between(today, now, h.day, h.time);
+    if (gap <= 0) return h.endTime ? `Now, until ${h.endTime}` : 'Now';
+    if (gap < 720) return `in ${lengthWords(gap)}`;
+  }
+  return h.day === today ? 'Today' : inWords(h.day, today);
 }
 /** "14:00–15:30", "14:00", "All day", or a later part of something longer. */
 export function timeWords(h: Happening, day = h.day) {

@@ -2,7 +2,7 @@ import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate, isValidTimezone } from '@shared/dates/localDate';
 import { z } from 'zod';
-import { soon } from './when';
+import { glance, soon } from './when';
 
 const day = z.string().refine(isValidLocalDate, 'This is not a date.');
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'This is not a time.');
@@ -89,7 +89,7 @@ export function rhythm(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       accepts: ['title', 'body', 'day', 'endDay', 'at', 'minutes', 'tags', 'links', 'url'],
       dashboardQuery: () => ({
         filter: { deletedAt: null },
-        size: 6,
+        size: glance,
         order: { by: 'payload.soon' },
       }),
     },

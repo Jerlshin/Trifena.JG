@@ -27,6 +27,7 @@ import {
   timed,
   timeWords,
   timingOf,
+  untilWords,
 } from '@plugins/rhythm/engine';
 import { addDaysLocalDate as add, assertLocalDate as day } from '@shared/dates/localDate';
 import { describe, expect, it } from 'vitest';
@@ -402,6 +403,20 @@ describe('words', () => {
     });
     expect(countWords(day('2026-10-28'), day('2026-06-18'))).toBe('in 132 days, 19 weeks');
     expect(distance(day('2026-06-08'), day('2026-06-18'), true).rest).toBe('days since');
+  });
+  it('say how long until it begins', () => {
+    const [h] = on(
+      [row(timed({ day: day('2026-06-18'), time: '10:00', end: '11:00' }, home))],
+      '2026-06-18',
+    ) as [Happening];
+    const at = (d: string, now: string) => untilWords(h, day(d), now);
+    expect(at('2026-06-18', '09:20')).toBe('in 40 min');
+    expect(at('2026-06-17', '23:50')).toBe('in 10 h 10 min');
+    expect(at('2026-06-17', '12:00')).toBe('Tomorrow');
+    expect(at('2026-06-18', '10:00')).toBe('Now, until 11:00');
+    const [trip] = on([row({ endDate: day('2026-06-21') })], '2026-06-20') as [Happening];
+    expect(untilWords(trip, day('2026-06-20'), '09:00')).toBe('Going on now');
+    expect(untilWords(trip, day('2026-06-18'), '09:00')).toBe('Today');
   });
   it('say how long it takes', () => {
     expect([lengthWords(45), lengthWords(60), lengthWords(150)]).toEqual([

@@ -8,6 +8,8 @@ import { occurrences, type Repeat } from '@shared/repeat';
 
 // The manifest needs this file, so it stays small. Clocks, zones and layout live in `engine.ts`.
 
+/** How many of the next entries a dashboard asks for. */
+export const glance = 6;
 export type Kind = 'event' | 'countdown' | 'timeblock';
 export type Answer = 'yes' | 'maybe' | 'no';
 export interface RhythmEntry {
