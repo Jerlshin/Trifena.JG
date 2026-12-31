@@ -345,7 +345,7 @@ export function HabitPage({
               />
             )}
           </section>
-          <section className="chapter" aria-label="A year">
+          <section className="chapter" aria-label="Day by day">
             {years.length > 1 && (
               <label className="field habit-year">
                 Year

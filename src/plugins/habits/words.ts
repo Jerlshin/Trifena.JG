@@ -16,5 +16,6 @@ export function noted(h: Habit, c: Check, low = !!c.low) {
   const kept = credit(h, c, low) === 1;
   return [h.title, amount || (kept ? 'kept' : 'not yet')].join(' · ');
 }
-/** "250 ml", "10 pages", or "1" for a unit nobody named. */
-export const portion = (h: Habit, by = h.by ?? 1) => `${plain(by)} ${h.unit}`.trim();
+/** "250 ml" or "10 pages". One of something is just "1", because nobody drinks "1 glasses". */
+export const portion = (h: Habit, by = h.by ?? 1) =>
+  by === 1 ? '1' : `${plain(by)} ${h.unit}`.trim();

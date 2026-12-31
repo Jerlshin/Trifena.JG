@@ -84,12 +84,11 @@ function DayStrip({ model, wide, go }: { model: Model; wide: boolean; go: (day: 
             className="day-key"
             key={d}
             aria-pressed={d === date}
-            aria-label={format(d, undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
             disabled={d > today}
             onClick={() => go(d)}
           >
-            <span aria-hidden="true">{format(d, undefined, { weekday: 'short' })}</span>
-            <strong aria-hidden="true">{Number(d.slice(8))}</strong>
+            {format(d, undefined, { weekday: 'short' })} <strong>{Number(d.slice(8))}</strong>
+            <span className="sr-only"> {format(d, undefined, { month: 'long' })}</span>
           </button>
         ))}
       </div>

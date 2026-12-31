@@ -329,7 +329,6 @@ export function Form({
           {weekdays.map((label, i) => (
             <Action
               key={label}
-              aria-label={label}
               aria-pressed={h.days.includes(i)}
               onClick={() =>
                 patch({
@@ -339,7 +338,8 @@ export function Form({
                 })
               }
             >
-              {label.slice(0, 2)}
+              <span aria-hidden="true">{label.slice(0, 2)}</span>
+              <span className="sr-only">{label}</span>
             </Action>
           ))}
         </fieldset>

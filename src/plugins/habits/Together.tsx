@@ -132,7 +132,14 @@ export function Together({ model }: { model: Model }) {
               <th scope="row">Together</th>
               {recent.map((d, i) => {
                 const v = values[range.length - recent.length + i] ?? null;
-                const says = v === null ? 'Resting' : v === 1 ? 'Full day' : 'Not all of us';
+                const says =
+                  v === null
+                    ? 'Resting'
+                    : v === 1
+                      ? 'Full day'
+                      : v
+                        ? 'Not all of us'
+                        : 'Nothing noted';
                 return (
                   <td key={d} title={`${format(d)}: ${says}`}>
                     <i

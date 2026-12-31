@@ -22,7 +22,7 @@ export function Lead({
   more?: (h: Entry) => void;
 }) {
   const { day, date, today } = model;
-  const last = useRef(0);
+  const last = useRef(-1000);
   const hold = useHold(() => next && more?.(next));
   const picture = (
     <span className="habit-lead-ring">
@@ -30,7 +30,7 @@ export function Lead({
       <span aria-hidden="true">
         {day.total ? (
           <>
-            <strong>{day.kept}</strong> of {day.total}
+            <strong>{day.kept}</strong> of {day.total} <small>kept</small>
           </>
         ) : (
           'Rest'
@@ -63,7 +63,6 @@ export function Lead({
     <button
       type="button"
       className="habit-lead"
-      aria-label={`${dayWords(model)}. Next: ${label}`}
       {...(more ? hold : {})}
       onClick={(e) => {
         // The next habit stands here at once, and a second tap by accident would keep it too.
@@ -72,11 +71,14 @@ export function Lead({
         model.press(next, date);
       }}
     >
+      <span className="sr-only">
+        {dayWords(model)}. Next: {label}
+      </span>
       {picture}
-      <span className="habit-next">
-        <small>{day.kept ? 'Next' : 'To begin'}</small>
+      <span className="habit-next" aria-hidden="true">
+        <small>Next</small>
         <strong>{next.payload.title}</strong>
-        <small>{dayWords(model)}</small>
+        {day.resting > 0 && <small>{day.resting} resting</small>}
       </span>
     </button>
   );

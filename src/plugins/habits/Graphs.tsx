@@ -82,8 +82,10 @@ export default function Graphs({ model, open }: { model: Model; open: (h: Entry)
   );
   return (
     <div className="rhythm-report">
-      <section className="chapter" aria-label="Consistency">
+      <div className="habit-wide">
         <Tabs values={Object.keys(spans) as Span[]} value={span} set={reach} />
+      </div>
+      <section className="chapter" aria-label="Consistency">
         <h2>Consistency</h2>
         <Trend
           label="Share kept, averaged over seven days"
@@ -162,7 +164,7 @@ export default function Graphs({ model, open }: { model: Model; open: (h: Entry)
           />
         </section>
       )}
-      <section className="chapter habit-wide" aria-label="A year">
+      <section className="chapter habit-wide" aria-label="Day by day">
         <div className="line">
           <h2 className="grow">{year}</h2>
           {years.length > 1 && (
