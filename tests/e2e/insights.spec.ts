@@ -1,8 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { addDaysLocalDate as add, getTodayLocalDate } from '@shared/dates/localDate';
+import { makeItem } from '../../src/core/data/item';
 import { fullLife } from '../fullLife';
 import { sound } from './look';
-import { life, offlineRates, settle, zone } from './seed';
+import { life, offlineRates, settle, uid, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const own = 'users/local-sandbox-owner';
@@ -105,6 +106,37 @@ test('the week on a laptop, by keyboard, down to the records', async ({ page }) 
   await tab(page, 'Weekly digest').click();
   await expect(line).toHaveValue('Early nights, long walks.');
 });
+test('a pinned measure shows the goal that follows it', async ({ page }) => {
+  const task = (id: string, activity: object) => ({
+    ...{ title: id, body: '', notes: '', stage: 'Done', priority: 'Normal', due: null },
+    ...{ tags: [], links: [], subtasks: [], repeat: 'None', activity },
+  });
+  const day = getTodayLocalDate(zone);
+  const goal = {
+    ...{ title: 'Thirty small things', body: '', tags: [], links: [], activity: {} },
+    ...{ start: add(day, -30), due: add(day, 60), target: 90, unit: 'tasks', currency: '' },
+    metric: { plugin: 'tasks', id: 'done', label: 'Tasks finished' },
+    ...{ progress: { value: 0, asOf: '' }, milestones: [], state: 'Active' },
+  };
+  const at = (plugin: string, id: string, payload: object): [string, unknown] => [
+    `users/${uid}/modules/${plugin}/items/${id}`,
+    { ...makeItem(uid, payload), id },
+  ];
+  await open(page, [
+    at('tasks', 'Sweep', task('Sweep', { [add(day, -2)]: 3, [add(day, -5)]: 1 })),
+    at('goals', 'small', goal),
+  ]);
+  await page.goto('/p/analytics');
+  await tab(page, 'Measures').click();
+  await page.getByRole('combobox', { name: 'Show', exact: true }).selectOption('Tasks finished');
+  const chart = page.getByRole('figure', { name: 'Tasks finished', exact: true });
+  await expect(chart).toContainText('4 tasks in all');
+  await expect(chart).not.toContainText('Thirty small things');
+  await page.getByRole('button', { name: 'Pin', exact: true }).click();
+  // Ninety in 91 days, so 30 or so a month.
+  await expect(chart).toContainText('“Thirty small things” needs 30.1 a month');
+});
+
 test('the capture line opens a comparison and saves nothing', async ({ page }) => {
   await open(page, planted());
   await page.goto('/p/body');

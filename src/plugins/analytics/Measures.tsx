@@ -1,5 +1,6 @@
 import { useSpace } from '@core/connections/Spaces';
-import type { NormalizedTimeSeries as Series } from '@core/plugins/types';
+import { useAims } from '@core/facts/Facts';
+import type { Aim, NormalizedTimeSeries as Series } from '@core/plugins/types';
 import {
   addDaysLocalDate as addDays,
   diffDaysLocalDate as diff,
@@ -36,21 +37,25 @@ import { flat, numbersIn, seriesIn, useRooms } from './rooms';
 import { usePrefs } from './store';
 import { change, days as count, say, shortDay, stretch } from './words';
 
-/** One measure on its own scale, with the range that is usual for it where days are shown. */
-function Plot({
-  series,
-  days,
-  usual,
-  sum,
-  open,
-}: {
+const month = 365.25 / 12;
+interface PlotOf {
   series: Series;
   days: ReturnType<typeof daysOf>;
   usual: Usual | null;
   /** What it came to, as the room itself counts. */
   sum: number;
   open: (source: Source) => void;
-}) {
+}
+/** A pinned measure with the goal that follows it. Only then is anybody asked for one. */
+function Aimed(props: PlotOf) {
+  const { pluginId, seriesId } = props.series;
+  const whole = useAims(pluginId, seriesId);
+  // Some rooms name a measure without their own name in front.
+  const short = useAims(pluginId, seriesId.slice(pluginId.length + 1));
+  return <Plot {...props} aim={whole[0] ?? short[0]} />;
+}
+/** One measure on its own scale, with the range that is usual for it where days are shown. */
+function Plot({ series, days, usual, sum, open, aim }: PlotOf & { aim?: Aim }) {
   const { weekStart } = useSpace();
   const { labels, values } = buckets(series, days, weekStart);
   const byDay = labels.length === days.length;
@@ -66,11 +71,18 @@ function Plot({
       labels={labels.map(shortDay)}
       series={[{ id: series.seriesId, label: series.label, values, slot: 'water' }]}
       // Behind columns a range would be a mark on every single day, so there it is one line.
-      {...(!byDay || !usual
-        ? {}
-        : Chart === Trend
-          ? { band: { low: usual.low, high: usual.high }, bandLabel: 'Usual, twelve weeks' }
-          : { target: { value: usual.mid, label: 'Usual middle' } })}
+      {...(aim && Chart === Columns
+        ? {
+            target: {
+              value: (aim.perMonth / month) * (byDay ? 1 : 7),
+              label: `“${aim.label}” needs ${aim.perMonth.toLocaleString()} a month`,
+            },
+          }
+        : !byDay || !usual
+          ? {}
+          : Chart === Trend
+            ? { band: { low: usual.low, high: usual.high }, bandLabel: 'Usual, twelve weeks' }
+            : { target: { value: usual.mid, label: 'Usual middle' } })}
       format={(v) => say(series, v)}
       axis={(v) => say(series, v, true)}
       open={(i) => {
@@ -236,6 +248,7 @@ export function Measures({
     .filter((n) => n.value)
     .sort((a, b) => Number(pinned(b.id)) - Number(pinned(a.id)));
   const still = numbers.filter((n) => !n.value);
+  const Shown = active && pinned(active.seriesId) ? Aimed : Plot;
   return (
     <>
       <div className="stack">
@@ -352,7 +365,7 @@ export function Measures({
                 <Compare pair={{ a: active.seriesId, b: second.seriesId }} finder={finder} />
               ) : (
                 <>
-                  <Plot
+                  <Shown
                     series={active}
                     days={days}
                     usual={usual}
