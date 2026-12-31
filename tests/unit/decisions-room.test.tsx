@@ -422,3 +422,24 @@ it('offers a viewer nothing to lean, decide or change', async () => {
     expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByLabelText('Add an option')).toBeNull();
 });
+it('shows what was going on that day, and in a circle nothing of one’s own', async () => {
+  await server.write([
+    change('users/me/modules/scripture/items', {
+      ...makeItem('me', {
+        ...{ kind: 'prayer', title: 'For Anna', status: 'Answered', answeredOn: today },
+        ...{ body: '', tags: [], links: [], activity: {} },
+      }),
+      id: 'anna',
+    }),
+  ]);
+  const made: Partial<DecisionEntry> = { phase: 'decided', chosen: 'Move', decidedOn: today };
+  await seed('move', made);
+  await seed('move', made, root, 'noa');
+  await open('move');
+  expect(screen.getByRole('region', { name: 'What was going on' })).toHaveTextContent('For Anna');
+  cleanup();
+  await here?.close();
+  await enter();
+  expect(screen.getByRole('article', { name: 'move' })).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent('For Anna');
+});

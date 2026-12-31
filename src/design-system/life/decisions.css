@@ -180,12 +180,18 @@
 .reasons[data-side="against"] li::before {
   content: "−";
 }
+.matters :is(th, td) {
+  padding-inline: var(--unit);
+}
 .matters th {
+  min-width: 3.5rem;
+  font-size: var(--small);
+  line-height: 1.3;
   text-align: left;
-  min-width: 7rem;
+  overflow-wrap: anywhere;
 }
 .matters select {
-  min-width: 3.5rem;
+  width: 3.25rem;
   min-height: var(--touch);
 }
 
