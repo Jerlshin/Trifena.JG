@@ -11,6 +11,7 @@ import {
 } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/items';
 import { LocalDocuments } from '@core/data/local';
+import { Shelf } from '@core/data/shelf';
 import { everyItem, NotHereYet } from '@core/plugins/live';
 import type { BaseDocument } from '@shared/schemas/base';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -449,4 +450,54 @@ it('a dashboard counts once and reads a list that turns out to be short', async 
   await expect(everyItem({ ...ctx, spaceId: 'you' }, 'habits')).rejects.toBeInstanceOf(NotHereYet);
   expect(count).toHaveBeenCalledTimes(3);
   await repo.close(false);
+});
+describe('what a list leaves on this device', () => {
+  /** Takes over what the shelf writes: only the rows that differ from what it was given before. */
+  function shelved() {
+    const kept = new Map<string, BaseDocument>();
+    vi.spyOn(Shelf.prototype, 'keepList').mockImplementation((_, before, after) => {
+      for (const row of after) if (!before.includes(row)) kept.set(row.id, row);
+      for (const row of before) if (!after.some((r) => r.id === row.id)) kept.delete(row.id);
+    });
+    vi.spyOn(Shelf.prototype, 'dropLists').mockImplementation(() => kept.clear());
+    return () => [...kept.keys()].sort();
+  }
+  afterEach(() => vi.restoreAllMocks());
+  const some = { path: own, filter: { deletedAt: null }, size: 2 };
+  const ids = many(3).map((n) => n.id);
+
+  it('holds the records a dashboard had asked for before', async () => {
+    const [server, kept] = [new Server(), shelved()];
+    await seed(server, own, many(3));
+    const repo = device(server);
+    // Two records are on screen first. Then a total reads the whole list, and finds the same two.
+    repo.follow(some, () => {});
+    await pause();
+    expect(await repo.all(own)).toHaveLength(3);
+    expect(kept()).toEqual(ids);
+  });
+  it('holds them too when the room itself is opened', async () => {
+    const [server, kept] = [new Server(), shelved()];
+    await seed(server, own, many(3));
+    const repo = device(server);
+    repo.follow(some, () => {});
+    await pause();
+    repo.follow(whole(own), () => {});
+    await pause();
+    expect(kept()).toEqual(ids);
+    // From then on only what changed is written.
+    repo.post([change(own, { ...note(1, 'New words'), revision: 2 }, 1)]);
+    const [, before, after] = vi.mocked(Shelf.prototype.keepList).mock.lastCall ?? [];
+    expect(after?.filter((row) => !before?.includes(row)).map((r) => r.id)).toEqual(['n0001']);
+  });
+  it('holds them again after a restore, also those that did not change', async () => {
+    const [server, kept] = [new Server(), shelved()];
+    await seed(server, own, many(3));
+    const repo = device(server);
+    repo.follow(whole(own), () => {});
+    await pause();
+    repo.refresh();
+    await pause();
+    expect(kept()).toEqual(ids);
+  });
 });
