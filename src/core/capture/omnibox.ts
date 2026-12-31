@@ -23,9 +23,14 @@ export async function loadReaders(manifests: readonly TrifenaPluginManifest[]): 
   );
   return found.flat();
 }
-function ask({ plugin, omnibox }: Reader, text: string, ctx: CaptureContext) {
+/** Each module hears its own settings and nobody else's. */
+export interface Hearing extends CaptureContext {
+  settingsOf?: (plugin: string) => Record<string, unknown> | undefined;
+}
+function ask({ plugin, omnibox }: Reader, text: string, { settingsOf, ...ctx }: Hearing) {
   try {
-    const found = omnibox.match(text, ctx);
+    const settings = settingsOf?.(plugin.id);
+    const found = omnibox.match(text, settings ? { ...ctx, settings } : ctx);
     return found && found.confidence > 0 ? [{ ...found, pluginName: plugin.displayName }] : [];
   } catch {
     // One module that stumbles over a word must not take the line away from the others.
@@ -39,7 +44,7 @@ function ask({ plugin, omnibox }: Reader, text: string, ctx: CaptureContext) {
 export function scoreOmnibox(
   raw: string,
   readers: readonly Reader[],
-  ctx: CaptureContext,
+  ctx: Hearing,
 ): ScoredCandidate[] {
   const text = raw.trim();
   if (!text) return [];

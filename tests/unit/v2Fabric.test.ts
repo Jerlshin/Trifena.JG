@@ -105,6 +105,25 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
       },
     };
     expect(scoreOmnibox('slept 7.5h', [broken, ...all], ctx)[0]?.pluginId).toBe('body');
+
+    // A module hears its own settings, and nobody else's.
+    const heard: unknown[] = [];
+    const listening = ['x', 'y'].map((id) => ({
+      plugin: { id, displayName: id },
+      omnibox: {
+        match: (_: string, c: object) => {
+          heard.push([id, Reflect.get(c, 'settings'), 'settingsOf' in c]);
+          return null;
+        },
+        commit: vi.fn(),
+      },
+    }));
+    const settingsOf = (id: string) => (id === 'x' ? { features: { sleep: false } } : undefined);
+    scoreOmnibox('hm', listening, { ...ctx, settingsOf });
+    expect(heard).toEqual([
+      ['x', { features: { sleep: false } }, false],
+      ['y', undefined, false],
+    ]);
   });
 
   it('evaluates Local Automations with condition checks and cooldown protection', () => {

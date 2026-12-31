@@ -153,8 +153,9 @@ export function CommandPalette({
         spaceType: space.circle ? 'circle' : 'personal',
         index,
         held: (collection) => session.repo.held(`${space.root}/${collection}`),
+        settingsOf: (id) => moduleConfigs.find((c) => c.pluginId === id)?.settings,
       }),
-    [omniText, readers, today, timezone, currency, weekStart, space.circle, index],
+    [omniText, readers, today, timezone, currency, weekStart, space.circle, index, moduleConfigs],
   );
   const chosen = omniChoice < candidates.length ? omniChoice : 0;
   const winning = candidates[chosen];
