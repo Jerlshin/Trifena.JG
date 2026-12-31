@@ -211,7 +211,9 @@ test('a lunch typed anywhere moves the budget, the pace and what a goal has save
   await page.clock.setFixedTime(new Date('2026-05-15T07:40:00.000Z'));
   await page.goto('/p/analytics');
   await main.locator('.tabs').first().getByRole('button', { name: 'Measures' }).click();
-  await main.getByLabel('Show', { exact: true }).selectOption({ label: 'Spending' });
+  await main
+    .getByRole('combobox', { name: 'Show', exact: true })
+    .selectOption({ label: 'Spending' });
   await expect(page.getByRole('figure', { name: 'Spending', exact: true })).toContainText('€12.00');
 });
 
