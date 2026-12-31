@@ -371,11 +371,12 @@ describe('backup v5', () => {
       dryRunImportPersonalBackup(store, 'someone', JSON.stringify(archive), 'replace'),
     ).rejects.toThrow('this account');
   });
-  it('writes spreadsheets for money and habits', async () => {
+  it('writes spreadsheets for money, habits and tasks', async () => {
     const files = await exportSpreadsheets(await filled(), registry, uid, 'EUR');
     expect(files.map((f) => f.filename).sort()).toEqual([
       'trifena-habits.csv',
       'trifena-money.csv',
+      'trifena-tasks.csv',
     ]);
     expect(files.find((f) => f.filename.includes('habits'))?.csvContent).toContain(
       `${day},Walk,Binary,1`,
