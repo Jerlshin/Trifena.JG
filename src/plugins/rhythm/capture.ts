@@ -100,7 +100,12 @@ function read(raw: string, ctx: CaptureContext): (Parsed & { sure: number }) | n
   const title = without(text, repeat, stretch, one, clocks, clock, span, ...tags);
   if (!title || repeat?.value.after) return null;
 
-  const day = stretch?.value.from ?? one?.value ?? repeat?.first;
+  // "every tue 18:00 until 1 Sep": the time stands between the repeat and its end.
+  const last =
+    repeat && one && /\b(?:until|till|til)\s+$/i.test(rest.slice(0, one.start))
+      ? one.value
+      : undefined;
+  const day = stretch?.value.from ?? (last ? repeat?.first : one?.value) ?? repeat?.first;
   const isOccasion = occasion.test(title);
   // "lunch 12.50" is a price and "yoga 45m" is something that was done.
   const price =
@@ -138,7 +143,7 @@ function read(raw: string, ctx: CaptureContext): (Parsed & { sure: number }) | n
     ...(stretch ? { endDay: stretch.value.to } : {}),
     ...(time ? { time } : {}),
     ...(end && end !== time ? { end } : {}),
-    ...(repeat ? { every: repeat.value } : {}),
+    ...(repeat ? { every: { ...repeat.value, ...(last ? { until: last } : {}) } } : {}),
     ...(repeat?.anchor ? { anchor: repeat.anchor } : {}),
     tags: tags.map((t) => t.value),
     links: person ? [{ targetPlugin: 'people', targetId: person.id, label: person.title }] : [],

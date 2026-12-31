@@ -17,6 +17,7 @@ import {
   type Happening,
   happeningsIn,
   inWords,
+  isOver,
   lengthWords,
   minutesIn,
   nextOf,
@@ -190,12 +191,14 @@ export const facts: Insights['facts'] = async (c, { about }) => {
   );
   const ahead = mine
     .map((row) => nextOf(row, today, zone, now))
-    .filter((h) => h.endDay >= today)
+    .filter((h) => !isOver(h, today, now))
     .sort((a, b) => a.day.localeCompare(b.day));
   const from = add(today, -89);
   const spent = minutesFor(mine.filter(notCountdown), from, today, zone);
   return [
-    ...ahead.slice(0, 3).map((h) => fact(h, inWords(h.day, today))),
+    ...ahead
+      .slice(0, 3)
+      .map((h) => fact(h, h.day < today ? 'Going on now' : inWords(h.day, today))),
     ...(spent
       ? [
           {
