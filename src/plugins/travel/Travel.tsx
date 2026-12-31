@@ -487,8 +487,10 @@ export default function Travel() {
           )
         )}
         {ahead.length > 0 && (
-          <section className="chapter" aria-label="Also ahead">
-            <h2>Also ahead</h2>
+          <section className="chapter" aria-label="Other trips">
+            <h2>
+              {ahead.some((r) => stage(r).phase === 'Active') ? 'Your other trips' : 'Also ahead'}
+            </h2>
             <div className="entries">
               {ahead.map((r) => (
                 <div key={r.id} className="entry">

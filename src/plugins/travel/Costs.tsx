@@ -11,7 +11,7 @@ import type { Travel } from './store';
 
 /** Asks Money about one tag. Whoever may not see it gets no answer, and nothing is drawn. */
 function Ask({ tag, tell }: { tag: string; tell: (tag: string, facts: Fact[]) => void }) {
-  const facts = useFacts({ tag }, 'travel');
+  const facts = useFacts({ tag }, 'travel', 'money');
   useEffect(() => tell(tag, facts), [tag, facts, tell]);
   return null;
 }
@@ -43,7 +43,8 @@ export function Costs({ model, row, edit }: { model: Travel; row: Row; edit: () 
     row,
   );
   const empty = !words && !others.length;
-  if (empty && !model.canEdit(row) && !spend)
+  // Afterwards nobody needs to be asked for a budget.
+  if (empty && (stage.phase === 'Memory' || (!model.canEdit(row) && !spend)))
     return tags.map((tag) => <Ask key={tag} tag={tag} tell={tell} />);
   return (
     <section aria-label="Money" className="leaf plain">
