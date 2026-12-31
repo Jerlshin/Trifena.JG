@@ -595,6 +595,8 @@ export interface Logging extends Frame {
   lowBattery?: boolean;
   /** False while this device does not know yet what the month holds. */
   known?: boolean;
+  /** Counts for others are left to someone who knows every habit and the whole month. */
+  uncounted?: boolean;
 }
 /** The one or two writes of a check-in, and the month as it will be. */
 export function logBatch(
@@ -606,7 +608,7 @@ export function logBatch(
   c: Check,
   month: Month | undefined,
   habits: Entry[],
-  { at, lowBattery, known = true, ...frame }: Logging = {},
+  { at, lowBattery, known = true, uncounted, ...frame }: Logging = {},
 ) {
   const id = key(h.id, day);
   const old = month?.marks[id];
@@ -637,7 +639,7 @@ export function logBatch(
     },
   ];
   const shared = exposed(habits, root);
-  if (shared.some((x) => x.id === h.id)) {
+  if (!uncounted && shared.some((x) => x.id === h.id)) {
     const summary = summaryOf(uid, shared, day, marks, frame);
     if (summary) batch.push(change(`${root}/summaries`, { ...summary, revision: next.revision }));
   }

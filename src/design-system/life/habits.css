@@ -1,0 +1,447 @@
+/* Habits: a tray by the window with a few round things on it. Circles belong to this room. */
+.habits {
+  max-width: 82rem;
+}
+.habit-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  align-items: start;
+}
+.habit-main,
+.habit-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+  min-width: 0;
+}
+.habit-today {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Which day it is about */
+.habit-week {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.habit-week .day-strip {
+  border: 0;
+  background: var(--card-stock);
+  border-radius: var(--radius-lg);
+  padding: var(--unit);
+}
+.habit-week-line {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.day-key:disabled {
+  opacity: 0.5;
+}
+
+/* The next one, on the largest thing in the room */
+.habit-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--grain), linear-gradient(165deg, var(--accent-soft) 15%, var(--card-stock));
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+  overflow-wrap: anywhere;
+}
+.habit-lead h2 {
+  font: 425 var(--subtitle) / 1.15 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.habit-lead-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 40%;
+  max-width: 10rem;
+}
+.habit-lead-ring > * {
+  grid-area: 1 / 1;
+}
+.habit-lead-ring svg {
+  width: 100%;
+  height: auto;
+}
+/* The numbers stand where a tick would be. */
+.habit-lead-ring path,
+.habit-lead-ring circle + circle + circle {
+  visibility: hidden;
+}
+.habit-lead-ring > span {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.habit-lead-ring strong {
+  font: 440 var(--subtitle) / 1 var(--font-display);
+  color: var(--text-primary);
+}
+.habit-next {
+  display: grid;
+  gap: var(--unit);
+  min-width: 0;
+}
+.habit-next strong {
+  font: 440 var(--subtitle) / 1.15 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.habit-next small {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.widget .habit-lead {
+  padding: var(--space-2);
+  gap: var(--space-3);
+}
+.widget :where(.habit-lead) .habit-lead-ring {
+  max-width: 5rem;
+  font-size: var(--label);
+}
+.widget :where(.habit-lead) strong {
+  font-size: 1.05rem;
+}
+
+/* One habit on one line, its ring under the thumb */
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  min-width: 0;
+  min-height: 3.5rem;
+  border-bottom: var(--rule);
+  touch-action: pan-y;
+}
+:where(section, details, div) > .habit-row:last-child {
+  border-bottom: 0;
+}
+.habit-row > :where(.entry-name) {
+  flex-basis: 0;
+}
+.habit-row > :where(.action) {
+  padding-inline: var(--space-3);
+}
+.habit-row[data-current="true"] {
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.habit-ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: var(--micro);
+  border-radius: 50%;
+}
+.habit-ring:hover {
+  background: var(--accent-soft);
+}
+.habit-ring[data-state="rest"] {
+  opacity: 0.6;
+}
+.habit-ring[data-state="over"] circle:first-child {
+  stroke: var(--border-strong);
+  stroke-dasharray: 2 4;
+}
+.habit-today summary > h3 {
+  flex: 1;
+}
+
+.routine-steps {
+  padding-block: var(--space-2);
+}
+.habit-row .action[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* A clock that runs */
+.habit-running,
+.habit-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.habit-running {
+  padding: var(--space-3) var(--space-4);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.habit-running > p,
+.habit-now > p {
+  display: grid;
+  min-width: 7rem;
+}
+.habit-running [role="timer"] {
+  font: 440 var(--subtitle) / 1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.habit-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+.habit-amount > .field {
+  flex: 1 1 6rem;
+}
+.habit-amount > p {
+  flex-basis: 100%;
+}
+.habit-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--unit);
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.habit-days > legend {
+  padding-bottom: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.habit-days > .action {
+  padding-inline: 0;
+}
+
+/* The last days of every habit */
+.habit-matrix {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.matrix-scroll {
+  overflow-x: auto;
+  padding-block: var(--unit);
+}
+.matrix-line,
+.matrix-days {
+  display: grid;
+  grid-template-columns: 6.5rem;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(1.9rem, 1fr);
+  align-items: center;
+  font-size: var(--small);
+}
+.matrix-days {
+  color: var(--text-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.matrix-days > span {
+  display: grid;
+}
+.matrix-days > [data-today="true"] strong {
+  color: var(--accent);
+}
+.matrix-name,
+.matrix-days > span:first-child {
+  position: sticky;
+  left: 0;
+  z-index: var(--layer-tip);
+  background: var(--bg-surface);
+}
+.matrix-name {
+  min-height: var(--touch);
+  padding-inline-end: var(--space-2);
+  text-align: left;
+  font-weight: 620;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matrix-name:hover {
+  color: var(--accent);
+}
+.day-cell {
+  display: grid;
+  place-items: center;
+  min-height: var(--touch);
+  border-radius: var(--radius-sm);
+}
+.day-cell:where([aria-disabled="true"]) {
+  cursor: default;
+}
+:where(.habit-people td, .habit-legend > li) > i {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.day-cell > i {
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+.day-cell:hover > i {
+  border-color: var(--accent);
+}
+.day-cell[data-state="kept"] > i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.day-cell[data-state="part"] > i {
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  border-color: var(--accent);
+}
+.day-cell:is([data-state="rest"], [data-state="break"]) > i {
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--text-secondary);
+  border: 0;
+}
+.day-cell[data-state="free"] > i {
+  border-style: dotted;
+}
+.day-cell[data-state="none"] > i {
+  visibility: hidden;
+}
+.habit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit) var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.habit-legend > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.habit-legend .day-cell {
+  min-height: 0;
+}
+
+/* The page of one habit */
+.habit-page {
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim), var(--shadow-paper);
+}
+.habit-page > :where(.sheet-heading) > h2 {
+  font-size: var(--subtitle);
+  overflow-wrap: anywhere;
+}
+:where(.habit-page h2):focus {
+  outline: none;
+}
+.habit-year {
+  max-width: 9rem;
+}
+.habit-notes {
+  display: grid;
+  gap: var(--space-3);
+}
+.habit-notes p {
+  overflow-wrap: anywhere;
+}
+
+/* All of us */
+.habit-people {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.habit-people th,
+.habit-people td {
+  min-width: 1.75rem;
+  height: 2.25rem;
+  font-weight: 500;
+}
+.habit-people th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 6rem;
+  max-width: 8rem;
+  padding-inline-end: var(--space-2);
+  background: var(--bg-surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.habit-people .habit-us > * {
+  border-top: var(--rule);
+  font-weight: 640;
+}
+:is(.habit-people td, .habit-legend > li) > i[data-state="full"] {
+  background: var(--accent);
+}
+:is(.habit-people td, .habit-legend > li) > i[data-state="part"] {
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  border: 1.5px solid var(--accent);
+}
+:is(.habit-people td, .habit-legend > li) > i[data-state="rest"] {
+  border: 2px solid var(--border-strong);
+}
+:is(.habit-people td, .habit-legend > li) > i[data-state="none"] {
+  width: var(--unit);
+  height: var(--unit);
+  background: var(--border-strong);
+}
+
+/* Graphs */
+.rhythm-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+}
+.rhythm-report > .chapter + .chapter {
+  border-top: var(--rule);
+}
+
+/* On the dashboard */
+.habit-sum > p {
+  font-weight: 620;
+}
+.habit-sum small {
+  display: block;
+  font-weight: 400;
+}
+.habit-fortnight {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.habit-fortnight > li {
+  display: grid;
+  justify-items: center;
+  color: var(--text-secondary);
+  font-size: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .habit-keys {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .habit-desk[data-open="true"] {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .habit-fortnight {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .rhythm-report {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rhythm-report > .habit-wide {
+    grid-column: 1 / -1;
+  }
+}

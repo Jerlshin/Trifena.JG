@@ -90,14 +90,14 @@ export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       accepts: ['title', 'links'],
       // The ring and the totals others see need every active habit, and few people keep many.
       dashboardQuery: () => ({ filter: { 'payload.state': 'Active', deletedAt: null }, size: 40 }),
-      commands: async () => ({ default: (await import('./Today')).Commands }),
+      commands: () => import('./Commands'),
     },
     {
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),
       route: () => import('./Habits'),
-      widget: async () => ({ default: (await import('./Today')).Widget }),
-      capture: async () => ({ default: (await import('./Today')).Capture }),
+      widget: () => import('./Widget'),
+      capture: async () => ({ default: (await import('./Quick')).Capture }),
       label: 'Log a habit',
     },
   );
