@@ -93,6 +93,23 @@ export async function enter(page: Page, uid: string) {
     (route) => route.abort(),
   );
 }
+/** The identifiers in one collection, past the rules. */
+export async function idsIn(path: string) {
+  const res = await fetch(`${store}/${root}/${path}`, { headers: owner });
+  const { documents = [] } = (await res.json()) as { documents?: { name: string }[] };
+  return documents.map((d) => d.name.split('/').at(-1) ?? '');
+}
+/** What the server answers when someone asks for one document themselves, past the app. */
+export async function askAs(uid: string, path: string) {
+  const { idToken } = (await ask(`${accounts}/accounts:signInWithCustomToken?key=demo-key`, {
+    token: JSON.stringify({ uid }),
+    returnSecureToken: true,
+  })) as { idToken: string };
+  const res = await fetch(`${store}/${root}/${path}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  return res.status;
+}
 /** What went over the wire since the last look, as Firestore bills it, and what it refused. */
 export interface Wire {
   reads: number;
@@ -110,6 +127,9 @@ export async function wire(page: Page) {
   const broken: string[] = [];
   page.on('pageerror', (e) => broken.push(e.message));
   page.on('console', (m) => {
+    // Without a connection Firestore's library asks Google for this picture, only to write a line in its
+    // own log. Our policy refuses, which is what we want: nobody's outage is told to anyone.
+    if (/google\.com\/images\/cleardot\.gif/.test(m.text())) return;
     if (/Security Policy|Uncaught/i.test(m.text())) broken.push(m.text());
   });
   let writes = 0;

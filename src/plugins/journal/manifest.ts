@@ -35,6 +35,7 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
     {
       ...spec,
+      onlyLogs: true,
       defaultAreaId: 'faith',
       sharingTier: 'personal_only',
       subFeatures: [

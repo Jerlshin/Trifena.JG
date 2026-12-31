@@ -6,6 +6,7 @@ export function body(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
     {
       ...spec,
+      onlyLogs: true,
       defaultAreaId: 'health',
       sharingTier: 'personal_only',
       subFeatures: [
