@@ -176,7 +176,8 @@ export function byNeed(a: Care, b: Care) {
     a.item.payload.title.localeCompare(b.item.payload.title)
   );
 }
-const onDay = (day: Day, today: Day) =>
+/** "3 May", with the year when it is another one. */
+export const onDay = (day: Day, today: Day) =>
   format(day, undefined, {
     day: 'numeric',
     month: 'long',
@@ -300,7 +301,8 @@ export function pastOf(rows: readonly Row[], marks: Marks): Past[] {
     all.push({ key, of, day, work });
     if (work.kind === 'done') told.set(`${of.id} ${day}`, (told.get(`${of.id} ${day}`) ?? 0) + 1);
   }
-  for (const of of rows)
+  // Earlier versions also counted the day a thing was added. Only chores have days of their own.
+  for (const of of rows.filter((r) => r.payload.kind === 'chore'))
     for (const [on, n] of Object.entries(of.payload.activity)) {
       const day = dayOr(on);
       const times = n - (told.get(`${of.id} ${on}`) ?? 0);
