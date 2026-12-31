@@ -69,6 +69,8 @@ export interface CaptureContext {
    * may be a part or nothing, and it is never asked for, so use it for hints and not for totals.
    */
   held?: (collection: string) => readonly import('@shared/schemas/base').BaseDocument[];
+  /** Settings of the module that reads the line. A part that is switched off must not answer. */
+  settings?: Record<string, unknown>;
 }
 export type CommitResult =
   | {
