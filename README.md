@@ -65,7 +65,7 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 - **Universal Omnibox (`Cmd/Ctrl+K` or tap the dial):** Synchronous natural-language capture router (`spent 18.50 EUR ramen`, `slept 7.5h`, `read Deep Work`, `Ps 23:1`) plus instant 0-read IndexedDB search across all modules.
 - **Living Context Modes ("Scenes"), Sub-Feature Toggles, Low-Battery Mode & Local Automations:** Hyper-customizable density, surfaces (*Linen & Ink* & *Studio Glass*), 6 accents, per-module sub-feature toggles, and declarative client-side *Rhythms & Triggers*.
 - **Living Relational Rituals (`/rituals`):** Server-clock-locked Appreciation Jar, blind-reveal monthly *State of Us* sync, and printable *Together Chapters*.
-- **Sovereign Data Portability (`trifena-backup-v4`):** Verified SHA-256 plain JSON + AES-256-GCM passphrase-encrypted `.trifena.enc` backups (lossless upgrade from v1/v2/v3), CSV spreadsheets, Obsidian Markdown Vault `.zip`, and Printable Life Book `.html`.
+- **Sovereign Data Portability (`trifena-backup-v5`):** Verified SHA-256 plain JSON + AES-256-GCM passphrase-encrypted `.trifena.enc` backups (lossless upgrade from v1–v4), CSV spreadsheets, Obsidian Markdown Vault `.zip`, and Printable Life Book `.html`.
 
 ---
 
