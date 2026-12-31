@@ -138,7 +138,12 @@ function YearFigure({ model }: { model: Library }) {
         by="Month"
         labels={labels}
         series={[{ id: 'works', label: 'Works', values: byMonth.slice(0, shown), slot: 1 }]}
-        target={aim && { value: aim.perMonth, label: `A month for “${aim.label}”` }}
+        target={
+          aim && {
+            value: aim.perMonth,
+            label: `“${aim.label}” needs ${aim.perMonth.toLocaleString()} a month`,
+          }
+        }
         format={(n) => count(n, 'work')}
         axis={(n) => String(n)}
       />

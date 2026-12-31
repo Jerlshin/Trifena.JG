@@ -1,6 +1,7 @@
 import { base } from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/items';
 import { expect, type Page, test } from '@playwright/test';
+import { newWork } from '@plugins/library/engine';
 import { newPerson, type Person } from '@plugins/people/engine';
 import {
   addDaysLocalDate as add,
@@ -270,4 +271,45 @@ test('a decision needs no other room, and offers none that is switched off', asy
     await expect(page.getByRole('region', { name: 'What comes next' })).toHaveCount(0);
     await expect(button(page, /task|goal|cost|expense/i)).toHaveCount(0);
   });
+});
+
+test('a goal about books draws its line through the year of the Library', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-05-14T10:40:00.000Z'));
+  await offlineRates(page);
+  const book = (id: string, title: string, finishedOn: string) =>
+    record(
+      'library',
+      id,
+      newWork(title, { status: 'Finished', finishedOn, total: 200, progress: 200, times: 1 }),
+    );
+  const goal = record('goals', 'read', {
+    title: 'Read 24 books',
+    ...{ body: '', tags: [], links: [], activity: {} },
+    ...{ start: '2026-01-01', due: '2026-12-31', target: 24, unit: 'books', currency: '' },
+    metric: { plugin: 'library', id: 'library.books_finished', label: 'Books finished' },
+    ...{ progress: { value: 0, asOf: '' }, milestones: [], state: 'Active' },
+  });
+  await settle(page, [
+    book('a', 'Slow Rivers', '2026-02-10'),
+    book('b', 'Night Bus', '2026-04-03'),
+    book('c', 'Salt and Wool', '2026-04-20'),
+    goal,
+  ]);
+  await page.goto('/p/library');
+  await page
+    .locator('main .tabs')
+    .getByRole('button', { name: 'Looking back', exact: true })
+    .click();
+  const chart = page.getByRole('figure', { name: 'Works finished in 2026', exact: true });
+  await expect(chart).toContainText('“Read 24 books” needs 2 a month');
+  // Without Goals there is nobody to ask, and the chart stands on its own.
+  await page.goto('/plugins');
+  await page.getByRole('switch', { name: /^Toggle Goals/ }).click();
+  await page.goto('/p/library');
+  await page
+    .locator('main .tabs')
+    .getByRole('button', { name: 'Looking back', exact: true })
+    .click();
+  await expect(chart).toContainText('3 works finished');
+  await expect(chart).not.toContainText('Read 24 books');
 });
