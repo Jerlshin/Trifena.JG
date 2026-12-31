@@ -155,3 +155,5 @@ Hardware safe areas, virtual keyboards, sustained mobile frame rate, screen read
 The [Personal OS release report](../personal-os/RELEASE-REPORT.md) supersedes previous navigation and bundle measurements. The complete release command passed with 229 unit tests, 27 emulator tests, 97 app tests and 9 speed tests. The reviewed matrix now contains 282 comparisons. Automated scans reported no WCAG 2.1 A or AA violations in the tested views. Eager JavaScript was 149,235 bytes gzip. Seeded dashboard reads were 63 first and 27 repeat. The simulated 350 ms connection returned a usable dashboard in 72.2–75.5 ms.
 
 Hardware frame pacing, mobile keyboard and safe-area behaviour, assistive technology and real multi-account sign-in remain manual checks.
+
+The Personal OS merge `e95b86c` is live on [Firebase Hosting](https://trifena-life.web.app). [Live verification](../personal-os/RELEASE-REPORT.md#live-verification) records the exact file, HTTP/2, header, Firestore denial and signed-out Chromium checks.

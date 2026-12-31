@@ -38,3 +38,14 @@ The read meter counts documents returned by a seeded sandbox, with one read for 
 Run `npm run verify:release` for the local gate and `node tests/live.mjs` immediately after `npm run deploy:firebase` to compare the live release with the local build. Live probes require curl with HTTP/2 support and Playwright Chromium.
 
 Automated axe checks cover detectable WCAG 2.1 A and AA violations. Physical-device frame pacing, OS keyboard and safe-area behaviour, screen reader usability and signed-in multi-account production sessions still require human verification.
+
+## Live verification
+
+[Release e95b86c](https://github.com/Jerlshin/Trifena.JG/commit/e95b86c) was published to [trifena-life.web.app](https://trifena-life.web.app) with `npm run deploy:firebase`. The build produced the verified HTML and service worker byte for byte. Firebase Hosting accepted 345 files. All 235 carry-forward files from the three previous releases were present and one entry script from each of those releases still loaded.
+
+| Production probe | Observed result |
+|---|---|
+| HTTP/2 and file integrity | 200 and exact byte matches on 25 routes and 18 assets. A separate sweep matched all 92 current hashed files, including 51 plugin chunks. The sweeps overlap. |
+| Headers and recovery | All six global security headers matched the root `firebase.json`, including CSP and COOP. HTML and worker revalidated, hashed entries were immutable and a missing chunk returned 404. |
+| Unauthenticated Firestore REST | 403 PERMISSION_DENIED for a user, circle, invite and user collection request |
+| Signed-out Chromium | Desktop 1440 × 900 light and phone 390 × 844 dark reached the sign-in screen with fonts in 2,121 and 1,202 ms respectively, one cold navigation each. Both the initial cover and Coast in Evening passed axe. Neither run produced console errors, warnings, page errors, network failures, CSP violations or horizontal overflow. |
