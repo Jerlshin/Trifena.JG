@@ -429,6 +429,22 @@ describe('a line in the palette', () => {
     expect(kept?.payload).toMatchObject({ mood: 4, line: 'First' });
     expect(wordsOf(kept?.payload as DayPage)).toBe('First\nSecond');
   });
+  it('without moments, a line that is full goes on further down the page', async () => {
+    const store = new MemoryDocuments();
+    const here = context(device(store), { features: { moments: false } });
+    const long = 'a'.repeat(490);
+    await commit(here, { mood: 2, energy: 0, line: long });
+    await wait();
+    const second = await commit(here, { mood: 4, energy: 0, line: 'Kept as well' });
+    await wait();
+    const at = `${path}/${today}`;
+    const now = (await store.read<Item<DayPage>>(at))?.payload;
+    expect(now).toMatchObject({ mood: 4, body: 'Kept as well' });
+    expect(now && momentsOf(now)[0]?.text).toBe(long);
+    if (second.ok) second.undo?.();
+    await wait();
+    expect((await store.read<Item<DayPage>>(at))?.payload).toMatchObject({ mood: 2, body: '' });
+  });
   it('fills a free line of gratitude and says when there is none', async () => {
     const store = new MemoryDocuments();
     const here = context(device(store));

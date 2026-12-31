@@ -18,6 +18,7 @@ import {
   momentSize,
   momentsOf,
   moods,
+  pageSize,
   setMoment,
   withoutMoment,
 } from './engine';
@@ -92,17 +93,20 @@ function thank(page: DayPage, text: string): DayPage | undefined {
   return { ...page, gratitude: lines.map((line, i) => (i === free ? text : line)) };
 }
 /** Without moments a day has one mood and one line. A line already there stays the first one. */
-function oneOfDay(page: DayPage, { mood, energy, text }: Omit<Moment, 'id' | 'at'>) {
+function oneOfDay(page: DayPage, { mood, energy, text = '' }: Omit<Moment, 'id' | 'at'>) {
   const [known = { id: 'day', at: '' } as Moment] = momentsOf(page);
-  return setMoment(page, {
+  const line = [known.text, text].filter((t) => t?.trim()).join('\n');
+  const fits = line.length <= momentSize;
+  // What does not fit on the line goes to the page. Nothing is cut off.
+  const body = fits ? page.body : [page.body.trimEnd(), text].filter(Boolean).join('\n');
+  if (body.length > pageSize) return;
+  const next = setMoment(page, {
     ...known,
     mood: mood || known.mood,
     energy: energy || known.energy,
-    text: [known.text, text]
-      .filter((t) => t?.trim())
-      .join('\n')
-      .slice(0, momentSize),
+    text: fits ? line : known.text,
   });
+  return next && { ...next, body };
 }
 
 export async function commit(
@@ -134,13 +138,19 @@ export async function commit(
   if (!isSaid(moment)) return { ok: false, why: 'There was nothing to keep.' };
   const separate = featureEnabled(ctx.settings, 'moments');
   let before: DayPage | undefined;
+  let after: DayPage | undefined;
   const add = (p: DayPage) => {
     before = p;
-    return separate ? setMoment(p, moment) : oneOfDay(p, moment);
+    after = separate ? setMoment(p, moment) : oneOfDay(p, moment);
+    return after;
   };
   // A moment joins whatever is there. One line for the whole day has to know the line before it.
   const kept = separate ? changeDay(desk, day, add) : await changeSeen(desk, day, add);
-  if (!kept.done) return { ok: false, why: 'Today’s page is full. It holds 24 moments.' };
+  if (!kept.done)
+    return {
+      ok: false,
+      why: separate ? 'Today’s page is full. It holds 24 moments.' : 'Today’s page is full.',
+    };
   // Numbers only. What was written stays on the page.
   emitCoreEvent({
     event: 'journal.checkin_saved',
@@ -162,7 +172,9 @@ export async function commit(
     undo: () =>
       void kept.back((p) => {
         if (separate) return withoutMoment(p, moment.id);
-        return was ? setMoment(p, was) : withoutMoment(p, 'day');
+        const back = was ? setMoment(p, was) : withoutMoment(p, 'day');
+        // Words added to the page go too, unless someone has written there since.
+        return back && before && p.body === after?.body ? { ...back, body: before.body } : back;
       }),
   };
 }

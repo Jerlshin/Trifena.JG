@@ -15,7 +15,7 @@ import type { WidgetSize } from '@shared/schemas/base';
 import { Command } from 'cmdk';
 import { useEffect, useRef, useState } from 'react';
 import { Heat } from '../../design-system/Heat';
-import { Action, Skeleton } from '../../design-system/Primitives';
+import { Action, Problem, Skeleton } from '../../design-system/Primitives';
 import { describe, useMonth } from './Calendar';
 import { useDay } from './Day';
 import {
@@ -26,6 +26,7 @@ import {
   hasWords,
   momentSize,
   moods,
+  pageSize,
   writtenDays,
   wroteWords,
 } from './engine';
@@ -159,20 +160,16 @@ export function Widget({ size = '2x1' }: { size?: WidgetSize }) {
     </div>
   );
 }
-/** Puts what another room handed over on the page, once, with the way back in brackets. */
-function useHanded(day: Day, draft?: HandoffDraft) {
-  const { space } = useSpace();
-  return () => {
-    const { title = '', body = '' } = draft ?? {};
-    const links = linksOf(draft).map((l) => ({ ...l, label: linkable(l.label) }));
-    const back = links.filter((l) => l.label).map((l) => `[[${l.label}]]`);
-    const words = [body.trim() || title.trim(), ...back].filter(Boolean).join(' ');
-    return { day, root: space.root, words: words.slice(0, momentSize), links };
-  };
+/** What another room handed over as one line, with the way back in brackets. */
+function handed(draft: HandoffDraft) {
+  const links = linksOf(draft).map((l) => ({ ...l, label: linkable(l.label) }));
+  const back = links.filter((l) => l.label).map((l) => `[[${l.label}]]`);
+  const words = [draft.body?.trim() || draft.title?.trim(), ...back].filter(Boolean).join(' ');
+  return { words: words.slice(0, momentSize), links };
 }
 function Handed({ day, draft }: { day: Day; draft: HandoffDraft }) {
   const { page, write, ready } = useToday(day);
-  const { words, links } = useHanded(day, draft)();
+  const { words, links } = handed(draft);
   // The address goes along, so the brackets lead somewhere even before that room is here.
   const writer = useMoment(day, page, true, (edit) =>
     write((p) => {
@@ -182,6 +179,20 @@ function Handed({ day, draft }: { day: Day; draft: HandoffDraft }) {
   );
   const [text, type] = useState(`${words}${words ? ' ' : ''}`);
   const [kept, keep] = useState(false);
+  const [full, refuse] = useState(false);
+  /** The line of the moment, or, where one stands there already, a line further down the page. */
+  function put() {
+    const line = text.trim();
+    if (!writer.moment.text) writer.set({ text: line });
+    else if (
+      !write((p) => {
+        const body = [p.body.trimEnd(), line].filter(Boolean).join('\n');
+        return body.length > pageSize ? undefined : { ...p, body, links: [...p.links, ...links] };
+      })
+    )
+      return refuse(true);
+    keep(true);
+  }
   if (!ready) return <Skeleton label="Opening your page…" shape="reading" />;
   return (
     <div className="stack">
@@ -196,21 +207,12 @@ function Handed({ day, draft }: { day: Day; draft: HandoffDraft }) {
               onChange={(e) => type(e.target.value)}
             />
           </label>
-          <Action
-            tone="tonal"
-            disabled={!text.trim()}
-            onClick={() => {
-              const before = writer.moment.text;
-              writer.set({
-                text: [before, text.trim()].filter(Boolean).join('\n').slice(0, momentSize),
-              });
-              keep(true);
-            }}
-          >
+          <Action tone="tonal" disabled={!text.trim()} onClick={put}>
             Put it on today’s page
           </Action>
         </>
       )}
+      {full && <Problem>Today’s page is full. Your line is still here.</Problem>}
       {kept && <p role="status">On today’s page.</p>}
       <Rate writer={writer} />
     </div>
