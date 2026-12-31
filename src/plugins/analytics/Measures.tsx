@@ -18,6 +18,7 @@ import {
   before,
   buckets,
   byWeekday,
+  came,
   daily,
   daysOf,
   enoughForUsual,
@@ -26,7 +27,6 @@ import {
   type Span,
   shift,
   spans,
-  total,
   usualOf,
 } from './engine';
 import type { Finder } from './find';
@@ -41,11 +41,14 @@ function Plot({
   series,
   days,
   usual,
+  sum,
   open,
 }: {
   series: Series;
   days: ReturnType<typeof daysOf>;
   usual: Usual | null;
+  /** What it came to, as the room itself counts. */
+  sum: number;
   open: (source: Source) => void;
 }) {
   const { weekStart } = useSpace();
@@ -53,7 +56,7 @@ function Plot({
   const byDay = labels.length === days.length;
   const Chart = series.aggregation === 'sum' ? Columns : Trend;
   const known = values.filter((v) => v !== null).length;
-  const place = `${say(series, total(series))} ${series.aggregation === 'sum' ? 'in all' : 'on average'}`;
+  const place = `${say(series, sum)} ${series.aggregation === 'sum' ? 'in all' : 'on average'}`;
   return (
     <Chart
       label={series.label}
@@ -62,8 +65,12 @@ function Plot({
       by={byDay ? 'Date' : 'Week from'}
       labels={labels.map(shortDay)}
       series={[{ id: series.seriesId, label: series.label, values, slot: 'water' }]}
-      band={byDay && usual ? { low: usual.low, high: usual.high } : undefined}
-      bandLabel="Usual, twelve weeks"
+      // Behind columns a range would be a mark on every single day, so there it is one line.
+      {...(!byDay || !usual
+        ? {}
+        : Chart === Trend
+          ? { band: { low: usual.low, high: usual.high }, bandLabel: 'Usual, twelve weeks' }
+          : { target: { value: usual.mid, label: 'Usual middle' } })}
       format={(v) => say(series, v)}
       axis={(v) => say(series, v, true)}
       open={(i) => {
@@ -197,18 +204,24 @@ export function Measures({
     busy,
     count: countThem,
   } = useRooms(`measures ${range.startDate} ${range.endDate}`, async (hand) => {
-    const [series, earlier, numbers] = await Promise.all([
+    const [series, earlier, numbers, figures] = await Promise.all([
       seriesIn(hand, range),
       seriesIn(hand, before(range)),
       numbersIn(hand, range),
+      numbersIn(hand, before(range)),
     ]);
     return {
-      value: { series: flat(series), earlier: flat(earlier), numbers: flat(numbers) },
+      value: {
+        series: flat(series),
+        earlier: flat(earlier),
+        numbers: flat(numbers),
+        earlierNumbers: flat(figures),
+      },
       missing: [...new Set([...series.missing, ...numbers.missing])],
       asOf: series.asOf,
     };
   });
-  const { series = [], earlier = [], numbers = [] } = report?.value ?? {};
+  const { series = [], earlier = [], numbers = [], earlierNumbers = [] } = report?.value ?? {};
   const pinned = (id: string) => prefs.pins.includes(id);
   const active =
     series.find((s) => s.seriesId === pair.a) ??
@@ -265,7 +278,7 @@ export function Measures({
             <ul className="stats">
               {shown.map((n) => {
                 const own = series.find((s) => s.seriesId === n.id);
-                const then = earlier.find((s) => s.seriesId === n.id);
+                const old = earlier.find((s) => s.seriesId === n.id);
                 return (
                   <li key={n.id}>
                     <button
@@ -276,7 +289,11 @@ export function Measures({
                       <Stat
                         label={pinned(n.id) ? `${n.label}, pinned` : n.label}
                         value={n.formattedValue}
-                        note={own && then ? change(own, total(own), total(then)) : undefined}
+                        note={
+                          own && old
+                            ? change(own, came(own, numbers), came(old, earlierNumbers))
+                            : undefined
+                        }
                       >
                         {own && own.points.length > 2 && (
                           <Spark
@@ -335,7 +352,13 @@ export function Measures({
                 <Compare pair={{ a: active.seriesId, b: second.seriesId }} finder={finder} />
               ) : (
                 <>
-                  <Plot series={active} days={days} usual={usual} open={open} />
+                  <Plot
+                    series={active}
+                    days={days}
+                    usual={usual}
+                    sum={came(active, numbers)}
+                    open={open}
+                  />
                   <p className="quiet">
                     {usual
                       ? `Usual for you: ${say(active, usual.low)} to ${say(active, usual.high)} a day.${

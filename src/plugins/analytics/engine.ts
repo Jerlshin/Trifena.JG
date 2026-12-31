@@ -425,13 +425,24 @@ export interface Figure {
   avg?: boolean;
   days: number;
 }
-export function figuresOf(all: NormalizedTimeSeries[]): Figure[] {
+/**
+ * What a measure came to. A room may count a half-kept habit in its line and only whole ones in its
+ * figure. The figure it names itself is the one people see in the room, so it is the one told here.
+ */
+export function came(series: NormalizedTimeSeries, numbers: readonly NormalizedKPI[]) {
+  const own = numbers.find((n) => n.id === series.seriesId);
+  return own && series.aggregation === 'sum' ? own.value : total(series);
+}
+export function figuresOf(
+  all: NormalizedTimeSeries[],
+  numbers: readonly NormalizedKPI[] = [],
+): Figure[] {
   return all.flatMap((s) => {
     if (!s.points.length) return [];
     return [
       {
         id: s.seriesId,
-        value: Math.round(total(s) * 1e4) / 1e4,
+        value: Math.round(came(s, numbers) * 1e4) / 1e4,
         unit: s.unit,
         ...(s.currency ? { currency: s.currency } : {}),
         ...(s.scale ? { scale: s.scale } : {}),

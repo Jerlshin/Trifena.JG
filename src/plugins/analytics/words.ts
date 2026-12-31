@@ -15,7 +15,10 @@ export function say(m: Measured, value: number, short = false): string {
   if (/^(hours|h)$/i.test(m.unit)) return short ? number(plain) : length(plain * 60);
   if (/^(mins|min|minutes)$/i.test(m.unit)) return short ? number(plain, 0) : length(plain);
   const text = number(plain, m.scale ?? 1);
-  return short || !m.unit ? text : `${text} ${m.unit}`;
+  if (short || !m.unit) return text;
+  // "1 passage", not "1 passages".
+  const unit = plain === 1 && /^[a-z]+[^s]s$/i.test(m.unit) ? m.unit.slice(0, -1) : m.unit;
+  return `${text} ${unit}`;
 }
 export const sayFigure = (f: Figure) => `${say(f, f.value)}${f.avg ? ' on average' : ''}`;
 /** Yes or no on every day, such as one habit. An average of those is a share of days. */

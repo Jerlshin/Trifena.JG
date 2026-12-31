@@ -6,12 +6,14 @@ import {
   answer,
   areaDays,
   byWeekday,
+  came,
   compare,
   correlation,
   daysOf,
   digestText,
   digestWeek,
   type Figure,
+  figuresOf,
   intended,
   periodOf,
   quantile,
@@ -234,6 +236,14 @@ describe('numbers checked by hand', () => {
       rolled([[f(100, 1, { currency: 'EUR' })], [f(100, 1, { currency: 'INR' })]]),
     ).toHaveLength(2);
   });
+  it('tells the figure of the room where its line counts halves too', () => {
+    const line = series('habits', [1, 0.5, 1, 0.5], { aggregation: 'sum' });
+    const kpi = { id: 'habits.x', pluginId: 'habits', label: '', value: 2, formattedValue: '2' };
+    expect([came(line, [kpi]), came(line, [])]).toEqual([2, 3]);
+    expect(figuresOf([line], [kpi])[0]?.value).toBe(2);
+    // An average is worked out from the days themselves.
+    expect(came({ ...line, aggregation: 'avg' }, [kpi])).toBe(0.75);
+  });
   it('totals: sums, averages and levels', () => {
     expect(total(series('a', [2, 4, 9], { aggregation: 'sum' }))).toBe(15);
     expect(total(series('a', [2, 4, 9]))).toBe(5);
@@ -315,6 +325,7 @@ describe('words', () => {
     expect(say({ unit: '', currency: 'EUR' }, 1250)).toMatch(/12[.,]50/);
     expect(say({ unit: '', currency: 'JPY' }, 1250)).toMatch(/1.?250/);
     expect(say({ unit: 'kg', scale: 2 }, 7145)).toMatch(/^71[.,]45 kg$/);
+    expect(say({ unit: 'passages' }, 1)).toBe('1 passage');
     expect(change({ unit: 'pages' }, 30, 20)).toBe('10 pages more than before');
   });
   it('understands a comparison in the capture line and nothing else', () => {

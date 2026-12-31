@@ -30,6 +30,9 @@
 .weekly-letter > header h2 {
   text-align: center;
 }
+.weekly-letter > .start {
+  justify-self: start;
+}
 .digest-headline {
   font: 440 1.3rem / 1.35 var(--font-display);
   letter-spacing: -0.02em;
@@ -171,7 +174,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .week-row {
-    grid-template-columns: minmax(4.5rem, 1.6fr) repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .week-room {
+    grid-column: 1 / -1;
+    padding-top: var(--space-3);
+  }
+  .week-row > :first-child:not(.week-room) {
+    display: none;
   }
   .week-row > :last-child {
     display: none;

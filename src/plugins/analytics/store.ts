@@ -20,7 +20,7 @@ import {
   type Snapshot,
   type Verdict,
 } from './engine';
-import { flat, type Hand, linesIn, type Report, seriesIn, useRooms } from './rooms';
+import { flat, type Hand, linesIn, numbersIn, type Report, seriesIn, useRooms } from './rooms';
 
 export interface Question {
   kind: 'question';
@@ -126,13 +126,15 @@ export const idOfWeek = (start: Day) => `digest_${start}`;
 export async function weekIn(hand: Hand, session: Session, start: Day): Promise<Report<Telling>> {
   const yesterday = addDays(getTodayLocalDate(session.profile.timezone), -1);
   const last = addDays(start, 6);
-  const [said, series] = await Promise.all([
+  const range = { startDate: start, endDate: [last, yesterday].sort()[0] ?? last };
+  const [said, series, numbers] = await Promise.all([
     linesIn(hand, session, start),
-    seriesIn(hand, { startDate: start, endDate: [last, yesterday].sort()[0] ?? last }),
+    seriesIn(hand, range),
+    numbersIn(hand, range),
   ]);
   return {
-    value: { lines: said.lines, figures: figuresOf(flat(series)) },
-    missing: [...new Set([...said.missing, ...series.missing])],
+    value: { lines: said.lines, figures: figuresOf(flat(series), flat(numbers)) },
+    missing: [...new Set([...said.missing, ...series.missing, ...numbers.missing])],
     asOf: Math.min(...[said.asOf, series.asOf].filter(Boolean)),
   };
 }
