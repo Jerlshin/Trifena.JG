@@ -265,6 +265,8 @@ it('keeps the ticks of two phones that were both offline', async () => {
     tick(both[1] as LocalDocuments, 'Boots'),
   ]);
   await first?.();
+  // The same stamp would mean the same edit, and a test is fast enough to give both one.
+  await new Promise((later) => setTimeout(later, 5));
   await second?.();
   const [stored] = await local().all<Item<Trip>>(path('circles/home'));
   expect(stored?.payload.packing.map((p) => [p.label, p.packed])).toEqual([
