@@ -31,7 +31,10 @@ export function usePrefs() {
   return {
     prefs,
     feature: (key: Feature) => has(settings, key),
-    set: (next: Partial<Prefs>) => void updateModuleSettings?.('body', { ...settings, ...next }),
+    set: (next: Partial<Prefs>) => {
+      const all = Object.entries({ ...settings, ...next }).filter(([, v]) => v !== undefined);
+      void updateModuleSettings?.('body', Object.fromEntries(all));
+    },
   };
 }
 const monthsBetween = (from: Day, to: Day) => {
@@ -89,22 +92,27 @@ export function useBody(
   }
 
   /** Poured before the day was here. It shows at once and is added as soon as the rest is known. */
-  const held = useRef({ ml: 0, pour: (_ml: number) => {} });
+  const held = useRef({ ml: 0, day, pour: (_ml: number) => {} });
   const [waiting, wait] = useState(0);
-  held.current.pour = (ml) => save(waterPatch((read(raw()).ml ?? 0) + ml));
+  // What waits belongs to the day it was poured on, also when another one is opened meanwhile.
+  if (!held.current.ml || held.current.day === day) {
+    held.current.day = day;
+    held.current.pour = (ml) => save(waterPatch((read(raw()).ml ?? 0) + ml));
+  }
   function drink(ml: number) {
     if (month() || ready) return held.current.pour(ml);
     held.current.ml += ml;
     wait(held.current.ml);
   }
+  const [flush] = useState(() => () => {
+    const { ml, pour } = held.current;
+    if (!ml) return;
+    held.current.ml = 0;
+    wait(0);
+    pour(ml);
+  });
+  useEffect(() => flush, [day, flush]);
   useEffect(() => {
-    const flush = () => {
-      const { ml, pour } = held.current;
-      if (!ml) return;
-      held.current.ml = 0;
-      wait(0);
-      pour(ml);
-    };
     if (ready) return flush();
     const timer = waiting ? setTimeout(flush, patience) : undefined;
     window.addEventListener('pagehide', flush);

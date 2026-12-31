@@ -141,7 +141,8 @@ function movesOf(raw: Mark): Move[] {
   // "Rest" beside minutes was only the default.
   const kind = raw.moveType && raw.moveType !== 'Rest' ? raw.moveType : '';
   if (more < 0) return mins > 0 ? [{ id: 'old', kind, mins }] : [];
-  return [...moves, { id: 'old', kind, mins: more }];
+  const id = moves.some((m) => m.id === 'old') ? `old${moves.length}` : 'old';
+  return [...moves, { id, kind, mins: more }];
 }
 export function read(raw: Mark = {}): Noted {
   const doubt = doubts(raw);
@@ -311,13 +312,13 @@ export const least = 5;
  * Days with something and days without it. `after` compares the day that follows, for sleep: the
  * night after a day is noted on the next one. Days without any record count on neither side.
  */
-export function sides(
+export function apart(
   days: Days,
   range: readonly Day[],
   has: (d: Noted) => boolean,
   get: (d: Noted) => number | null,
   after = 0,
-): { with: Side; without: Side } | null {
+) {
   const found: { with: number[]; without: number[] } = { with: [], without: [] };
   for (const day of range) {
     const noted = days.get(day);
@@ -326,6 +327,11 @@ export function sides(
     if (!noted || !isNoted(noted) || value === null) continue;
     found[has(noted) ? 'with' : 'without'].push(value);
   }
+  return found;
+}
+/** Null while either side has too few days to say anything. */
+export function sides(...given: Parameters<typeof apart>): { with: Side; without: Side } | null {
+  const found = apart(...given);
   const [yes, no] = [median(found.with), median(found.without)];
   if (yes === null || no === null) return null;
   if (found.with.length < least || found.without.length < least) return null;
@@ -343,6 +349,35 @@ export function averages(days: Days, range: readonly Day[], get: (d: Noted) => n
     return value === null ? null : Math.round(value);
   });
 }
+
+export interface Kind {
+  kind: string;
+  mins: number[];
+}
+/** Minutes for each day by kind. The three with most minutes keep their names, the rest is one. */
+export function byKind(days: Days, groups: readonly (readonly Day[])[]): Kind[] {
+  const found = new Map<string, number[]>();
+  groups.forEach((group, i) => {
+    for (const day of group)
+      for (const { kind, mins } of days.get(day)?.moves ?? []) {
+        const name = kind || 'Movement';
+        const row = found.get(name) ?? groups.map(() => 0);
+        row[i] = (row[i] ?? 0) + mins;
+        found.set(name, row);
+      }
+  });
+  const all = [...found]
+    .map(([kind, mins]) => ({ kind, mins }))
+    .filter((k) => k.mins.some(Boolean))
+    .sort((a, b) => sumOf(b.mins) - sumOf(a.mins));
+  if (all.length <= 4) return all;
+  const rest = all.slice(3);
+  return [
+    ...all.slice(0, 3),
+    { kind: 'Other', mins: groups.map((_, i) => sumOf(rest.map((k) => k.mins[i] ?? 0))) },
+  ];
+}
+const sumOf = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 // ---- Care and medicine ----
 
@@ -438,6 +473,22 @@ export function lastSets(days: Days, name: string, until: Day) {
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .flatMap(([day, d]) => d.lifts.filter((l) => same(l.x)).map((l) => ({ day, sets: l.sets })));
   return found[0] ?? null;
+}
+
+/** A workout that was finished carries the routine it came from in the id of its movement. */
+export const fromRoutine = (routine: string, entry: string) => `${routine}.${entry}`;
+/** The last day a routine was done, also when an earlier version kept that on the routine. */
+export function lastDone(days: Days, id: string, item: Pick<Care, 'activity'>, until: Day) {
+  const own = [...days]
+    .filter(([, d]) => d.moves.some((m) => m.id.startsWith(`${id}.`)))
+    .map(([day]) => day);
+  const old = Object.keys(item.activity).filter((d) => item.activity[d]) as Day[];
+  return (
+    [...own, ...old]
+      .filter((d) => d <= until)
+      .sort()
+      .at(-1) ?? null
+  );
 }
 
 // ---- Cycle ----

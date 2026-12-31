@@ -81,7 +81,7 @@ export function body(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       route: () => import('./Body'),
-      widget: async () => ({ default: (await import('./Body')).Widget }),
+      widget: async () => ({ default: (await import('./Widget')).Widget }),
       capture: async () => ({ default: (await import('./Body')).Capture }),
       label: 'Log body & care',
       omnibox: () => import('./capture'),

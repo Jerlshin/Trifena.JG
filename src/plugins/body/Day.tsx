@@ -1,10 +1,14 @@
-import { type LocalDateString as Day, formatLocalDate as format } from '@shared/dates/localDate';
+import {
+  type LocalDateString as Day,
+  diffDaysLocalDate as diff,
+  formatLocalDate as format,
+} from '@shared/dates/localDate';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { SettledInput } from '../../design-system/Fields';
 import { Action } from '../../design-system/Primitives';
-import { Sheet } from '../../design-system/Surface';
 import {
   choicePatch,
+  cycles,
   type Measures,
   type Move,
   type Noted,
@@ -139,13 +143,14 @@ export function Movement({ diary, add }: Part & { add: (move?: Move) => void }) 
   );
 }
 const decimal = (text: string) => Number(text.trim().replace(',', '.'));
-export function MoveSheet({
+/** One movement, new or changed. It stands in a sheet of its own or inside a quick entry. */
+export function MoveForm({
   diary,
   prefs,
   move,
   keepKind,
-  close,
-}: Part & { move?: Move; keepKind: (name: string) => void; close: () => void }) {
+  done,
+}: Part & { move?: Move; keepKind: (name: string) => void; done: () => void }) {
   const [kind, choose] = useState(move ? title(move.kind) : (prefs.kinds[0] ?? 'Walk'));
   const [other, name] = useState('');
   const [mins, setMins] = useState(move?.mins ? String(move.mins) : '');
@@ -153,7 +158,6 @@ export function MoveSheet({
   const [effort, setEffort] = useState(move?.effort);
   const [problem, fail] = useState('');
   const kinds = [...new Set([...prefs.kinds, ...(move?.kind ? [title(move.kind)] : [])])];
-  const today = diary.day;
   function submit(e: FormEvent) {
     e.preventDefault();
     const minutes = mins.trim() ? Math.round(decimal(mins)) : 0;
@@ -170,81 +174,83 @@ export function MoveSheet({
     };
     if (own && !prefs.kinds.includes(own)) keepKind(own);
     if (move) diary.move((all) => all.map((m) => (m.id === move.id ? { ...next, id: m.id } : m)));
-    else diary.addMove(next);
-    close();
+    else diary.addMove(next, `${moveWords(next)} noted`);
+    done();
   }
   return (
-    <Sheet stowable title={move ? 'Change movement' : 'Add movement'} close={close}>
-      <form className="stack" onSubmit={submit}>
-        <p className="quiet">{format(today)}. Only you can see this.</p>
-        <fieldset className="choices">
-          <legend>Kind</legend>
-          <div className="chips">
-            {kinds.map((k) => (
-              <Action
-                key={k}
-                aria-pressed={!nameOf(other) && kind === k}
-                onClick={() => {
-                  choose(k);
-                  name('');
-                }}
-              >
-                {k}
-              </Action>
-            ))}
-          </div>
-        </fieldset>
-        <label className="field">
-          Another kind (optional)
-          <input maxLength={40} value={other} onChange={(e) => name(e.target.value)} />
-        </label>
-        <div className="controls">
-          <label className="field">
-            Minutes
-            <input inputMode="numeric" value={mins} onChange={(e) => setMins(e.target.value)} />
-          </label>
-          <label className="field">
-            Distance in km (optional)
-            <input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
-          </label>
-        </div>
-        <fieldset className="choices">
-          <legend>Effort (optional)</legend>
-          <div className="chips">
-            {efforts.map((label, i) => (
-              <Action
-                key={label}
-                aria-pressed={effort === i + 1}
-                onClick={() => setEffort(effort === i + 1 ? undefined : i + 1)}
-              >
-                {label}
-              </Action>
-            ))}
-          </div>
-        </fieldset>
-        {problem && (
-          <p className="problem" role="alert">
-            {problem}
-          </p>
-        )}
-        <div className="sheet-actions">
-          <Action type="submit" tone="primary">
-            Save movement
-          </Action>
-          {move && (
+    <form className="stack" onSubmit={submit}>
+      <p className="quiet">{format(diary.day)}. Only you can see this.</p>
+      <fieldset className="choices">
+        <legend>Kind</legend>
+        <div className="chips">
+          {kinds.map((k) => (
             <Action
-              tone="ghost"
+              key={k}
+              aria-pressed={!nameOf(other) && kind === k}
               onClick={() => {
-                diary.move((all) => all.filter((m) => m.id !== move.id), 'Movement removed');
-                close();
+                choose(k);
+                name('');
               }}
             >
-              Remove
+              {k}
             </Action>
-          )}
+          ))}
         </div>
-      </form>
-    </Sheet>
+      </fieldset>
+      <div className="controls">
+        <label className="field">
+          Minutes
+          <input inputMode="numeric" value={mins} onChange={(e) => setMins(e.target.value)} />
+        </label>
+        <label className="field">
+          Distance in km (optional)
+          <input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+        </label>
+      </div>
+      <fieldset className="choices">
+        <legend>Effort (optional)</legend>
+        <div className="chips">
+          {efforts.map((label, i) => (
+            <Action
+              key={label}
+              aria-pressed={effort === i + 1}
+              onClick={() => setEffort(effort === i + 1 ? undefined : i + 1)}
+            >
+              {label}
+            </Action>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field">
+        Another kind (optional)
+        <input maxLength={40} value={other} onChange={(e) => name(e.target.value)} />
+      </label>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="sheet-actions">
+        <Action type="submit" tone="primary">
+          Save movement
+        </Action>
+        {move ? (
+          <Action
+            tone="ghost"
+            onClick={() => {
+              diary.move((all) => all.filter((m) => m.id !== move.id), 'Movement removed');
+              done();
+            }}
+          >
+            Remove
+          </Action>
+        ) : (
+          <Action tone="ghost" onClick={done}>
+            Cancel
+          </Action>
+        )}
+      </div>
+    </form>
   );
 }
 export function Feeling({ diary }: { diary: Diary }) {
@@ -412,9 +418,14 @@ export function Readings({ diary, prefs }: Part) {
   );
 }
 export function Bleeding({ diary }: { diary: Diary }) {
-  const { noted, save } = diary;
+  const { noted, save, days, day } = diary;
+  const last = cycles(new Map([...days].filter(([d]) => d <= day))).at(-1);
+  const since = last ? diff(last.start, day) + 1 : 0;
   return (
-    <Vital name="Cycle">
+    <Vital
+      name="Cycle"
+      note={last && `Day ${since}, counted from ${format(last.start)}. Nothing is predicted.`}
+    >
       <div className="chips">
         {flows.map((label, flow) => (
           <Action
