@@ -358,9 +358,9 @@ export function unused(id: string, entries: Pick<Posted, 'id' | 'reverses'>[]) {
   for (let n = 2; undone.has(next); n++) next = `${id}_${n}`;
   return next;
 }
-/** Which day of its bill an entry paid for. */
+/** Which day of its bill an entry paid for. A corrected payment still names it. */
 export const paidDay = (id: string) =>
-  (/^b_.+_(\d{4}-\d{2}-\d{2})(?:_\d+)?$/.exec(id)?.[1] ?? null) as Day | null;
+  (/^(?:c_)*b_.+_(\d{4}-\d{2}-\d{2})(?:_\d+)?$/.exec(id)?.[1] ?? null) as Day | null;
 /**
  * A bill after its payment is undone. It moves back only while its next date is still the one that
  * payment set. Whoever changed it since had a reason.
