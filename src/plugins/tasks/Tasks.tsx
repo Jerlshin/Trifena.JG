@@ -1,548 +1,154 @@
-import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
-import { references } from '@core/links/graph';
-import { Related } from '@core/links/Related';
-import { featureEnabled } from '@core/plugins/live';
+import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
-import { Comments, Sharing, Totals } from '@core/ui/Sharing';
-import { Movable, Sort } from '@core/ui/Sort';
-import { TagInput } from '@core/ui/TagInput';
-import { useDroppable } from '@dnd-kit/core';
+import { useOpenRecord } from '@core/ui/Record';
+import { Totals } from '@core/ui/Sharing';
 import {
-  addDaysLocalDate as addDays,
+  DndContext,
+  MouseSensor,
+  pointerWithin,
+  useDraggable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  addDaysLocalDate as add,
   type LocalDateString as Day,
   formatLocalDate,
-  getTodayLocalDate,
   isValidLocalDate,
 } from '@shared/dates/localDate';
-import { Command } from 'cmdk';
-import { Play, Square } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Dated } from '../../design-system/Dated';
-import { Action, Heading, Problem } from '../../design-system/Primitives';
-import { Empty, Sheet, Tabs } from '../../design-system/Surface';
-import { Tick } from '../../design-system/Tick';
-import { parse, type Repeat, type Stage, stages, type Task, transition } from './engine';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
+import { Empty, Tabs } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
+import { type Name, useAddress } from './address';
+import { Board } from './Board';
+import { Bulk } from './Bulk';
+import { Compose } from './Compose';
+import { Detail, type Draft, Form, saveDraft, touched } from './Detail';
+import { Entry } from './Entry';
+import {
+  byImportance,
+  daysOf,
+  type Filters,
+  fits,
+  groups,
+  isOpen,
+  isWaiting,
+  noFilters,
+  type Row,
+  reschedule,
+  sheet,
+  startOf,
+  type Task,
+  upcoming,
+} from './engine';
+import { applied, Choices, FilterBar, SearchField } from './Filter';
+import { Focus, Running } from './Focus';
+import { Logbook } from './Logbook';
+import { More } from './More';
+import { Edge, Planner } from './Planner';
+import { ProjectPage } from './Project';
+import { dayName } from './parse';
+import { useSession } from './session';
+import { count, type Model, useTasks } from './useTasks';
+import { WeekAhead } from './Week';
 
-type Row = Item<Task>;
-
-function useTasks() {
-  const model = useItems<Task>('tasks');
-  const today = getTodayLocalDate(model.profile.timezone);
-  const order = ['high', 'normal', 'low'];
-  const items = [...model.items].sort(
-    (a, b) =>
-      order.indexOf(a.payload.priority) - order.indexOf(b.payload.priority) ||
-      a.payload.rank - b.payload.rank,
-  );
-  const due = items.filter(
-    (i) => i.payload.due && i.payload.due <= today && i.payload.stage !== 'Done',
-  );
-  const overdue = due.filter((i) => i.payload.due && i.payload.due < today);
-  function move(i: Row, stage: Stage) {
-    return model.update(i, transition(i.payload, stage, today));
-  }
-  return { ...model, items, due, overdue, today, move };
-}
-
-type Model = ReturnType<typeof useTasks>;
-
-function Add({
-  model,
-  done,
-  onAdded,
-}: {
-  model: Model;
-  done?: () => void;
-  onAdded?: (task: Task) => void;
-}) {
-  const [text, set] = useState('');
-  const task = parse(text, model.today, model.index);
-  if (!model.canAdd) return null;
-  const hasParsed =
-    Boolean(task.due) ||
-    task.priority !== 'normal' ||
-    task.repeat !== 'Never' ||
-    task.tags.length > 0 ||
-    Boolean(task.estimateMins);
-
-  return (
-    <form
-      className="stack tight task-compose"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!task.title) return;
-        void model.save(makeItem(model.uid, task, !model.mine));
-        onAdded?.(task);
-        set('');
-        done?.();
-      }}
-    >
-      <div className="line">
-        <input
-          aria-label="New task"
-          className="input grow"
-          maxLength={240}
-          placeholder="Call home fri !high #family 15m"
-          value={text}
-          onChange={(e) => set(e.target.value)}
-        />
-        <Action tone="primary" type="submit" disabled={!task.title}>
-          Add task
-        </Action>
-      </div>
-      {text.trim() && hasParsed && (
-        <div className="chips" aria-live="polite">
-          {task.due && <span className="pill accent">Due {formatLocalDate(task.due)}</span>}
-          {task.priority !== 'normal' && (
-            <span className={task.priority === 'high' ? 'pill warning' : 'pill'}>
-              {task.priority} priority
-            </span>
-          )}
-          {task.repeat !== 'Never' && <span className="pill">{task.repeat}</span>}
-          {task.estimateMins && <span className="pill">{task.estimateMins}m</span>}
-          {task.tags.map((t) => (
-            <span key={t} className="pill">
-              #{t}
-            </span>
-          ))}
-        </div>
-      )}
-    </form>
-  );
-}
-
-export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <Add model={useTasks()} done={onComplete} />;
-}
-
-function summary(t: Task, today: string, dated = true) {
-  const steps = t.subtasks.filter((s) => s.done).length;
-  const late = t.stage !== 'Done' && t.due && t.due < today;
-  return [
-    dated && t.due && (late ? `Carried from ${formatLocalDate(t.due)}` : formatLocalDate(t.due)),
-    t.priority === 'high' ? 'High priority' : '',
-    t.estimateMins ? `${t.estimateMins}m` : '',
-    t.subtasks.length ? `${steps}/${t.subtasks.length} steps` : '',
-    ...t.tags.map((s) => `#${s}`),
-    t.repeat !== 'Never' ? t.repeat : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-/** The compact dashboard line. The module page has room for `Entry`. */
-function Card({ item, model }: { item: Row; model: Model }) {
-  const t = item.payload;
-  const done = t.stage === 'Done';
-  const assigned = model.people.find((m) => m.uid === t.assignee);
-  return (
-    <div className="line rule">
-      <Action
-        tone="ghost"
-        disabled={!model.canEdit(item)}
-        aria-label={`Complete ${t.title}`}
-        aria-pressed={done}
-        onClick={() => void model.move(item, done ? 'Inbox' : 'Done')}
-      >
-        {done ? '✓' : '○'}
-      </Action>
-      <button
-        type="button"
-        className="task-link"
-        onClick={() => model.navigate(`/p/tasks/item/${item.id}`)}
-      >
-        <strong className={done ? 'struck' : ''}>{t.title}</strong>
-        <span className="quiet">{summary(t, model.today)}</span>
-      </button>
-      {assigned && <span className="pill shared">{assigned.label}</span>}
-    </div>
-  );
-}
-function Entry({
-  item,
-  model,
-  open,
-  dated,
-  next,
-}: {
-  item: Row;
-  model: Model;
-  open: (i: Row) => void;
-  dated?: boolean;
-  /** On the board, a tap moves a card on without dragging. */
-  next?: Stage;
-}) {
-  const t = item.payload;
-  const done = t.stage === 'Done';
-  const assigned = model.people.find((m) => m.uid === t.assignee);
-  const note = summary(t, model.today, dated);
-  return (
-    <div className="entry" data-priority={done ? undefined : t.priority}>
-      <Tick
-        label={`Complete ${t.title}`}
-        on={done}
-        disabled={!model.canEdit(item)}
-        set={(on) => void model.move(item, on ? 'Done' : 'Inbox')}
-      />
-      <button type="button" className="entry-name" onClick={() => open(item)}>
-        <strong className={done ? 'struck' : ''}>{t.title}</strong>
-        {note && <small>{note}</small>}
-      </button>
-      {assigned && <span className="pill shared">{assigned.label}</span>}
-      {next && model.canEdit(item) && (
-        <Action
-          tone="ghost"
-          aria-label={`Move ${t.title} to ${next}`}
-          onClick={() => void model.move(item, next)}
-        >
-          {next}
-        </Action>
-      )}
-    </div>
-  );
-}
-
-export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
-  const model = useTasks();
-  if (model.scope === 'summary_only') return <Totals plugin="tasks" />;
-  const ctx = model.context('tasks');
-  const tagFilter =
-    typeof config?.filter === 'string' && config.filter
-      ? config.filter.replace(/^#/, '').toLowerCase()
-      : '';
-  const customTitle = typeof config?.label === 'string' && config.label ? config.label : '';
-  const list = model.due
-    .filter((i) => !tagFilter || i.payload.tags.includes(tagFilter))
-    .slice(0, ctx.lowBattery ? 2 : 4);
-  return (
-    <div className="widget stack">
-      <span className="eyebrow">Focus</span>
-      <h2>{customTitle || 'Today’s Top Focus'}</h2>
-      {list.length ? (
-        list.map((i) => <Card key={i.id} item={i} model={model} />)
-      ) : (
-        <p className="quiet">No tasks due right now. Add “today” or “fri” to schedule one.</p>
-      )}
-      <Add model={model} />
-      <Action onClick={() => model.navigate('/p/tasks')}>Open tasks</Action>
-    </div>
-  );
-}
-
-function FocusTimer({ title }: { title: string }) {
-  const [seconds, setSeconds] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
-
-  const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
-  const secs = String(seconds % 60).padStart(2, '0');
-  return (
-    <section className="focus-timer" aria-label="Focus timer">
-      <div className="grow">
-        <p className="eyebrow">Focus</p>
-        <p className="lead">{title}</p>
-      </div>
-      <strong className="amount" role="timer">
-        {mins}:{secs}
-      </strong>
-      <div className="line">
-        <Action tone="primary" onClick={() => setRunning(!running)}>
-          {running ? (
-            <Square size={14} aria-hidden="true" />
-          ) : (
-            <Play size={14} aria-hidden="true" />
-          )}
-          {running ? 'Pause' : 'Start 25m'}
-        </Action>
-        {seconds !== 25 * 60 && (
-          <Action
-            tone="ghost"
-            onClick={() => {
-              setRunning(false);
-              setSeconds(25 * 60);
-            }}
-          >
-            Reset
-          </Action>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Detail({ model, item, close }: { model: Model; item: Row; close: () => void }) {
-  const [opened] = useState(item);
-  const [row, edit] = useState(item);
-  const t = row.payload;
-  const [sub, set] = useState('');
-  const [error, fail] = useState('');
-  const ctx = model.context('tasks');
-  const showTimer = featureEnabled(ctx.settings, 'focusTimer', true);
-  const patch = (v: Partial<Task>) => edit({ ...row, payload: { ...t, ...v } });
-  const save = async () => {
-    try {
-      const saved = model.edit(opened, {
-        ...row,
-        payload: {
-          ...t,
-          links: references(`${t.title}\n${t.notes ?? ''}`, model.index, t.links, model.space.root),
-        },
-      });
-      if (!saved) return fail('This task changed. Reopen it to review the latest version.');
-      await saved;
-      close();
-    } catch {
-      fail('This task could not be saved. Check your access or your connection.');
-    }
-  };
-  return (
-    <Sheet stowable title="Task details" close={close}>
-      {showTimer && t.stage !== 'Done' && <FocusTimer title={t.title} />}
-      {model.canEdit(item) ? (
-        <>
-          <label className="field">
-            Title
-            <input value={t.title} onChange={(e) => patch({ title: e.target.value })} />
-          </label>
-          <label className="field">
-            Notes &amp; context
-            <textarea
-              maxLength={4000}
-              placeholder="Confirmation number, details, or [[links]]…"
-              value={t.notes ?? ''}
-              onChange={(e) => patch({ notes: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            Link an item
-            <select value="" onChange={(e) => patch({ title: `${t.title} [[${e.target.value}]]` })}>
-              <option value="">Choose a reference</option>
-              {model.index
-                .filter((i) => i.id !== item.id)
-                .map((i) => (
-                  <option key={`${i.pluginId}:${i.id}`} value={i.title}>
-                    {i.title}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <div className="controls">
-            <label className="field">
-              Due
-              <input
-                type="date"
-                value={t.due ?? ''}
-                onChange={(e) =>
-                  patch({
-                    due: isValidLocalDate(e.target.value) ? e.target.value : null,
-                    anchor: isValidLocalDate(e.target.value)
-                      ? Number(e.target.value.slice(8))
-                      : undefined,
-                  })
-                }
-              />
-            </label>
-            <label className="field">
-              Stage
-              <select
-                value={t.stage}
-                onChange={(e) =>
-                  edit({
-                    ...row,
-                    payload: transition(t, e.target.value as Stage, model.today),
-                  })
-                }
-              >
-                {stages.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Repeat
-              <select
-                value={t.repeat}
-                onChange={(e) => patch({ repeat: e.target.value as Repeat })}
-              >
-                {['Never', 'Daily', 'Weekly', 'Monthly'].map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Priority
-              <select value={t.priority} onChange={(e) => patch({ priority: e.target.value })}>
-                {['high', 'normal', 'low'].map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <TagInput value={t.tags} onChange={(tags) => patch({ tags })} />
-          {model.space.circle && (
-            <label className="field">
-              Assigned to
-              <select value={t.assignee} onChange={(e) => patch({ assignee: e.target.value })}>
-                <option value="">Anyone</option>
-                {model.people.map((m) => (
-                  <option key={m.id} value={m.uid}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <section className="record-block" aria-label="Steps">
-            <h3 className="eyebrow">Steps</h3>
-            {t.subtasks.map((s, i) => (
-              <label key={s.title} className="check-line">
-                <input
-                  type="checkbox"
-                  checked={s.done}
-                  onChange={() =>
-                    patch({
-                      subtasks: t.subtasks.map((v, j) => (i === j ? { ...v, done: !v.done } : v)),
-                    })
-                  }
-                />
-                <span className={s.done ? 'struck' : ''}>{s.title}</span>
-              </label>
-            ))}
-            <form
-              className="line one-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                patch({ subtasks: [...t.subtasks, { title: sub.trim(), done: false }] });
-                set('');
-              }}
-            >
-              <input
-                className="input grow"
-                aria-label="Subtask"
-                placeholder="A smaller first step"
-                value={sub}
-                onChange={(e) => set(e.target.value)}
-              />
-              <Action
-                type="submit"
-                disabled={!sub.trim() || t.subtasks.some((s) => s.title === sub.trim())}
-              >
-                Add subtask
-              </Action>
-            </form>
-          </section>
-          <Sharing item={row} edit={edit} />
-          {error && <Problem>{error}</Problem>}
-          <div className="sheet-actions">
-            <Action tone="primary" disabled={!t.title.trim()} onClick={() => void save()}>
-              Save task
-            </Action>
-            <Action
-              tone="danger"
-              onClick={() => {
-                model.trash(item);
-                close();
-              }}
-            >
-              Move to Trash
-            </Action>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="lead">{t.title}</p>
-          <p className="quiet">{summary(t, model.today)}</p>
-          {t.notes && <p className="record-text">{t.notes}</p>}
-        </>
-      )}
-      <Related id={row.id} pluginId="tasks" />
-      {(model.space.circle || item.shared) && <Comments item={item} plugin="tasks" />}
-    </Sheet>
-  );
-}
-
-function Lane({ stage, model, open }: { stage: Stage; model: Model; open: (i: Row) => void }) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage });
-  const rows = model.items.filter((i) => i.payload.stage === stage);
-  return (
-    <section ref={setNodeRef} className="lane" data-over={isOver} aria-label={`${stage} lane`}>
-      <h2>
-        {stage} <span className="quiet">{rows.length}</span>
-      </h2>
-      {rows.slice(0, stage === 'Done' ? 20 : 100).map((i) => (
-        <Movable enabled={model.canEdit(i)} id={i.id} key={i.id} label={i.payload.title}>
-          <Entry
-            model={model}
-            item={i}
-            open={open}
-            dated
-            next={stage === 'Inbox' ? 'Doing' : undefined}
-          />
-        </Movable>
-      ))}
-      {rows.length === 0 && <p className="quiet">Nothing here. Drag a card in, or let it be.</p>}
-    </section>
-  );
-}
-/** The last day a finished task was worked on. Older records without activity use their due date. */
-function finishedOn(t: Task, updated: string) {
-  const day = Object.keys(t.activity).sort().at(-1) ?? t.due ?? updated.slice(0, 10);
-  return isValidLocalDate(day) ? day : null;
-}
-function byDay(rows: Row[], day: (row: Row) => Day | null) {
-  const groups = new Map<Day, Row[]>();
-  for (const row of rows) {
-    const key = day(row);
-    if (key) groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  return [...groups];
-}
+/** How long a finished line stays, struck through, before it leaves the sheet. */
+const linger = 900;
 
 export default function Tasks() {
   const model = useTasks();
-  const ctx = model.context('tasks');
-  const showBoard = featureEnabled(ctx.settings, 'board', true);
-  const showLogbook = featureEnabled(ctx.settings, 'logbook', true);
-  const showTimer = featureEnabled(ctx.settings, 'focusTimer', true);
-  const availableTabs = [
+  const address = useAddress();
+  const laptop = useMedia('(min-width: 1024px)');
+  const beside = useMedia('(min-width: 768px)');
+  const { active, open: openId } = useOpenRecord(model, 'tasks');
+  const { session, end } = useSession(model.uid);
+  const [drafts] = useState(() => new Map<string, Draft>());
+  const [asked, ask] = useState<string>();
+  const [focused, focusOn] = useState<string>();
+  const [chosen, choose] = useState<ReadonlySet<string>>();
+  const last = useRef<string>(undefined);
+  const [leaving, leave] = useState<ReadonlyMap<string, Row>>(new Map());
+  const box = useRef<HTMLDivElement>(null);
+  const { today, items, on, uid } = model;
+
+  const planner = on('planner') && model.canAdd;
+  const tabs = [
     'Today',
     'Upcoming',
     'Inbox',
-    ...(showBoard ? (['Board'] as const) : []),
-    ...(showLogbook ? (['Logbook'] as const) : []),
+    ...(on('board') ? ['Board' as const] : []),
+    ...(on('logbook') ? ['Logbook' as const] : []),
   ] as const;
-  type TabName = (typeof availableTabs)[number];
+  const view = address.get('view');
+  const tab = tabs.find((t) => t.toLowerCase() === view) ?? 'Today';
+  const planning = planner && view === 'plan';
 
-  const [chosen, view] = useState<TabName>('Today');
-  const tab: TabName = availableTabs.find((t) => t === chosen) ?? 'Today';
-  const [tagFilter, setTagFilter] = useState('');
-  const [priorityFilter, setPriorityFilter] = useState('');
-  const [current, open] = useState<Row>();
-  const focused = model.focus?.id;
-  const [seen, remember] = useState<string>();
-
+  const given = items.some((r) => r.payload.assignee === uid && isOpen(r.payload));
+  const who = address.get('who') || (model.circle && !beside && given ? 'mine' : '');
+  const filters: Filters = {
+    ...noFilters,
+    q: address.get('q'),
+    who: who === 'mine' && model.circle ? who : '',
+    only: address.get('only'),
+    project: on('projects') ? address.get('project') : '',
+    tag: address.get('tag'),
+    area: address.get('area'),
+    priority: address.get('priority'),
+  };
+  const now = applied({ model, filters });
+  const wide =
+    !!(filters.q || filters.project) || filters.only === 'waiting' || filters.only === 'nodate';
+  const clear = () => address.clear({ who: model.circle ? 'all' : '' });
+  const turn = (name: (typeof tabs)[number]) =>
+    address.set({
+      view: name === 'Today' ? '' : name.toLowerCase(),
+      day: '',
+      ...(wide ? { q: '', project: '', only: '' } : {}),
+    });
+  // A visit from a link or the search shows that task, whatever was here before.
   useEffect(() => {
-    if (focused && focused !== seen) {
-      const selected = model.items.find((i) => i.id === focused);
-      if (selected) {
-        open(selected);
-        remember(focused);
-      }
+    if (model.visit) focusOn(undefined);
+  }, [model.visit]);
+  const place = `${view} ${filters.project}`;
+  useEffect(() => {
+    if (place) choose(undefined);
+  }, [place]);
+
+  const shown = items.map((r) => leaving.get(r.id) ?? r);
+  const fitting = shown.filter((r) => fits(r.payload, filters, uid, today));
+  const { now: due, carried, doing } = sheet(fitting, today);
+  const first = [...due, ...carried, ...doing].find((r) => !leaving.has(r.id));
+
+  /** Unsaved words are kept before another task takes their place. */
+  function put(id: string) {
+    const draft = drafts.get(id);
+    if (!draft || !touched(draft) || !draft.row.payload.title.trim()) return;
+    if (!saveDraft(draft, model)) return;
+    drafts.delete(id);
+    useShellStore
+      .getState()
+      .pushToast({ message: `Your changes to “${draft.row.payload.title.trim()}” are saved.` });
+  }
+  function show(row: Row | undefined) {
+    if (active && active.id !== row?.id) {
+      if (beside) put(active.id);
+      else drafts.delete(active.id);
     }
-  }, [focused, seen, model.items]);
+    openId(row?.id);
+  }
+  const start = (row: Row) => {
+    if (active && beside) put(active.id);
+    openId(undefined);
+    focusOn(row.id);
+  };
+  const focus = on('focusTimer')
+    ? (row: Row) => {
+        if (model.may(row, { spent: {} })) start(row);
+      }
+    : undefined;
 
   useRoomVerbs(
     model.scope === 'summary_only'
@@ -553,227 +159,472 @@ export default function Tasks() {
             () =>
               document.querySelector<HTMLInputElement>('#workspace .task-compose input')?.focus(),
           ],
-          ...turns(availableTabs, view),
+          planner && ['Plan today', () => address.set({ view: 'plan', day: '' })],
+          focus && first && ['Start focus', () => focus(active ?? first)],
+          ...turns(tabs, turn),
         ],
   );
   if (model.scope === 'summary_only') return <Totals plugin="tasks" />;
-  const { today } = model;
-  const allTags = [...new Set(model.items.flatMap((i) => i.payload.tags))].sort();
-  const shown = model.items.filter(
-    (i) =>
-      (!tagFilter || i.payload.tags.includes(tagFilter)) &&
-      (!priorityFilter || i.payload.priority === priorityFilter),
-  );
-  const waiting = shown.filter((i) => i.payload.stage !== 'Done');
-  const carried = waiting.filter((i) => i.payload.due && i.payload.due < today);
-  const now = waiting.filter((i) => i.payload.due === today);
-  const list =
-    tab === 'Upcoming'
-      ? waiting
-          .filter((i) => i.payload.due && i.payload.due > today)
-          .sort((a, b) => String(a.payload.due).localeCompare(String(b.payload.due)))
-      : tab === 'Logbook'
-        ? shown
-            .filter((i) => i.payload.stage === 'Done')
-            .sort((a, b) =>
-              String(finishedOn(b.payload, b.updatedAt)).localeCompare(
-                String(finishedOn(a.payload, a.updatedAt)),
-              ),
-            )
-        : tab === 'Inbox'
-          ? waiting.filter((i) => i.payload.stage === 'Inbox')
-          : [...carried, ...now];
-  const ids = [...model.items.map((i) => i.id), ...stages];
-  const first = now[0] ?? carried[0];
-  const triageOverdue = (due: Day) => {
-    for (const item of carried) if (model.canEdit(item)) void model.update(item, { due });
-  };
-  const rows = (items: Row[], dated = false) =>
-    items.map((i) => <Entry key={i.id} item={i} model={model} open={open} dated={dated} />);
+  if (!model.ready && !items.length) return <Skeleton label="Opening tasks…" />;
 
+  const task = focused ? items.find((r) => r.id === focused) : undefined;
+  if (task && focus) return <Focus model={model} item={task} back={() => focusOn(undefined)} />;
+
+  function finish(row: Row, done: boolean) {
+    if (leaving.has(row.id)) return;
+    if (!model.move(row, done ? 'Done' : 'Inbox') || !done) return;
+    leave((was) => new Map(was).set(row.id, row));
+    window.setTimeout(
+      () =>
+        leave((was) => {
+          const next = new Map(was);
+          next.delete(row.id);
+          return next;
+        }),
+      linger,
+    );
+  }
+  function pick(row: Row, range = false) {
+    const ids = [...(box.current?.querySelectorAll<HTMLElement>('[data-task]') ?? [])].map(
+      (node) => node.dataset.task ?? '',
+    );
+    const [a, b] = [ids.indexOf(last.current ?? ''), ids.indexOf(row.id)];
+    const next = new Set(chosen);
+    if (range && a >= 0 && b >= 0)
+      for (const id of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(id);
+    else if (next.has(row.id)) next.delete(row.id);
+    else next.add(row.id);
+    last.current = row.id;
+    choose(next);
+  }
+  const shared = {
+    model,
+    open: show,
+    more: (row: Row) => ask(row.id),
+    chosen,
+    choose: pick,
+  };
+  const list = (rows: Row[], { dated = false, project = true } = {}) =>
+    rows.map((r) => (
+      <Carry key={r.id} row={r} enabled={laptop && !wide && !chosen && !leaving.has(r.id)}>
+        <Entry
+          {...shared}
+          item={r}
+          dated={dated}
+          project={project}
+          leaving={leaving.has(r.id)}
+          current={beside && active?.id === r.id}
+          finish={finish}
+        />
+      </Carry>
+    ));
+  /** What was just typed is always seen, so a filter that would hide it goes. */
+  function added(t: Task) {
+    const hiding = (Object.keys(noFilters) as (keyof Filters & Name)[]).filter(
+      (name) => filters[name] && !fits(t, { ...noFilters, [name]: filters[name] }, uid, today),
+    );
+    const away = Object.fromEntries(hiding.map((name) => [name, name === 'who' ? 'all' : '']));
+    const inbox = !startOf(t) && (planning || (!wide && ['Today', 'Upcoming'].includes(tab)));
+    if (hiding.length || inbox)
+      address.set({ ...away, ...(inbox ? { view: 'inbox', day: '' } : {}) });
+    return inbox ? 'It is in the Inbox.' : undefined;
+  }
+  const compose = (
+    <Compose
+      model={model}
+      within={filters.project ? { project: filters.project } : undefined}
+      onAdded={added}
+    />
+  );
+  const picked = isValidLocalDate(address.get('day')) ? (address.get('day') as Day) : undefined;
+  const week = upcoming(fitting, today);
+  const ahead = picked
+    ? fitting.filter((r) => daysOf(r.payload, picked, picked).length).sort(byImportance)
+    : week;
+  const nothing = (title: string, words: string, more?: ReactNode) => (
+    <Empty motif="hill">
+      <h2>{now.length ? 'Nothing matches these filters.' : title}</h2>
+      <p>{now.length ? 'Try clearing a filter to see the rest of your tasks.' : words}</p>
+      {now.length ? (
+        <Action tone="tonal" onClick={clear}>
+          Clear filters
+        </Action>
+      ) : (
+        more
+      )}
+    </Empty>
+  );
+
+  function body() {
+    if (filters.project)
+      return (
+        <ProjectPage
+          key={filters.project}
+          name={model.projects.find((p) => p.name === filters.project)?.name ?? filters.project}
+          rows={fitting}
+          all={projectRows(items, filters.project, uid, today)}
+          model={model}
+          list={(rows) => list(rows, { dated: true, project: false })}
+          rename={(project) => address.set({ project })}
+        />
+      );
+    if (wide) {
+      const open = fitting.filter((r) => isOpen(r.payload)).sort(byStart);
+      const done = fitting.filter((r) => !isOpen(r.payload));
+      if (!fitting.length) return nothing('', '');
+      return (
+        <section className="stack" aria-label="Found tasks">
+          <p className="quiet" role="status">
+            {count(fitting.length)} found
+            {done.length > 0 && `, ${done.length} of them finished`}.
+          </p>
+          <Long rows={open} list={(rows) => list(rows, { dated: true })} />
+          {done.length > 0 && (
+            <section className="chapter">
+              <h2>Finished</h2>
+              <Long rows={done.sort(newest)} list={(rows) => list(rows, { dated: true })} />
+            </section>
+          )}
+        </section>
+      );
+    }
+    if (tab === 'Board')
+      return <Board rows={fitting} model={model} shared={{ ...shared, finish }} />;
+    if (tab === 'Logbook')
+      return (
+        <Logbook
+          rows={items.filter((r) => fits(r.payload, filters, uid, today))}
+          model={model}
+          address={address}
+          filtered={!!now.length}
+          open={show}
+          clear={clear}
+        />
+      );
+    if (tab === 'Upcoming')
+      return (
+        <div className="stack">
+          {!laptop && week.length > 0 && (
+            <WeekAhead rows={fitting} model={model} onDay={(day) => address.set({ day })} />
+          )}
+          {picked && (
+            <p className="line">
+              <span className="grow">
+                {dayName(picked, today)}: {count(ahead.length)}
+              </span>
+              <Action onClick={() => address.set({ day: '' })}>Show every day</Action>
+            </p>
+          )}
+          {ahead.length ? (
+            <div className="task-days">
+              {groups(ahead, (r) => picked ?? startOf(r.payload)).map(([day, rows]) => (
+                <Dated key={day} day={day} today={today}>
+                  {list(rows)}
+                </Dated>
+              ))}
+            </div>
+          ) : (
+            !picked && nothing('Space to breathe.', 'Nothing is planned for later.')
+          )}
+        </div>
+      );
+    if (tab === 'Inbox') {
+      const inbox = fitting
+        .filter((r) => r.payload.stage === 'Inbox' && !isWaiting(r.payload, today))
+        .sort(byImportance);
+      return inbox.length ? (
+        <section className="task-inbox" aria-label="Inbox">
+          <Long rows={inbox} list={(rows) => list(rows, { dated: true })} />
+        </section>
+      ) : (
+        nothing('Space to breathe.', 'Nothing is waiting here right now.')
+      );
+    }
+    return (
+      <TodaySheet
+        model={model}
+        rows={{ due, carried, doing }}
+        list={list}
+        fold={!beside}
+        empty={nothing(
+          'Nothing due. The sheet is yours.',
+          'Choose something for today, or leave it as it is.',
+          planner && (
+            <Action tone="tonal" onClick={() => address.set({ view: 'plan' })}>
+              Plan today
+            </Action>
+          ),
+        )}
+      />
+    );
+  }
+  const current = asked ? items.find((r) => r.id === asked) : undefined;
+  const pane = active && (
+    <Detail beside={beside} id={active.id} close={() => show(undefined)}>
+      <Form
+        key={active.id}
+        item={active}
+        model={model}
+        drafts={drafts}
+        focus={focus}
+        close={() => {
+          openId(undefined);
+          choose(undefined);
+        }}
+      />
+    </Detail>
+  );
+  const running = on('focusTimer') && session;
+  const here = running && session.root === model.space.root;
+  const onIt = here ? items.find((r) => r.id === session.id) : undefined;
   return (
-    <div className="page broad showcase tasks">
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape ends choosing, as its button does
+    <div
+      className="page broad showcase"
+      ref={box}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !chosen || e.defaultPrevented) return;
+        e.preventDefault();
+        choose(undefined);
+      }}
+    >
       <Heading title="Tasks" kicker={`${model.space.title} · ${formatLocalDate(today)}`}>
         <ModuleMenu pluginId="tasks">
           <Totals plugin="tasks" />
         </ModuleMenu>
       </Heading>
       <div className="page-stock">
-        <Add
-          model={model}
-          onAdded={(added) => {
-            if (!added.due && tab === 'Today') view('Inbox');
-          }}
-        />
-        <Tabs values={availableTabs} value={tab} set={view} />
-
-        {(allTags.length > 0 || model.items.length > 3) && tab !== 'Board' && (
-          <div className="filters">
-            <select
-              className="input"
-              aria-label="Filter by priority"
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-            >
-              <option value="">All priorities</option>
-              <option value="high">High priority</option>
-              <option value="normal">Normal</option>
-              <option value="low">Low</option>
-            </select>
-            {allTags.length > 0 && (
-              <select
-                className="input"
-                aria-label="Filter by tag"
-                value={tagFilter}
-                onChange={(e) => setTagFilter(e.target.value)}
-              >
-                <option value="">All tags</option>
-                {allTags.map((t) => (
-                  <option key={t} value={t}>
-                    #{t}
-                  </option>
-                ))}
-              </select>
-            )}
-            {(tagFilter || priorityFilter) && (
-              <Action
-                tone="ghost"
-                onClick={() => {
-                  setTagFilter('');
-                  setPriorityFilter('');
-                }}
-              >
-                Clear filters
-              </Action>
-            )}
-          </div>
+        {running && (
+          <Running
+            session={session}
+            title={
+              onIt?.payload.title ??
+              (here ? 'A task that is no longer here' : 'A task in another space')
+            }
+            open={onIt && (() => start(onIt))}
+            end={end}
+          />
         )}
-
-        {tab === 'Board' ? (
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs keyboard focus
-          <section className="lanes" aria-label="Board" tabIndex={0}>
-            <Sort
-              ids={ids}
-              drop={(from, to) => {
-                const i = model.items[from];
-                const dest = model.items[to];
-                if (!i) return;
-                const stage = dest?.payload.stage ?? stages[to - model.items.length];
-                if (!stage) return;
-                const task = transition(i.payload, stage, today);
-                if (dest) {
-                  task.priority = dest.payload.priority;
-                  task.rank = dest.payload.rank + (from < to ? 1 : -1);
-                }
-                void model.update(i, task);
-              }}
-            >
-              {stages.map((s) => (
-                <Lane key={s} stage={s} model={model} open={open} />
-              ))}
-            </Sort>
-          </section>
-        ) : list.length === 0 ? (
-          <Empty motif="hill">
-            <h2>
-              {tagFilter || priorityFilter
-                ? 'Nothing matches these filters.'
-                : tab === 'Logbook'
-                  ? 'A fresh logbook.'
-                  : 'Space to breathe.'}
-            </h2>
-            <p>
-              {tagFilter || priorityFilter
-                ? 'Try clearing a filter to see the rest of your tasks.'
-                : tab === 'Logbook'
-                  ? 'Finished tasks will collect here, by day.'
-                  : 'Nothing is waiting here right now.'}
-            </p>
-            {(tagFilter || priorityFilter) && (
-              <Action
-                tone="tonal"
-                onClick={() => {
-                  setTagFilter('');
-                  setPriorityFilter('');
-                }}
-              >
-                Clear filters
-              </Action>
-            )}
-          </Empty>
-        ) : tab === 'Upcoming' || tab === 'Logbook' ? (
-          <div className="task-days">
-            {byDay(list, (i) =>
-              tab === 'Upcoming' ? i.payload.due : finishedOn(i.payload, i.updatedAt),
-            ).map(([day, items]) => (
-              <Dated key={day} day={day} today={today}>
-                {rows(items)}
-              </Dated>
-            ))}
-          </div>
-        ) : tab === 'Inbox' ? (
-          <section className="entries task-inbox" aria-label="Inbox">
-            {rows(list, true)}
-          </section>
+        {planning ? (
+          <>
+            <Planner rows={items} model={model} back={() => address.set({ view: '' })} />
+            {compose}
+          </>
         ) : (
-          <div className="spread today">
-            <div className="stack">
-              {now.length > 0 && (
-                <section className="chapter">
-                  <h2>Due today</h2>
-                  <div className="entries">{rows(now)}</div>
-                </section>
+          <Drop
+            drop={(id, day) => {
+              const row = items.find((r) => r.id === id);
+              if (row && model.may(row, reschedule(row.payload, day))) model.put(row, day);
+            }}
+          >
+            {beside && compose}
+            <div className="task-desk" data-open={beside && !!active} data-rail={laptop}>
+              {laptop && (
+                <aside className="task-rail" aria-label="Filters">
+                  <SearchField address={address} q={filters.q} />
+                  <Choices model={model} address={address} filters={filters} rows={items} />
+                </aside>
               )}
-              {carried.length > 0 && (
-                <section className="chapter">
-                  <div className="chapter-line">
-                    <h2>Carried over</h2>
-                    {model.canAdd && (
-                      <>
-                        <Action tone="tonal" onClick={() => triageOverdue(today)}>
-                          Move to Today
-                        </Action>
-                        <Action tone="ghost" onClick={() => triageOverdue(addDays(today, 1))}>
-                          Push to Tomorrow
-                        </Action>
-                      </>
+              <div className="task-main">
+                <Tabs values={tabs} value={wide ? ('' as (typeof tabs)[number]) : tab} set={turn} />
+                <FilterBar
+                  rail={laptop}
+                  model={model}
+                  address={address}
+                  filters={filters}
+                  rows={items}
+                  clear={clear}
+                />
+                {body()}
+              </div>
+              {beside && pane}
+              {laptop && !active && !wide && tab !== 'Board' && tab !== 'Logbook' && (
+                <aside className="leaf task-glance" aria-label="Today at a glance">
+                  {on('estimates') && (
+                    <Edge
+                      brief
+                      tasks={[...due, ...carried, ...doing].map((r) => r.payload)}
+                      model={model}
+                    />
+                  )}
+                  <WeekAhead
+                    drop
+                    rows={fitting}
+                    model={model}
+                    onDay={(day) =>
+                      address.set(day === today ? { view: '', day: '' } : { view: 'upcoming', day })
+                    }
+                  />
+                  <div className="line">
+                    {planner && (
+                      <Action tone="tonal" onClick={() => address.set({ view: 'plan', day: '' })}>
+                        Plan today
+                      </Action>
                     )}
+                    {focus && first && <Action onClick={() => focus(first)}>Start focus</Action>}
                   </div>
-                  <p className="quiet">From earlier days. Move them whenever you are ready.</p>
-                  <div className="entries">{rows(carried, true)}</div>
-                </section>
+                </aside>
               )}
             </div>
-            <aside className="leaf focus-well" aria-label="Today at a glance">
-              {showTimer && first && <FocusTimer key={first.id} title={first.payload.title} />}
-              <p className="quiet">
-                {list.length} waiting
-                {list.some((i) => i.payload.estimateMins) &&
-                  ` · about ${list.reduce((n, i) => n + (i.payload.estimateMins ?? 0), 0)} minutes`}
-              </p>
-            </aside>
-          </div>
+            {!beside && !chosen && compose}
+          </Drop>
+        )}
+        {chosen && (
+          <Bulk
+            rows={items.filter((r) => chosen.has(r.id))}
+            model={model}
+            end={() => choose(undefined)}
+          />
         )}
       </div>
-      {current && model.items.some((i) => i.id === current.id) && (
-        <Detail key={current.id} item={current} model={model} close={() => open(undefined)} />
+      {!beside && pane}
+      {current && (
+        <More
+          key={current.id}
+          item={current}
+          model={model}
+          focus={focus}
+          choose={(row) => pick(row)}
+          close={() => ask(undefined)}
+        />
       )}
+      <datalist id="task-projects">
+        {model.projects.map((p) => (
+          <option key={p.name} value={p.name} />
+        ))}
+      </datalist>
     </div>
   );
 }
+const newest = (a: Row, b: Row) =>
+  (b.payload.doneOn ?? b.updatedAt).localeCompare(a.payload.doneOn ?? a.updatedAt);
+const byStart = (a: Row, b: Row) =>
+  (startOf(a.payload) ?? '9').localeCompare(startOf(b.payload) ?? '9') || byImportance(a, b);
+const projectRows = (rows: Row[], project: string, uid: string, today: string) =>
+  rows.filter((r) => fits(r.payload, { ...noFilters, project }, uid, today));
 
-export function Commands({ query, close }: { query: string; close: () => void }) {
-  const model = useTasks();
-  const t = parse(query, model.today, model.index);
-  return t.title ? (
-    <Command.Item
-      value={`capture-task ${query}`}
-      onSelect={() => {
-        void model.save(makeItem(model.uid, t, !model.mine));
-        close();
+/** Long lists begin with a page, so a search through years draws at once. */
+function Long({ rows, list }: { rows: Row[]; list: (rows: Row[]) => ReactNode }) {
+  const [shown, more] = useState(60);
+  return (
+    <>
+      <div className="entries">{list(rows.slice(0, shown))}</div>
+      {rows.length > shown && (
+        <Action className="start" onClick={() => more(shown + 100)}>
+          Show more
+        </Action>
+      )}
+    </>
+  );
+}
+/** A row can be pulled onto a day of the week ahead with a mouse. Everyone else has its menu. */
+function Carry({ row, enabled, children }: { row: Row; enabled: boolean; children: ReactNode }) {
+  const { setNodeRef, listeners, transform, isDragging } = useDraggable({
+    id: row.id,
+    disabled: !enabled,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className="task-carry"
+      data-dragging={isDragging || undefined}
+      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+      {...(enabled ? listeners : {})}
+    >
+      {children}
+    </div>
+  );
+}
+function Drop({ drop, children }: { drop: (id: string, day: Day) => void; children: ReactNode }) {
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      onDragEnd={({ active, over }) => {
+        const day = String(over?.id ?? '');
+        if (isValidLocalDate(day)) drop(String(active.id), day);
       }}
     >
-      Create task · {t.title}
-    </Command.Item>
-  ) : null;
+      {children}
+    </DndContext>
+  );
+}
+
+function TodaySheet({
+  model,
+  rows: { due, carried, doing },
+  list,
+  fold,
+  empty,
+}: {
+  model: Model;
+  rows: { due: Row[]; carried: Row[]; doing: Row[] };
+  list: (rows: Row[], how?: { dated?: boolean }) => ReactNode;
+  /** On a phone what is carried over is folded under the day, with its number. */
+  fold: boolean;
+  empty: ReactNode;
+}) {
+  const { today } = model;
+  const done = model.items.filter((r) => (r.payload.activity[today] ?? 0) > 0).length;
+  const movable = carried.filter((r) => model.may(r, reschedule(r.payload, today)));
+  const triage = (day: Day) =>
+    model.many(
+      movable,
+      (t) => reschedule(t, day),
+      (n) => `${count(n)} moved to ${dayName(day, today)}.`,
+    );
+  const buttons = movable.length > 0 && (
+    <>
+      <Action tone="tonal" onClick={() => triage(today)}>
+        Move to Today
+      </Action>
+      <Action tone="ghost" onClick={() => triage(add(today, 1))}>
+        Push to Tomorrow
+      </Action>
+    </>
+  );
+  const over = <div className="entries">{list(carried, { dated: true })}</div>;
+  return (
+    <div className="stack">
+      {due.length > 0 ? (
+        <section className="chapter">
+          <h2>Due today</h2>
+          <div className="entries">{list(due)}</div>
+        </section>
+      ) : (
+        !carried.length && !doing.length && empty
+      )}
+      {doing.length > 0 && (
+        <section className="chapter">
+          <h2>In hand</h2>
+          <div className="entries">{list(doing)}</div>
+        </section>
+      )}
+      {carried.length > 0 &&
+        (fold ? (
+          <details className="chapter" open={!due.length || undefined}>
+            <summary>
+              Carried over <span className="quiet">{carried.length}</span>
+            </summary>
+            <div className="line">{buttons}</div>
+            {over}
+          </details>
+        ) : (
+          <section className="chapter">
+            <div className="chapter-line">
+              <h2>Carried over</h2>
+              {buttons}
+            </div>
+            <p className="quiet">From earlier days. Move them whenever you are ready.</p>
+            {over}
+          </section>
+        ))}
+      {done > 0 && (
+        <p className="quiet" role="status">
+          {count(done)} finished today.
+        </p>
+      )}
+    </div>
+  );
 }

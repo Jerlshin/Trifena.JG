@@ -101,14 +101,14 @@ export function tasks(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         size: 8,
         order: { by: 'payload.soon' },
       }),
-      commands: async () => ({ default: (await import('./Tasks')).Commands }),
+      commands: () => import('./Commands'),
     },
     {
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),
       route: () => import('./Tasks'),
-      widget: async () => ({ default: (await import('./Tasks')).Widget }),
-      capture: async () => ({ default: (await import('./Tasks')).Capture }),
+      widget: () => import('./Widget'),
+      capture: async () => ({ default: (await import('./Compose')).Capture }),
       label: 'New task',
     },
   );
