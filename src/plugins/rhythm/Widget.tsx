@@ -176,7 +176,7 @@ export function Widget({
           </div>
         ) : (
           <p className="quiet">
-            {model.whole || !model.rows.length
+            {model.whole
               ? 'Nothing ahead. The days are yours.'
               : 'What comes next is still arriving. Time has it all.'}
           </p>
