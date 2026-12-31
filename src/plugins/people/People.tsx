@@ -359,7 +359,7 @@ export default function People() {
                     </fieldset>
                   )}
                   {first.length > 0 && (
-                    <section className="stack tight" aria-label="Due a hello">
+                    <section className="stack tight due-folio" aria-label="Due a hello">
                       <h2 className="eyebrow">Due a hello</h2>
                       <div className="entries">{first.map((f) => row(f, true))}</div>
                       {waiting.length > firstFew && (
@@ -432,9 +432,22 @@ export default function People() {
                     className="leaf plain person-folio"
                     aria-label={friend.item.payload.title}
                   >
-                    <div className="line one-row">
+                    <div className="line one-row person-head">
                       <Portrait friend={friend} large />
-                      <h2 className="grow person-name">{friend.item.payload.title}</h2>
+                      <div className="grow person-title">
+                        <h2 className="person-name">{friend.item.payload.title}</h2>
+                        <div className="person-meta">
+                          <span className="pill">{friend.item.payload.relationship}</span>
+                          {on('warmth') &&
+                            model.space.circle &&
+                            friend.item.payload.oneIsEnough && (
+                              <span className="pill shared">Shared rhythm</span>
+                            )}
+                          {on('warmth') && friend.now.resting && (
+                            <span className="pill">Resting</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                     <Letter
                       key={friend.item.id}

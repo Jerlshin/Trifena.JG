@@ -1,6 +1,7 @@
 import { addressOf } from '@core/links/address';
 import { cash } from '@core/ui/cash';
 import { type LocalDateString as Day, formatLocalDate as format } from '@shared/dates/localDate';
+import { QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { type ReactNode, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -109,20 +110,33 @@ export function Assets({
       {hits.length ? (
         <div className="things">
           {hits.map((item) => {
-            const { title, room, warrantyUntil } = item.payload;
+            const { title, room, warrantyUntil, serial } = item.payload;
             const ready = caresFor(model, item.id).filter((c) => c.ready).length;
+            const endingSoon = warrantyEnds(item.payload, today);
+            const warrantyText = warrantyWords(warrantyUntil, today);
+            const warrantyState = !warrantyText
+              ? undefined
+              : endingSoon
+                ? 'soon'
+                : warrantyText.startsWith('Ended')
+                  ? 'ended'
+                  : 'active';
             return (
               <button key={item.id} type="button" onClick={() => open(item.id)}>
-                <span className="edge" dir="auto">
-                  {room}
+                <span className="things-tab">
+                  <span className="edge" dir="auto">
+                    {room}
+                  </span>
+                  {model.on('labels') && <QrCode size={15} aria-hidden="true" />}
                 </span>
                 <strong dir="auto">{title}</strong>
                 {typeOf(item) && <span dir="auto">{typeOf(item)}</span>}
-                {warrantyUntil && (
-                  <small>
-                    {warrantyEnds(item.payload, today) ? 'Warranty ends ' : 'Warranty '}
-                    {warrantyWords(warrantyUntil, today)?.replace(/^Ended/, 'ended')}
-                  </small>
+                {serial && <small className="serial">{serial}</small>}
+                {warrantyUntil && warrantyText && (
+                  <span className="warranty-tag" data-state={warrantyState}>
+                    {endingSoon ? 'Warranty ends ' : 'Warranty '}
+                    {warrantyText.replace(/^Ended/, 'ended')}
+                  </span>
                 )}
                 {ready > 0 && <small>{many(ready, 'job')} ready for care</small>}
               </button>
@@ -542,12 +556,18 @@ const Code = ({ model, item }: { model: Model; item: Row }) => (
   </span>
 );
 function Label({ model, item, print }: { model: Model; item: Row; print: () => void }) {
+  const { title, room, serial } = item.payload;
   return (
     <section className="record-block" aria-label="Label">
       <h3 className="eyebrow">Label</h3>
-      <div className="line">
+      <div className="label-card">
         <Code model={model} item={item} />
-        <div className="grow stack">
+        <div className="label-card-copy">
+          <strong dir="auto">{title}</strong>
+          <span className="edge" dir="auto">
+            {room}
+          </span>
+          {serial && <small className="quiet serial">{serial}</small>}
           <p className="quiet">Point the camera of a phone at it, and this page opens there.</p>
           <Action className="start" onClick={print}>
             Print labels

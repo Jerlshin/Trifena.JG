@@ -7,14 +7,66 @@
 .next-chore .lead {
   text-align: left;
 }
+
+/* Upkeep: calm architectural house manual */
+.upkeep-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--inset);
+  background:
+    var(--grain),
+    linear-gradient(
+      142deg,
+      color-mix(in srgb, var(--water) 12%, var(--bg-surface)) 10%,
+      var(--card-stock)
+    );
+  border-inline-start: 4px solid var(--water);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  box-shadow: var(--binding);
+}
+.upkeep-next[data-calm="true"] {
+  background:
+    var(--grain),
+    linear-gradient(
+      142deg,
+      color-mix(in srgb, var(--status-positive) 11%, var(--bg-surface)) 10%,
+      var(--card-stock)
+    );
+  border-inline-start-color: var(--status-positive);
+}
+.upkeep-next > .grow {
+  display: grid;
+  gap: var(--unit);
+  flex-basis: 15rem;
+}
+.upkeep-next .lead {
+  text-align: left;
+  justify-self: start;
+}
+.upkeep-next .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tight);
+  color: var(--water);
+}
+:where(.upkeep-next)[data-calm="true"] .eyebrow {
+  color: var(--status-positive);
+}
+.upkeep-next-bar {
+  max-width: 18rem;
+  padding-top: var(--unit);
+}
 .room-list .dated {
   border: 0;
   gap: var(--inset);
 }
 .room-list .dated-body {
   padding: var(--breath) var(--inset);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle);
-  background: var(--card-stock);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  background: var(--grain), var(--card-stock);
+  box-shadow: var(--rim);
 }
 .room > h2 {
   font: 440 var(--subtitle) / 1.2 var(--font-display);
@@ -23,8 +75,22 @@
   color: var(--water);
 }
 .freshness {
-  flex: 0 1 9rem;
-  min-width: 5rem;
+  flex: 0 1 11rem;
+  min-width: 6rem;
+}
+.chore {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.chore[data-care="ready"] {
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--water) 65%, transparent);
+}
+.chore[data-care="long"] {
+  background: color-mix(in srgb, var(--water) 7%, transparent);
+  box-shadow: inset 3px 0 var(--water);
+}
+.chore[data-care="new"] {
+  box-shadow: inset 3px 0 var(--border-strong);
 }
 .chore > .action {
   flex: none;
@@ -35,80 +101,53 @@
   border-radius: var(--radius-md);
   background: var(--print-paper);
 }
-.hearth-add {
-  max-width: 36rem;
-}
-/* The list stands beside what is about due again, once there is room for both. */
-.kitchen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--inset);
-  align-items: start;
-}
-.tonight {
+.label-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--inset);
-}
-.tonight > .grow {
-  flex-basis: 14rem;
-}
-.recipes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  column-gap: var(--margin);
-}
-.recipes > [draggable="true"] {
-  cursor: grab;
-}
-.steps {
-  display: grid;
-  gap: var(--space-3);
-  padding-inline-start: var(--space-5);
-  list-style: decimal;
-  max-width: var(--measure);
-}
-.steps li::marker {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.evenings {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.evenings > li {
-  display: grid;
-  align-content: start;
-  gap: var(--unit);
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--small);
-}
-.evenings small {
-  color: var(--text-secondary);
-}
-.evenings > [aria-current="date"] {
-  font-weight: 640;
-}
-.timers {
-  display: grid;
-  gap: var(--space-2);
-}
-.timers > li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--unit) var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  overflow-wrap: anywhere;
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-strong);
+  box-shadow: var(--rim);
 }
-.timers > [data-rung="true"] {
+.label-card-copy {
+  display: grid;
+  gap: var(--micro);
+  min-width: 0;
+  flex: 1 1 11rem;
+}
+.label-card-copy strong {
+  font: 500 1.1rem / 1.25 var(--font-display);
+}
+.warranty-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: var(--micro);
+  padding: var(--micro) var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+.warranty-tag[data-state="soon"] {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+.warranty-tag[data-state="active"] {
   background: var(--status-positive-bg);
+  color: var(--status-positive);
+}
+.warranty-alert {
+  padding: var(--unit) var(--space-3);
+  border-inline-start: 2px solid var(--status-warning);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+  font-size: var(--small);
 }
 
 /* The house from above: rooms beside each other like a plan, what is chosen lies to the right */
@@ -120,10 +159,14 @@
 }
 .floor-plan {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.2rem), 1fr));
   grid-auto-flow: dense;
-  gap: var(--unit);
+  gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--deckle);
+  background: var(--grain), var(--paper-wash);
+  box-shadow: var(--rim);
 }
 .room-tile {
   position: relative;
@@ -134,24 +177,25 @@
   min-height: 6.5rem;
   overflow: hidden;
   padding: var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 55%, transparent);
+  border-radius: var(--radius-sm);
   background: var(--bg-surface);
   text-align: left;
   overflow-wrap: anywhere;
 }
 .room-tile[data-size="2"] {
-  min-height: 8.5rem;
+  min-height: 8.25rem;
 }
 .room-tile[data-size="3"] {
   grid-column: span 2;
-  min-height: 8.5rem;
+  min-height: 8.25rem;
 }
 .room-tile > i {
   position: absolute;
   inset: 0;
   transform-origin: bottom;
-  background: var(--water);
-  opacity: 0.2;
+  background: color-mix(in srgb, var(--water) 24%, transparent);
+  border-top: 2px solid color-mix(in srgb, var(--water) 55%, transparent);
   transition: transform var(--draw) var(--ease-calm);
 }
 .room-tile[data-ready="true"]::before {
@@ -159,23 +203,30 @@
   position: absolute;
   inset: 0 0 auto;
   height: var(--space-3);
-  background: repeating-linear-gradient(135deg, var(--water) 0 2px, transparent 2px 6px);
-  opacity: 0.55;
+  background: repeating-linear-gradient(135deg, var(--water) 0 2px, transparent 2px 5px);
+  border-bottom: 1px solid color-mix(in srgb, var(--water) 45%, transparent);
+  opacity: 0.72;
 }
 .room-tile > :is(strong, small) {
   position: relative;
 }
 .room-tile > strong {
-  font: 440 1.25rem / 1.2 var(--font-display);
+  font: 450 1.2rem / 1.18 var(--font-display);
   letter-spacing: -0.02em;
 }
 .room-tile > small {
   font-size: var(--small);
+  color: var(--text-secondary);
+}
+:where(.room-tile)[data-ready="true"] > small {
   color: var(--text-primary);
+  font-weight: 560;
 }
 .room-tile[aria-pressed="true"] {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    var(--shadow-paper);
 }
 .finder {
   display: flex;
@@ -206,7 +257,7 @@
 /* Cards of a register, each with the room on its tab */
 .things {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-4);
 }
 .things > button {
@@ -217,42 +268,67 @@
   min-width: 0;
   padding: var(--space-4);
   border-inline-start: var(--space-2) solid var(--water);
-  border-radius: var(--radius-sm) var(--radius-md) var(--radius-md) var(--radius-sm);
-  background: var(--grain), var(--card-stock);
-  box-shadow: var(--rim);
+  border-radius: var(--radius-sm) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  background: var(--grain), var(--bg-surface);
+  box-shadow: var(--binding);
   text-align: left;
   overflow-wrap: anywhere;
 }
+.things-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--unit);
+  border-bottom: var(--fine-rule);
+  color: var(--text-muted);
+}
 .things strong {
-  font-size: 1.1rem;
-  line-height: 1.3;
+  font: 460 1.25rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
 }
 .things small {
   color: var(--text-secondary);
   font-size: var(--small);
 }
 .things > button:hover strong {
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: var(--unit);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .things > button,
+  .room-tile {
+    transition: transform var(--tap) var(--ease-calm);
+  }
+  .things > button:hover {
+    transform: translateY(-2px);
+  }
+}
 .edge {
-  font: 440 1rem / 1.2 var(--font-display);
+  font: 440 0.98rem / 1.2 var(--font-display);
   font-style: italic;
   color: var(--water);
 }
 .serial {
   font-variant-numeric: tabular-nums;
   user-select: all;
+  letter-spacing: 0.03em;
 }
 .rooms-waiting {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 .rooms-waiting > li {
   display: grid;
   align-content: start;
+  gap: var(--micro);
   min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--water);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--paper-wash);
   overflow-wrap: anywhere;
 }
 .rooms-waiting small {
@@ -275,11 +351,12 @@
   .labels > li {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     min-width: 0;
     min-height: 32mm;
     padding: var(--space-2);
     border: 1px solid var(--print-rule);
+    border-radius: var(--radius-sm);
     break-inside: avoid;
     overflow-wrap: anywhere;
   }
@@ -287,13 +364,350 @@
     padding: 0;
   }
   .labels .qr svg {
-    width: 26mm;
-    height: 26mm;
+    width: 24mm;
+    height: 24mm;
   }
   .labels span:last-child {
     display: grid;
+    gap: var(--micro);
     min-width: 0;
   }
+  .labels strong {
+    font: 600 0.95rem / 1.2 var(--font-display);
+  }
+  .labels small {
+    font-size: 0.78rem;
+  }
+}
+
+/* Hearth: the kitchen table — warmest stock of all rooms */
+.hearth-tonight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--inset);
+  background:
+    var(--grain),
+    linear-gradient(
+      132deg,
+      color-mix(in srgb, var(--sun) 13%, var(--card-stock)) 8%,
+      color-mix(in srgb, var(--glint) 16%, var(--bg-surface)) 74%
+    );
+  border-inline-start: 4px solid var(--sun);
+  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  box-shadow: var(--binding);
+}
+.hearth-tonight > .grow {
+  display: grid;
+  gap: var(--micro);
+  flex-basis: 14rem;
+}
+.hearth-tonight .eyebrow {
+  color: var(--sun);
+}
+.hearth-tonight .lead {
+  text-align: left;
+  justify-self: start;
+  font-style: italic;
+}
+.hearth-add {
+  max-width: 38rem;
+}
+.kitchen-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--grain), color-mix(in srgb, var(--glint) 14%, var(--card-stock));
+  box-shadow: var(--rim);
+}
+.kitchen-bar .hearth-add {
+  flex: 1 1 20rem;
+  max-width: none;
+}
+.kitchen-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The list stands beside what is about due again, once there is room for both. */
+.kitchen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  align-items: start;
+}
+.usuals-sheet {
+  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  border-radius: var(--folio);
+  border: 0;
+  box-shadow: var(--rim);
+}
+.tonight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--inset);
+}
+.tonight > .grow {
+  flex-basis: 14rem;
+}
+.aisles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--inset);
+  align-items: start;
+}
+.aisles > section {
+  position: relative;
+  overflow: hidden;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background:
+    var(--grain),
+    linear-gradient(
+      175deg,
+      color-mix(in srgb, var(--glint) 18%, var(--bg-surface)) 0%,
+      color-mix(in srgb, var(--glint) 8%, var(--card-stock)) 100%
+    );
+  border-radius: var(--radius-sm) var(--radius-sm) var(--deckle) var(--deckle);
+  box-shadow: var(--binding);
+}
+/* A subtle torn-notepad top edge on each grocery sheet. */
+.aisles > section::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-2);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sun) 45%, var(--border-subtle)) 0 6px,
+    transparent 6px 10px
+  );
+  opacity: 0.55;
+}
+.aisles > :where(section) .tick-row {
+  font-size: 1.05rem;
+}
+.aisles > section .tick-row > span {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.aisles > section .tick-row > span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 54%;
+  height: 1.5px;
+  background: var(--text-secondary);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.aisles > section .tick-row > input:where(:checked) + span {
+  text-decoration: none;
+}
+.aisles > section .tick-row > input:where(:checked) + span::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aisles > section .tick-row > span::after {
+    transition: transform var(--tap) var(--ease-calm);
+  }
+}
+.aisles > section .removable:last-child {
+  border-bottom: 0;
+}
+.aisle-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55rem;
+  height: 1.55rem;
+  padding-inline: var(--unit);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: var(--rim);
+  color: var(--text-primary);
+  font: 640 0.78rem / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-bar {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--fine-rule);
+}
+.recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+.recipes > li {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 0;
+  border-radius: var(--radius-md);
+  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  box-shadow: var(--rim);
+}
+.recipes > li .entry-name strong {
+  font: 470 1.15rem / 1.25 var(--font-display);
+}
+.recipes > [draggable="true"] {
+  cursor: grab;
+}
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-5);
+  list-style: decimal;
+  max-width: var(--measure);
+}
+.steps li::marker {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.evenings {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.evenings > li {
+  display: grid;
+  align-content: start;
+  gap: var(--unit);
+  min-width: 0;
+  padding: var(--unit) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper-wash);
+  overflow-wrap: anywhere;
+  font-size: var(--small);
+}
+.evenings small {
+  color: var(--text-secondary);
+}
+.evenings > [aria-current="date"] {
+  background: color-mix(in srgb, var(--sun) 14%, var(--card-stock));
+  box-shadow: inset 0 2px var(--sun);
+  font-weight: 640;
+}
+.timers {
+  display: grid;
+  gap: var(--space-2);
+}
+.timers > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--unit) var(--space-3);
+  border-inline-start: 3px solid var(--sun);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--sun) 12%, var(--card-stock));
+  box-shadow: var(--rim);
+  overflow-wrap: anywhere;
+}
+.timers > [data-rung="true"] {
+  border-inline-start-color: var(--status-positive);
+  background: var(--status-positive-bg);
+}
+
+/* Secret wishlists: unmistakably sealed envelopes & wax-seal badges */
+.wish-groups .dated-body {
+  background:
+    var(--grain),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--glint) 15%, var(--bg-surface)),
+      var(--card-stock)
+    );
+}
+.wish-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tight);
+  padding: var(--unit) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 620;
+  background: var(--status-positive-bg);
+  color: var(--status-positive);
+  box-shadow: var(--rim);
+}
+.wish-badge[data-own="false"] {
+  background: var(--status-shared-bg);
+  color: var(--status-shared);
+}
+.wish-envelope {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--deckle);
+  background:
+    var(--grain),
+    linear-gradient(
+      148deg,
+      color-mix(in srgb, var(--glint) 16%, var(--card-stock)),
+      var(--bg-surface)
+    );
+  box-shadow: var(--rim);
+}
+.wish-envelope[data-seal="yours"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--status-positive) 45%, transparent);
+  background: var(--grain), color-mix(in srgb, var(--status-positive-bg) 55%, var(--bg-surface));
+}
+.wish-envelope[data-seal="taken"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--status-shared) 45%, transparent);
+  background: var(--grain), color-mix(in srgb, var(--status-shared-bg) 55%, var(--bg-surface));
+}
+.wish-envelope[data-seal="opened"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--sun) 55%, transparent);
+  background: var(--grain), color-mix(in srgb, var(--sun) 12%, var(--card-stock));
+}
+.wish-envelope-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.wax-seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch-clay) 20%, var(--bg-surface));
+  color: var(--swatch-clay);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--swatch-clay) 45%, transparent),
+    var(--rim);
+}
+.wish-envelope[data-seal="yours"] .wax-seal {
+  background: var(--status-positive);
+  color: var(--text-on-accent);
+  box-shadow: 0 0 0 4px var(--status-positive-bg);
+}
+.wish-envelope[data-seal="taken"] .wax-seal {
+  background: var(--status-shared);
+  color: var(--text-on-accent);
+  box-shadow: 0 0 0 4px var(--status-shared-bg);
+}
+.wish-envelope[data-seal="opened"] .wax-seal {
+  background: var(--sun);
+  color: var(--text-on-accent);
+  box-shadow: 0 0 0 4px var(--sunlit);
+}
+.wish-envelope[data-seal="free"] .wax-seal {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: var(--rim);
 }
 
 /* The whole screen for a shop or a stove */
@@ -322,8 +736,15 @@
   position: sticky;
   top: calc(-1 * var(--space-3));
   z-index: var(--layer-tip);
-  padding-block: var(--space-2);
+  padding-block: var(--space-3);
+  border-bottom: var(--fine-rule);
   background: var(--bg-canvas);
+}
+.shop-aisle {
+  padding: var(--space-4);
+  border-radius: var(--deckle);
+  background: var(--grain), color-mix(in srgb, var(--glint) 12%, var(--card-stock));
+  box-shadow: var(--rim);
 }
 .shop-aisle .tick-row {
   min-height: 4rem;
@@ -348,11 +769,28 @@
 .cook > section {
   width: 100%;
 }
+.cook-progress {
+  display: flex;
+  gap: var(--unit);
+  width: 100%;
+}
+.cook-progress > i {
+  flex: 1;
+  height: 0.32rem;
+  border-radius: var(--radius-pill);
+  background: var(--border-subtle);
+}
+.cook-progress > i[data-done="true"] {
+  background: var(--sun);
+}
+.cook-progress > i[data-now="true"] {
+  background: var(--accent);
+}
 .cook .ingredients {
   font-size: 1.2rem;
 }
 .cook-step {
-  font: 440 clamp(1.6rem, 5vw, 2.6rem) / 1.35 var(--font-display);
+  font: 440 clamp(1.65rem, 5vw, 2.75rem) / 1.35 var(--font-display);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -362,6 +800,7 @@
   display: grid;
   gap: var(--space-3);
   padding-block: var(--space-3);
+  border-top: var(--fine-rule);
   background: var(--bg-canvas);
 }
 .cook-foot .action {
@@ -372,7 +811,7 @@
 }
 @media (min-width: 768px) {
   .house:has(> .floor-plan) {
-    grid-template-columns: minmax(16rem, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(16.5rem, 5fr) minmax(0, 7fr);
   }
   .house > .floor-plan + .room-list .room {
     grid-template-columns: minmax(0, 1fr);
@@ -385,7 +824,7 @@
 }
 @media (min-width: 1200px) {
   .kitchen {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 22rem);
   }
   .kitchen > :only-child {
     grid-column: 1 / -1;
@@ -398,21 +837,6 @@
   .evenings > li {
     grid-template-columns: 3rem minmax(0, 1fr);
   }
-}
-.aisles {
-  columns: 21rem 2;
-  column-gap: var(--inset);
-}
-.aisles > section {
-  break-inside: avoid;
-  padding: var(--space-4);
-  background: var(--grain), var(--card-stock);
-  border-radius: var(--deckle);
-  box-shadow: var(--rim);
-  margin-bottom: var(--inset);
-}
-.aisles > section .removable:last-child {
-  border-bottom: 0;
 }
 .ingredients li {
   padding-block: var(--unit);

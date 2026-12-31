@@ -77,7 +77,7 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
       )}
       {size !== '1x1' &&
         ending.slice(0, 2).map((a) => (
-          <p key={a.id} className="quiet" dir="auto">
+          <p key={a.id} className="warranty-alert" dir="auto">
             {a.payload.title}: warranty until {warrantyWords(a.payload.warrantyUntil, today)}
           </p>
         ))}

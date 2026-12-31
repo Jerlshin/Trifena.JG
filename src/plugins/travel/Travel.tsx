@@ -61,10 +61,14 @@ function Bookings({ model, row, open }: { model: Model; row: Row; open: (what: O
   if (!editable && !all.length) return null;
   return (
     <section aria-label="Bookings" className="stack">
-      <div className="chapter-line">
+      <div className="bookings-head">
         <h3 className="eyebrow">Bookings</h3>
-        {editable && <Action onClick={() => open('book')}>Add booking</Action>}
-        {editable && !over && <Action onClick={() => open('paste')}>Paste a confirmation</Action>}
+        {editable && (
+          <div className="bookings-actions">
+            <Action onClick={() => open('book')}>Add booking</Action>
+            {!over && <Action onClick={() => open('paste')}>Paste a confirmation</Action>}
+          </div>
+        )}
       </div>
       {ahead.map(ticket)}
       {!all.length && (
@@ -345,9 +349,14 @@ function Journey({
       <header>
         <div className="grow">
           {!slim && (
-            <p className="eyebrow">
-              {t.destination === t.title ? span(t) : `${t.destination} · ${span(t)}`}
-            </p>
+            <div className="journey-kicker">
+              <span className="phase-stamp" data-phase={phase}>
+                {phaseNames[phase]}
+              </span>
+              <p className="eyebrow">
+                {t.destination === t.title ? span(t) : `${t.destination} · ${span(t)}`}
+              </p>
+            </div>
           )}
           <h2>{t.title}</h2>
           <p className="lead">{whenWords(t, stage)}</p>
