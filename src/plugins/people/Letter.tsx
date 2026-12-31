@@ -83,7 +83,7 @@ function Reaching({ model, friend }: { model: People; friend: Friend }) {
     );
   return (
     <section className="stack tight" aria-label="Ways to reach them">
-      <div className="line">
+      <div className="reach-bar">
         {ways.map((r) => {
           if (r.kind === 'phone')
             return (
@@ -134,7 +134,7 @@ function Reaching({ model, friend }: { model: People; friend: Friend }) {
         })}
       </div>
       {used && model.canNote(friend) && (
-        <div className="line" role="status">
+        <div className="line reach-prompt" role="status">
           <span className="quiet">
             {used === 'call' ? 'Note this call?' : 'Note this message?'}
           </span>
@@ -348,50 +348,52 @@ export function Letter({
   return (
     <>
       <Marks model={model} friend={friend} />
-      <div className="stack tight">
-        <p>
-          {model.space.circle && last?.by
-            ? toldWords(model.nameOf(last.by), last, p.title, model.today)
-            : agoWords(now.since)}
-          {warmth && !p.noRhythm && ` · You like to talk ${rhythmWords(p.cadenceDays)}`}
-        </p>
-        {warmth && !p.noRhythm && now.since !== null && (
-          <>
-            <FreshnessBar
-              label={`Time since you last spoke with ${p.title}`}
-              since={now.since}
-              every={p.cadenceDays}
-              words={warmthWords(now, longDay)}
+      <div className="warmth-band">
+        <div className="stack tight">
+          <p className="warmth-lead">
+            {model.space.circle && last?.by
+              ? toldWords(model.nameOf(last.by), last, p.title, model.today)
+              : agoWords(now.since)}
+            {warmth && !p.noRhythm && ` · You like to talk ${rhythmWords(p.cadenceDays)}`}
+          </p>
+          {warmth && !p.noRhythm && now.since !== null && (
+            <>
+              <FreshnessBar
+                label={`Time since you last spoke with ${p.title}`}
+                since={now.since}
+                every={p.cadenceDays}
+                words={warmthWords(now, longDay)}
+              />
+              <p className="quiet">{warmthWords(now, longDay)}</p>
+            </>
+          )}
+        </div>
+        {saying && (
+          <div className="leaf plain">
+            <SayForm
+              model={model}
+              friend={friend}
+              save={(_, words) => {
+                if (model.note(friend, words)) say(false);
+              }}
             />
-            <p className="quiet">{warmthWords(now, longDay)}</p>
-          </>
+            <Action onClick={() => say(false)}>Cancel</Action>
+          </div>
+        )}
+        {!saying && model.canNote(friend) && (
+          <div className="line">
+            <Action
+              tone={now.since === 0 ? 'tonal' : 'primary'}
+              disabled={now.since === 0}
+              onClick={() => model.note(friend, { day: model.today })}
+            >
+              {now.since === 0 ? 'You spoke today' : 'Spoke today'}
+            </Action>
+            <Action onClick={() => say(true)}>Say how or when…</Action>
+            {warmth && editable && <Pause model={model} friend={friend} />}
+          </div>
         )}
       </div>
-      {saying && (
-        <div className="leaf plain">
-          <SayForm
-            model={model}
-            friend={friend}
-            save={(_, words) => {
-              if (model.note(friend, words)) say(false);
-            }}
-          />
-          <Action onClick={() => say(false)}>Cancel</Action>
-        </div>
-      )}
-      {!saying && model.canNote(friend) && (
-        <div className="line">
-          <Action
-            tone={now.since === 0 ? 'tonal' : 'primary'}
-            disabled={now.since === 0}
-            onClick={() => model.note(friend, { day: model.today })}
-          >
-            {now.since === 0 ? 'You spoke today' : 'Spoke today'}
-          </Action>
-          <Action onClick={() => say(true)}>Say how or when…</Action>
-          {warmth && editable && <Pause model={model} friend={friend} />}
-        </div>
-      )}
       {model.on('reach') && <Reaching model={model} friend={friend} />}
       {model.on('asks') && <Asks model={model} friend={friend} />}
       {(dates.length > 0 || p.favorites) && (

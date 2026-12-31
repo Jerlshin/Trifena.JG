@@ -276,7 +276,7 @@ export function Gifts({ model, friend }: { model: Friends; friend: Friend }) {
   return (
     <section className="record-block" aria-label="Gifts">
       <h3 className="eyebrow">Gifts</h3>
-      {lately.length > 0 && <p>Last year: {lately.join(', ')}.</p>}
+      {lately.length > 0 && <p className="gift-memory">Last year: {lately.join(', ')}.</p>}
       {open.length > 0 && <div className="entries">{open.map(row)}</div>}
       {(editable || elsewhere) && (
         <>
@@ -286,7 +286,7 @@ export function Gifts({ model, friend }: { model: Friends; friend: Friend }) {
             add={(t) => void add(t)}
           />
           {elsewhere ? (
-            <label className="check-line quiet">
+            <label className="check-line quiet gift-privacy">
               <input
                 type="checkbox"
                 checked={mine || !editable}
@@ -300,7 +300,9 @@ export function Gifts({ model, friend }: { model: Friends; friend: Friend }) {
             </label>
           ) : (
             item.shared && (
-              <p className="quiet">This page is shared, so others can read these ideas too.</p>
+              <p className="quiet gift-privacy">
+                This page is shared, so others can read these ideas too.
+              </p>
             )
           )}
         </>

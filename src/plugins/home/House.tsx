@@ -9,6 +9,7 @@ import {
   shiftMonth,
 } from '@shared/dates/localDate';
 import { weekdayOf } from '@shared/repeat';
+import { CheckCircle2 } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Freshness, FreshnessBar } from '../../design-system/Freshness';
@@ -73,8 +74,18 @@ export function ChoreRow({
       </small>
     </>
   );
+  const careState =
+    care.since === null
+      ? 'new'
+      : care.ready &&
+          care.left !== undefined &&
+          -care.left >= Math.max(7, Math.round(care.usual * 0.25))
+        ? 'long'
+        : care.ready
+          ? 'ready'
+          : 'fresh';
   return (
-    <div className="entry chore">
+    <div className="entry chore" data-care={careState}>
       {open ? (
         <button type="button" className="entry-name" onClick={() => open(item.id)}>
           {words}
@@ -131,9 +142,10 @@ function NextUp({
   const calm = !next.ready && left !== undefined;
   const may = model.may(item) !== 'look' && item.payload.lastDone !== today;
   return (
-    <section className="next-chore tonight" aria-label="Next up">
+    <section className="upkeep-next" data-calm={calm} aria-label="Next up">
       <div className="grow">
         <p className="eyebrow">
+          {calm && <CheckCircle2 size={15} aria-hidden="true" />}
           {calm ? 'Everything is cared for' : `Next up · ${item.payload.room}`}
         </p>
         <button type="button" className="lead" dir="auto" onClick={() => open(item.id)}>
@@ -144,6 +156,16 @@ function NextUp({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {!calm && (
+          <div className="upkeep-next-bar">
+            <FreshnessBar
+              label={item.payload.title}
+              since={next.since}
+              every={next.usual}
+              words={barWords(next, today)}
+            />
+          </div>
+        )}
       </div>
       {may && (
         <div className="line one-row">

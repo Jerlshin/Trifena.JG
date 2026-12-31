@@ -64,7 +64,7 @@ export function Tonight({
     r.payload.from?.some((s) => s.meal.slice(0, 10) === today),
   ).length;
   return (
-    <section className="next-chore tonight" aria-label="Tonight">
+    <section className="hearth-tonight" aria-label="Tonight">
       <div className="grow">
         <p className="eyebrow">Tonight</p>
         {recipe ? (
@@ -196,7 +196,7 @@ export function Week({
   if (!meals.ready) return <Skeleton label="Laying the table…" />;
   return (
     <div className="chapter">
-      <div className="line">
+      <div className="line week-bar">
         <Action tone="ghost" aria-label="The week before" onClick={() => turn(add(first, -7))}>
           <ChevronLeft size={18} aria-hidden="true" />
         </Action>

@@ -103,7 +103,9 @@ export function Costs({ model, row, edit }: { model: Travel; row: Row; edit: () 
           <Action tone="tonal" onClick={spend}>
             Add expense
           </Action>
-          <span className="quiet">It carries #{t.envelopeTag}.</span>
+          <span className="quiet envelope-note">
+            It carries <span className="pill accent">#{t.envelopeTag}</span>.
+          </span>
         </div>
       )}
     </section>
