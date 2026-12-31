@@ -1,4 +1,4 @@
-import { cash as exact, cashShort } from '@core/ui/cash';
+import { cashShort, cash as exact } from '@core/ui/cash';
 import { createMoney, formatMinorToPlainDecimal } from '@shared/money/minorUnits';
 import { useSyncExternalStore } from 'react';
 

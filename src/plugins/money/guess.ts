@@ -1,6 +1,6 @@
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { weekdayOf } from '@shared/repeat';
-import type { Entry, Posted } from './engine';
+import { type Entry, expenseCategories, incomeCategories, type Posted } from './engine';
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 /** The day and hour an entry was written down, where the person was then. */
@@ -31,6 +31,28 @@ const words = (title: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+
+/** Words that say what something was, for someone whose ledger knows nothing yet. */
+const usualWords: [RegExp, string][] = [
+  [
+    /\b(?:lunch|dinner|breakfast|brunch|coffee|cafe|café|restaurant|pizza|takeaway|drinks)\b/i,
+    'Eating out',
+  ],
+  [/\b(?:groceries|supermarket|market|bakery|bread)\b/i, 'Groceries'],
+  [/\b(?:train|bus|tram|metro|subway|taxi|uber|petrol|fuel|parking)\b/i, 'Transport'],
+  [/\b(?:pharmacy|doctor|dentist|medicine)\b/i, 'Health'],
+  [/\b(?:rent|electricity|heating|furniture)\b/i, 'Home'],
+  [/\b(?:hotel|hostel|flight)\b/i, 'Travel'],
+  [/\b(?:cinema|concert|museum|theatre)\b/i, 'Fun'],
+];
+export function filedAs(title: string, kind: string): string | undefined {
+  const names: readonly string[] = kind === 'income' ? incomeCategories : expenseCategories;
+  const said = words(title);
+  return (
+    names.find((n) => said === words(n) || said.startsWith(`${words(n)} `)) ??
+    (kind === 'income' ? undefined : usualWords.find(([word]) => word.test(title))?.[1])
+  );
+}
 
 export interface Guess {
   wallet?: string;
@@ -70,7 +92,8 @@ export function guess(
         );
       });
     if (near) return from(near, 'title');
-    return { ...last(), by: 'last' };
+    const category = filedAs(title, kind);
+    return { ...last(), ...(category ? { category } : {}), by: category ? 'title' : 'last' };
   }
   const now = momentOf(at, tz);
   if (now) {
