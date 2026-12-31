@@ -827,6 +827,7 @@ export class LocalDocuments implements Documents {
       const mine = view.ahead.filter((a) => a.post === post);
       if (!mine.length) continue;
       for (const a of mine) a.landed = true;
+      view.mirror?.landed();
       // An answer still on the way may have been given before this change. It is kept until then.
       if (!view.rows || view.loading) continue;
       this.catchUp(view);
