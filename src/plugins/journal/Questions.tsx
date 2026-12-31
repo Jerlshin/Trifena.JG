@@ -1,6 +1,9 @@
+import { download } from '@core/backup/download';
 import { permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
-import { base, change } from '@core/data/documents';
+import { base, change, collect } from '@core/data/documents';
+import { useRows } from '@core/data/useRows';
+import { useShellStore } from '@core/state/shellStore';
 import {
   addDaysLocalDate as addDays,
   formatLocalDate as format,
@@ -165,26 +168,82 @@ function Ask() {
     </details>
   );
 }
+const span = 50;
+/**
+ * One's own answers, newest first. The store sorts by day from the oldest on, so they are asked for
+ * in stretches of fifty days, backwards. One question a day means a stretch is never cut off.
+ */
+function useEarlier(today: LocalDateString) {
+  const { repo, space, profile } = useSpace();
+  const path = `${space.root}/answers`;
+  const { uid } = profile;
+  const near = addDays(today, -span);
+  const mine = { author: uid };
+  const { rows: latest = [], settled } = useRows<Answer>(repo, path, mine, span, near);
+  const [from, reachTo] = useState(near);
+  const [older, add] = useState<Answer[]>([]);
+  const [first, found] = useState<string>();
+  const [busy, work] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void repo.page<Answer>(path, { author: uid }, undefined, 1).then(
+      ([oldest]) => live && found(oldest?.prompt ?? ''),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [repo, path, uid]);
+  async function back() {
+    work(true);
+    try {
+      let to = from;
+      for (;;) {
+        const start = addDays(to, -span);
+        const rows = await repo.page<Answer>(path, mine, start, span);
+        const news = rows.filter((r) => r.prompt < to);
+        to = start;
+        if (news.length) add((known) => [...known, ...news]);
+        if (news.length || !first || first >= to) break;
+      }
+      reachTo(to);
+    } catch {
+      useShellStore.getState().pushToast({
+        message: 'Earlier answers need a connection.',
+        tone: 'warning',
+      });
+    } finally {
+      work(false);
+    }
+  }
+  const all = new Map([...older, ...latest].map((a) => [a.id, a]));
+  const earlier = [...all.values()].sort((a, b) => b.prompt.localeCompare(a.prompt));
+  return { earlier, more: !!first && first < from && settled, reach: { busy, back } };
+}
 export default function Questions() {
   const { repo, space, profile, context } = useSpace();
   const today = getTodayLocalDate(profile.timezone);
   const [day, view] = useState(today);
-  const mine = useList<Answer>(repo, `${space.root}/answers`, { author: profile.uid }, 50);
-  const past = mine
-    .filter((a) => a.prompt !== day && isValidLocalDate(a.prompt))
-    .sort((a, b) => b.prompt.localeCompare(a.prompt));
-  function keepsake() {
+  const { earlier, more, reach } = useEarlier(today);
+  const past = earlier.filter((a) => a.prompt !== day && isValidLocalDate(a.prompt));
+  /** Every answer there is, also those further back than the list shows. */
+  async function keepsake() {
+    const all = await collect<Answer>(repo, `${space.root}/answers`, { author: profile.uid }).catch(
+      () => undefined,
+    );
+    if (!all) {
+      useShellStore.getState().pushToast({
+        message: 'Connect once to gather all your answers.',
+        tone: 'warning',
+      });
+      return;
+    }
     const md = [
       `# ${space.title}: answered questions`,
       '',
-      ...mine.map((a) => `## ${a.prompt} · ${a.question}\n\n${a.body}\n`),
+      ...all.map((a) => `## ${a.prompt} · ${a.question}\n\n${a.body}\n`),
     ].join('\n');
-    const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `trifena-questions-${today}.md`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(`trifena-questions-${today}.md`, md, 'text/markdown;charset=utf-8');
   }
   return (
     <div className="page showcase journal-questions">
@@ -198,11 +257,11 @@ export default function Questions() {
           {day < today && <Action onClick={() => view(today)}>Today</Action>}
         </div>
         {permits(context('journal').effectiveScope, 'contribute') && <Ask />}
-        {past.length ? (
+        {past.length || more ? (
           <section className="chapter">
             <div className="chapter-line">
               <h2>Answered before</h2>
-              <Action onClick={keepsake}>Export keepsake (.md)</Action>
+              <Action onClick={() => void keepsake()}>Export keepsake (.md)</Action>
             </div>
             <div className="entries">
               {past.map((a) => (
@@ -221,6 +280,11 @@ export default function Questions() {
                 </div>
               ))}
             </div>
+            {more && (
+              <Action disabled={reach.busy} onClick={() => void reach.back()}>
+                {reach.busy ? 'Looking further back…' : 'Load earlier'}
+              </Action>
+            )}
           </section>
         ) : (
           <Empty motif="quill">
