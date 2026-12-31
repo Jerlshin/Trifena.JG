@@ -204,6 +204,12 @@ describe('the even pace', () => {
     expect(besidePace(half, 10, day('2026-01-11'))).toBe('at an even pace');
     expect(besidePace({ ...half, due: null }, 7, day('2026-01-11'))).toBeUndefined();
   });
+  it('gives an even pace in money no cents of its own', () => {
+    const saved = { ...half, money: 'EUR', aim: 100_00, target: 0, due: day('2026-01-31') };
+    // 33.33 by then.
+    expect(besidePace(saved, 40_00, day('2026-01-11'))).toBe('€7.00 ahead of an even pace');
+    expect(besidePace(saved, 40_50, day('2026-01-11'))).toBe('€7.50 ahead of an even pace');
+  });
   it('turns round for a goal that comes down', () => {
     const g = { ...weight, start: day('2026-01-01'), due: day('2026-01-21') };
     expect(besidePace(g, 754, day('2026-01-11'))).toBe('0.6 ahead of an even pace');

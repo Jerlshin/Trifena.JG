@@ -147,7 +147,11 @@ export function Tabs<T extends string>({
     const el = activeRef.current;
     const bar = el?.parentElement;
     if (!el || !bar || bar.scrollWidth <= bar.clientWidth) return;
-    el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    // Only the bar moves. Bringing the tab into view would scroll the page to a bar further down.
+    const tab = el.getBoundingClientRect();
+    const box = bar.getBoundingClientRect();
+    const over = Math.max(0, tab.right - box.right) || Math.min(0, tab.left - box.left);
+    if (over) bar.scrollLeft += over;
   }, [value]);
   return (
     <div className="line tabs">

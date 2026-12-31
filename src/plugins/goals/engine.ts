@@ -13,6 +13,7 @@ import {
   createMoney,
   formatMinorToPlainDecimal,
   formatMoney,
+  getCurrencyExponent,
   parseAmountInput,
 } from '@shared/money/minorUnits';
 import { type Usual, usual } from '@shared/stats';
@@ -349,7 +350,10 @@ export function evenly(goal: Goal, day: Day) {
 export function besidePace(goal: Goal, value: number, day: Day) {
   const even = evenly(goal, day);
   if (even === undefined) return undefined;
-  const apart = wayOf(goal) * (value - Math.round(even));
+  // An even pace has no cents of its own. With them it would claim more than it knows.
+  const currency = currencyOf(goal);
+  const whole = currency ? 10 ** getCurrencyExponent(currency) : 1;
+  const apart = wayOf(goal) * (value - Math.round(even / whole) * whole);
   if (!apart) return 'at an even pace';
   return apart > 0
     ? `${bare(goal, apart)} ahead of an even pace`

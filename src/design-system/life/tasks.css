@@ -409,8 +409,9 @@
   flex-wrap: wrap;
   gap: 0;
 }
+/* On a card the words give way first, so that its buttons stay in one line. */
 .lane .entry-name {
-  flex-basis: 6rem;
+  flex-basis: 4rem;
   align-content: start;
   padding-block: var(--space-2);
 }

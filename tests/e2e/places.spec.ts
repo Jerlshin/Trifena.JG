@@ -123,6 +123,8 @@ for (const { width, height, theme } of screens)
           await page.goto(path);
           await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
           await expect(page.locator('.skeleton')).toHaveCount(0);
+          // A page opens at its beginning, whatever it holds further down.
+          expect(await page.evaluate(() => scrollY)).toBe(0);
           await then?.(page);
           await sound(page);
           await expect(page).toHaveScreenshot(`${width}-${theme}-${name}.png`, {
