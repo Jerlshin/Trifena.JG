@@ -1,5 +1,4 @@
 import type { Item } from '@core/data/items';
-import { useRows } from '@core/data/useRows';
 import { everyItem } from '@core/plugins/live';
 import { useEffect, useState } from 'react';
 import { Meter } from '../../design-system/Figures';
@@ -9,6 +8,7 @@ import {
   dailyCursor,
   dailyVerse,
   type Entry,
+  isPlan,
   isVerse,
   label,
   type Plan,
@@ -20,45 +20,56 @@ import { useWidgetDesk } from './store';
 
 type WidgetDesk = ReturnType<typeof useWidgetDesk>;
 
-/** The plan to go on with. Plans from before they were dated are asked for by themselves. */
-function useCurrent(model: WidgetDesk): Item<Plan> | undefined {
-  const { current, whole, ready, repo, path } = model;
-  const { rows } = useRows<Item<Plan>>(
-    repo,
-    model.on('plans') && ready && !current && !whole ? path : '',
-    { 'payload.kind': 'plan', deletedAt: null },
-    4,
-  );
-  if (!model.on('plans')) return undefined;
-  return current ?? rows?.find((p) => !p.payload.paused && !model.placeOf(p).over);
-}
 const day = 86_400_000;
+interface Found {
+  plan?: Item<Plan>;
+  /** Null when nothing has been kept yet. */
+  verse: Item<Verse> | null;
+}
 /**
- * One verse a day. With the whole collection on this device each has its turn. Otherwise one read
- * picks a place in it, and the same person sees the same verse all day on every device.
+ * What the first records do not say: a plan from before plans had a day to sort by, and a verse of
+ * one's own. A short list is read once in full, and answers both. In a long one a plan costs one
+ * read, and so does the verse, whose place in the list is the same all day on every device.
  */
-function useVerse(model: WidgetDesk, wanted: boolean): Item<Verse> | null | undefined {
+function useFound(
+  model: WidgetDesk,
+  wanted: { plan: boolean; verse: 'yes' | 'no' | 'without a plan' },
+): Found | undefined {
   const { repo, path, uid, today, ctx, ready } = model;
-  const [verse, set] = useState<Item<Verse> | null>();
+  const [found, set] = useState<Found>();
   useEffect(() => {
-    if (!wanted || !ready) return;
+    if (!ready || (!wanted.plan && wanted.verse === 'no')) return;
     let live = true;
-    const filter = { 'payload.kind': 'verse', deletedAt: null };
-    const one = (after?: string) => repo.page<Item<Verse>>(path, filter, after, 1, day);
-    void everyItem<Item<Entry>>(ctx, 'scripture')
-      .then(
-        (all) => dailyVerse(all.filter(isVerse), today),
-        async () => (await one(dailyCursor(uid, today)))[0] ?? (await one())[0],
-      )
-      .then(
-        (found) => live && set(found ?? null),
-        () => live && set(null),
+    const ask = <T extends Entry>(kind: T['kind'], size: number, after?: string) =>
+      repo.page<Item<T>>(path, { 'payload.kind': kind, deletedAt: null }, after, size, day);
+    const goOn = (plans: Item<Plan>[]) =>
+      plans.find((p) => !p.payload.paused && !model.placeOf(p).over);
+    const pick = async (): Promise<Found> => {
+      // The totals of the dashboard ask for a short list too, and both share one answer.
+      const all = await everyItem<Item<Entry>>(ctx, 'scripture').catch(() => undefined);
+      if (all)
+        return {
+          plan: goOn(all.filter(isPlan)),
+          verse: dailyVerse(all.filter(isVerse), today) ?? null,
+        };
+      const plan = wanted.plan ? goOn(await ask<Plan>('plan', 4)) : undefined;
+      if (wanted.verse === 'no' || (plan && wanted.verse !== 'yes')) return { plan, verse: null };
+      const [verse = (await ask<Verse>('verse', 1))[0]] = await ask<Verse>(
+        'verse',
+        1,
+        dailyCursor(uid, today),
       );
+      return { plan, verse: verse ?? null };
+    };
+    void pick().then(
+      (answer) => live && set(answer),
+      () => live && set({ verse: null }),
+    );
     return () => {
       live = false;
     };
-  }, [repo, path, uid, today, wanted, ready]);
-  return verse;
+  }, [repo, path, uid, today, ready, wanted.plan, wanted.verse]);
+  return found;
 }
 
 function Portion({ model, item, meter }: { model: WidgetDesk; item: Item<Plan>; meter: boolean }) {
@@ -125,9 +136,14 @@ function OwnVerse({ model, verse }: { model: WidgetDesk; verse: Item<Verse> }) {
 export function Daily({ size = '2x1' }: { size?: string }) {
   const model = useWidgetDesk();
   const [adding, add] = useState(false);
-  const plan = useCurrent(model);
   const large = size === '2x2' || size === '4x2';
-  const verse = useVerse(model, large || (model.ready && !plan));
+  const first = model.on('plans') ? model.current : undefined;
+  const found = useFound(model, {
+    plan: model.on('plans') && !large && !first,
+    verse: large ? 'yes' : first ? 'no' : 'without a plan',
+  });
+  const verse = found ? found.verse : undefined;
+  const plan = first ?? (model.on('plans') ? found?.plan : undefined);
   const portion = !large || verse === null ? plan : undefined;
   return (
     <div className="widget stack">
@@ -161,7 +177,9 @@ export function Daily({ size = '2x1' }: { size?: string }) {
 }
 export function Reading({ size = '1x1' }: { size?: string }) {
   const model = useWidgetDesk();
-  const plan = useCurrent(model);
+  const wanted = model.on('plans');
+  const found = useFound(model, { plan: wanted && !model.current, verse: 'no' });
+  const plan = wanted ? (model.current ?? found?.plan) : undefined;
   return (
     <div className="widget stack">
       <span className="eyebrow">Scripture</span>

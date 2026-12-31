@@ -131,7 +131,8 @@ export function useWidgetDesk() {
   const [turn, again] = useState(0);
   const model = useDesk(marks);
   const { circle, today, ctx, items } = model;
-  const wanted = circle && items.some(isPlan);
+  // A plan someone else began holds no place of mine, so the log is asked in every circle.
+  const wanted = circle && model.on('plans');
   useEffect(() => {
     if (!wanted) return;
     let live = true;
