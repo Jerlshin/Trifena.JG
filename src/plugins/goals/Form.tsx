@@ -171,7 +171,8 @@ export function GoalForm({
   const [fromText, begin] = useState<string | undefined>(
     g.from === undefined ? undefined : toText(g.from, was.currency, was.scale),
   );
-  const [stepText, press] = useState(g.step ? toText(g.step, was.currency, was.scale) : '');
+  const usualStep = g.step ? toText(g.step, was.currency, was.scale) : '';
+  const [stepTyped, press] = useState(usualStep);
   const [nowText, stand] = useState('');
   const [start, from] = useState<string>(old?.start ?? today);
   const year = yearEnd(today);
@@ -207,6 +208,8 @@ export function GoalForm({
   const readsText = reads === undefined ? undefined : toText(reads, currency, floor);
   const beginText = fromText ?? (way === 'down' && follows ? (readsText ?? '') : '');
   const typedFrom = beginText.trim() ? read(beginText) : { value: 0, scale: 0 as Scale };
+  // Fifty euros a press are not fifty nights. With another unit the step begins anew.
+  const stepText = currency !== was.currency && stepTyped === usualStep ? '' : stepTyped;
   const typedStep = stepText.trim() ? read(stepText) : null;
   const scale = (
     currency

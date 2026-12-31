@@ -129,6 +129,10 @@
     max-width: none;
     text-align: start;
   }
+  .goal-aim strong {
+    font-size: var(--body);
+    letter-spacing: 0;
+  }
   .goal-answers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

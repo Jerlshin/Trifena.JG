@@ -5,7 +5,7 @@ import { useOpenRecord } from '@core/ui/Record';
 import { Totals } from '@core/ui/Sharing';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
 import { type Horizon, named, reachedOn } from './engine';
@@ -125,6 +125,13 @@ export default function Goals() {
   const [asking, ask] = useState<string[]>();
   const [left, leave] = useState(-1);
   const field = useRef<HTMLInputElement>(null);
+  const seeking = useRef(false);
+  // The field is there only after the page has turned, and takes the cursor in that same step.
+  useLayoutEffect(() => {
+    if (!seeking.current) return;
+    seeking.current = false;
+    field.current?.focus();
+  }, [tab]);
 
   const { active: chosen, open: show, missing } = useOpenRecord(model, 'goals');
   const found = chosen?.payload.state;
@@ -232,9 +239,11 @@ export default function Goals() {
           r: ready.length > 0 && review,
           escape: chosen && tab !== 'Active' && (() => open(undefined)),
           '/': () => {
-            toTab('Overview');
-            // The field is there only after the page has turned.
-            window.setTimeout(() => field.current?.focus());
+            if (tab === 'Overview' && field.current) field.current.focus();
+            else {
+              seeking.current = true;
+              toTab('Overview');
+            }
           },
         },
   );

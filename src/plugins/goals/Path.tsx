@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Note, Trend } from '../../design-system/Charts';
 import { Heat } from '../../design-system/Heat';
 import { Runway } from '../../design-system/Runway';
+import { useMedia } from '../../design-system/useMedia';
 import {
   aimOf,
   amount,
@@ -199,6 +200,8 @@ export function finding(row: Row, { goal, points, end, known }: Way) {
 /** From the beginning to the date it has. Behind today there is only the even pace. */
 export function Path({ model, row, way }: { model: Model; row: Row; way: Way }) {
   const { goal, days, points, known, gap } = way;
+  // In the hand the next step belongs on the same screen, so the path is lower there.
+  const tall = useMedia('(min-width: 768px)');
   const names = days.map((d) => short(d, days[0]?.slice(0, 4) !== days.at(-1)?.slice(0, 4)));
   // The day itself may lie between two places on the axis. Its number then stands at the next one.
   const last = days[placeOf(days, known)] ?? known;
@@ -238,7 +241,7 @@ export function Path({ model, row, way }: { model: Model; row: Row; way: Way }) 
           : { value: aimOf(goal), label: 'Target' }
       }
       notes={notesOf(row, way, model.parts)}
-      height={200}
+      height={tall ? 200 : 132}
     />
   );
 }
@@ -336,7 +339,7 @@ export function Weeks({ model, history, row }: { model: Model; history: History;
         const week = by.get(day);
         if (!week || week.value === null) return 'no number';
         const where = inside(week) ? 'inside' : week.value > 0 ? 'partly inside' : 'outside';
-        return `week to ${short(week.to)}, ${bare(goal, week.value)} of ${amount(goal, aim)}${week.running ? '' : `, ${where}`}`;
+        return `to ${short(week.to)}, ${bare(goal, week.value)} of ${bare(goal, aim)}${week.running ? '' : `, ${where}`}`;
       }}
     />
   );

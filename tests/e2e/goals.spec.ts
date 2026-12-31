@@ -204,6 +204,24 @@ const noted = async (page: Page, id: string) =>
     .map(([, { by: _, t: __, ...mark }]) => mark);
 
 if (process.env.SHOTS)
+  test('heights', async ({ page }) => {
+    await page.setViewportSize(phone);
+    await enter(page, everything());
+    for (const id of ['books', 'weight', 'runs', 'lisbon']) {
+      await page.goto(`/p/goals/item/${id}`);
+      await expect(page.getByRole('article')).toBeVisible();
+      const all = await page.evaluate(() =>
+        [...document.querySelectorAll('.goal-head, .goal > *, .goal-step > *')]
+          .map((e) => {
+            const r = e.getBoundingClientRect();
+            return `${e.className || e.tagName} ${Math.round(r.top)}-${Math.round(r.bottom)}`;
+          })
+          .slice(0, 7),
+      );
+      console.log(id, all);
+    }
+  });
+if (process.env.SHOTS)
   for (const [name, size] of Object.entries({ phone, tablet: { width: 820, height: 1180 }, desk }))
     test(`pictures ${name}`, async ({ page }) => {
       test.setTimeout(120_000);
@@ -465,7 +483,7 @@ test('from money to a count: it asks where it stands and mixes nothing', async (
   const form = page.getByRole('dialog', { name: 'Edit goal' });
   await expect(form.getByLabel('Target in EUR')).toHaveValue('1200.00');
   await form.getByLabel('Counted in').selectOption('');
-  await form.getByLabel('Unit').fill('nights');
+  await form.getByLabel('Unit', { exact: true }).fill('nights');
   await form.getByLabel('Target in nights').fill('12');
   await expect(form.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await expect(form.getByText(/stood at €350\.00/)).toBeVisible();
@@ -559,7 +577,7 @@ test('empty, filtered, and an address that leads nowhere', async ({ page }) => {
   const form = page.getByRole('dialog', { name: 'New goal' });
   await expect(form.getByRole('textbox', { name: 'Goal' })).toHaveValue('Speak Portuguese');
   await form.getByRole('button', { name: 'A number' }).click();
-  await form.getByLabel('Unit').fill('lessons');
+  await form.getByLabel('Unit', { exact: true }).fill('lessons');
   await form.getByLabel('Target in lessons').fill('30');
   await form.getByRole('button', { name: 'Set this goal' }).click();
   await turnTo(page, 'Speak Portuguese');
@@ -584,14 +602,14 @@ test('empty, filtered, and an address that leads nowhere', async ({ page }) => {
 test('the overview filters by horizon, and search leads there', async ({ page }) => {
   await page.setViewportSize(desk);
   await enter(page, everything());
-  await page.getByLabel('Horizon').selectOption('Year');
+  await page.getByRole('combobox', { name: /^Horizon/ }).selectOption('Year');
   await expect(page.getByText('1 of 2')).toBeVisible();
   await turnTo(page, 'Back to 72 kilos');
   await page.keyboard.press('/');
   await expect(page.getByLabel('Find a goal')).toBeFocused();
   await expect(press(page, /^Read 24 books: 11 of 24 books/)).toBeVisible();
   await expect(press(page, /^Lisbon in spring/)).toHaveCount(0);
-  await page.getByLabel('Horizon').selectOption('');
+  await page.getByRole('combobox', { name: /^Horizon/ }).selectOption('');
   await press(page, /^Lisbon in spring: /).click();
   await turnTo(page, 'Lisbon in spring');
   await expect(page).toHaveURL(/goals/);
@@ -608,7 +626,7 @@ test('what is switched off leaves nothing behind', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Forecast' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: /^Milestones/ })).toHaveCount(0);
-  await expect(page.getByLabel('Horizon')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Horizon/ })).toHaveCount(0);
   await expect(press(page, /^Review/)).toHaveCount(0);
   await expect(page.getByText('Year · 6 months left')).toHaveCount(0);
   await page.keyboard.press('r');
@@ -616,7 +634,7 @@ test('what is switched off leaves nothing behind', async ({ page }) => {
   await page.keyboard.press('e');
   const form = page.getByRole('dialog', { name: 'Edit goal' });
   await form.getByText('Tags, links, reviews and more').click();
-  await expect(form.getByLabel('Horizon')).toHaveCount(0);
+  await expect(form.getByRole('combobox', { name: /^Horizon/ })).toHaveCount(0);
   await expect(form.getByLabel('Look at it again')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Milestones' })).toHaveCount(0);
   await form.getByRole('button', { name: 'Save changes' }).click();
