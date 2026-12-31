@@ -548,6 +548,9 @@ export function dropTime(
   { write, past = nothing }: Told = {},
 ) {
   const today = getTodayLocalDate(ctx.timezone);
+  // Without its only end a work is not finished. Its record would go on saying so otherwise.
+  if (given.payload.status === 'Finished' && timesOf(given, past).length < 2)
+    return notFinished(ctx, given, { write, past });
   return commit(
     ctx,
     given,

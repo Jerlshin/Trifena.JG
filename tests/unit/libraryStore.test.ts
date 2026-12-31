@@ -233,6 +233,20 @@ describe('the end of a work', () => {
     s = await now();
     expect(s.row.payload).toMatchObject({ finishedYear: 2020, times: 1, rating: 4 });
   });
+  it('is read on after its only end was removed, and one call brings that end back', async () => {
+    await seed([work('Dune', { status: 'In Progress', progress: 200, total: 412 })]);
+    finishWork(context(), await get(), { rating: 4 }, { past: await past() });
+    const held = await past();
+    expect(held.times).toHaveLength(1);
+    const result = dropTime(context(), await get(), held.times[0] as Ending, { past: held });
+    const { payload } = await get();
+    expect(payload).toMatchObject({ status: 'In Progress', progress: 200, times: 0, rating: 0 });
+    expect(payload.finishedOn).toBeUndefined();
+    expect((await past()).times).toEqual([]);
+    if (result.ok) result.undo?.();
+    expect((await get()).payload).toMatchObject({ status: 'Finished', finishedOn: today });
+    expect((await past()).times).toHaveLength(1);
+  });
   it('moves the place only with the last day, and counts no day that is gone', async () => {
     await seed([work('Dune', { status: 'In Progress' })]);
     noteProgress(context(), await get(), { to: 50 }, { past: await past() });
