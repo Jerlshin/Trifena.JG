@@ -29,16 +29,18 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
   const next = nextOf(model);
   const ending = assets.filter((a) => warrantyEnds(a.payload, today));
   const never = chores.filter((c) => c.left === undefined).length;
-  // Records of earlier versions get their next day once. Until then one may be missing here.
-  const sure = whole || items.every((r) => r.payload.soon || !soonOf(r.payload, today));
+  // Records of earlier versions get their next day once. Until then one that waits may be missing.
+  const dated = items.every((r) => r.payload.soon || !soonOf(r.payload, today));
   const count = (n: number, one: string) => `${n}${more} ${n === 1 && !more ? one : `${one}s`}`;
   const waiting = rooms.length
     ? `${count(rooms.length, 'room')} ready for care`
     : never
       ? `${count(never, 'chore')} not yet done`
-      : sure
+      : whole
         ? 'Everything is cared for'
-        : 'Around the house';
+        : dated
+          ? 'Nothing is due yet'
+          : 'Around the house';
   const known = chores.length > 0;
   const wide = size === '4x1' || size === '4x2';
   const rows = { '1x1': 0, '2x1': 1, '2x2': 3, '4x1': 0, '4x2': 3 }[size];

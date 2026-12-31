@@ -25,6 +25,11 @@ let store: MemoryDocuments;
 let repo: LocalDocuments;
 let held: Record<string, Partial<Fact>[]>;
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   localStorage.clear();
   store = new MemoryDocuments();
   repo = new LocalDocuments('me', Promise.resolve(store), { status() {}, refused: vi.fn() });
@@ -32,6 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   useShellStore.getState().setQuickCaptureOpen(false);
 });
 
@@ -148,14 +154,15 @@ const marksOf = async (at = 'users/me') =>
   (await store.page<Log<Work>>(`${at}/modules/home/logs`, {}, undefined, 50)).flatMap((l) =>
     Object.values(l.marks),
   );
-const ready = () => waitFor(() => expect(model.items.length).toBeGreaterThan(0));
-/** What a circle's rules check: one mark in each commit, named in `last`. */
-const single = () => {
+/** The rows arrive a moment after the page. */
+const ready = () => act(() => vi.waitFor(() => expect(model.items.length).toBeGreaterThan(0)));
+/** How many marks each commit touched. The rules of a circle take one, named in `last`. */
+const watched = () => {
   const post = vi.spyOn(repo, 'post');
   return () =>
-    post.mock.calls.flatMap(([changes]) =>
-      changes.filter((c) => c.path.includes('/logs/')).map(() => 1).length > 1 ? ['two'] : [],
-    );
+    post.mock.calls
+      .map(([changes]) => changes.filter((c) => c.path.includes('/logs/')).length)
+      .filter(Boolean);
 };
 
 describe('the history', () => {
@@ -193,7 +200,7 @@ describe('the history', () => {
       'users/me',
       row('alarms', {
         every: { n: 5, unit: 'year' },
-        cadenceDays: 1826,
+        cadenceDays: 1825,
         lastDone: ago(1600),
         activity: { [ago(1600)]: 1 },
       }),
@@ -220,7 +227,7 @@ describe('the history', () => {
       'circles/h',
       row('kettle', { ...kettle.payload, turns: ['me', 'left', 'bea'], turn: 'me' }, 'bea'),
     );
-    const twice = single();
+    const touched = watched();
     const people = [
       { uid: 'me', label: 'Me', role: 'editor' },
       { uid: 'bea', label: 'Bea', role: 'owner' },
@@ -241,7 +248,8 @@ describe('the history', () => {
     // A helper may not write a cost on the chore itself. It stands in the history.
     expect(live('kettle').payload.cost).toBeUndefined();
     expect(work.of('kettle')[0]?.work).toMatchObject({ minor: 900, by: 'me' });
-    expect(twice()).toEqual([]);
+    // Done, then the new day, then the old day cleared.
+    expect(touched()).toEqual([1, 1, 1]);
   });
 });
 
@@ -277,9 +285,9 @@ describe('costs and neighbours', () => {
   it('hands a cost to Money with its day, its tag and the way back', async () => {
     await paid();
     fireEvent.click(await screen.findByRole('button', { name: 'Add to Money: Kern' }));
-    const { quickCaptureTarget, quickCaptureDraft } = useShellStore.getState();
+    const { quickCaptureTarget, captureDraft } = useShellStore.getState();
     expect(quickCaptureTarget).toBe('money');
-    expect(quickCaptureDraft).toMatchObject({
+    expect(captureDraft).toMatchObject({
       title: 'Kern',
       day: ago(1),
       minorUnits: 14_000,
@@ -322,7 +330,7 @@ describe('costs and neighbours', () => {
     expect(screen.queryByRole('button', { name: 'Add to Time' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add to Tasks' }));
     expect(close).toHaveBeenCalled();
-    const { quickCaptureDraft: draft } = useShellStore.getState();
+    const { captureDraft: draft } = useShellStore.getState();
     expect(draft).toMatchObject({
       title: 'Around the house',
       body: '- Descale the kettle (Kitchen)\n- Have the boiler serviced (Cellar)',
