@@ -77,7 +77,7 @@ Rollups such as `bodyRollups` take `{ mergeKey, patch: true }` on a `Change`. On
 
 - **Facts (C-6).** `insights.ts` may export `facts(ctx, query)`. Screens show them with `<Facts about={{ tag }} />`, `{ uri }` or `{ day }`.
 - **Handoffs (C-7).** `const hand = useHandoff('decisions')`, then `hand('tasks', draft, item)` returns a function, or `undefined` when the target is off. Hide the button in that case. A capture component receives `draft` and starts `links` with `linksOf(draft)`.
-- **Days (C-8).** `useDays(range, plans?)` from `@core/river/gather` returns `{ events, missing }`: what every room says about those days, and the names of rooms that could not answer. `TimelineEvent` has `at` ("14:00"), `minutes` and `endDate`. A module whose timeline only holds what was logged sets `onlyLogs`. A page of plans passes `plans` and then never asks it.
+- **Days (C-8).** `useDays(range, plans?)` from `@core/river/gather` returns `{ events, missing }`: what every room says about those days, and the names of rooms that could not answer. `TimelineEvent` has `at` ("14:00"), `minutes` and `endDate`. A module whose timeline only holds what was logged sets `onlyLogs`. A page of plans passes `plans` and then never asks it. A module that holds both gets `plans` as the third argument of `timeline` and leaves out what was logged.
 - **Measures (C-13).** Series and goal metrics may carry `better`, `scale` and `usual`.
 
 ## 6. Backups

@@ -44,7 +44,12 @@ export interface TimelineEvent {
 }
 
 export interface PluginTimelineProvider {
-  projectTimeline(context: SpaceContext, range: DateRange): Promise<TimelineEvent[]>;
+  /** With `plans`, only what is planned is wanted. Leaving out what was logged may save reads. */
+  projectTimeline(
+    context: SpaceContext,
+    range: DateRange,
+    plans?: boolean,
+  ): Promise<TimelineEvent[]>;
 }
 
 export interface CaptureCandidate {
