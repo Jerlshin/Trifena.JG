@@ -261,7 +261,7 @@ const several: Record<Kind, string> = {
   Restaurant: 'Restaurants',
   Activity: 'Activities',
 };
-const begins: Record<Kind, string> = {
+export const begins: Record<Kind, string> = {
   Flight: 'Departs',
   Stay: 'Check in',
   Transit: 'Departs',
@@ -269,7 +269,7 @@ const begins: Record<Kind, string> = {
   Restaurant: 'Table',
   Activity: 'Starts',
 };
-const ends: Record<Kind, string> = {
+export const ends: Record<Kind, string> = {
   Flight: 'Lands',
   Stay: 'Check out',
   Transit: 'Arrives',
@@ -277,6 +277,20 @@ const ends: Record<Kind, string> = {
   Restaurant: 'Until',
   Activity: 'Ends',
 };
+/** These take someone from one place, and perhaps one clock, to another. */
+export const moves = (kind: Kind) => kind === 'Flight' || kind === 'Transit';
+/** Likely clocks for a new booking: home at both ends of the trip, the place in between. */
+export function guessClocks(t: Trip, kind: Kind, from: string, to: string, home: string) {
+  const known = (day: string) => (isValidLocalDate(day) ? zoneOn(t, day, home) : home);
+  const own = (tz: string) => (tz === home ? undefined : tz);
+  if (!moves(kind)) return { tz: own(known(from)), endTz: undefined };
+  const out = from === t.startDate;
+  const back = (to || from) === t.endDate;
+  const tz = out ? home : known(from);
+  const endTz = back && !out ? home : known(to || from);
+  // Without its own the end keeps the clock of the start, so home has to be named there.
+  return { tz: own(tz), endTz: endTz === tz ? undefined : endTz };
+}
 const dayOf = (b: Booking, t: Trip): Day => (isValidLocalDate(b.date) ? b.date : t.startDate);
 const lastOf = (b: Booking, t: Trip): Day =>
   b.endDate && isValidLocalDate(b.endDate) ? b.endDate : dayOf(b, t);
@@ -625,7 +639,6 @@ export function paperWords(p: Paper, t: Trip, today: Day): { words: string; atte
 
 // ---- Money ----
 
-export const moneyCurrency = (t: Trip) => t.budgetCurrency ?? t.currency;
 export interface Costs {
   currency: string;
   budget?: number;
@@ -640,7 +653,9 @@ export interface Costs {
 }
 /** What a trip costs. `facts` are the answers of Money. Without any there is no word about it. */
 export function costsOf(t: Trip, facts: readonly Fact[] = [], bookings = true): Costs {
-  const currency = moneyCurrency(t);
+  const told = facts.find((f) => f.pluginId === 'money' && f.currency)?.currency;
+  // Without a budget the numbers are easiest to read in the currency Money keeps them in.
+  const currency = t.budgetCurrency ?? (t.budget === undefined && told ? told : t.currency);
   const planned = new Map<string, number>();
   const spent = new Map<string, number>();
   const byKind = new Map<Kind, number>();

@@ -12,6 +12,7 @@ import {
   kindOf,
   lasting,
   momentsOf,
+  moves,
   nightsAway,
   type Row,
   span,
@@ -95,14 +96,14 @@ export const timeline: Insights['timeline'] = async (c, r) => {
         subtitle: [
           kindNames[kindOf(booking)],
           at && tz !== home ? `${zoneName(tz)} time` : '',
-          edge === 'end' ? dayGap(booking) : '',
+          edge === 'end' && moves(kindOf(booking)) ? dayGap(booking) : '',
           t.title,
         ]
           .filter(Boolean)
           .join(' · '),
         ...(at ? { at } : {}),
-        // The length belongs to a journey. A night in a room is no appointment.
-        ...(edge === 'start' && kindOf(booking) !== 'Stay' && lasting(booking, home)
+        // The length belongs to a journey. A week in a room is no appointment.
+        ...(edge === 'start' && moves(kindOf(booking)) && lasting(booking, home)
           ? { minutes: lasting(booking, home) }
           : {}),
       })),

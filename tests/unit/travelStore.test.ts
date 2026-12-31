@@ -335,7 +335,7 @@ it('shows The River a stretch and its bookings on the clocks of their places', a
     ['Check out: Casa', add(today, 6), undefined, '11:00', undefined],
   ]);
   expect(JSON.stringify(all)).not.toMatch(/SECRET1|Planning|days? away/);
-  expect(all.at(-1)?.subtitle).toBe('Stay · Lisbon time · 5 days later · Lisbon');
+  expect(all.at(-1)?.subtitle).toBe('Stay · Lisbon time · Lisbon');
   const off = context({ settings: { features: { bookings: false } } });
   expect(await timeline?.(off, range)).toHaveLength(1);
   expect(await timeline?.(context(), { startDate: add(today, 7), endDate: add(today, 9) })).toEqual(

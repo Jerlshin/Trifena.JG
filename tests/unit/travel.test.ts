@@ -17,9 +17,11 @@ import {
   daysOf,
   firstTrip,
   groupsOf,
+  guessClocks,
   howLong,
   ideasOf,
   isUsed,
+  type Kind,
   kindOf,
   lasting,
   mapLink,
@@ -337,6 +339,30 @@ it('counts real hours across midnight and time zones', () => {
   expect(clockWords(undefined, home, home)).toBe('');
 });
 
+it('guesses the clocks of a new booking from the days of the trip', () => {
+  const t = trip({
+    stops: [
+      {
+        id: 's',
+        place: 'Lisbon',
+        from: day('2027-05-12'),
+        to: day('2027-05-19'),
+        tz: 'Europe/Lisbon',
+      },
+    ],
+  });
+  const guess = (...[kind, from, to]: [Kind, string, string]) =>
+    guessClocks(t, kind, from, to, home);
+  expect(guess('Flight', '2027-05-12', '')).toEqual({ tz: undefined, endTz: 'Europe/Lisbon' });
+  expect(guess('Flight', '2027-05-19', '')).toEqual({ tz: 'Europe/Lisbon', endTz: home });
+  expect(guess('Transit', '2027-05-14', '')).toEqual({ tz: 'Europe/Lisbon', endTz: undefined });
+  expect(guess('Stay', '2027-05-12', '2027-05-19')).toEqual({
+    tz: 'Europe/Lisbon',
+    endTz: undefined,
+  });
+  expect(guessClocks(trip(), 'Flight', '2027-05-12', '', home)).toEqual({});
+});
+
 it('refuses a booking that ends before it begins', () => {
   const wrong = 'This ends before it begins.';
   expect(bookingTrouble(booking({ at: '10:00', endAt: '09:00' }), home)).toBe(wrong);
@@ -609,6 +635,9 @@ it('keeps the budget in its own currency', () => {
     planned: 0,
     others: [{ currency: 'INR', planned: 500 }],
   });
+  // Without one, what Money knows comes in its own currency and stays readable.
+  const plain = costsOf(trip({ currency: 'INR' }), [fact(24_000)]);
+  expect(plain).toMatchObject({ currency: 'EUR', spent: 24_000, others: [] });
 });
 
 // ---- Diary and years ----

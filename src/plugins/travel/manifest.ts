@@ -119,8 +119,8 @@ export function travel(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       route: () => import('./Travel'),
-      widget: async () => ({ default: (await import('./Travel')).Widget }),
-      capture: async () => ({ default: (await import('./Travel')).Capture }),
+      widget: async () => ({ default: (await import('./Widget')).Widget }),
+      capture: async () => ({ default: (await import('./Forms')).Capture }),
       label: 'Plan a trip',
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),

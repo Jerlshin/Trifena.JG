@@ -1,11 +1,14 @@
-/* Travel */
+/* Travel: a dossier with tickets in it */
 .journey {
   display: grid;
   gap: var(--inset);
 }
+.journey > * {
+  min-width: 0;
+}
 .journey > header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--space-4) var(--margin);
   padding: var(--inset);
@@ -14,7 +17,16 @@
   box-shadow: var(--rim);
 }
 .journey > header > .grow {
-  flex-basis: 18rem;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.journey > header > .cut {
+  width: clamp(6rem, 14vw, 11rem);
+  color: var(--water);
+}
+.journey > header > .line {
+  grid-column: 1 / -1;
 }
 .journey :where(header) h2 {
   font: 430 clamp(2.4rem, 5vw, 4.4rem) / 1 var(--font-display);
@@ -22,12 +34,31 @@
   overflow-wrap: anywhere;
 }
 .journey :where(header) .lead {
-  padding-top: var(--space-2);
   color: var(--accent);
 }
-.itinerary-days .dated {
-  border: 0;
+
+/* Three columns while planning: what is still open, the days, what is fixed. */
+.planning-table {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.45fr) minmax(0, 1.05fr);
   gap: var(--inset);
+  align-items: start;
+}
+.planning-table > *,
+.day-slot,
+.plan-slot {
+  min-width: 0;
+}
+
+/* The spine of days */
+.itinerary-days {
+  display: flex;
+  flex-direction: column;
+}
+.itinerary-days .dated {
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  border: 0;
+  gap: var(--space-3);
 }
 .itinerary-days .dated-body {
   padding: var(--breath) var(--space-4);
@@ -38,28 +69,208 @@
   font-style: italic;
   color: var(--water);
 }
+.day-place {
+  font: 480 var(--reading) / 1.3 var(--font-display);
+  color: var(--accent);
+}
+.day-slot[data-over="true"] .dated-body,
+.idea-slot[data-over="true"] {
+  outline: 2px dashed var(--accent);
+  outline-offset: calc(var(--unit) * -1);
+}
+.idea-slot {
+  min-height: var(--touch);
+  border-radius: var(--radius-md);
+}
+.plan-slot {
+  border-radius: var(--radius-md);
+}
+.plan-slot[data-dragging="true"] {
+  position: relative;
+  background: var(--bg-elevated);
+}
+.plan-slot[data-over="true"] {
+  box-shadow: inset 0 2px var(--accent);
+}
+:where(.plan, .booked, .ticket) small {
+  font-variant-numeric: tabular-nums;
+}
+.diary-lines small {
+  display: block;
+  font: 450 var(--small) / 1.4 var(--font-sans);
+}
+.plan[data-done="true"],
+.booked[data-used="true"] {
+  color: var(--text-secondary);
+}
+.booked > svg {
+  flex: none;
+  color: var(--tone);
+}
+
+/* The colour of a kind. The icon and its word say the same. */
+:is(.ticket, .booked, .now-card)[data-kind] {
+  --tone: var(--series-1);
+}
+:is(.ticket, .booked, .now-card)[data-kind="Stay"] {
+  --tone: var(--series-3);
+}
+:is(.ticket, .booked, .now-card):is([data-kind="Transit"], [data-kind="Car"]) {
+  --tone: var(--series-2);
+}
+:is(.ticket, .booked, .now-card):is([data-kind="Restaurant"], [data-kind="Activity"]) {
+  --tone: var(--series-4);
+}
+
+/* A ticket and its stub */
+.ticket {
+  display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ticket-main,
+.ticket-stub {
+  background: var(--card-stock);
+  box-shadow: var(--rim);
+}
+.ticket-main {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md) var(--radius-sm) var(--radius-sm) var(--radius-md);
+}
+.ticket-main > .entry-name {
+  flex: none;
+}
+.ticket .eyebrow,
+.now-card .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--tight);
+}
+.ticket .eyebrow > svg,
+.now-card .eyebrow > svg {
+  color: var(--tone);
+}
+.ticket-stub {
+  flex: 0 0 auto;
+  max-width: 45%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px dashed color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: var(--radius-sm) var(--radius-md) var(--radius-md) var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 14%, var(--card-stock));
+}
+/* Torn off once it is used. The words on it stay readable. */
+.ticket[data-used="true"] > .ticket-stub {
+  transform: translateX(var(--tight));
+  background: transparent;
+  box-shadow: none;
+}
+.ticket-code {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit) var(--space-2);
+  min-width: 0;
+}
+.ticket-stub .ticket-code {
+  justify-content: center;
+}
+.ticket-code > code {
+  font: 640 1.05rem / 1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.ticket-code[data-large="true"] > code {
+  font-size: clamp(1.8rem, 9vw, 2.8rem);
+  letter-spacing: 0.14em;
+}
+
+/* What comes next, readable at arm's length */
+.now-card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--inset);
+  border-radius: var(--deckle);
+  background: var(--grain), color-mix(in srgb, var(--tone) 10%, var(--card-stock));
+  box-shadow: var(--rim);
+  overflow-wrap: anywhere;
+}
+.now-card h3 {
+  font: 460 clamp(1.4rem, 5vw, 2rem) / 1.15 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.now-time {
+  font: 560 clamp(3rem, 16vw, 4.6rem) / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
 .packing-folio {
   background: var(--grain), var(--card-stock);
   border-radius: var(--deckle);
   box-shadow: var(--rim);
 }
-.booking-code {
-  font: 640 var(--small) / 1.2 var(--font-mono);
-  letter-spacing: 0.08em;
-  padding: var(--micro) var(--space-2);
-  background: var(--bg-surface);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--rim);
-  overflow-wrap: anywhere;
+.thing-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-bottom: var(--rule);
+}
+.stop-line,
+.booked-when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+  min-width: 0;
+}
+.stop-line {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--rule);
+}
+.booked-when > .eyebrow {
+  padding-bottom: var(--space-2);
+}
+.where-next {
+  width: min(100%, 26rem);
+  text-align: left;
+}
+.paper-line [data-attention="true"] {
+  color: var(--status-warning);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-stub {
+    transition: transform var(--reveal) var(--ease-calm);
+  }
+}
+@media (max-width: 1199px) {
+  .itinerary-days .dated {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .itinerary-days .dated > h2 {
+    position: static;
+  }
 }
 @media (max-width: 767px) {
   .journey > header {
     padding: var(--space-4);
   }
-  .itinerary-days .dated {
-    gap: 0;
-  }
-  .itinerary-days .dated > h2 {
-    background: var(--paper-wash);
+  .journey > header > .cut {
+    align-self: start;
+    width: 5rem;
   }
 }
