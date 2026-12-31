@@ -5,17 +5,22 @@
   border-radius: var(--radius-lg);
 }
 .portrait {
-  --tone: var(--swatch-slate);
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font: 560 1.05rem / 1 var(--font-display);
+}
+/* An initial in the tint of the group. */
+.portrait[data-group] {
+  --tone: var(--swatch-slate);
   border: 2px solid transparent;
   background: color-mix(in srgb, var(--tone) 20%, var(--bg-surface));
   color: var(--text-primary);
-  font: 560 1rem / 1 var(--font-display);
 }
 .portrait[data-group="0"] {
   --tone: var(--swatch-clay);
@@ -34,11 +39,11 @@
   border-color: var(--tone);
 }
 .portrait[data-large="true"] {
-  width: 4rem;
-  height: 4rem;
-  font-size: 1.6rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  font-size: 1.7rem;
 }
-.person-name {
+.person-folio .person-name {
   font: 440 clamp(1.9rem, 3vw, 2.6rem) / 1.05 var(--font-display);
   letter-spacing: -0.04em;
 }
@@ -46,6 +51,12 @@
   font-family: var(--font-display);
   font-size: 1.12rem;
   line-height: 1.6;
+}
+.memory > .prose {
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
 .people .entry[data-current="true"] {
   background: var(--accent-soft);
@@ -165,10 +176,11 @@
   background: var(--accent);
   color: var(--text-on-accent);
 }
-.ring-stone > small {
+.ring-stone > small:not(.sr-only) {
   white-space: nowrap;
   color: var(--text-secondary);
   font-size: 0.72rem;
+  transform: translateY(-70%);
 }
 .ring-stone:focus-visible {
   outline: 0;

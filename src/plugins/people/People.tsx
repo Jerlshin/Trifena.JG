@@ -359,7 +359,7 @@ export default function People() {
                     </fieldset>
                   )}
                   {first.length > 0 && (
-                    <section aria-label="Due a hello">
+                    <section className="stack tight" aria-label="Due a hello">
                       <h2 className="eyebrow">Due a hello</h2>
                       <div className="entries">{first.map((f) => row(f, true))}</div>
                       {waiting.length > firstFew && (

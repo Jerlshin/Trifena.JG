@@ -57,7 +57,7 @@ function Marks({ model, friend }: { model: People; friend: Friend }) {
         range={year.weeks}
         values={year.values}
         marks={year.rhythm}
-        keys={{ marks: 'Your rhythm' }}
+        keys={{ marks: 'your rhythm' }}
         say={(week) => {
           const list = year.talks[year.weeks.indexOf(week)] ?? [];
           return list.length

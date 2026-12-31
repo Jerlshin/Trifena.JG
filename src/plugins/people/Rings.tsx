@@ -84,13 +84,15 @@ export function Rings({ friends, open }: { friends: Friend[]; open: (id: string)
                 type="button"
                 className="ring-stone"
                 data-due={wanted}
-                aria-label={`${payload.title}: ${words(friend)}`}
                 style={{ transform: `translate(${x}px, ${y}px)` }}
                 onClick={() => open(id)}
                 {...rove.stop(i)}
               >
                 <span aria-hidden="true">{initials(payload.title)}</span>
-                {named && <small aria-hidden="true">{cut(payload.title, 12)}</small>}
+                <small className={named ? undefined : 'sr-only'}>
+                  {named ? cut(payload.title, 12) : payload.title}
+                </small>
+                <small className="sr-only">{words(friend)}</small>
               </button>
             );
           })}

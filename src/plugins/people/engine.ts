@@ -90,7 +90,7 @@ export function talksOf(
   // A new record carries the day it was made as `lastConnected`, because older apps need one.
   if (p.notYet === undefined) {
     if (days.size === 1 && days.has(made)) days.clear();
-  } else if (!p.activity[p.lastConnected]) days.delete(p.lastConnected);
+  } else if (p.notYet && !p.activity[p.lastConnected]) days.delete(p.lastConnected);
   return [...logged, ...[...days].map((day) => ({ day }))].sort(newest);
 }
 /**
