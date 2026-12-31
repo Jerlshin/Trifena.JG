@@ -73,6 +73,8 @@ interface Indexed extends BaseDocument {
   payload: {
     title: string;
     body?: string;
+    /** Who wrote or made it. Search finds a work by this name as well. */
+    creator?: string;
     tags?: string[];
     areaId?: string;
     links?: Reference[];
@@ -141,6 +143,8 @@ function valid(row: Indexed, schema?: ZodTypeAny) {
   checked.set(row, { schema, ok });
   return ok;
 }
+const textOf = ({ payload: { creator, body } }: Indexed) =>
+  creator ? [creator, body].filter(Boolean).join('\n\n') : body;
 const digests = new WeakMap<Indexed[], Digest>();
 function digest(plugin: string, rows: Indexed[], schema?: ZodTypeAny): Digest {
   const known = digests.get(rows);
@@ -156,7 +160,7 @@ function digest(plugin: string, rows: Indexed[], schema?: ZodTypeAny): Digest {
       id: d.id,
       pluginId: plugin,
       title: d.payload.title,
-      subtitle: d.payload.body,
+      subtitle: textOf(d),
       links: d.payload.links,
       tags: d.payload.tags ?? [],
       areaId: d.payload.areaId,
@@ -605,7 +609,7 @@ function entityOf(root: string, plugin: string, d: Indexed): IndexedEntity[] {
       entityType: 'items',
       id: d.id,
       title: d.payload.title,
-      subtitle: d.payload.body?.slice(0, 240),
+      subtitle: textOf(d)?.slice(0, 240),
       snippet: d.payload.body?.slice(0, 140),
       tags: d.payload.tags ?? [],
       areaId: d.payload.areaId,
