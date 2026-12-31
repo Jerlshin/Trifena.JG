@@ -299,7 +299,8 @@ export function Compose({
     filed ?? (known.by === 'last' ? filedAs(title, income ? 'income' : 'expense') : known.category);
   // Nothing is known yet, so the first entry shows what there is to choose from.
   const [folded, fold] = useState(false);
-  const categories = choosing === 'category' || (!category && !folded && !choosing && !live.length);
+  const fresh = !live.some((e) => e.kind === (income ? 'income' : 'expense'));
+  const categories = choosing === 'category' || (!category && !folded && !choosing && fresh);
 
   const typed = readAmount(text, currency);
   function rate(a: string, b: string): FxSnapshot | null {

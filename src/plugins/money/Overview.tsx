@@ -171,6 +171,10 @@ function Statement({
       : []),
     { id: 'closing', label: 'Closing balance', value: s.closing, total: true },
   ];
+  // Wallets in other currencies move with their rate, which is neither earned nor spent.
+  const worth = worthNow(model);
+  const moved =
+    full && at === month && !s.missing && !worth.missing.length && worth.net !== s.closing;
   const most = Math.max(1, s.income, ...Object.values(s.spent), Math.abs(s.saved));
   return (
     <section className="panel month-statement">
@@ -229,9 +233,11 @@ function Statement({
           },
         ]}
       />
-      {(s.missing > 0 || s.estimated || !full) && (
+      {(s.missing > 0 || s.estimated || !full || moved) && (
         <p className="quiet">
           {[
+            moved &&
+              `Every entry counts at the rate of its day. At today’s rates everything together is ${cash(worth.net, home)}.`,
             !full && 'Older entries are still on their way, so the opening balance may change.',
             s.missing > 0 &&
               `${s.missing} ${s.missing === 1 ? 'entry is' : 'entries are'} left out, because no exchange rate is known for ${s.missing === 1 ? 'it' : 'them'}.`,
@@ -636,9 +642,9 @@ export function Overview({
                         <strong>{e.title}</strong>
                         <small>{format(e.day)}</small>
                       </button>
-                      <span className="amount">
+                      <strong>
                         {cash(e.foreign?.amount ?? e.amount, e.foreign?.currency ?? e.currency)}
-                      </span>
+                      </strong>
                     </li>
                   ))}
                 </ul>

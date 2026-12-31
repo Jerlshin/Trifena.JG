@@ -398,21 +398,23 @@ function Books({ model }: { model: Money }) {
       <p className="quiet">
         Adds up every entry ever posted and compares the result with each balance.
       </p>
-      <Action
-        disabled={busy}
-        onClick={() => {
-          wait(true);
-          void model.repo
-            .all<MonthDoc>(`${model.space.root}/ledgerMonths`, 0)
-            .then((months) => set(audit(months, model.balances)))
-            .catch(() =>
-              useShellStore.getState().pushToast({ message: 'Reconnect to check the books.' }),
-            )
-            .finally(() => wait(false));
-        }}
-      >
-        {busy ? 'Adding up…' : 'Check now'}
-      </Action>
+      <div className="line">
+        <Action
+          disabled={busy}
+          onClick={() => {
+            wait(true);
+            void model.repo
+              .all<MonthDoc>(`${model.space.root}/ledgerMonths`, 0)
+              .then((months) => set(audit(months, model.balances)))
+              .catch(() =>
+                useShellStore.getState().pushToast({ message: 'Reconnect to check the books.' }),
+              )
+              .finally(() => wait(false));
+          }}
+        >
+          {busy ? 'Adding up…' : 'Check now'}
+        </Action>
+      </div>
       {report && (
         <div role="status" className="stack tight">
           <strong>
