@@ -51,7 +51,8 @@ export function changeDay(
   { repo, uid, root, index }: Desk,
   day: Day,
   edit: Edit,
-  seen?: Item<DayPage> | null,
+  /** `seen`: a copy just read. `later`: only keep it here, and `sendDay` follows after typing. */
+  { seen, later = false }: { seen?: Item<DayPage> | null; later?: boolean } = {},
 ) {
   const path = pathIn(root);
   const key = draftKey(uid, path, day);
@@ -64,6 +65,7 @@ export function changeDay(
     const payload = change(from.payload);
     if (!payload) return false;
     keepDraft(key, { ...from, payload: withLinks(payload, index, root) }, from);
+    if (later) return true;
     // Without a connection it waits here like any other draft.
     saving = flushDraft<DayPage>(repo, key, uid).catch(() => undefined);
     return true;
@@ -83,5 +85,19 @@ export async function changeSeen(desk: Desk, day: Day, edit: Edit) {
     here || known(desk.repo, path)
       ? undefined
       : await desk.repo.read<Item<DayPage>>(path).catch(() => null);
-  return changeDay(desk, day, edit, seen);
+  return changeDay(desk, day, edit, { seen });
+}
+/** Sends what `later` kept. Undefined when nothing was waiting, or while there is no connection. */
+export const sendDay = ({ repo, uid, root }: Desk, day: Day) =>
+  flushDraft<DayPage>(repo, draftKey(uid, pathIn(root), day), uid).catch(() => undefined);
+
+/** Words the command palette hands to the search of the Journal. */
+let asked = '';
+export function askFor(query: string) {
+  asked = query;
+}
+export function takeAsked() {
+  const query = asked;
+  asked = '';
+  return query;
 }

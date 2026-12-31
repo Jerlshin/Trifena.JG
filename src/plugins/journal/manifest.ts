@@ -103,6 +103,7 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         z.object({ ...page, kind: z.literal('week'), answers: z.array(z.string()) }),
       ]),
       accepts: ['title', 'body', 'links'],
+      commands: async () => ({ default: (await import('./Quick')).Commands }),
       standalone: true,
       // Every view asks for the one page it shows, so nothing is loaded ahead of time.
       dashboardQuery: () => ({ filter: {}, size: 0 }),
@@ -110,8 +111,8 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       route: () => import('./Journal'),
-      widget: async () => ({ default: (await import('./CheckIn')).Widget }),
-      capture: async () => ({ default: (await import('./CheckIn')).Capture }),
+      widget: async () => ({ default: (await import('./Quick')).Widget }),
+      capture: async () => ({ default: (await import('./Quick')).Capture }),
       label: 'Add a moment',
       omnibox: () => import('./capture'),
       insights: () => import('./insights'),
