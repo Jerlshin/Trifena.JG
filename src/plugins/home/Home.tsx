@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
@@ -383,6 +384,7 @@ export default function Home() {
     ? Object.keys(active.payload.activity).filter(isValidLocalDate).sort().reverse().slice(0, 8)
     : [];
 
+  useRoomVerbs([model.canAdd && ['New entry', () => setAdding(true)], ...turns(tabs, setTab)]);
   return (
     <div className="page broad showcase">
       <Heading title="Upkeep" kicker={`${model.space.title} · ${format(today)}`}>
@@ -438,12 +440,12 @@ export default function Home() {
       </div>
 
       {adding && (
-        <Sheet title="Add home entry" close={() => setAdding(false)}>
+        <Sheet stowable title="Add home entry" close={() => setAdding(false)}>
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {active && (
-        <Sheet title={active.payload.title} close={() => open(undefined)}>
+        <Sheet stowable title={active.payload.title} close={() => open(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (

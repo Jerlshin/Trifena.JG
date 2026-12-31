@@ -1,6 +1,7 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
@@ -309,6 +310,7 @@ export default function Library() {
     : undefined;
   const entry = active?.payload;
 
+  useRoomVerbs([model.canAdd && ['Add book', () => setAdding(true)], ...turns(STATUSES, setShelf)]);
   return (
     <div className="page broad showcase">
       <Heading title="Library" kicker={`${model.space.title} · ${format(model.today)}`}>
@@ -395,12 +397,12 @@ export default function Library() {
       </div>
 
       {adding && (
-        <Sheet title="Add to library" close={() => setAdding(false)}>
+        <Sheet stowable title="Add to library" close={() => setAdding(false)}>
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {active && entry && (
-        <Sheet title={entry.title} close={() => open(undefined)}>
+        <Sheet stowable title={entry.title} close={() => open(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (

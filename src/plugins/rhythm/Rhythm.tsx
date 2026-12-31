@@ -1,6 +1,7 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { change } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -271,6 +272,10 @@ export default function Rhythm() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  useRoomVerbs([
+    model.canAdd && ['New event', () => setAdding(true)],
+    ...turns(['Agenda', 'Countdowns'] as const, setTab),
+  ]);
   return (
     <div className="page broad showcase">
       <Heading title="Time" kicker={`${model.space.title} · ${format(today)}`}>
@@ -412,12 +417,12 @@ export default function Rhythm() {
       </div>
 
       {adding && (
-        <Sheet title="New event or countdown" close={() => setAdding(false)}>
+        <Sheet stowable title="New event or countdown" close={() => setAdding(false)}>
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {active && (
-        <Sheet title={active.payload.title} close={() => show(undefined)}>
+        <Sheet stowable title={active.payload.title} close={() => show(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (

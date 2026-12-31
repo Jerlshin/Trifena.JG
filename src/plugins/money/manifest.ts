@@ -1,8 +1,8 @@
 import { put } from '@core/data/documents';
 import { adapters, live, rootOf } from '@core/plugins/live';
 import type { SpaceContext, TrifenaPluginManifest } from '@core/plugins/types';
-import { isValidLocalDate } from '@shared/dates/localDate';
-import { ISO_4217_CURRENCIES } from '@shared/money/minorUnits';
+import { getTodayLocalDate, isValidLocalDate } from '@shared/dates/localDate';
+import { createMoney, ISO_4217_CURRENCIES, parseAmountInput } from '@shared/money/minorUnits';
 import { z } from 'zod';
 
 const title = z.string();
@@ -74,7 +74,9 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       standalone: true,
       dashboardQuery: () => ({ filter: { 'payload.kind': 'wallet', deletedAt: null }, size: 8 }),
       captureMatcher: {
-        scoreInput(raw, { currency }) {
+        scoreInput(raw, { currency, spaceType }) {
+          // Shared spending uses the split editor with explicit participants.
+          if (spaceType !== 'personal') return null;
           const trimmed = raw.trim();
           const hasVerb = /^(?:spent|paid|bought|expense):?\s+/i.test(trimmed);
           const cleaned = trimmed.replace(/^(?:spent|paid|bought|expense):?\s+/i, '');
@@ -112,14 +114,14 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
           };
         },
         lazyCommit: async () => async (ctx, parsed) => {
-          if (!ctx.repo) return;
-          const [
-            { createMoney, parseAmountInput },
-            { applyFx, sameCurrency, snapshotRate },
-            engine,
-            ratesMod,
-          ] = await Promise.all([
-            import('@shared/money/minorUnits'),
+          if (
+            !ctx.repo ||
+            ctx.spaceType !== 'personal' ||
+            ctx.spaceId !== ctx.viewerUid ||
+            ctx.readOnly
+          )
+            throw new Error('Open your own ledger to record a personal expense.');
+          const [{ applyFx, sameCurrency, snapshotRate }, engine, ratesMod] = await Promise.all([
             import('@shared/money/fx'),
             import('./engine'),
             import('./rates'),
@@ -138,22 +140,19 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
           const native = activeWallet.payload.currency;
           const cur = String(parsed.currency ?? native);
           const typed = parseAmountInput(String(parsed.amountText ?? '0'), cur);
-          const today = new Date()
-            .toISOString()
-            .slice(0, 10) as import('@shared/dates/localDate').LocalDateString;
-          const table = await ratesMod.loadRates(ctx.repo, ctx.viewerUid);
+          const today = getTodayLocalDate(ctx.timezone ?? 'UTC');
           const home = ctx.currency ?? native;
+          const table =
+            cur === native && native === home
+              ? null
+              : await ratesMod.loadRates(ctx.repo, ctx.viewerUid);
           const fx =
-            native === home
-              ? sameCurrency(today)
-              : ((table && snapshotRate(table, native, home)) ?? sameCurrency(today));
-          const rate = table ? snapshotRate(table, cur, native) : null;
-          const nativeAmt =
-            cur === native
-              ? typed
-              : rate
-                ? applyFx(typed, native, rate)
-                : createMoney(typed.minorUnits, native);
+            native === home ? sameCurrency(today) : table && snapshotRate(table, native, home);
+          const rate =
+            cur === native ? sameCurrency(today) : table && snapshotRate(table, cur, native);
+          if (!fx || !rate)
+            throw new Error('Exchange rate unavailable. Open Money to enter a rate.');
+          const nativeAmt = cur === native ? typed : applyFx(typed, native, rate);
           const signed = createMoney(-Math.abs(nativeAmt.minorUnits), native);
           const entry: import('./engine').Entry = {
             kind: 'expense',

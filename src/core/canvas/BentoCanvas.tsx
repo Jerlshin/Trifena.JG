@@ -83,7 +83,8 @@ export function BentoCanvas({
   const pushToast = useShellStore((s) => s.pushToast);
 
   const [addWidgetOpen, setAddWidgetOpen] = useState(false);
-  const [sceneSheetOpen, setSceneSheetOpen] = useState(false);
+  const sceneSheetOpen = useShellStore((s) => s.scenesOpen);
+  const setSceneSheetOpen = useShellStore((s) => s.setScenesOpen);
   const [newSceneName, setNewSceneName] = useState('');
   const [configTarget, setConfigTarget] = useState<BentoWidgetPlacement | null>(null);
   const [widgetLabel, setWidgetLabel] = useState('');

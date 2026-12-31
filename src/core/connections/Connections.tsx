@@ -1,5 +1,6 @@
 import { type AuditRecord, audited } from '@core/data/audit';
 import { base, change, revise } from '@core/data/documents';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import { QRCodeSVG } from 'qrcode.react';
 import { type ReactNode, useState } from 'react';
@@ -249,6 +250,14 @@ export default function Connections() {
       j.updatedAt > recent &&
       ![...members, ...waiting].some((x) => x.circle === j.circle),
   );
+
+  useRoomVerbs([
+    ['New circle', () => document.querySelector<HTMLInputElement>('.connect-card input')?.focus()],
+    [
+      'Join circle',
+      () => document.querySelectorAll<HTMLInputElement>('.connect-card input')[1]?.focus(),
+    ],
+  ]);
   const [live, closed] = [invites.filter((i) => usable(i)), invites.filter((i) => !usable(i))];
   return (
     <div className="page broad showcase">

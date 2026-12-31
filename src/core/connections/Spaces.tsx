@@ -34,6 +34,7 @@ import {
   type Grant,
   grantable,
   type Member,
+  modules,
   permits,
   type Scopes,
   summarized,
@@ -225,7 +226,7 @@ function useSame<T>(list: T[]) {
     kept.current = list;
   return kept.current;
 }
-const Sessions = createContext<Session | null>(null);
+export const Sessions = createContext<Session | null>(null);
 export function useSpace() {
   const s = useContext(Sessions);
   if (!s) throw Error('Missing workspace');
@@ -327,13 +328,19 @@ export function Spaces({
   const deepId = deepMatch?.[2];
 
   const day = getTodayLocalDate(profile.timezone);
-  const reach = (id: string): SpaceContext['effectiveScope'] => {
+  // An owner can edit every *eligible* room. A circle never gains a private room
+  // through its owner's role. Journal and Money expose questions and splits there.
+  const reach = (id: string, audience: Space = space): SpaceContext['effectiveScope'] => {
     const plugin = registry.getById(id);
-    if (plugin?.derived) return space.role === 'owner' ? 'full_edit' : 'view_only';
-    const scope = effective(space.role, space.scopes[id]);
-    if (space.circle || space.role === 'owner' || grantable.includes(id))
-      return scope === 'summary_only' && !summarized.includes(id) ? 'private' : scope;
-    return 'private';
+    if (!plugin) return 'private';
+    if (plugin.derived) return audience.role === 'owner' ? 'full_edit' : 'view_only';
+    const custom = /^custom_[a-z0-9_]{2,24}$/.test(id);
+    if (audience !== home) {
+      const eligible: readonly string[] = audience.circle ? modules : grantable;
+      if (!custom && !eligible.includes(id)) return 'private';
+    }
+    const scope = effective(audience.role, audience.scopes[custom ? 'custom' : id]);
+    return scope === 'summary_only' && !summarized.includes(id) ? 'private' : scope;
   };
 
   const current = route.startsWith('/p/') ? (route.slice(3).split('/')[0] ?? '') : '';
@@ -515,19 +522,7 @@ export function Spaces({
       set(nextRoot);
       // Preserve active module context when switching spaces if the target space allows it!
       const dest = spaces.find((s) => s.root === nextRoot) ?? home;
-      if (current) {
-        const plugin = registry.getById(current);
-        const destScope = plugin?.derived
-          ? dest.role === 'owner'
-            ? 'full_edit'
-            : 'view_only'
-          : effective(dest.role, dest.scopes[current]);
-        const allowed =
-          dest.circle || dest.role === 'owner' || grantable.includes(current)
-            ? destScope !== 'private'
-            : false;
-        if (allowed) return;
-      }
+      if (current && reach(current, dest) !== 'private') return;
       navigate('/');
     },
     navigate,

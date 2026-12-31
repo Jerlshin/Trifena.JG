@@ -149,3 +149,9 @@ Deployed from `main` (`49fd112`) via `npm run deploy:firebase` (carrying forward
 | Live Chromium `1440×900` light & `390×844` dark | **0 console errors, 0 page errors, 0 failed requests, 0 CSP violations, 0 WCAG 2.1 A/AA axe violations**, 0 overflow, `Fraunces` & `DM Sans` loaded, live `Coast` + `Evening` cover preview verified, `/design` workbench absent, 0 external hosts contacted |
 
 Hardware safe areas, virtual keyboards, sustained mobile frame rate, screen readers, and real Google multi-account production sessions remain for human verification.
+
+## Personal OS · 31 December 2026
+
+The [Personal OS release report](../personal-os/RELEASE-REPORT.md) supersedes previous navigation and bundle measurements. The complete release command passed with 229 unit tests, 27 emulator tests, 97 app tests and 9 speed tests. The reviewed matrix now contains 282 comparisons. Automated scans reported no WCAG 2.1 A or AA violations in the tested views. Eager JavaScript was 149,235 bytes gzip. Seeded dashboard reads were 63 first and 27 repeat. The simulated 350 ms connection returned a usable dashboard in 72.2–75.5 ms.
+
+Hardware frame pacing, mobile keyboard and safe-area behaviour, assistive technology and real multi-account sign-in remain manual checks.

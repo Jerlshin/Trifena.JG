@@ -1,6 +1,7 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { makeItem, useItems } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -167,8 +168,6 @@ export default function Notes() {
     }
   }, [focused]);
 
-  if (model.scope === 'summary_only') return <Totals plugin="notes" />;
-  if (!model.ready) return <Skeleton shape="reading" label="Opening notes…" />;
   const q = query.trim().toLowerCase();
   const visible = model.items.filter(
     (i) =>
@@ -195,6 +194,57 @@ export default function Notes() {
     browse(false);
   }
 
+  const pinned = model.items.find((i) => i.payload.pinned);
+
+  useRoomVerbs(
+    model.scope === 'summary_only'
+      ? []
+      : [
+          model.canAdd && ['New note', () => create()],
+          (pinned || model.canAdd) && [
+            'Scratchpad',
+            () => {
+              const id = pinned?.id ?? model.add('Scratchpad', '', true).id;
+              search('');
+              filter('');
+              browse(false);
+              open(id);
+            },
+          ],
+          !!item &&
+            model.canEdit(item) &&
+            !sealed(item.payload) &&
+            featureEnabled(ctx.settings, 'capsules', true) && [
+              'Time capsule',
+              () => {
+                browse(false);
+                requestAnimationFrame(() => {
+                  const letter = document.querySelector<HTMLDetailsElement>(
+                    '#workspace details.letter',
+                  );
+                  if (letter) {
+                    letter.open = true;
+                    letter.querySelector('summary')?.focus();
+                    letter.scrollIntoView({ block: 'center' });
+                  }
+                });
+              },
+            ],
+          [
+            'Find note',
+            () => {
+              browse(true);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLInputElement>('#workspace .notebooks input[type=search]')
+                  ?.focus(),
+              );
+            },
+          ],
+        ],
+  );
+  if (model.scope === 'summary_only') return <Totals plugin="notes" />;
+  if (!model.ready) return <Skeleton shape="reading" label="Opening notes…" />;
   return (
     <div className="page notes codex showcase">
       <Heading

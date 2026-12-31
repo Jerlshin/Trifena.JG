@@ -1,6 +1,7 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
@@ -558,6 +559,8 @@ export default function Hearth() {
     edit(false);
     open(id);
   };
+
+  useRoomVerbs([model.canAdd && ['Add item', () => setAdding(true)], ...turns(tabs, setTab)]);
   return (
     <div className="page broad showcase">
       <Heading title="Hearth" kicker={`${model.space.title} · ${format(model.today)}`}>
@@ -582,12 +585,12 @@ export default function Hearth() {
       </div>
 
       {adding && (
-        <Sheet title="Add to Hearth" close={() => setAdding(false)}>
+        <Sheet stowable title="Add to Hearth" close={() => setAdding(false)}>
           <Form model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {active && (
-        <Sheet title={active.payload.title} close={() => open(undefined)}>
+        <Sheet stowable title={active.payload.title} close={() => open(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (

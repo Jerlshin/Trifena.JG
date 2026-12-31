@@ -270,7 +270,7 @@ export function Plans({ model }: { model: Model }) {
         </Empty>
       )}
       {adding && (
-        <Sheet title="New reading plan" close={() => add(false)}>
+        <Sheet stowable title="New reading plan" close={() => add(false)}>
           <NewPlan model={model} done={() => add(false)} />
         </Sheet>
       )}

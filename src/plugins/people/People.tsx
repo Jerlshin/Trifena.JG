@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -333,6 +334,23 @@ export default function People() {
     .filter((r) => r.soon)
     .sort((a, b) => (a.birthday ?? '').localeCompare(b.birthday ?? ''));
 
+  useRoomVerbs([
+    model.canAdd && ['Add person', () => setAdding(true)],
+    showWarmth && [
+      'Due a hello',
+      () => {
+        beside.current = undefined;
+        setOrder('Due a hello');
+      },
+    ],
+    [
+      'By name',
+      () => {
+        beside.current = undefined;
+        setOrder('By name');
+      },
+    ],
+  ]);
   return (
     <div className="page broad showcase">
       <Heading title="People" kicker={`${model.space.title} · ${format(model.today)}`}>
@@ -437,12 +455,12 @@ export default function People() {
       </div>
 
       {adding && (
-        <Sheet title="Add someone close" close={() => setAdding(false)}>
+        <Sheet stowable title="Add someone close" close={() => setAdding(false)}>
           <PersonForm model={model} done={() => setAdding(false)} />
         </Sheet>
       )}
       {!wide && friend && (
-        <Sheet title={friend.item.payload.title} close={() => open(undefined)}>
+        <Sheet stowable title={friend.item.payload.title} close={() => open(undefined)}>
           <Detail model={model} friend={friend} close={() => open(undefined)} />
         </Sheet>
       )}

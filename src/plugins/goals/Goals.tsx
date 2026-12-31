@@ -1,6 +1,7 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { Related } from '@core/links/Related';
 import { featureEnabled } from '@core/plugins/live';
 import type { GoalMetricOption } from '@core/plugins/types';
@@ -168,7 +169,9 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
   const [text, set] = useState(g?.target ? plain(g.target, g.currency) : '');
   const [unit, call] = useState(g?.unit ?? '');
   const [start, from] = useState<string>(g?.start ?? model.today);
-  const [due, until] = useState<string>(g ? (g.due ?? '') : yearEnd(model.today));
+  const year = yearEnd(model.today);
+  const quarter = quarterEnd(model.today);
+  const [due, until] = useState<string>(g ? (g.due ?? '') : year > model.today ? year : '');
   const target = measure === 'Milestones' ? 0 : readNumber(text, currency);
   const valid =
     !!title.trim() &&
@@ -178,8 +181,8 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
     (measure === 'Milestones' || target > 0) &&
     (measure !== 'A module' || !!choice);
   const dates = [
-    ['This quarter', quarterEnd(model.today)],
-    ['This year', yearEnd(model.today)],
+    ...(quarter === year ? [] : [['This quarter', quarter] as const]),
+    ['This year', year],
     ['Open-ended', ''],
   ] as const;
   function submit() {
@@ -288,7 +291,12 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
       )}
       <div className="chips">
         {dates.map(([label, value]) => (
-          <Action key={label} aria-pressed={due === value} onClick={() => until(value)}>
+          <Action
+            key={label}
+            disabled={!!value && value <= start}
+            aria-pressed={due === value}
+            onClick={() => until(value)}
+          >
             {label}
           </Action>
         ))}
@@ -317,7 +325,7 @@ function GoalForm({ model, item, done }: { model: Model; item?: Row; done: () =>
 }
 function EditGoal({ item, model, close }: { item: Row; model: Model; close: () => void }) {
   return (
-    <Sheet title="Edit goal" close={close}>
+    <Sheet stowable title="Edit goal" close={close}>
       <GoalForm model={model} item={item} done={close} />
       <Sharing item={item} edit={(next) => void model.edit(item, next)} />
       <div className="sheet-actions">
@@ -536,7 +544,7 @@ function GoalSheet({ item, model, close }: { item: Row; model: Model; close: () 
   const [editing, edit] = useState(false);
   const milestones = featureEnabled(model.context('goals').settings, 'milestones', true);
   return (
-    <Sheet title={goal.title} close={close}>
+    <Sheet stowable title={goal.title} close={close}>
       {editing ? (
         <GoalForm model={model} item={item} done={() => edit(false)} />
       ) : (
@@ -595,6 +603,15 @@ export default function Goals() {
   useEffect(() => {
     if (active && found) view(found);
   }, [active?.id, model.visit]);
+
+  useRoomVerbs(
+    model.scope === 'summary_only'
+      ? []
+      : [
+          model.canAdd && ['New goal', () => add(true)],
+          ...turns(['Active', 'Resting', 'Reached'] as const, view),
+        ],
+  );
   if (model.scope === 'summary_only') return <Totals plugin="goals" />;
   const latest = (g: Row) => Object.keys(g.payload.activity).sort().at(-1) ?? '';
   const shown = model.items
@@ -654,7 +671,7 @@ export default function Goals() {
         <GoalSheet item={active} model={model} close={() => open(undefined)} />
       )}
       {adding && (
-        <Sheet title="New goal" close={() => add(false)}>
+        <Sheet stowable title="New goal" close={() => add(false)}>
           <GoalForm model={model} done={() => add(false)} />
         </Sheet>
       )}

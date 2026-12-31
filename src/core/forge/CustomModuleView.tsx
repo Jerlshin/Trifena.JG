@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import { Prose } from '@core/ui/Prose';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
@@ -375,6 +376,11 @@ export function createCustomRoute(def: CustomModuleDefinition) {
     const [editing, edit] = useState(false);
     const items = newest(model.items);
     const days = [...new Set(items.map(dayOf))];
+
+    useRoomVerbs([
+      model.canAdd && ['Log entry', () => add(true)],
+      model.mine && ['Forge', () => model.navigate('/forge')],
+    ]);
     const close = () => {
       open(undefined);
       edit(false);
@@ -441,12 +447,12 @@ export function createCustomRoute(def: CustomModuleDefinition) {
           )}
         </div>
         {adding && (
-          <Sheet title={`Log ${def.displayName}`} close={() => add(false)}>
+          <Sheet stowable title={`Log ${def.displayName}`} close={() => add(false)}>
             <EntryForm def={def} model={model} done={() => add(false)} />
           </Sheet>
         )}
         {active && (
-          <Sheet title={active.payload.title} close={close}>
+          <Sheet stowable title={active.payload.title} close={close}>
             {editing ? (
               <EntryForm def={def} model={model} item={active} done={() => edit(false)} />
             ) : (

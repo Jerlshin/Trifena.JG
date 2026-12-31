@@ -1,6 +1,7 @@
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { makeItem, useItems } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import {
@@ -423,6 +424,28 @@ export default function Body() {
   const [day, setDay] = useState(today);
   const [tab, setTab] = useState<'Today' | 'Routines'>('Today');
   const diary = useBody(day);
+
+  useRoomVerbs(
+    mine
+      ? [
+          [
+            'Today',
+            () => {
+              setDay(today);
+              setTab('Today');
+            },
+          ],
+          ['Routines', () => setTab('Routines')],
+          [
+            'Yesterday',
+            () => {
+              setDay(addDays(today, -1));
+              setTab('Today');
+            },
+          ],
+        ]
+      : [],
+  );
   if (!mine)
     return (
       <Empty motif="sprig">

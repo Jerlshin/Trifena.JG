@@ -1,3 +1,4 @@
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -52,6 +53,12 @@ export function PluginManagerPage({
   const on = shown.filter((m) => m.config.enabled);
   const off = shown.filter((m) => !m.config.enabled);
   const running = all.filter((m) => m.config.enabled).map((m) => m.manifest.id);
+
+  useRoomVerbs([
+    onOpenForge && ['Forge', onOpenForge],
+    ['All modules', () => only('')],
+    ...turns([...new Set(all.map((m) => m.manifest.category))], only),
+  ]);
   const pinned = preferences.mobilePinnedTabs.filter((id) => id !== 'dashboard');
 
   // A module changes section when it is switched, so the keyboard follows it there.
@@ -79,7 +86,7 @@ export function PluginManagerPage({
     }
     if (pinned.length >= 2) {
       pushToast({
-        message: 'The phone bar holds two modules beside Home and Settings. Unpin one first.',
+        message: 'The dock has room for two pins beside Home. Unpin one first.',
         tone: 'warning',
       });
       return;
@@ -109,9 +116,9 @@ export function PluginManagerPage({
         {enabled && <ModuleMenu pluginId={manifest.id} />}
         {enabled && (
           <Action
-            aria-label={`Pin ${manifest.displayName} to the phone bar`}
+            aria-label={`Pin ${manifest.displayName} to the dock`}
             aria-pressed={pinned.includes(manifest.id)}
-            title="Pin to the phone bar"
+            title="Pin to the dock"
             onClick={() => pin(manifest.id)}
           >
             <Pin size={16} aria-hidden="true" />

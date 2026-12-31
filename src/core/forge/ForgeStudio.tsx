@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { useRoomVerbs } from '@core/layout/instruments';
 import type { PluginIconName } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
@@ -133,6 +134,18 @@ export default function ForgeStudio({
       fail(`${def.displayName} could not be removed. Check your connection and try again.`);
     }
   }
+
+  useRoomVerbs([
+    ['Build', () => document.querySelector<HTMLInputElement>('.forge-builder input')?.focus()],
+    [
+      'Blueprints',
+      () =>
+        document
+          .querySelector<HTMLElement>('[aria-label^="Install blueprint"],.chapter article button')
+          ?.focus(),
+    ],
+    ['Modules', () => onNavigate('/plugins')],
+  ]);
   return (
     <div className="page broad showcase">
       <Heading title="Craft your own modules" kicker="The Forge">

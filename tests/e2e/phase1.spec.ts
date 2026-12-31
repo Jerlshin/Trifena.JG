@@ -38,17 +38,19 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await expect(page.getByText(/Today’s Habits & Momentum/i)).toBeVisible();
 
     // Navigate to Plugins and disable Habits (zero-bloat soft-state toggle)
+    await page.getByRole('button', { name: 'Trifena Horizon menu' }).click();
     await page.getByRole('button', { name: 'Manage modules', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Assemble your Trifena/i })).toBeVisible();
     await page.getByRole('switch', { name: /Toggle Habits & Routines/i }).click();
     await expect(page.getByText(/Habits & Routines is off/i)).toBeVisible();
 
     // Return to Dashboard — disabled plugin renders 0 widgets
-    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     await expect(page.getByText(/Today’s Habits & Momentum/i)).toHaveCount(0);
 
     // Open Settings -> Switch to Dark mode -> Run WCAG AA scan in Dark mode
-    await page.getByRole('button', { name: /Settings & Backup/i }).click();
+    await page.getByRole('button', { name: 'Trifena Horizon menu' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await page.getByRole('button', { name: 'Night', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -61,14 +63,14 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await expect(page.getByRole('button', { name: /Export JSON Backup/i })).toBeVisible();
   });
 
-  test('Tablet (820x1180): icon rail collapse & clean responsive layout', async ({ page }) => {
+  test('Tablet (820x1180): Horizon menu & clean responsive layout', async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     await completePhase1SignInAndOnboarding(page);
 
-    const collapseBtn = page.getByRole('button', { name: /Collapse sidebar/i });
-    await expect(collapseBtn).toBeVisible();
-    await collapseBtn.click();
-    await expect(page.getByRole('button', { name: /Expand sidebar/i })).toBeVisible();
+    const horizon = page.getByRole('button', { name: 'Trifena Horizon menu' });
+    await expect(horizon).toBeVisible();
+    await horizon.click();
+    await expect(page.getByRole('button', { name: 'Pin Horizon Bar' })).toBeVisible();
 
     const axeScan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(axeScan.violations).toEqual([]);
@@ -81,10 +83,11 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await page.setViewportSize({ width: 390, height: 844 });
     await completePhase1SignInAndOnboarding(page);
 
-    // Mobile bottom navigation & raised + Quick-Add FAB visible
-    const quickAdd = page.getByRole('button', { name: /Quick capture/i });
+    // The orb offers search and quick capture together.
+    const quickAdd = page.getByRole('button', { name: /Search or capture/i });
     await expect(quickAdd).toBeVisible();
     await quickAdd.click();
+    await page.getByRole('option', { name: 'Type a quick entry' }).click();
     await expect(page.getByRole('heading', { name: /Quick Capture/i })).toBeVisible();
     await page.getByRole('button', { name: /Close quick capture/i }).click();
 
@@ -94,6 +97,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await expect(page.getByText(/Offline mode — changes save locally/i)).toBeVisible();
 
     // Navigate to Settings while offline
+    await page.getByRole('button', { name: 'Trifena Horizon menu' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 

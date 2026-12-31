@@ -1,6 +1,7 @@
 import { permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
+import { useRoomVerbs } from '@core/layout/instruments';
 import type { TimelineEvent } from '@core/plugins/types';
 import { Story } from '@core/river/Story';
 import { useShellStore } from '@core/state/shellStore';
@@ -422,6 +423,16 @@ function Together() {
 export default function Rituals() {
   const { space, members, select } = useSpace();
   const [tab, view] = useState<(typeof rituals)[number]>('Appreciation Jar');
+
+  useRoomVerbs(
+    space.circle
+      ? [
+          ['Give thanks', () => view('Appreciation Jar')],
+          ['State of Us', () => view('State of Us')],
+          ['Our chapter', () => view('Together Chapter')],
+        ]
+      : [],
+  );
   if (!space.circle)
     return (
       <div className="page broad showcase">

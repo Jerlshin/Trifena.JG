@@ -625,7 +625,7 @@ export function ComposeSheet({
   ...props
 }: Parameters<typeof Compose>[0] & { title: string }) {
   return (
-    <Sheet title={title} close={props.done}>
+    <Sheet stowable title={title} close={props.done}>
       <Compose {...props} />
     </Sheet>
   );

@@ -55,6 +55,6 @@
   }
   .people > .leaf {
     position: sticky;
-    top: calc(var(--toolbar) + var(--space-5));
+    top: calc(var(--sky-clearance) + var(--space-5));
   }
 }

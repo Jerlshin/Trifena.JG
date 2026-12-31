@@ -25,11 +25,13 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Activity, useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '../../design-system/Primitives';
-import { Sheet, Tabs } from '../../design-system/Surface';
+import { Sheet, Stow, Tabs } from '../../design-system/Surface';
 
 interface CommandPaletteProps {
+  parked: string;
+  park: (id: string) => void;
   moduleConfigs: ModuleConfig[];
   preferences: UserPreferences;
   onNavigate: (path: string) => void;
@@ -37,6 +39,8 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({
+  parked,
+  park,
   moduleConfigs,
   preferences,
   onNavigate,
@@ -57,7 +61,13 @@ export function CommandPalette({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        if (!open && document.querySelector('[role=dialog]')) return;
+        if (
+          !open &&
+          Array.from(document.querySelectorAll('[role=dialog]')).some(
+            (d) => d.getClientRects().length,
+          )
+        )
+          return;
         event.preventDefault();
         setOpen(!open);
       }
@@ -75,8 +85,8 @@ export function CommandPalette({
   const [results, show] = useState<SearchableItem[]>([]);
 
   useEffect(() => {
-    if (quickCaptureTarget) pick(quickCaptureTarget);
-  }, [quickCaptureTarget]);
+    if (quickCaptureTarget && quickCaptureOpen) pick(quickCaptureTarget);
+  }, [quickCaptureTarget, quickCaptureOpen]);
 
   const actions = enabledManifests.filter(
     (m) =>
@@ -84,6 +94,15 @@ export function CommandPalette({
       !session.context(m.id).readOnly &&
       (m.id !== 'habits' || session.mine || session.space.circle),
   );
+  const resume = actions.some((m) => m.id === parked);
+  useEffect(() => {
+    if (parked && !resume) {
+      setOmniText('');
+      setOmniChoice(0);
+      pick('');
+    }
+    if (parked && (!resume || quickCaptureOpen)) park('');
+  }, [parked, resume, quickCaptureOpen, park]);
   const current =
     actions.find((m) => m.id === target) ??
     actions.find((m) => m.id === scene?.quickCaptureDefault) ??
@@ -224,13 +243,18 @@ export function CommandPalette({
                       forceMount
                       onSelect={() =>
                         runAndClose(() => {
-                          setOmniText(query);
+                          if (!parked) setOmniText(query);
                           setOmniChoice(0);
-                          setQuickCaptureOpen(true);
+                          setQuickCaptureOpen(true, parked);
                         })
                       }
                     >
-                      <Sparkles size={17} /> {query ? `Capture “${query}”` : 'Type a quick entry'}
+                      <Sparkles size={17} />{' '}
+                      {parked
+                        ? 'Resume quick capture'
+                        : query
+                          ? `Capture “${query}”`
+                          : 'Type a quick entry'}
                     </Command.Item>
                   </Command.Group>
                 )}
@@ -240,8 +264,8 @@ export function CommandPalette({
                       key={m.id}
                       onSelect={() =>
                         runAndClose(() => {
-                          pick(m.id);
-                          setQuickCaptureOpen(true, m.id);
+                          pick(parked || m.id);
+                          setQuickCaptureOpen(true, parked || m.id);
                         })
                       }
                     >
@@ -391,7 +415,7 @@ export function CommandPalette({
                       Customize dashboard
                     </span>
                   </Command.Item>
-                  <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings'))}>
+                  <Command.Item onSelect={() => runAndClose(() => onNavigate('/settings/backup'))}>
                     <span className="line">
                       <Download />
                       Back up everything
@@ -404,87 +428,100 @@ export function CommandPalette({
         </Dialog.Portal>
       </Dialog.Root>
 
-      {quickCaptureOpen && (
-        <Sheet title="Quick Capture" close={close}>
-          <div className="line">
-            <span className={`pill ${session.mine ? 'accent' : 'shared'}`}>
-              {session.mine ? (
-                <Lock size={12} aria-hidden="true" />
-              ) : (
-                <Users size={12} aria-hidden="true" />
-              )}
-              {session.mine ? 'Saving privately to Mine' : `Saving to ${session.space.title}`}
-            </span>
-          </div>
-
-          {current && Capture ? (
-            <>
-              {/* Universal Omnibox ("Speak in Human") — 2ms deterministic intent routing */}
-              {actions.some((a) => a.captureMatcher) && (
-                <form
-                  className="stack tight"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void commitOmnibox();
-                  }}
-                >
-                  <div className="line">
-                    <input
-                      className="input grow"
-                      aria-label="Universal quick capture"
-                      placeholder="Try “Call dentist fri !high”, “14.50 ramen #food”, “Ps 23:1”…"
-                      value={omniText}
-                      onChange={(e) => {
-                        setOmniText(e.target.value);
-                        setOmniChoice(0);
-                      }}
-                    />
-                    {winning && (
-                      <button type="submit" className="action primary">
-                        Save
-                      </button>
-                    )}
-                  </div>
-                  {winning && (
-                    <div className="chips" role="status">
-                      {candidates.slice(0, 3).map((c, idx) => (
-                        <button
-                          key={`${c.pluginId}:${c.actionId}`}
-                          type="button"
-                          className={`action ${idx === (omniChoice < candidates.length ? omniChoice : 0) ? 'tonal' : 'ghost'}`}
-                          onClick={() => setOmniChoice(idx)}
-                        >
-                          {c.pluginName}: {c.previewTitle}
-                        </button>
-                      ))}
-                      {winning.previewChips.map((chip) => (
-                        <span key={chip.label} className={`pill ${chip.tone ?? ''}`}>
-                          {chip.label}
-                        </span>
-                      ))}
-                    </div>
+      {(quickCaptureOpen || resume) && (
+        <Activity mode={quickCaptureOpen ? 'visible' : 'hidden'}>
+          <Stow.Provider
+            value={
+              current
+                ? () => {
+                    park(current.id);
+                    setQuickCaptureOpen(false, current.id);
+                  }
+                : undefined
+            }
+          >
+            <Sheet stowable title="Quick Capture" close={close}>
+              <div className="line">
+                <span className={`pill ${session.mine ? 'accent' : 'shared'}`}>
+                  {session.mine ? (
+                    <Lock size={12} aria-hidden="true" />
+                  ) : (
+                    <Users size={12} aria-hidden="true" />
                   )}
-                </form>
-              )}
+                  {session.mine ? 'Saving privately to Mine' : `Saving to ${session.space.title}`}
+                </span>
+              </div>
 
-              <Tabs
-                values={actions.map((m) => m.quickCaptureAction?.label ?? m.id)}
-                value={current.quickCaptureAction?.label ?? current.id}
-                set={(label) =>
-                  pick(actions.find((m) => m.quickCaptureAction?.label === label)?.id ?? '')
-                }
-              />
-              <Capture
-                waiting={<Skeleton shape="widget" label="Opening…" />}
-                context={session.context(current.id)}
-                onComplete={close}
-                onCancel={close}
-              />
-            </>
-          ) : (
-            <p>No capture actions in this space.</p>
-          )}
-        </Sheet>
+              {current && Capture ? (
+                <>
+                  {/* Universal Omnibox ("Speak in Human") — 2ms deterministic intent routing */}
+                  {actions.some((a) => a.captureMatcher) && (
+                    <form
+                      className="stack tight"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void commitOmnibox();
+                      }}
+                    >
+                      <div className="line">
+                        <input
+                          className="input grow"
+                          aria-label="Universal quick capture"
+                          placeholder="Try “Call dentist fri !high”, “14.50 ramen #food”, “Ps 23:1”…"
+                          value={omniText}
+                          onChange={(e) => {
+                            setOmniText(e.target.value);
+                            setOmniChoice(0);
+                          }}
+                        />
+                        {winning && (
+                          <button type="submit" className="action primary">
+                            Save
+                          </button>
+                        )}
+                      </div>
+                      {winning && (
+                        <div className="chips" role="status">
+                          {candidates.slice(0, 3).map((c, idx) => (
+                            <button
+                              key={`${c.pluginId}:${c.actionId}`}
+                              type="button"
+                              className={`action ${idx === (omniChoice < candidates.length ? omniChoice : 0) ? 'tonal' : 'ghost'}`}
+                              onClick={() => setOmniChoice(idx)}
+                            >
+                              {c.pluginName}: {c.previewTitle}
+                            </button>
+                          ))}
+                          {winning.previewChips.map((chip) => (
+                            <span key={chip.label} className={`pill ${chip.tone ?? ''}`}>
+                              {chip.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </form>
+                  )}
+
+                  <Tabs
+                    values={actions.map((m) => m.quickCaptureAction?.label ?? m.id)}
+                    value={current.quickCaptureAction?.label ?? current.id}
+                    set={(label) =>
+                      pick(actions.find((m) => m.quickCaptureAction?.label === label)?.id ?? '')
+                    }
+                  />
+                  <Capture
+                    waiting={<Skeleton shape="widget" label="Opening…" />}
+                    context={session.context(current.id)}
+                    onComplete={close}
+                    onCancel={close}
+                  />
+                </>
+              ) : (
+                <p>No capture actions in this space.</p>
+              )}
+            </Sheet>
+          </Stow.Provider>
+        </Activity>
       )}
     </>
   );

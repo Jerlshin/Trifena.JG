@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { formatLocalDate as format } from '@shared/dates/localDate';
@@ -269,6 +270,14 @@ export default function Scripture() {
   const item = visible.find((v) => v.id === active) ?? visible[0];
 
   let shelf = '';
+
+  useRoomVerbs([
+    model.canAdd && ['Keep verse', () => add(true)],
+    showPrayers && ['Prayer', () => view('Prayers')],
+    showPlans && ['Reading plan', () => view('Reading plans')],
+    ['Verses', () => view('Verses')],
+    showMemory && ['Memory', () => view('Memory')],
+  ]);
   return (
     <div className="page broad codex showcase">
       <Heading title="Scripture" kicker={`${model.space.title} · ${format(model.today)}`}>
@@ -410,7 +419,7 @@ export default function Scripture() {
         </div>
       )}
       {adding && (
-        <Sheet title="Keep a verse" close={() => add(false)}>
+        <Sheet stowable title="Keep a verse" close={() => add(false)}>
           <KeepVerse
             model={model}
             done={(id) => {

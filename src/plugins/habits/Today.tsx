@@ -2,6 +2,7 @@ import { emitCoreEvent } from '@core/automations/engine';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
 import { useItems } from '@core/data/items';
+import { useDaylightSignal } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import {
@@ -57,6 +58,12 @@ export function useHabits(date: Day) {
   const current = useList<Month>(repo, path, { id: month }, 1)[0];
   const before = useList<Month>(repo, month === previous ? '' : path, { id: previous }, 1)[0];
   const marks = { ...before?.marks, ...current?.marks };
+  useDaylightSignal(
+    'habits',
+    date,
+    canLog ? (consistency(active, [date], marks) ?? 0) : 0,
+    canLog && active.some((h) => !!marks[key(h.id, date)]?.skip),
+  );
   function log(h: Entry, d: Day, c: Check, undo = true) {
     if (!canLog) return;
     const old = marks[key(h.id, d)] ?? clear;
@@ -109,7 +116,7 @@ export function CheckIn({
     close();
   };
   return (
-    <Sheet title={title} close={close}>
+    <Sheet stowable title={title} close={close}>
       <span className="eyebrow">
         {format(d)} · {model.space.title}
       </span>

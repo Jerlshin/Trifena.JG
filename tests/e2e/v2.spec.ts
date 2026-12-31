@@ -17,27 +17,27 @@ async function audit(page: Page) {
 }
 
 test.describe('Trifena v2.0 — Core Fabric, Tier 2 Life-OS, Forge & Mobile Craft', () => {
-  test('Mobile PWA (390x844): deduplicated bottom bar (0 duplicate Plugins), Omnibox & More drawer', async ({
+  test('Mobile PWA (390x844): deduplicated bottom bar (0 duplicate Plugins), Omnibox & Almanac', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await onboard(page);
 
-    const nav = page.getByRole('navigation', { name: 'Mobile bottom navigation' });
+    const nav = page.getByRole('navigation', { name: 'Living Dock' });
     await expect(nav).toBeVisible();
     // Fix verified: never renders duplicate Plugins buttons!
     expect(
       await nav.getByRole('button', { name: 'Plugins', exact: true }).count(),
     ).toBeLessThanOrEqual(1);
     await expect(nav.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
-    await expect(nav.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Almanac', exact: true })).toBeVisible();
     await audit(page);
 
-    // Open More destinations drawer -> verify River, Forge & Low-Battery toggle
-    await page.getByRole('button', { name: 'More destinations' }).click();
+    // Open Almanac drawer -> verify River, Forge & Low-Battery toggle
+    await page.getByRole('button', { name: 'Almanac' }).click();
     await expect(page.getByRole('button', { name: /The River/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Trifena Forge/ })).toBeVisible();
-    await page.getByRole('button', { name: /Turn on Low-Battery Mode/ }).click();
+    await page.getByRole('button', { name: /Toggle Low-Battery Mode/ }).click();
     await expect(page.getByText(/Low-Battery Mode/i).first()).toBeVisible();
     await audit(page);
   });
@@ -56,7 +56,8 @@ test.describe('Trifena v2.0 — Core Fabric, Tier 2 Life-OS, Forge & Mobile Craf
     // 1. Dashboard Context Modes (Scenes) + Universal Omnibox
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Quick capture' }).click();
+    await page.getByRole('button', { name: /Search or capture/ }).click();
+    await page.getByRole('option', { name: 'Type a quick entry' }).click();
     const omnibox = page.getByLabel('Universal quick capture');
     await expect(omnibox).toBeVisible();
     await omnibox.fill('read Deep Work');

@@ -8,6 +8,7 @@ test('Circle and local QR invitation', async ({ page }) => {
     /Choose modules/i,
     /Review & launch/i,
     /Open my dashboard/i,
+    /Horizon menu/,
     /^Connections$/,
   ])
     await page.getByRole('button', { name }).click();

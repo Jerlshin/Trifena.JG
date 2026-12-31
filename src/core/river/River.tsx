@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { parseEntityUri } from '@core/links/types';
 import type { TimelineEvent } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
@@ -102,6 +103,19 @@ export default function River() {
     navigate(ev.routePath);
   }
 
+  useRoomVerbs([
+    ...turns(['Stream', 'Story Mode'] as const, setView),
+    [
+      'Latest',
+      () => {
+        scrub(0);
+        setView('Stream');
+        setTagFilter('');
+        setAreaFilter('');
+        setPluginFilter('');
+      },
+    ],
+  ]);
   const lens = tagFilter
     ? `#${tagFilter}`
     : areaFilter

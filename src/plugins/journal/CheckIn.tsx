@@ -3,6 +3,7 @@ import { useSpace } from '@core/connections/Spaces';
 import type { Item } from '@core/data/items';
 import { useDraft } from '@core/data/useDraft';
 import { useRows } from '@core/data/useRows';
+import { useDaylightSignal } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import { Related } from '@core/links/Related';
 import { featureEnabled } from '@core/plugins/live';
@@ -111,6 +112,7 @@ export function Fields({
   });
   const p = row.payload;
 
+  useDaylightSignal('journal', p.day, p.energy || p.mood || p.line.trim() || p.body.trim() ? 1 : 0);
   const setEnergy = (energy: number) => {
     patch({ energy });
     if (energy > 0) {
@@ -135,6 +137,7 @@ export function Fields({
   return (
     <div
       className="stack check-in"
+      data-settled={status === 'Saved'}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}

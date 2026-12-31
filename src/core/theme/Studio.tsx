@@ -1,8 +1,20 @@
 import type { UserPreferences } from '@shared/schemas/base';
 import { Check } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { token } from '../../design-system/contract';
 import { Action } from '../../design-system/Primitives';
+import { SwitchRow } from '../../design-system/Switch';
 
 import { lights } from './useTheme';
+
+const accents = [
+  ['sage', 'Forest Sage'],
+  ['clay', 'Warm Clay'],
+  ['slate', 'Dusk Slate'],
+  ['plum', 'Muted Plum'],
+  ['ochre', 'Warm Ochre'],
+  ['pine', 'Deep Pine'],
+] as const;
 
 const textures = [
   ['linen', 'Linen & ink'],
@@ -27,7 +39,7 @@ function Options<T extends string>({
 }: {
   title: string;
   options: readonly (readonly [T, string])[];
-  value: T;
+  value: T | undefined;
   set: (value: T) => void;
 }) {
   return (
@@ -59,6 +71,14 @@ export default function Studio({
   zone: string;
   save: (patch: Partial<UserPreferences>) => void;
 }) {
+  const dragging = useRef(false);
+  const [preview, show] = useState<number>();
+  const level = p.immersion ?? (p.richness === 'paper' ? 0 : p.richness === 'wash' ? 42 : 100);
+  function apply(value: number) {
+    dragging.current = false;
+    show(undefined);
+    save({ immersion: value, richness: value === 0 ? 'paper' : value <= 60 ? 'wash' : 'full' });
+  }
   const scene = p.scenes?.find((s) => s.id === p.activeSceneId);
   return (
     <div className="studio stack">
@@ -103,11 +123,62 @@ export default function Studio({
           18:00 and night at 21:00.
         </p>
       )}
+      <fieldset className="choice">
+        <legend>Accent</legend>
+        <div className="filters">
+          {accents.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="swatch"
+              aria-label={label}
+              title={label}
+              aria-pressed={p.accent === id}
+              style={{ backgroundColor: token(`swatch-${id}`) }}
+              onClick={() => save({ accent: id })}
+            >
+              {p.accent === id && <Check size={17} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="field">
+        <span className="line">
+          <strong className="grow">Immersion</strong>
+          <output>{preview ?? level}%</output>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          aria-label="Immersion"
+          value={preview ?? level}
+          onPointerDown={(e) => {
+            dragging.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onChange={(e) => {
+            const value = e.currentTarget.valueAsNumber;
+            if (!dragging.current) {
+              apply(value);
+              return;
+            }
+            show(value);
+            const root = document.documentElement;
+            root.style.setProperty('--print-opacity', String(value * 0.01));
+            root.dataset.richness = value === 0 ? 'paper' : 'full';
+          }}
+          onLostPointerCapture={(e) => {
+            if (dragging.current) apply(e.currentTarget.valueAsNumber);
+          }}
+        />
+      </label>
       <Options
         title="Atmosphere"
         options={levels}
-        value={p.richness ?? 'full'}
-        set={(richness) => save({ richness })}
+        value={level === 0 ? 'paper' : level === 42 ? 'wash' : level === 100 ? 'full' : undefined}
+        set={(richness) => apply(richness === 'paper' ? 0 : richness === 'wash' ? 42 : 100)}
       />
       <Options
         title="Surface"
@@ -120,6 +191,25 @@ export default function Studio({
         options={densities}
         value={p.density}
         set={(density) => save({ density })}
+      />
+      <Options
+        title="Optical effects"
+        options={
+          [
+            ['auto', 'Automatic'],
+            ['full', 'Full glass'],
+            ['light', 'Lighter glass'],
+          ] as const
+        }
+        value={p.glass ?? 'auto'}
+        set={(glass) => save({ glass })}
+      />
+      <SwitchRow
+        label="Left-handed dial"
+        title="Left-handed dial"
+        note="Move the dial and mirror its arc."
+        checked={!!p.leftHand}
+        set={(leftHand) => save({ leftHand })}
       />
       {scene?.density && (
         <p className="quiet">

@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { cash, cashShort } from '@core/ui/cash';
@@ -260,7 +261,7 @@ function Detail({ model, entry, close }: { model: Model; entry: Posted; close: (
   if (editing)
     return <ComposeSheet title="Correct this entry" model={model} prior={entry} done={close} />;
   return (
-    <Sheet title={entry.title} close={close}>
+    <Sheet stowable title={entry.title} close={close}>
       <strong className="hero">{amountOf(entry)}</strong>
       <p className="quiet">
         {format(entry.day, undefined, { dateStyle: 'full' })}
@@ -616,7 +617,7 @@ function Wallets({ model }: { model: Model }) {
         </details>
       )}
       {adding && (
-        <Sheet title="New wallet" close={() => add(false)}>
+        <Sheet stowable title="New wallet" close={() => add(false)}>
           <NewWallet model={model} done={() => add(false)} />
         </Sheet>
       )}
@@ -928,7 +929,7 @@ function Bills({ model }: { model: Model }) {
         </button>
       )}
       {adding && (
-        <Sheet title="New bill" close={() => add(false)}>
+        <Sheet stowable title="New bill" close={() => add(false)}>
           <BillForm model={model} done={() => add(false)} />
         </Sheet>
       )}
@@ -1094,6 +1095,25 @@ export default function Money() {
   const [current, open] = useState<Posted>();
   const [adding, add] = useState(false);
   const empty = model.ready && !model.wallets.length && !model.entries.length;
+
+  useRoomVerbs(
+    empty && !circle
+      ? [
+          model.canAdd && [
+            'First wallet',
+            () => document.querySelector<HTMLInputElement>('#workspace .accounts input')?.focus(),
+          ],
+        ]
+      : [
+          model.canAdd && (circle || model.open.length > 0) && ['Quick expense', () => add(true)],
+          circle && ['Splits', () => view('Splits')],
+          !circle && ['Reconcile', () => view('Wallets')],
+          ['Activity', () => view('Activity')],
+          showBills && ['Bills', () => view('Bills')],
+          showBudgets && ['Budgets', () => view('Budgets')],
+          ['Overview', () => view('Overview')],
+        ],
+  );
   return (
     <div className="page money showcase">
       <Heading title="Money" kicker={`${model.space.title} · ${model.home}`}>
@@ -1134,7 +1154,7 @@ export default function Money() {
         )}
       </div>
       {adding && (
-        <Sheet title="New entry" close={() => add(false)}>
+        <Sheet stowable title="New entry" close={() => add(false)}>
           <Compose model={model} done={() => add(false)} />
         </Sheet>
       )}

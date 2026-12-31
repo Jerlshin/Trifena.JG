@@ -462,10 +462,10 @@
   border-left: var(--rule);
   border-radius: 0;
 }
-.manuscript > details {
+.filing > details {
   border-top: var(--rule);
 }
-.manuscript > .danger {
+.filing > .danger {
   align-self: flex-start;
 }
 .letter {

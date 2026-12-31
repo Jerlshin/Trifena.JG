@@ -1,21 +1,33 @@
 # Trifena — Modular Personal & Relational Life-OS
 
-> **Version 2.0 is live at [trifena-life.web.app](https://trifena-life.web.app).** All 16 built-in Life-OS modules, the Core Integration Fabric, Trifena Forge (no-code custom modules), and Living Relational Rituals run on **Firebase Spark ($0/month)**. See [v2.0 release verification & measurements](docs/v2/06-v2-release-verification.md).
+[Open Trifena](https://trifena-life.web.app) · [Personal OS release report](docs/personal-os/RELEASE-REPORT.md)
 
 **Trifena** is an installable, offline-first personal and shared Life-OS across phone, tablet, and laptop. Turn on only the modules that fit your season of life, craft your own trackers with zero code in **Trifena Forge**, keep personal records private behind hard Firestore walls by default, and share selected spaces or rituals with approved circles.
 
 ---
 
+## Finding your way
+
+| Instrument | How to use it |
+|---|---|
+| Horizon Bar | Open the Trifena mark or press **Alt+H**. Pin the bar, change Scenes, manage rooms and connections, or open Settings, Backup and Trash. The space switcher shows who can see the work. |
+| Living Dock | Home and the current Scene’s rooms stay within reach. Swipe up, choose Almanac or press **Alt+A** to open all enabled rooms, including tools made in Forge. |
+| Draft Shelf | Type in a room or use **Keep on Draft Shelf** in a supported sheet. Come back via the feather. Parked forms stay in the current tab and space. Switching audiences clears the shelf. Notes and Journal also keep their independent device drafts. |
+| Radial Dial | Tap the orb or use **Cmd/Ctrl+K** to search and capture. Hold, flick, tap the compass, or press **Alt+V** for room actions. Trace or scroll the arc, use the previous and next controls, or press the arrow keys and Enter. |
+| Sanctuary | Press **Alt+S** or tap the focus icon. Use **Esc**, the leaf, or the top edge to bring the instruments back. |
+
+Open **Atmosphere & Art Studio** to choose River valley or Open coast, set the light by local time, adjust the amount of paint, or mirror the dial. Lighter glass switches off pointer effects. Low-Battery Mode also leaves the sky still.
+
 ## One visual system
 
-Every screen, from the public cover to the Trash, runs on one design system: *The River at Dawn*, set in self-hosted Fraunces and DM Sans, in light and dark, with six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
+Organic Liquid Glass carries the artwork from the cover into each room. The design uses self-hosted Fraunces and DM Sans, two worlds, four times of day and six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
 
 | Command | What it proves |
 |---|---|
 | `npm run check:design` | Tokens in sync, no raw colours, no classes or utilities outside the system, no selector with two homes |
 | `npm run check:deps` | No cross-plugin imports, Firebase only in its adapter, primitives only from the design system |
 | `npm run test:design` | 228 reviewed screenshots at three sizes in light and dark, each with WCAG 2.1 AA checks |
-| `npm run verify:release` | Everything above plus types, unit tests, bundle budget, 27 Firestore rules tests and the browser suite |
+| `npm run verify:release` | Full gate with 282 visual comparisons, accessibility and latency checks, types, unit tests, bundle budget and the rules emulator |
 
 Read the [final verification](docs/transformation/FINAL-VERIFICATION.md), [navigation audit](docs/transformation/01-ia-audit-and-architecture.md) and [visual system](docs/transformation/02-visual-identity-and-design-system.md).
 
@@ -50,7 +62,7 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 ### Platform Fabric & Moonshots
 - **Trifena Forge (`/forge`):** Build custom micro-modules with up to 12 typed fields (or install 6 curated 1-tap blueprints) that automatically inherit Bento widgets, Insights correlations, Goals metrics, The River, `[[links]]`, Backups & `custom_*` RBAC.
 - **The River (`/river`):** Unified chronological Life Timeline & printable editorial Story Mode across every enabled module.
-- **Universal Omnibox (`Cmd+K` / Mobile `+`):** Synchronous natural-language capture router (`spent 18.50 EUR ramen`, `slept 7.5h`, `read Deep Work`, `Ps 23:1`) plus instant 0-read IndexedDB search across all modules.
+- **Universal Omnibox (`Cmd/Ctrl+K` or tap the dial):** Synchronous natural-language capture router (`spent 18.50 EUR ramen`, `slept 7.5h`, `read Deep Work`, `Ps 23:1`) plus instant 0-read IndexedDB search across all modules.
 - **Living Context Modes ("Scenes"), Sub-Feature Toggles, Low-Battery Mode & Local Automations:** Hyper-customizable density, surfaces (*Linen & Ink* & *Studio Glass*), 6 accents, per-module sub-feature toggles, and declarative client-side *Rhythms & Triggers*.
 - **Living Relational Rituals (`/rituals`):** Server-clock-locked Appreciation Jar, blind-reveal monthly *State of Us* sync, and printable *Together Chapters*.
 - **Sovereign Data Portability (`trifena-backup-v4`):** Verified SHA-256 plain JSON + AES-256-GCM passphrase-encrypted `.trifena.enc` backups (lossless upgrade from v1/v2/v3), CSV spreadsheets, Obsidian Markdown Vault `.zip`, and Printable Life Book `.html`.
@@ -61,6 +73,7 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 
 | Document | Focus |
 |---|---|
+| [Personal OS](docs/personal-os/RELEASE-REPORT.md) | Shell, privacy boundaries, glass fallbacks, Spark and release measurements |
 | [Design migration verification](docs/transformation/FINAL-VERIFICATION.md) | Migrated surfaces, retired files, enforcement, test counts, bundle sizes, Spark numbers and live checks |
 | [v2.0 Verification & Measurements](docs/v2/06-v2-release-verification.md) | Automated gates, exact bundle sizes, Spark read/write budgets, shipped features & known limits |
 | [v2.0 Blueprint (`docs/v2/01`–`05`)](docs/v2/03-bold-life-os-vision-and-feature-catalog.md) | v1.0 audit, competitor teardown, Life-OS vision, Core Integration Fabric & Spark feasibility |

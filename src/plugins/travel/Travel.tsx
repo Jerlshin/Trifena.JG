@@ -1,6 +1,7 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { Reference } from '@core/links/types';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -347,7 +348,7 @@ function Itinerary({ model, item }: { model: Model; item: Row }) {
         <p className="quiet">No bookings yet. Codes stay readable here when you are offline.</p>
       )}
       {adding && (
-        <Sheet title="Add booking" close={() => setAdding(false)}>
+        <Sheet stowable title="Add booking" close={() => setAdding(false)}>
           <BookingForm model={model} item={item} done={() => setAdding(false)} />
         </Sheet>
       )}
@@ -445,7 +446,7 @@ function Journey({ model, item }: { model: Model; item: Row }) {
         </>
       )}
       {open && (
-        <Sheet title={t.title} close={() => setOpen(undefined)}>
+        <Sheet stowable title={t.title} close={() => setOpen(undefined)}>
           {open === 'edit' ? (
             <TripForm model={model} item={item} done={() => setOpen('more')} />
           ) : (
@@ -504,6 +505,8 @@ export default function Travel() {
   if (phase === 'Memory') trips.reverse();
   const shown = trips.find((t) => t.id === active?.id) ?? trips[0];
   const others = trips.filter((t) => t !== shown);
+
+  useRoomVerbs([model.canAdd && ['New trip', () => setAdding(true)], ...turns(phases, setPhase)]);
   return (
     <div className="page broad showcase">
       <Heading title="Travel" kicker={`${model.space.title} · ${format(model.today)}`}>
@@ -558,7 +561,7 @@ export default function Travel() {
         <LoadMoreBar pluginId="travel" />
       </div>
       {adding && (
-        <Sheet title="New trip" close={() => setAdding(false)}>
+        <Sheet stowable title="New trip" close={() => setAdding(false)}>
           <TripForm model={model} done={() => setAdding(false)} />
         </Sheet>
       )}

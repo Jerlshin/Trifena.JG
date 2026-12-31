@@ -116,6 +116,7 @@ export default function Editor({
   return (
     <section
       className="manuscript stack"
+      data-settled={status === 'Saved'}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) void flush();
       }}
@@ -268,33 +269,35 @@ export default function Editor({
           Retry save
         </button>
       )}
-      <Related id={row.id} pluginId="notes" />
-      <div className="split">
-        <label className="field">
-          Notebook
-          <input value={n.folder} onChange={(e) => patch({ folder: e.target.value })} />
-        </label>
-        <TagInput value={n.tags} onChange={(tags) => patch({ tags })} />
-      </div>
-      <Sharing item={row} edit={edit} />
-      {allowCapsules && (
-        <SealForm
-          prepare={async () => {
+      <div className="filing stack">
+        <Related id={row.id} pluginId="notes" />
+        <div className="split">
+          <label className="field">
+            Notebook
+            <input value={n.folder} onChange={(e) => patch({ folder: e.target.value })} />
+          </label>
+          <TagInput value={n.tags} onChange={(tags) => patch({ tags })} />
+        </div>
+        <Sharing item={row} edit={edit} />
+        {allowCapsules && (
+          <SealForm
+            prepare={async () => {
+              await flush();
+              return settled() && current().id === item.id ? current() : null;
+            }}
+          />
+        )}
+        <button
+          className="action danger"
+          type="button"
+          onClick={async () => {
             await flush();
-            return settled() && current().id === item.id ? current() : null;
+            if (settled() && current().id === item.id) remove(current());
           }}
-        />
-      )}
-      <button
-        className="action danger"
-        type="button"
-        onClick={async () => {
-          await flush();
-          if (settled() && current().id === item.id) remove(current());
-        }}
-      >
-        Move to Trash
-      </button>
+        >
+          Move to Trash
+        </button>
+      </div>
     </section>
   );
 }

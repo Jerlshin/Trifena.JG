@@ -323,7 +323,7 @@
 @media (min-width: 1024px) {
   .live-sample {
     position: sticky;
-    top: calc(var(--toolbar) + var(--space-5));
+    top: calc(var(--sky-clearance) + var(--space-5));
   }
 }
 
@@ -462,7 +462,7 @@
   .section-index {
     flex-direction: column;
     position: sticky;
-    top: calc(var(--toolbar) + var(--space-5));
+    top: calc(var(--sky-clearance) + var(--space-5));
     align-self: start;
     gap: var(--micro);
   }

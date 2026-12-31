@@ -499,7 +499,7 @@ export function DailyVerse() {
         )}
       </div>
       {adding && (
-        <Sheet title="Keep a verse" close={() => add(false)}>
+        <Sheet stowable title="Keep a verse" close={() => add(false)}>
           <KeepVerse model={model} done={() => navigate('/p/scripture')} />
         </Sheet>
       )}

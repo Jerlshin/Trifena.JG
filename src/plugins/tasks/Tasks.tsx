@@ -1,5 +1,6 @@
 import { LoadMoreBar } from '@core/connections/Spaces';
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import { Related } from '@core/links/Related';
 import { featureEnabled } from '@core/plugins/live';
@@ -309,7 +310,7 @@ function Detail({ model, item, close }: { model: Model; item: Row; close: () => 
     }
   };
   return (
-    <Sheet title="Task details" close={close}>
+    <Sheet stowable title="Task details" close={close}>
       {showTimer && t.stage !== 'Done' && <FocusTimer title={t.title} />}
       {model.canEdit(item) ? (
         <>
@@ -544,6 +545,18 @@ export default function Tasks() {
     }
   }, [focused, seen, model.items]);
 
+  useRoomVerbs(
+    model.scope === 'summary_only'
+      ? []
+      : [
+          model.canAdd && [
+            'New task',
+            () =>
+              document.querySelector<HTMLInputElement>('#workspace .task-compose input')?.focus(),
+          ],
+          ...turns(availableTabs, view),
+        ],
+  );
   if (model.scope === 'summary_only') return <Totals plugin="tasks" />;
   const { today } = model;
   const allTags = [...new Set(model.items.flatMap((i) => i.payload.tags))].sort();
