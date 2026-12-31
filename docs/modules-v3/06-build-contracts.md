@@ -96,3 +96,6 @@ Give each entry an `id`. Two people changing different entries at the same momen
 | Matchers stay in the manifests | They load with the capture sheet | The first download gets smaller instead of larger |
 | Logs take one mark per commit | That holds in circles. In one's own space several are allowed | A backup must be able to restore a year in one write |
 | `syncedAt` must be the server's time | A value that is not a timestamp is let through and ignored | An old app sends back what it read, as a plain map. Refusing it would lose that person's edit |
+| `payload` on `items` is exempt from indexes | Not in this release. The three new indexes and the exemption of `marks` on `logs` are | Removing the automatic indexes before new ones are ready could break wallet and habit queries for a while. It saves storage only, so it can follow later by itself |
+| A wish can be claimed by anyone but its recipient (R-4) | Its author cannot claim it either, and its recipient is fixed | Otherwise a circle owner could rewrite a wish and learn whether it was claimed |
+| One count for a whole list | Counts go in stretches of 49 | Rules cannot tell a count from a list, and lists are limited to 50 |

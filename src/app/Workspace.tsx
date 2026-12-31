@@ -1,9 +1,12 @@
 import {
-  DEFAULT_AUTOMATION_RECIPES,
   evaluateAutomations,
+  fill,
+  rulesFor,
+  rulesInReach,
   subscribeCoreEvents,
 } from '@core/automations/engine';
 import { BentoCanvas } from '@core/canvas/BentoCanvas';
+import { draftOf } from '@core/capture/handoff';
 import { type Session, Spaces } from '@core/connections/Spaces';
 import { readBoot } from '@core/data/boot';
 import { adoptDrafts, syncDrafts } from '@core/data/drafts';
@@ -12,11 +15,16 @@ import type { AuthUser } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
 import { localIndex } from '@core/index/localIndex';
 import { AppShell, pageOf } from '@core/layout/AppShell';
+import { addressOf } from '@core/links/address';
 import { OnboardingFlow } from '@core/onboarding/OnboardingFlow';
 import { defaultPluginRegistry, syncCustomModules } from '@core/plugins/catalog';
 import { captureView, pageView, widgetView } from '@core/plugins/views';
 import { SafeView, Waiting } from '@core/recovery/Recovery';
-import { resolveActiveLayouts } from '@core/scenes/scenes';
+import {
+  BUILTIN_SCENE_TEMPLATES,
+  buildSceneFromTemplate,
+  resolveActiveLayouts,
+} from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
 import { useThemeSync } from '@core/theme/useTheme';
 import { whenIdle } from '@core/ui/idle';
@@ -185,60 +193,55 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
     else shell.setQuickCaptureOpen(true, module);
   }, [pathname, !!workspace.data, appRouter]);
 
-  // Local Automations ("Rhythms & Triggers") event bus subscription
+  // Suggestions that run on this device. They offer something and never write by themselves.
   useEffect(() => {
-    const prefs = workspace.data?.preferences;
-    if (!prefs) return;
-    const rules =
-      (prefs.automations?.length ?? 0) > 0 ? prefs.automations : [...DEFAULT_AUTOMATION_RECIPES];
+    const data = workspace.data;
+    if (!data) return;
+    const { preferences, moduleConfigs } = data;
+    const on = new Set(moduleConfigs.filter((c) => c.enabled).map((c) => c.pluginId));
+    const rules = rulesInReach(rulesFor(preferences.automations), on);
     return subscribeCoreEvents((event) => {
-      const fired = evaluateAutomations(rules, event);
-      const first = fired[0];
-      if (!first) return;
       const shell = useShellStore.getState();
-      if (first.action.type === 'suggest_low_battery') {
-        shell.setAutomationBanner({
-          id: first.id,
-          title: first.name,
-          body: first.action.message,
-          ctaLabel: 'Turn on Low-Battery Mode',
-          onAction: () => useShellStore.getState().setLowBattery(true),
-        });
-      } else if (first.action.type === 'prompt_capture') {
-        const targetPlugin = first.action.targetPlugin;
-        shell.setAutomationBanner({
-          id: first.id,
-          title: first.name,
-          body: first.action.message,
-          ctaLabel: 'Capture now',
-          onAction: () => useShellStore.getState().setQuickCaptureOpen(true, targetPlugin),
-        });
-      } else if (first.action.type === 'suggest_scene') {
-        const sceneId = first.action.sceneId;
-        shell.setAutomationBanner({
-          id: first.id,
-          title: first.name,
-          body: first.action.message,
-          ctaLabel: 'Switch scene',
-          onAction: () => {
-            void workspace.savePreferences({ activeSceneId: sceneId });
+      for (const { id, name, action } of evaluateAutomations(rules, event)) {
+        const show = (body: string, ctaLabel: string, onAction: () => void, title = name) =>
+          shell.setAutomationBanner({ id, title, body, ctaLabel, onAction });
+        if (action.type === 'suggest_low_battery')
+          show(action.message, 'Turn on Low-Battery Mode', () => shell.setLowBattery(true));
+        else if (action.type === 'prompt_capture')
+          show(action.message, 'Capture now', () => {
+            if (action.words) shell.captureWords(fill(action.words, event.data));
+            else shell.setQuickCaptureOpen(true, action.targetPlugin, draftOf(event));
+          });
+        else if (action.type === 'suggest_scene') {
+          const scenes = preferences.scenes ?? [];
+          const saved = scenes.some((s) => s.id === action.sceneId);
+          const template = BUILTIN_SCENE_TEMPLATES.find((t) => t.id === action.sceneId);
+          if (!saved && !template) continue;
+          show(action.message, saved ? 'Switch scene' : 'Create this scene', () => {
+            const made =
+              template && buildSceneFromTemplate(template, defaultPluginRegistry, [...on]);
+            void workspace.savePreferences({
+              activeSceneId: action.sceneId,
+              ...(saved || !made ? {} : { scenes: [...scenes, made] }),
+            });
             void appRouter.navigate({ to: '/' });
-          },
-        });
-      } else if (first.action.type === 'show_calm_card') {
-        const ctaRoute = first.action.ctaRoute;
-        shell.setAutomationBanner({
-          id: first.id,
-          title: first.action.title,
-          body: first.action.body,
-          ctaLabel: 'Open',
-          onAction: () => {
-            if (ctaRoute) void appRouter.navigate({ to: ctaRoute });
-          },
-        });
+          });
+        } else if (action.type === 'show_calm_card')
+          show(
+            action.body,
+            'Open',
+            () => {
+              const { pluginId, itemId, root } = event;
+              const own = itemId && action.ctaRoute === `/p/${pluginId}`;
+              const circle = root?.startsWith('circles/') ? root.slice(8) : undefined;
+              if (own) appRouter.history.push(addressOf({ circle }, pluginId ?? '', itemId, ''));
+              else if (action.ctaRoute) void appRouter.navigate({ to: action.ctaRoute });
+            },
+            action.title,
+          );
       }
     });
-  }, [workspace.data?.preferences.automations, appRouter]);
+  }, [workspace.data?.preferences, workspace.data?.moduleConfigs, appRouter]);
 
   const prefs = workspace.data?.preferences;
   // Keep Forge custom modules synchronized into the live PluginRegistry cleanly.

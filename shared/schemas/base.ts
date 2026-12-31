@@ -114,6 +114,8 @@ export const AutomationRuleSchema = z.object({
       type: z.literal('prompt_capture'),
       targetPlugin: z.string().max(40),
       message: z.string().max(180),
+      /** What the capture line starts with. `{field}` takes a text from the record it is about. */
+      words: z.string().max(80).optional(),
     }),
     z.object({
       type: z.literal('suggest_scene'),

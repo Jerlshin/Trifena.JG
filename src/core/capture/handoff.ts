@@ -1,3 +1,4 @@
+import type { CoreEventPayload } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
 import { entityUri, type Reference } from '@core/links/types';
 import type { HandoffDraft } from '@core/plugins/types';
@@ -35,6 +36,15 @@ export function useHandoff(from: string) {
       useShellStore
         .getState()
         .setQuickCaptureOpen(true, to, { ...Object.fromEntries(taken), from: link });
+  };
+}
+/** What a suggestion hands over: only the way back to the record it is about. */
+export function draftOf({ root, pluginId, itemId, data }: CoreEventPayload): HandoffDraft {
+  if (!root || !pluginId || !itemId) return {};
+  const label = typeof data?.title === 'string' ? data.title : '';
+  const uri = entityUri(root, pluginId, 'items', itemId);
+  return {
+    from: { targetPlugin: pluginId, targetId: itemId, label, uri, relation: 'references' },
   };
 }
 /** The links a new record starts with: those handed over, and the way back. */

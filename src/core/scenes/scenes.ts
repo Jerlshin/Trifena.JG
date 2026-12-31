@@ -1,11 +1,18 @@
 import type { PluginRegistry } from '@core/plugins/registry';
-import type { SceneDefinition, UserPreferences, ViewportLayouts } from '@shared/schemas/base';
+import type {
+  BentoWidgetPlacement,
+  SceneDefinition,
+  UserPreferences,
+  ViewportLayouts,
+  WidgetSize,
+} from '@shared/schemas/base';
 
 export interface ScenePresetTemplate {
   id: string;
   name: string;
   description: string;
-  preferredPlugins: string[];
+  /** What the Scene suggests, first thing first. A module that is off is left out. */
+  widgets: readonly { plugin: string; size: WidgetSize }[];
   density?: SceneDefinition['density'];
   lowBattery?: boolean;
 }
@@ -14,63 +21,106 @@ export const BUILTIN_SCENE_TEMPLATES: readonly ScenePresetTemplate[] = [
   {
     id: 'morning',
     name: 'Morning Sanctuary',
-    description: 'Daily verse, morning habits, top focus tasks, and a 10-second check-in.',
-    preferredPlugins: ['scripture', 'habits', 'tasks', 'journal', 'rhythm'],
+    description: 'Last night, today’s reading, your next habits and the next event.',
+    widgets: [
+      { plugin: 'body', size: '2x1' },
+      { plugin: 'scripture', size: '2x1' },
+      { plugin: 'habits', size: '2x1' },
+      { plugin: 'rhythm', size: '1x1' },
+    ],
     density: 'spacious',
   },
   {
     id: 'focus',
     name: 'Deep Work',
-    description: 'Top tasks, pinned scratchpad, active goals, and calm compact density.',
-    preferredPlugins: ['tasks', 'notes', 'goals', 'rhythm'],
+    description: 'Today’s tasks, the nearest goal and your pinned note.',
+    widgets: [
+      { plugin: 'tasks', size: '2x2' },
+      { plugin: 'goals', size: '1x1' },
+      { plugin: 'notes', size: '2x1' },
+    ],
     density: 'compact',
   },
   {
     id: 'travel',
     name: 'Travel Mode',
-    description: 'Active trip hub, packing list, multi-currency wallet & splits.',
-    preferredPlugins: ['travel', 'money', 'rhythm', 'notes'],
+    description: 'The trip you are on, the next three days and what you spent.',
+    widgets: [
+      { plugin: 'travel', size: '2x2' },
+      { plugin: 'rhythm', size: '2x2' },
+      { plugin: 'money', size: '2x1' },
+    ],
     density: 'balanced',
   },
   {
     id: 'evening',
     name: 'Evening Wind-Down',
-    description: 'Evening habits, mood check-in, reading queue, and quiet reflection.',
-    preferredPlugins: ['journal', 'habits', 'library', 'scripture', 'body'],
+    description: 'A check-in with yourself, evening habits and tonight’s dinner.',
+    widgets: [
+      { plugin: 'journal', size: '2x2' },
+      { plugin: 'habits', size: '2x1' },
+      { plugin: 'hearth', size: '2x2' },
+    ],
     density: 'spacious',
   },
   {
     id: 'sunday',
     name: 'Sunday Review',
-    description: 'Weekly digest, cashflow & bills, goals momentum, and weekly reflection.',
-    preferredPlugins: ['analytics', 'journal', 'money', 'goals', 'decisions'],
+    description: 'The last seven days, money until payday, the next hello and the week of meals.',
+    widgets: [
+      { plugin: 'analytics', size: '4x1' },
+      { plugin: 'money', size: '1x1' },
+      { plugin: 'people', size: '2x1' },
+      { plugin: 'hearth', size: '4x1' },
+    ],
     density: 'balanced',
   },
   {
     id: 'couple',
     name: 'Couple Night',
-    description: 'Shared questions, shared goals, hearth wishlists, and together habits.',
-    preferredPlugins: ['journal', 'habits', 'goals', 'hearth', 'money'],
+    description: 'Groceries, habits you keep together, the next days and open questions.',
+    widgets: [
+      { plugin: 'hearth', size: '2x1' },
+      { plugin: 'habits', size: '2x2' },
+      { plugin: 'rhythm', size: '2x2' },
+      { plugin: 'decisions', size: '2x2' },
+    ],
     density: 'spacious',
   },
 ];
 
+const narrower: Partial<Record<WidgetSize, WidgetSize>> = { '4x1': '2x1', '4x2': '2x2' };
+/** A Scene chooses widgets and never permissions. */
 export function buildSceneFromTemplate(
-  template: ScenePresetTemplate,
+  { id, name, description, widgets, density, lowBattery }: ScenePresetTemplate,
   registry: PluginRegistry,
   enabledPluginIds: readonly string[],
 ): SceneDefinition {
-  const enabled = new Set(enabledPluginIds);
-  const picked = template.preferredPlugins.filter((id) => enabled.has(id));
-  const fallback = picked.length > 0 ? picked : enabledPluginIds.slice(0, 4);
+  const chosen = widgets.filter((w) => enabledPluginIds.includes(w.plugin));
+  const used = chosen.length ? chosen.map((w) => w.plugin) : enabledPluginIds.slice(0, 4);
+  const starter = registry.buildStarterBentoLayouts(used);
+  const sized = (list: BentoWidgetPlacement[], narrow: boolean) =>
+    list.map((placed) => {
+      const wanted = chosen.find((w) => w.plugin === placed.pluginId)?.size;
+      const widget = registry
+        .getById(placed.pluginId)
+        ?.dashboardWidgets.find((w) => w.widgetId === placed.widgetId);
+      if (!wanted || !widget?.supportedSizes.includes(wanted)) return placed;
+      const size = (narrow && narrower[wanted]) || wanted;
+      return widget.supportedSizes.includes(size) ? { ...placed, size } : placed;
+    });
   return {
-    id: template.id,
-    name: template.name,
-    description: template.description,
-    density: template.density,
-    lowBattery: template.lowBattery,
-    quickCaptureDefault: fallback[0],
-    layouts: registry.buildStarterBentoLayouts(fallback),
+    id,
+    name,
+    description,
+    density,
+    lowBattery,
+    quickCaptureDefault: used[0],
+    layouts: {
+      desktop: sized(starter.desktop, false),
+      tablet: sized(starter.tablet, true),
+      mobile: sized(starter.mobile, true),
+    },
   };
 }
 

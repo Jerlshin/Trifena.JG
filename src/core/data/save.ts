@@ -107,6 +107,7 @@ function announce(desk: Desk, day: string, item: Item<unknown>, before?: Item<un
       on,
       pluginId: desk.plugin,
       itemId: item.id,
+      root: desk.root,
       day,
       data: (item.payload as Record<string, unknown>) ?? {},
     });

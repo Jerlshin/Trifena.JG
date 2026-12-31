@@ -1,3 +1,4 @@
+import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { AutomationRule } from '@shared/schemas/base';
 
 export type CoreEventType = AutomationRule['trigger']['event'];
@@ -8,6 +9,8 @@ export interface CoreEventPayload {
   on?: string;
   pluginId?: string;
   itemId?: string;
+  /** The space it happened in, such as `users/{uid}`. */
+  root?: string;
   day?: string;
   data?: Record<string, unknown>;
 }
@@ -86,7 +89,134 @@ export const DEFAULT_AUTOMATION_RECIPES: readonly AutomationRule[] = [
     },
     cooldown: 'once_per_item',
   },
+  {
+    id: 'recipe-trip-habits',
+    name: 'Trip begins → a break for habits',
+    enabled: true,
+    trigger: { event: 'trip.phase_changed', pluginId: 'travel' },
+    conditions: [{ field: 'phase', op: 'eq', value: 'Active' }],
+    action: {
+      type: 'show_calm_card',
+      title: 'Habits can wait while you are away',
+      body: 'Give the ones you cannot keep on the road a break until you are back.',
+      ctaRoute: '/p/habits',
+    },
+    cooldown: 'once_per_item',
+  },
+  {
+    id: 'recipe-book-journal',
+    name: 'Finished a book, film or course → a line in the Journal',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'library', on: 'book.finished' },
+    conditions: [],
+    action: {
+      type: 'prompt_capture',
+      targetPlugin: 'journal',
+      message: 'What stays with you from it? One line is enough.',
+    },
+    cooldown: 'once_per_item',
+  },
+  {
+    id: 'recipe-chore-cost',
+    name: 'Upkeep that cost something → Money',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'home', on: 'chore.cost' },
+    conditions: [],
+    action: {
+      type: 'prompt_capture',
+      targetPlugin: 'money',
+      message: 'Add the cost to Money too? Upkeep only keeps it as a note.',
+    },
+    cooldown: 'always',
+  },
+  {
+    id: 'recipe-decision-principle',
+    name: 'A lesson from a decision → a principle',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'decisions', on: 'decision.lesson' },
+    conditions: [],
+    action: {
+      type: 'prompt_capture',
+      targetPlugin: 'decisions',
+      message: 'Would this lesson help next time? Keep it as a principle.',
+      words: 'principle: {lessons}',
+    },
+    cooldown: 'once_per_item',
+  },
+  {
+    id: 'recipe-goal-milestone',
+    name: 'Goal milestone → a line in the Journal',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'goals', on: 'goal.milestone' },
+    conditions: [],
+    action: {
+      type: 'prompt_capture',
+      targetPlugin: 'journal',
+      message: 'A step is behind you. Want to note how it went?',
+    },
+    cooldown: 'once_per_day',
+  },
+  {
+    id: 'recipe-contact-asks',
+    name: 'After a contact → what you still wanted to ask',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'people', on: 'contact.asks' },
+    conditions: [],
+    action: {
+      type: 'show_calm_card',
+      title: 'Some questions are still open',
+      body: 'You had noted things to ask. Tick what came up, and keep the rest for next time.',
+      ctaRoute: '/p/people',
+    },
+    cooldown: 'once_per_day',
+  },
+  {
+    id: 'recipe-prayer-story',
+    name: 'Prayer answered → its story',
+    enabled: true,
+    trigger: { event: 'record.completed', pluginId: 'scripture', on: 'prayer.answered' },
+    conditions: [],
+    action: {
+      type: 'show_calm_card',
+      title: 'From the first day to this one',
+      body: 'Its whole story is on one page.',
+      ctaRoute: '/p/scripture',
+    },
+    cooldown: 'once_per_item',
+  },
 ];
+
+/**
+ * The rules of a person. Whoever has changed the list once keeps exactly what they chose: recipes
+ * that came later are offered there, switched off.
+ */
+export function rulesFor(stored: readonly AutomationRule[] = []): AutomationRule[] {
+  if (!stored.length) return [...DEFAULT_AUTOMATION_RECIPES];
+  const known = new Set(stored.map((r) => r.id));
+  const later = DEFAULT_AUTOMATION_RECIPES.filter((r) => !known.has(r.id));
+  return [...stored, ...later.map((r) => ({ ...r, enabled: false }))];
+}
+/** Rules whose modules are all on. A suggestion nobody could follow is never made. */
+export function rulesInReach(rules: readonly AutomationRule[], on: ReadonlySet<string>) {
+  return rules.filter(({ trigger, action }) => {
+    const route = action.type === 'show_calm_card' ? action.ctaRoute : undefined;
+    const target =
+      action.type === 'prompt_capture'
+        ? action.targetPlugin
+        : /^\/p\/([^/]+)/.exec(route ?? '')?.[1];
+    return [trigger.pluginId, target].every((id) => !id || on.has(id));
+  });
+}
+/** Fills `{field}` with a text of the record. Anything else is left out. */
+export function fill(words: string, data: Record<string, unknown> = {}) {
+  return words
+    .replace(/\{(\w+)\}/g, (_, name) => {
+      const value = data[name];
+      return typeof value === 'string' ? value : '';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 type EventListener = (payload: CoreEventPayload) => void;
 const listeners = new Set<EventListener>();
@@ -137,7 +267,7 @@ function cooldownKey(rule: AutomationRule, payload: CoreEventPayload): string | 
   if (rule.cooldown === 'always') return null;
   const stamp =
     rule.cooldown === 'once_per_day'
-      ? (payload.day ?? new Date().toISOString().slice(0, 10))
+      ? (payload.day ?? getTodayLocalDate())
       : (payload.itemId ?? 'global');
   return `trifena.auto.${rule.id}.${stamp}`;
 }

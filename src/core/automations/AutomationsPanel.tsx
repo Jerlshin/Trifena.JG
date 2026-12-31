@@ -1,4 +1,4 @@
-import { DEFAULT_AUTOMATION_RECIPES, getAutomationLog } from '@core/automations/engine';
+import { getAutomationLog, rulesFor } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
@@ -20,6 +20,15 @@ const happens: Record<Event, string> = {
   'capsule.unlocked': 'a time capsule opens',
   'scene.changed': 'the scene changes',
   'session.first_open_today': 'Trifena is opened for the first time that day',
+};
+/** Finer events, and the module that sends each. A rule asks for one with `trigger.on`. */
+const finer: Record<string, { module: string; says: string }> = {
+  'book.finished': { module: 'library', says: 'a book, film or course is finished' },
+  'chore.cost': { module: 'home', says: 'upkeep is done and cost something' },
+  'decision.lesson': { module: 'decisions', says: 'a review of a decision holds a lesson' },
+  'goal.milestone': { module: 'goals', says: 'a milestone of a goal is reached' },
+  'contact.asks': { module: 'people', says: 'a contact is noted and questions are still open' },
+  'prayer.answered': { module: 'scripture', says: 'a prayer is answered' },
 };
 /** Events only one module can send. The others happen in any module, so the rule names one. */
 const from: Partial<Record<Event, string>> = {
@@ -45,7 +54,9 @@ const often = {
 /** The whole rule as one sentence a person can check. */
 export function sentence(rule: AutomationRule, name: (id: string) => string) {
   const { trigger, conditions, action } = rule;
-  const place = trigger.pluginId && !from[trigger.event] ? ` in ${name(trigger.pluginId)}` : '';
+  const named = trigger.on ? finer[trigger.on]?.says : undefined;
+  const place =
+    trigger.pluginId && !named && !from[trigger.event] ? ` in ${name(trigger.pluginId)}` : '';
   const when = conditions.map((c) => `, and ${c.field} ${compare[c.op]} ${c.value}`).join('');
   const then =
     action.type === 'prompt_capture'
@@ -55,7 +66,7 @@ export function sentence(rule: AutomationRule, name: (id: string) => string) {
         : action.type === 'suggest_low_battery'
           ? 'offer Low-Battery Mode'
           : `show “${action.title}”`;
-  return `When ${happens[trigger.event]}${place}${when}, ${then}. ${often[rule.cooldown]}`;
+  return `When ${named ?? happens[trigger.event]}${place}${when}, ${then}. ${often[rule.cooldown]}`;
 }
 
 export function AutomationsPanel({
@@ -67,23 +78,27 @@ export function AutomationsPanel({
 }) {
   const { registry, configs } = useSpace();
   const pushToast = useShellStore((s) => s.pushToast);
-  const stored = preferences.automations ?? [];
-  const rules: AutomationRule[] = stored.length > 0 ? stored : [...DEFAULT_AUTOMATION_RECIPES];
+  const rules = rulesFor(preferences.automations);
   const areas = resolveLifeAreas(preferences.lifeAreas);
   const modules = registry.getEnabledManifests(configs).filter((m) => m.quickCaptureAction);
   const nameOf = (id: string) => registry.getById(id)?.displayName ?? id;
-  const [event, happen] = useState<Event>('record.completed');
+  const [chosen, happen] = useState<string>('record.completed');
   const [source, watch] = useState('tasks');
   const [target, offer] = useState('journal');
   const [title, name] = useState('');
   const [message, say] = useState('');
   const log = getAutomationLog();
+  const detail = finer[chosen];
+  const event = detail ? 'record.completed' : (chosen as Event);
+  const on = new Set(registry.getEnabledManifests(configs).map((m) => m.id));
   const pick = (id: string) => (modules.some((m) => m.id === id) ? id : (modules[0]?.id ?? ''));
   const draft: AutomationRule = {
     id: 'draft',
     name: title.trim(),
     enabled: true,
-    trigger: { event, pluginId: from[event] ?? pick(source) },
+    trigger: detail
+      ? { event, pluginId: detail.module, on: chosen }
+      : { event, pluginId: from[event] ?? pick(source) },
     conditions: [],
     action: { type: 'prompt_capture', targetPlugin: pick(target), message: message.trim() },
     cooldown: 'once_per_day',
@@ -168,15 +183,22 @@ export function AutomationsPanel({
         <div className="controls">
           <label className="field">
             When
-            <select value={event} onChange={(e) => happen(e.target.value as Event)}>
+            <select value={chosen} onChange={(e) => happen(e.target.value)}>
               {offered.map((id) => (
                 <option key={id} value={id}>
                   {happens[id]}
                 </option>
               ))}
+              {Object.entries(finer)
+                .filter(([, { module }]) => on.has(module))
+                .map(([id, { says }]) => (
+                  <option key={id} value={id}>
+                    {says}
+                  </option>
+                ))}
             </select>
           </label>
-          {!from[event] && (
+          {!detail && !from[event] && (
             <label className="field">
               In
               <select value={pick(source)} onChange={(e) => watch(e.target.value)}>

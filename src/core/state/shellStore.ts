@@ -49,6 +49,8 @@ interface ShellStoreState {
   inspector: InspectorState | null;
   inspectorItem: SearchableItem | null;
   automationBanner: AutomationBanner | null;
+  /** Suggestions that wait until the one on screen is answered. */
+  automationQueue: AutomationBanner[];
   toasts: ShellToast[];
 
   setActiveSpace: (space: ActiveSpace) => void;
@@ -88,6 +90,7 @@ export const useShellStore = create<ShellStoreState>((set) => ({
   inspector: null,
   inspectorItem: null,
   automationBanner: null,
+  automationQueue: [],
   toasts: [],
 
   setActiveSpace: (activeSpace) => set({ activeSpace }),
@@ -115,7 +118,13 @@ export const useShellStore = create<ShellStoreState>((set) => ({
   setScenesOpen: (scenesOpen) => set({ scenesOpen }),
   setInspector: (inspector) => set({ inspector }),
   setInspectorItem: (inspectorItem) => set({ inspectorItem }),
-  setAutomationBanner: (automationBanner) => set({ automationBanner }),
+  setAutomationBanner: (banner) =>
+    set(({ automationBanner: shown, automationQueue: queue }) => {
+      if (!banner) return { automationBanner: queue[0] ?? null, automationQueue: queue.slice(1) };
+      if (!shown || shown.id === banner.id) return { automationBanner: banner };
+      const others = queue.filter((b) => b.id !== banner.id);
+      return { automationQueue: [...others, banner].slice(-3) };
+    }),
 
   pushToast: (toast) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
