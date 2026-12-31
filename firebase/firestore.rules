@@ -10,6 +10,12 @@ service cloud.firestore {
     return next().schemaVersion == 1 && next().revision is int && next().revision >= 1
       && next().createdAt is string && next().updatedAt is string;
   }
+  // A stamp is the server's own time, or none. An app that does not know the field sends back what it
+  // read as a plain map. That is no timestamp, so the queries that ask what changed never see it.
+  function stamped(){
+    return !('syncedAt' in next()) || next().syncedAt==request.time || !(next().syncedAt is timestamp);
+  }
+  // Rules cannot tell a count from a list. A count needs the same limit, so long ones go in parts.
   function bounded(){return request.query.limit <= 50;}
   function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys.concat(['updatedAt','revision']));}
   function levels(){return ['private','summary_only','view_only','comment','contribute','full_edit'];}
@@ -100,14 +106,21 @@ service cloud.firestore {
   function grant(u){return get(/databases/$(database)/documents/grants/$(u+'_'+uid())).data;}
   function level(s){return s=='full_edit'?5:s=='contribute'?4:s=='comment'?3:s=='view_only'?2:s=='summary_only'?1:0;}
   function scopeKey(p){return isCustomId(p) ? 'custom' : p;}
-  function circleAccess(c,p,n){
+  // How far someone may go, as a number: 0 nothing, 1 totals, 2 look, 3 comment, 4 contribute, 5 edit.
+  // Working it out costs about a tenth of the 1,000 steps one request may take, so rules that ask for
+  // more than one level work it out once and compare.
+  function shareLevel(scopes,p){return level(scopes.get(scopeKey(p),'private'));}
+  function readerAtMost(role,n){return role=='viewer' && n>2 ? 2 : n;}
+  function circleLevel(c,p){
     let m=member(c,uid());
-    return active(c,uid()) && (m.role=='owner' || ((n<=2 || m.role!='viewer') && level(m.scopes.get(scopeKey(p),'private'))>=n));
+    return m.active && m.uid==uid() && m.circle==c
+      ? (m.role=='owner' ? 5 : readerAtMost(m.role,shareLevel(m.scopes,p))) : 0;
   }
-  function personalAccess(u,p,n){
+  function personalLevel(u,p){
     let g=grant(u);
-    return g.owner==u && g.viewer==uid() && linked(g) && level(g.scopes.get(scopeKey(p),'private'))>=n;
+    return g.owner==u && g.viewer==uid() && linked(g) ? shareLevel(g.scopes,p) : 0;
   }
+  function circleAccess(c,p,n){return circleLevel(c,p)>=n;}
   // Generalized capability tiers enforcing hard personal_only walls on money, journal, analytics, body & personal decisions.
   function isCircleShareable(p){
     return p in ['habits','tasks','notes','money','goals','scripture','rhythm','people','travel','home','library','decisions','hearth'] || isCustomId(p);
@@ -121,15 +134,18 @@ service cloud.firestore {
   function isSummarizable(p){
     return p in ['tasks','notes','goals','rhythm','people','travel','home','library'];
   }
-  function access(root,id,p,n){
-    return signed() && (root=='circles'
-      ? isCircleShareable(p) && circleAccess(id,p,n)
-      : root=='users' && (mine(id)
-        ? isPersonalOwned(p)
-        // Personal ledger, journal, insights, body/health & personal decisions can never be opened via a grant.
-        : isGrantablePersonal(p) && personalAccess(id,p,n)));
+  function accessLevel(root,id,p){
+    return !signed() ? 0
+      : root=='circles' ? (isCircleShareable(p) ? circleLevel(id,p) : 0)
+      : root!='users' ? 0
+      : mine(id) ? (isPersonalOwned(p) ? 5 : 0)
+      // Personal ledger, journal, insights, body/health & personal decisions can never be opened via a grant.
+      : isGrantablePersonal(p) ? personalLevel(id,p) : 0;
   }
+  function access(root,id,p,n){return accessLevel(root,id,p)>=n;}
   function own(root,id){return root=='users'?mine(id):root=='circles' && owner(id);}
+  // Wishes written before the field existed belong to whoever wrote them.
+  function recipient(wish){return wish.payload.get('recipientUid',wish.author);}
   match /{root}/{id}/modules/{p}/items/{item}{
     function itemShape(){
       return next().id==item && next().payload is map && next().payload.title is string
@@ -140,16 +156,43 @@ service cloud.firestore {
       return p!='money' || (next().payload.kind==resource.data.payload.kind
         && (next().payload.kind!='wallet' || next().payload.currency==resource.data.payload.currency));
     }
-    function readable(){return access(root,id,p,2) && (root=='circles'|| mine(id) || resource.data.shared==true);}
+    // A claim is checked against the person a wish is for. In a circle that person stays the same, or
+    // someone could hand their own wish to another name and learn from the answer whether it is claimed.
+    function keepsRecipient(){
+      return root!='circles' || p!='hearth' || resource.data.payload.get('kind','')!='wishlist'
+        || (next().payload.get('kind','')=='wishlist' && recipient(next())==recipient(resource.data));
+    }
+    function visible(){return root=='circles'|| mine(id) || resource.data.shared==true;}
+    function readable(){return access(root,id,p,2) && visible();}
+    // Helping hands: in a circle, "contribute" may tick what someone else wrote. The fields listed here
+    // are all it can touch, so words, dates, people and permissions stay with those who may edit.
+    function helps(){
+      let was=resource.data.payload;
+      let touched=next().payload.diff(was).affectedKeys();
+      return root=='circles' && resource.data.deletedAt==null && changed(['payload','syncedAt'])
+        && (p=='hearth' ? was.get('kind','')=='grocery'
+            && touched.hasOnly(['checked','boughtOn','boughtBy','activity','soon'])
+          : p=='home' ? was.get('kind','')=='chore'
+            && touched.hasOnly(['lastDone','lastBy','activity','soon','snoozeUntil','notYet','turn'])
+          : p=='tasks' && was.get('assignee','')==uid()
+            && touched.hasOnly(['stage','subtasks','activity','doneOn','doneBy','due','soon','spent','moved']));
+    }
+    // Owners may change anything. Others need the same level twice: in the space and on the record.
+    function edits(){
+      let may=accessLevel(root,id,p);
+      let cap=level(resource.data.cap);
+      return may>=2 && visible() && (own(root,id) || (may>=4 && cap>=4 && (
+        (changed(['payload','deletedAt','deletedBy','purgeAfter','syncedAt'])
+          && ((may>=5 && cap>=5) || resource.data.author==uid()))
+        || helps())));
+    }
     allow get: if readable();
     allow list: if bounded() && readable();
-    allow create: if meta() && itemShape() && next().author==uid() && access(root,id,p,4)
+    allow create: if meta() && stamped() && itemShape() && next().author==uid() && access(root,id,p,4)
       && (root=='circles'|| mine(id) || next().shared==true);
-    allow update: if meta() && itemShape() && keepsCurrency() && readable() && next().revision==resource.data.revision+1
-      && next().author==resource.data.author && next().id==item && (
-       own(root,id) || ((changed(['payload','deletedAt','deletedBy','purgeAfter']) &&
-       ((access(root,id,p,5) && level(resource.data.cap)>=5) ||
-       (access(root,id,p,4) && resource.data.author==uid() && level(resource.data.cap)>=4)))));
+    allow update: if meta() && stamped() && itemShape() && keepsCurrency()
+      && next().revision==resource.data.revision+1 && next().author==resource.data.author
+      && keepsRecipient() && edits();
     // Zero-cron Trash permanent purge: owners may permanently delete ONLY items already soft-deleted.
     allow delete: if own(root,id) && resource.data.deletedAt != null;
     match /comments/{message}{
@@ -161,6 +204,39 @@ service cloud.firestore {
          && next().body is string && next().body.size()<=900
          && next().author==uid() && meta() && next().id==message;
     }
+  }
+  // ---- Logs: a year of contacts, services, reading or meals in one document ----
+  match /{root}/{id}/modules/{p}/logs/{period}{
+    function logged(){return p in ['goals','scripture','decisions','library','people','home','hearth'];}
+    function personal(){return root=='users' && mine(id);}
+    function logShape(){
+      return meta() && stamped() && next().id==period && period.matches('[0-9]{4}[b-z]?') && next().marks is map
+        && next().keys().hasOnly(['id','schemaVersion','revision','createdAt','updatedAt','deletedAt','deletedBy',
+          'purgeAfter','marks','last','syncedAt']);
+    }
+    // In a circle each commit touches the one mark it names. A new mark is signed by its writer, and a
+    // corrected one keeps the name it had. No mark is ever removed.
+    function signs(before){
+      let key=next().last;
+      let mark=next().marks[key];
+      return next().marks.diff(before).affectedKeys().hasOnly([key])
+        && (key in before
+          ? mark.by==before[key].by && (before[key].by==uid() || access(root,id,p,5))
+          : mark.by==uid())
+        && next().get('deletedAt',null)==null && next().get('deletedBy',null)==null
+        && next().get('purgeAfter',null)==null;
+    }
+    function writes(before){
+      return logged() && logShape()
+        && (personal() || (root=='circles' && access(root,id,p,4) && signs(before)));
+    }
+    // A log mixes shared and private records, so a grant never opens one, whatever it says.
+    function sees(){return logged() && (personal() || (root=='circles' && access(root,id,p,2)));}
+    allow get: if sees();
+    allow list: if bounded() && sees();
+    // One's own log may change in many places at once, because a backup brings back a whole year.
+    allow create: if writes({});
+    allow update: if writes(resource.data.marks);
   }
   match /users/{u}{
     allow get: if mine(u);
@@ -317,10 +393,12 @@ service cloud.firestore {
         && next().marks.diff(before).affectedKeys().hasOnly([tx]) && fresh(root,id,tx)
         && next().marks[tx]==posted(root,id,tx).entry && posted(root,id,tx).month==m;
     }
+    // Entries are merged in, so an app that leaves the stamp out sends the one already there.
+    function kept(){return next().syncedAt==resource.data.syncedAt;}
     allow get: if ledger(root,id,2);
     allow list: if bounded() && ledger(root,id,2);
-    allow create: if joins({});
-    allow update: if joins(resource.data.marks);
+    allow create: if stamped() && joins({});
+    allow update: if (stamped() || kept()) && joins(resource.data.marks);
   }
   match /{root}/{id}/ledgerBalances/{key}{
     // Balances move by the posted amounts and by nothing else.
@@ -352,13 +430,20 @@ service cloud.firestore {
 
   // ---- Living Relational Rituals: Server-enforced Secret Wishlist Claims ----
   match /circles/{c}/wishlistClaims/{claimId}{
+    function wish(){return get(/databases/$(database)/documents/circles/$(c)/modules/hearth/items/$(claimId)).data;}
     allow get: if signed() && circleAccess(c,'hearth',2)
       && (resource.data.recipientUid!=uid() || resource.data.revealAt<=request.time.toMillis());
+    // The wish says who it is for, and neither that person nor whoever wrote it down may claim it. A
+    // refusal is then the same with and without a claim, so nobody can find out by trying.
     allow create: if signed() && circleAccess(c,'hearth',4) && meta() && next().id==claimId
-      && next().itemId==claimId && next().author==uid() && next().recipientUid is string
-      && next().recipientUid!=uid() && next().claimerLabel is string && next().claimerLabel.size()<=80
-      && next().revealAt is int;
-    allow delete: if signed() && circleAccess(c,'hearth',4) && resource.data.author==uid();
+      && next().itemId==claimId && next().author==uid()
+      && next().claimerLabel is string && next().claimerLabel.size()<=80
+      && wish().payload.kind=='wishlist' && wish().deletedAt==null && wish().author!=uid()
+      && next().recipientUid is string && next().recipientUid!=uid() && next().recipientUid==recipient(wish())
+      && next().revealAt is int && next().revealAt>request.time.toMillis()+86400000;
+    // When a claimer has left, anyone but the person the wish is for can set it free.
+    allow delete: if signed() && circleAccess(c,'hearth',4) && (resource.data.author==uid()
+      || (resource.data.recipientUid!=uid() && !active(c,resource.data.author)));
   }
 
   // ---- Living Relational Rituals: Server-clock-locked Appreciation Jar ----

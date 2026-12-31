@@ -548,7 +548,14 @@ it('enforces v2 capability walls (body, personal decisions, custom_* Forge) and 
 
 it('enforces Secret Wishlist anti-peek, Appreciation Jar clock lock, and monthly State of Us blind reveal', async () => {
   // 1. Secret Wishlist Claim: E claims gift for O; O cannot read claim before revealAt, V can!
-  const futureReveal = Date.now() + 86_400_000;
+  const futureReveal = Date.now() + 2 * 86_400_000;
+  // The server compares a claim with the wish itself, so there has to be one.
+  await owner.write([
+    change(`${circle}/modules/hearth/items`, {
+      ...makeItem('O', { title: 'Kettle', kind: 'wishlist', recipientUid: 'O' }, true),
+      id: 'wish1',
+    }),
+  ]);
   const claim = {
     ...base('wish1'),
     itemId: 'wish1',
