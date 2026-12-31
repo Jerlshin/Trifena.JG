@@ -206,3 +206,68 @@ test('a lunch typed anywhere moves the budget, the pace and what a goal has save
   await expect(main).toContainText('€12.00 of €100.00');
   await expect(main).toContainText('€88.00 left this month');
 });
+
+/** A question is held in one line, decided, and looked back on when its day has come. */
+async function decide(page: Page, next: () => Promise<void>) {
+  await page.clock.setFixedTime(new Date('2026-05-14T10:40:00.000Z'));
+  await page.goto('/p/decisions');
+  await line(page, 'decide: new laptop by friday', 'Open question');
+  await button(page, /^new laptop/).click();
+  await page.getByLabel('Add an option').fill('Repair the old one');
+  await page.keyboard.press('Enter');
+  const form = page.getByRole('form', { name: 'Decide' });
+  await form.getByRole('button', { name: 'Repair the old one' }).click();
+  await form.getByRole('button', { name: 'Decide and close the page' }).click();
+  await expect(page.getByRole('article')).toContainText('Decided Thu 14 May');
+  await next();
+
+  // Ninety days later the page comes back by itself.
+  await page.clock.setFixedTime(new Date('2026-08-12T10:40:00.000Z'));
+  await page.goto('/p/decisions');
+  await page
+    .getByRole('region', { name: 'To look back on' })
+    .getByRole('button', { name: /^new laptop/ })
+    .click();
+  const look = page.getByRole('form', { name: 'Look back' });
+  await look.getByRole('button', { name: 'Yes' }).click();
+  await look.getByLabel('What did you learn?').fill('Repair before you replace');
+  await look.getByRole('button', { name: 'Keep this' }).click();
+  await button(page, 'Keep as a principle').click();
+  await page.goto('/p/decisions');
+  await page.locator('main').getByRole('button', { name: 'Principles', exact: true }).click();
+  await expect(page.locator('main')).toContainText('Repair before you replace');
+}
+
+test('a question is decided, becomes a task, and is a principle after ninety days', async ({
+  page,
+}) => {
+  await offlineRates(page);
+  await settle(page, []);
+  await decide(page, async () => {
+    await button(page, 'Next step as a task').click();
+    await button(page, /^(Save|Add) task$/).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goto('/p/tasks');
+    // A next step has no day until someone gives it one.
+    const inbox = page.locator('main');
+    await inbox.getByRole('button', { name: 'Inbox', exact: true }).click();
+    await inbox.getByText('Repair the old one').first().click();
+    await expect(button(page, /new laptop/).first()).toBeVisible();
+  });
+});
+
+test('a decision needs no other room, and offers none that is switched off', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, []);
+  await page.goto('/plugins');
+  const others = page.getByRole('switch', { name: /^Toggle (?!Decision)/, checked: true });
+  await expect(page.getByRole('switch', { name: /^Toggle Decision/ })).toBeChecked();
+  for (let left = await others.count(); left > 0; left--) {
+    await others.first().click();
+    await expect(others).toHaveCount(left - 1);
+  }
+  await decide(page, async () => {
+    await expect(page.getByRole('region', { name: 'What comes next' })).toHaveCount(0);
+    await expect(button(page, /task|goal|cost|expense/i)).toHaveCount(0);
+  });
+});

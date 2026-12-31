@@ -40,7 +40,8 @@ function Onwards({ item, model }: Part) {
   const cost = chosenCase(p)?.cost;
   const body = p.chosen ? p.title : '';
   const ways = [
-    ['Next step as a task', hand('tasks', { title, body, day, tags }, item)],
+    // No day: the look back is weeks away, and a next step should not wait for it.
+    ['Next step as a task', hand('tasks', { title, body, tags }, item)],
     ['Make it a goal', hand('goals', { title, body, day, tags }, item)],
     ['Write down the cost', cost && hand('money', { title, ...cost, tags }, item)],
   ] as const;
