@@ -164,3 +164,7 @@ Every form takes `label`, and unless noted `finding`, `need` and `table`. `findi
 | `payload` on `items` is exempt from indexes | Not in this release. The three new indexes and the exemption of `marks` on `logs` are | Removing the automatic indexes before new ones are ready could break wallet and habit queries for a while. It saves storage only, so it can follow later by itself |
 | A wish can be claimed by anyone but its recipient (R-4) | Its author cannot claim it either, and its recipient is fixed | Otherwise a circle owner could rewrite a wish and learn whether it was claimed |
 | One count for a whole list | Counts go in stretches of 49 | Rules cannot tell a count from a list, and lists are limited to 50 |
+
+**Reads of a day view.** 00 counts nothing for Time beyond its own list. In fact a page that shows days asks every module once: one read for each list to learn what changed, and one for each month kept by month. With all sixteen modules on that is 22 reads after a break of more than five minutes, and nothing when someone comes back sooner within the app.
+
+**Records of older versions.** They get their `soon` once, at most 200 a day. The device asks for those records one more time on its next visit. `tests/e2e/quota.spec.ts` gives that visit its own limit.

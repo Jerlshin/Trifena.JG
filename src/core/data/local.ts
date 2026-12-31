@@ -48,6 +48,8 @@ export interface View {
   rows?: BaseDocument[];
   /** What screens see: `rows` with this device's own changes on top. */
   shown?: BaseDocument[];
+  /** What the shelf already has of a whole list. Rows seen before that were never put there. */
+  shelved?: BaseDocument[];
   settled: boolean;
   /** When the store last answered. Zero while the rows come from an earlier visit. */
   at: number;
@@ -243,7 +245,7 @@ export class LocalDocuments implements Documents {
       rows: () => view.rows ?? [],
       busy: () => view.ahead.length > 0,
     });
-    if (kept) view.rows = view.mirror.recall(kept);
+    if (kept) view.rows = view.shelved = view.mirror.recall(kept);
     // Pages seen by an earlier version are better than an empty screen until the rest is here.
     if (!view.rows) {
       const seen = this.pieces(view.path).filter((row) => fits(view, row));
@@ -409,16 +411,17 @@ export class LocalDocuments implements Documents {
       view.ahead.reduce((rows, { change }) => apply(view, rows, change), view.rows),
     );
     if (next === view.shown && !force) return;
-    const last = view.shown;
     view.shown = next;
     view.version++;
     if (view.mirror) {
       // A list fetched for one number is kept as well, or the next visit would pay for it again.
-      if (view.mirror.own && (view.stop || view.mirror.gathered))
-        this.shelf.keepList(view.path, last ?? [], next, () => ({
+      if (view.mirror.own && (view.stop || view.mirror.gathered)) {
+        this.shelf.keepList(view.path, view.shelved ?? [], next, () => ({
           rows: view.shown ?? [],
           state: view.mirror?.state(view.ahead.map((a) => a.change.data.id)),
         }));
+        view.shelved = next;
+      }
     } else if (this.keeps(view)) this.shelf.keep(view.key, () => JSON.stringify(view.shown));
     for (const tell of [...view.watchers]) tell();
   }
@@ -760,6 +763,7 @@ export class LocalDocuments implements Documents {
       this.disconnect(view);
       view.at = 0;
       view.mirror?.reset();
+      view.shelved = undefined;
       if (view.watchers.size) this.connect(view);
       else if (!view.ahead.length && !view.loading) this.views.delete(key);
     }

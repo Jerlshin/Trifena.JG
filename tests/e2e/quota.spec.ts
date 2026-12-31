@@ -60,21 +60,31 @@ test('two years of records cost little to open and next to nothing to open again
   test.setTimeout(90_000);
   await offlineRates(page);
   await settle(page, fullLife());
+  await page.clock.install();
   const cost = await meter(page);
   const first: Record<string, number> = { dashboard: await cost('/') };
   // Lists have not arrived on this device yet, so the short ones are asked for once more.
   first.reopened = await cost('/');
   for (const room of rooms) first[room] = await cost(`/p/${room}`, 900);
+  // Records from before v3 were given their next day meanwhile. This device asks for those changes
+  // once more, and never again. It happens after the update only, and at most 200 records a day.
+  await page.clock.fastForward(3 * 60_000);
+  const settling = await cost('/');
+  await page.clock.fastForward(4 * 60_000);
   const again: Record<string, number> = { dashboard: await cost('/') };
   for (const room of rooms) again[room] = await cost(`/p/${room}`, 900);
-  console.log('full life', JSON.stringify({ first, again }));
-  test.info().annotations.push({ type: 'reads', description: JSON.stringify({ first, again }) });
+  console.log('full life', JSON.stringify({ first, settling, again }));
+  test
+    .info()
+    .annotations.push({ type: 'reads', description: JSON.stringify({ first, settling, again }) });
   expect(first.dashboard).toBeLessThanOrEqual(70);
   expect(first.reopened).toBeLessThanOrEqual(70);
+  expect(settling).toBeLessThanOrEqual(230);
   expect(again.dashboard).toBeLessThanOrEqual(30);
-  // The Journal reads a day, its month and that day in five earlier years.
+  // The Journal reads a day, its month and that day in five earlier years. Time shows what every
+  // module says about a day: one question for each list, and two months of those kept by month.
   // Insights still reads its months again. It belongs at 5 once it is rebuilt.
-  const allowed: Record<string, number> = { journal: 7, money: 5, analytics: 22 };
+  const allowed: Record<string, number> = { journal: 7, rhythm: 24, money: 5, analytics: 22 };
   for (const room of rooms)
     expect([room, (again[room] ?? 99) <= (allowed[room] ?? 5)]).toEqual([room, true]);
 });
