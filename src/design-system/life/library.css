@@ -27,11 +27,10 @@
   gap: var(--inset);
 }
 .volume {
-  display: grid;
-  grid-template-rows: auto auto auto 1fr;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  min-height: 17rem;
   padding: var(--inset) var(--inset) var(--inset) var(--space-6);
   background:
     var(--grain),
@@ -58,9 +57,20 @@
   color: var(--accent);
 }
 .volume-foot {
-  align-self: end;
   display: grid;
   gap: var(--space-2);
+  margin-top: auto;
+}
+.volume[data-brief="true"] {
+  gap: var(--unit);
+  padding-block: var(--space-4);
+}
+.volume[data-brief="true"] > h2 {
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+.reading-now[data-aside="true"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
 }
 .stars {
   display: block;
@@ -114,7 +124,8 @@
   gap: var(--space-2);
 }
 .place-form > .field > input {
-  width: 5.5rem;
+  width: 4.6rem;
+  padding-inline: var(--space-3);
   min-height: var(--touch);
   font: 440 var(--subtitle) / 1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
@@ -205,7 +216,6 @@
 }
 @media (max-width: 767px) {
   .volume {
-    min-height: 13rem;
     padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
   }
 }

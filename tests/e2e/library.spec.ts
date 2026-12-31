@@ -141,7 +141,7 @@ test('the daily page takes three taps on a phone and lasts', async ({ page }) =>
   await expect(book).toContainText('Page 240 of 412');
   await page.reload();
   await expect(book).toContainText('Page 240 of 412');
-  await book.getByRole('button', { name: 'A Field Guide to Slow Rivers' }).click();
+  await book.getByRole('button', { name: 'A Field Guide to Slow Rivers', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'A Field Guide to Slow Rivers' });
   // Two updates on one evening are one day of reading.
   await expect(sheet.getByRole('region', { name: 'Reading days' })).toContainText(
@@ -158,7 +158,7 @@ test('the last page asks once, and the finished book stands on its shelf', async
   await book.getByLabel('Page of A Field Guide to Slow Rivers').fill('412');
   await book.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(book.getByText('Finished?')).toBeVisible();
-  await book.getByRole('button', { name: 'Finish A Field Guide to Slow Rivers' }).click();
+  await book.getByRole('button', { name: 'Yes, finished' }).click();
   const how = page.getByRole('form', { name: /^How was/ });
   await how.getByRole('button', { name: '4 stars' }).click();
   await how.getByLabel('One line about it').fill('Slow in the best way');
@@ -190,7 +190,7 @@ test('an evening with the shelves works from the keyboard', async ({ page }) => 
   await page.keyboard.type('falk');
   await expect(page.getByRole('status').filter({ hasText: /works/ })).toHaveText('7 works');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expect(page.getByRole('button', { name: /^Harbour 1, Ines Falk, Book/ })).toBeVisible();
   await page.getByRole('button', { name: 'Want', exact: true }).click();
   const want = page.getByRole('region', { name: 'Want', exact: true });
   const titles = () => want.locator('.entry-name strong').allTextContents();
@@ -228,8 +228,8 @@ test('a quote is kept with its page, and one name shows everything by it', async
   await open(page, '/p/library/item/rivers');
   const river = card(page, 'A Field Guide to Slow Rivers');
   const quotes = river.getByRole('region', { name: 'Quotes' });
-  await quotes.getByLabel('Quote').fill('Nothing here is in a hurry.');
-  await quotes.getByLabel('Page').fill('201');
+  await quotes.getByRole('textbox', { name: 'Quote' }).fill('Nothing here is in a hurry.');
+  await quotes.getByRole('textbox', { name: 'Page' }).fill('201');
   await quotes.getByRole('button', { name: 'Keep quote' }).click();
   await expect(quotes).toContainText('Page 201');
   const file = page.waitForEvent('download');
@@ -263,7 +263,7 @@ test('an old list comes in with its own years', async ({ page }) => {
   await expect(page.getByText('3 works in this file.')).toBeVisible();
   await page.getByRole('button', { name: 'Bring in 3' }).click();
   await expect(page.getByText('3 works added')).toBeVisible();
-  await expect(page.getByLabel('Year', { exact: true })).toHaveValue('2019');
+  await expect(page.getByRole('combobox', { name: 'Year' })).toHaveValue('2019');
   await expect(page.getByRole('button', { name: /^Tide Tables, .*2 Jun 2019/ })).toBeVisible();
   await page.getByRole('button', { name: 'Want', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Small Rooms/ })).toBeVisible();
@@ -301,7 +301,8 @@ test('two people read one book, and nobody is told what comes', async ({ page })
       root,
     ),
   ]);
-  await open(page, `/p/library/item/rivers?in=${circle}`);
+  // The open sheet hides the page behind it, so its heading is not waited for.
+  await page.goto(`/p/library/item/rivers?in=${circle}`);
   const sheet = page.getByRole('dialog', { name: 'A Field Guide to Slow Rivers' });
   const together = sheet.getByRole('region', { name: 'Reading together' });
   await expect(together).toContainText('Page 80 of 412');
@@ -314,7 +315,7 @@ test('two people read one book, and nobody is told what comes', async ({ page })
 });
 
 for (const { width, height, theme } of screens)
-  test(`every shelf is sound at ${width} in ${theme}`, async ({ page }, info) => {
+  test(`every shelf is sound at ${width} in ${theme}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
@@ -323,10 +324,11 @@ for (const { width, height, theme } of screens)
     await open(page);
     const look = async (name: string) => {
       await sound(page);
-      await info.attach(name, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      });
+      if (process.env.LOOK)
+        await page.screenshot({
+          path: `${process.env.LOOK}/${width}-${theme}-${name.replaceAll(' ', '-')}.png`,
+          fullPage: true,
+        });
     };
     await look('finished');
     for (const tab of ['Want', 'Put aside', 'Quotes', 'Looking back']) {

@@ -23,6 +23,7 @@ import {
   isAhead,
   leftOf,
   leftWords,
+  loanWords,
   monthsOf,
   newWork,
   nothing,
@@ -121,6 +122,13 @@ it('is wanted on the day it goes back, and on no other', () => {
     '2026-06-01',
   );
   expect(soon(work({ borrowed: { from: 'City library', until: 'soon' } }))).toBeUndefined();
+});
+it('says when a loan goes back from two weeks before', () => {
+  const loan = (until: string) => loanWords({ borrowed: { from: 'City library', until } }, today);
+  expect(loan(add(today, 2))).toBe('Goes back on Friday');
+  expect(loan(add(today, 15))).toBeUndefined();
+  expect(loan(add(today, -1))).toBe('Was to go back yesterday');
+  expect(loanWords({}, today)).toBeUndefined();
 });
 it('says finished once, and never for an edit, an undo or a reading of years ago', () => {
   const reading = work({ status: 'In Progress', progress: 400 });

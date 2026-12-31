@@ -338,6 +338,8 @@ export default function Library() {
     />
   );
   const beside = wide && active;
+  // The one in front is not shown twice.
+  const aside = beside ? desk.filter((s) => s.item.id !== beside.id) : desk;
   return (
     <div className="page broad showcase" ref={page}>
       <Heading title="Library" kicker={`${model.space.title} · ${format(today)}`}>
@@ -363,37 +365,38 @@ export default function Library() {
                 close={() => finish(undefined)}
               />
             )}
-            {desk.length > 0 && (
-              <section className="stack" aria-label="In progress">
-                <div className="reading-now" data-one={desk.length === 1}>
-                  {desk.map((s) => (
-                    <Volume
-                      key={s.item.id}
-                      model={model}
-                      shelved={s}
-                      timer={timer}
-                      open={press}
-                      finished={finished}
-                    />
-                  ))}
-                </div>
-                {reading.length > onDesk && (
-                  <Action className="start" onClick={() => showAll(!allOpen)}>
-                    {allOpen ? 'Show fewer' : `${reading.length - onDesk} more in progress`}
-                  </Action>
-                )}
-              </section>
-            )}
-            <Tabs
-              values={tabs}
-              value={place}
-              set={(next) => {
-                find({ ...everything, sort: search.sort });
-                turn(next);
-              }}
-            />
             <div className={beside ? 'spread' : 'stack'}>
               <div className="stack">
+                {aside.length > 0 && (
+                  <section className="stack" aria-label="In progress">
+                    <div className="reading-now" data-aside={!!beside}>
+                      {aside.map((s, i) => (
+                        <Volume
+                          key={s.item.id}
+                          model={model}
+                          shelved={s}
+                          timer={timer}
+                          open={press}
+                          finished={finished}
+                          brief={beside ? true : !wide && i > 0}
+                        />
+                      ))}
+                    </div>
+                    {reading.length > onDesk && (
+                      <Action className="start" onClick={() => showAll(!allOpen)}>
+                        {allOpen ? 'Show fewer' : `${reading.length - onDesk} more in progress`}
+                      </Action>
+                    )}
+                  </section>
+                )}
+                <Tabs
+                  values={tabs}
+                  value={place}
+                  set={(next) => {
+                    find({ ...everything, sort: search.sort });
+                    turn(next);
+                  }}
+                />
                 {(status || searching) && works.length > 3 && (
                   <Finder model={model} search={search} set={find} box={box} />
                 )}

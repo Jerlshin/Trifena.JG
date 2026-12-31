@@ -10,6 +10,7 @@ import {
   endOf,
   formatOf,
   lengthWords,
+  loanWords,
   placed,
   placeWords,
   type Shelved,
@@ -116,6 +117,7 @@ export function WorkRow({
 }) {
   const p = item.payload;
   const { today } = model;
+  const loan = model.on('borrowed') && now.status !== 'Finished' && loanWords(p, today);
   return (
     <>
       <button
@@ -147,6 +149,7 @@ export function WorkRow({
             {[p.by && `${p.by.label} recommended it`, p.why].filter(Boolean).join(' · ')}
           </small>
         )}
+        {loan && <small>{loan}</small>}
       </button>
       {children}
     </>
@@ -252,7 +255,7 @@ export function WorkList({
             >
               {s.now.status === 'Shelved' && !shelf && model.canEdit(s.item) && (
                 <Action
-                  aria-label={`Take up ${s.item.payload.title} again`}
+                  aria-label={`Take up again: ${s.item.payload.title}`}
                   onClick={() => void tell(shelve(model.ctx, s.item, 'In Progress'))}
                 >
                   Take up again

@@ -415,6 +415,14 @@ export const dateWords = (day: Day, today: Day) =>
     month: 'short',
     ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
   });
+/** "Goes back on Friday", from two weeks before. */
+export function loanWords({ borrowed }: Pick<Work, 'borrowed'>, today: Day): string | undefined {
+  const until = borrowed?.until;
+  if (!until || !isValidLocalDate(until)) return undefined;
+  const n = diff(today, until);
+  if (n > 14) return undefined;
+  return n < 0 ? `Was to go back ${dayWords(until, today)}` : `Goes back ${dayWords(until, today)}`;
+}
 export function leftWords(p: Pick<Work, 'unit'>, left: Left, today: Day) {
   const much = left.hours
     ? `About ${hourWords(left.hours)} left.`

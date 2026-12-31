@@ -10,6 +10,7 @@ import {
   isPercent,
   leftOf,
   leftWords,
+  loanWords,
   placeWords,
   type Row,
   ratioOf,
@@ -99,7 +100,7 @@ export function Reading({
       <div className="stack tight" role="status">
         <p className="lead">Finished?</p>
         <div className="line">
-          <Action tone="primary" aria-label={`Finish ${p.title}`} onClick={finish}>
+          <Action tone="primary" onClick={finish}>
             Yes, finished
           </Action>
           <Action onClick={() => wait(true)}>Not yet</Action>
@@ -198,25 +199,29 @@ export function Volume({
   timer,
   open,
   finished,
+  brief = false,
 }: {
   model: Library;
   shelved: Shelved;
   timer: Timer;
   open: (id: string) => void;
   finished: (item: Row) => void;
+  /** Only its name and place, while another work is in front. */
+  brief?: boolean;
 }) {
   const { item, now } = shelved;
   const p = item.payload;
+  const loan = model.on('borrowed') && loanWords(p, model.today);
   const others = model.space.circle ? othersIn(model, item) : [];
   return (
-    <article className="volume" aria-label={p.title}>
+    <article className="volume" data-brief={brief} aria-label={p.title}>
       <p className="eyebrow">{formatOf(p)}</p>
       <h2 dir="auto">
         <button type="button" onClick={() => open(item.id)}>
           {p.title}
         </button>
       </h2>
-      {p.creator && (
+      {p.creator && !brief && (
         <p className="author" dir="auto">
           {p.creator}
         </p>
@@ -224,15 +229,20 @@ export function Volume({
       <div className="volume-foot">
         <p>{placeWords({ ...p, ...now }, now.progress)}</p>
         <Far {...shelved} />
-        <TimeLeft model={model} {...shelved} />
-        {others.length > 0 && <p className="quiet">{others.join('. ')}.</p>}
-        <Reading
-          model={model}
-          {...shelved}
-          timer={timer}
-          told={model.told(item)}
-          finished={finished}
-        />
+        {loan && <p className="quiet">{loan}.</p>}
+        {!brief && (
+          <>
+            <TimeLeft model={model} {...shelved} />
+            {others.length > 0 && <p className="quiet">{others.join('. ')}.</p>}
+            <Reading
+              model={model}
+              {...shelved}
+              timer={timer}
+              told={model.told(item)}
+              finished={finished}
+            />
+          </>
+        )}
       </div>
     </article>
   );

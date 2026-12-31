@@ -521,7 +521,7 @@ export function Card({
             move('Back to the Want list', 'Want')}
           {(now.status === 'In Progress' || now.status === 'Want') && move('Put aside', 'Shelved')}
           {now.status !== 'Finished' && may && (
-            <Action onClick={() => end(true)}>I finished it…</Action>
+            <Action onClick={() => end(true)}>Finished on another day…</Action>
           )}
           {now.status === 'Finished' && may && (
             <>

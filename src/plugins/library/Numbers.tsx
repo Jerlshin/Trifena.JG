@@ -108,7 +108,7 @@ function YearFigure({ model }: { model: Library }) {
   return (
     <section className="stack" aria-label="The year">
       <div className="line">
-        <h2 className="grow">{year}</h2>
+        <h2 className="grow">The year</h2>
         {known.length > 1 && (
           <label className="field">
             <span className="sr-only">Year</span>
