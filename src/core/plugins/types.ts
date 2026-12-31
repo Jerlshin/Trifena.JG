@@ -354,6 +354,11 @@ export interface FeedQuery {
   filter: import('@core/data/documents').Filter;
   size: number;
   order?: import('@core/data/documents').Order;
+  /**
+   * With an order: how many records that have no place in it may fill up a list that came back short.
+   * They come in no order at all, so half of `size` is enough. 0 when only the ordered ones matter.
+   */
+  rest?: number;
 }
 
 export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {

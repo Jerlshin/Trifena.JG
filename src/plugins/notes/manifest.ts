@@ -78,6 +78,8 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         filter: { deletedAt: null },
         size: 2,
         order: { by: 'payload.soon' },
+        // Any two notes say nothing. The pinned one is asked for by the widget.
+        rest: 0,
       }),
       commands: async () => ({ default: (await import('./Quick')).Commands }),
     },
