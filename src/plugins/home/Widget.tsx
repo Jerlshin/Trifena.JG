@@ -3,6 +3,7 @@ import { Action } from '../../design-system/Primitives';
 import { list, roomKey, warrantyEnds, warrantyWords } from './engine';
 import { ChoreRow, nextOf } from './House';
 import { type Model, useHome } from './model';
+import { soonOf } from './rhythm';
 
 /** As many as `dashboardQuery` in the manifest asks for. */
 const brief = 6;
@@ -27,9 +28,17 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
   const rooms = roomsWaiting(model);
   const next = nextOf(model);
   const ending = assets.filter((a) => warrantyEnds(a.payload, today));
+  const never = chores.filter((c) => c.left === undefined).length;
+  // Records of earlier versions get their next day once. Until then one may be missing here.
+  const sure = whole || items.every((r) => r.payload.soon || !soonOf(r.payload, today));
+  const count = (n: number, one: string) => `${n}${more} ${n === 1 && !more ? one : `${one}s`}`;
   const waiting = rooms.length
-    ? `${rooms.length}${more} ${rooms.length === 1 && !more ? 'room' : 'rooms'} ready for care`
-    : 'Everything is cared for';
+    ? `${count(rooms.length, 'room')} ready for care`
+    : never
+      ? `${count(never, 'chore')} not yet done`
+      : sure
+        ? 'Everything is cared for'
+        : 'Around the house';
   const known = chores.length > 0;
   const wide = size === '4x1' || size === '4x2';
   const rows = { '1x1': 0, '2x1': 1, '2x2': 3, '4x1': 0, '4x2': 3 }[size];
@@ -37,7 +46,7 @@ export function Widget({ size = '2x1' }: { size?: DashboardWidgetDefinition['def
     ? 'What this home holds'
     : !known
       ? 'Care for your home'
-      : rows === 1 && next?.ready
+      : rows === 1 && (next?.ready || never)
         ? 'Next around the house'
         : waiting;
   return (

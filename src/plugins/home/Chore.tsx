@@ -11,8 +11,8 @@ import {
   onDay,
   type Paid,
   type Past,
-  rhythmWords,
   tagOf,
+  usually,
 } from './engine';
 import { DidForm } from './Form';
 import { barWords, type Later, turnWords } from './House';
@@ -182,9 +182,7 @@ export function ChoreView({
         <div className="grow">
           <p className="lead">{careWords(care, today)}</p>
           <p className="quiet">
-            {[p.room, rhythmWords(p).toLowerCase(), turnWords(model, item)]
-              .filter(Boolean)
-              .join(' · ')}
+            {[p.room, usually(p), turnWords(model, item)].filter(Boolean).join(' · ')}
           </p>
         </div>
         {may && p.lastDone !== today && (

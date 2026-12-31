@@ -123,6 +123,11 @@ export function rhythmWords(p: Rhythm): string {
   const { n, unit } = p.every ?? { n: usualDays(p), unit: 'day' };
   return n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`;
 }
+/** The same inside a sentence: "in April and November". */
+export const usually = (p: Rhythm) => {
+  const words = rhythmWords(p);
+  return words.charAt(0).toLowerCase() + words.slice(1);
+};
 /** What the form and the capture line store. `cadenceDays` keeps earlier versions close to it. */
 export function rhythmFields(p: Pick<Rhythm, 'every' | 'months' | 'fixed'>) {
   return {

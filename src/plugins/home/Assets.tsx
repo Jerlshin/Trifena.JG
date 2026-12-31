@@ -533,7 +533,12 @@ function Life({
 /** The address holds the space and the record, and no name. It opens nothing without access. */
 const Code = ({ model, item }: { model: Model; item: Row }) => (
   <span className="qr">
-    <QRCodeSVG value={addressOf(model.space, 'home', item.id)} size={112} marginSize={2} />
+    <QRCodeSVG
+      title="Code that opens this page"
+      value={addressOf(model.space, 'home', item.id)}
+      size={112}
+      marginSize={2}
+    />
   </span>
 );
 function Label({ model, item, print }: { model: Model; item: Row; print: () => void }) {

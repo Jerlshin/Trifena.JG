@@ -27,6 +27,7 @@ import {
   roomKey,
   roomState,
   sharesOf,
+  usually,
   yearOf,
 } from './engine';
 import { type Model, referTo, type WorkLog } from './model';
@@ -139,7 +140,7 @@ function NextUp({
           {item.payload.title}
         </button>
         <p className="quiet">
-          {[careWords(next, today), rhythmWords(item.payload).toLowerCase(), turnWords(model, item)]
+          {[careWords(next, today), usually(item.payload), turnWords(model, item)]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -241,7 +242,11 @@ export function House({
   // At first the room that needs care most is open.
   const first = roomKey(chores[0]?.item.payload.room ?? '');
   const key = rooms.some((r) => r.room.key === chosen) ? chosen : first;
-  const shown = wanted ? [] : wide ? rooms.filter((r) => r.room.key === key) : rooms;
+  // The plan keeps the order of the house. On a phone the room that waits longest comes first.
+  const at = (r: (typeof rooms)[number]) => chores.indexOf(r.cares[0] as Care);
+  const shown = wide
+    ? rooms.filter((r) => r.room.key === key)
+    : [...rooms].sort((a, b) => at(a) - at(b));
   const row = (care: Care, room?: boolean) => (
     <ChoreRow key={care.item.id} model={model} work={work} care={care} open={open} room={room} />
   );
@@ -741,7 +746,7 @@ export function RoomSheet({ model, close }: { model: Model; close: () => void })
             Also written {list(room.spellings.filter((s) => s !== room.name).map((s) => `“${s}”`))}
           </small>
           <Action
-            aria-label={`Write ${room.name} the same everywhere`}
+            aria-label={`Write it the same: ${room.name}`}
             onClick={() => call(room, room.name)}
           >
             Write it the same

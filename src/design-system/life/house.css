@@ -26,6 +26,9 @@
   flex: 0 1 9rem;
   min-width: 5rem;
 }
+.chore > .action {
+  flex: none;
+}
 .qr {
   flex: none;
   padding: var(--space-2);
