@@ -11,7 +11,13 @@ const newest = (a: Row, b: Row) =>
 function Lane({ stage, rows, shared }: { stage: Stage; rows: Row[]; shared: Shared }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   return (
-    <section ref={setNodeRef} className="lane" data-over={isOver} aria-label={`${stage} lane`}>
+    <section
+      ref={setNodeRef}
+      className="lane"
+      data-stage={stage}
+      data-over={isOver}
+      aria-label={`${stage} lane`}
+    >
       <h2>
         {stage} <span className="quiet">{rows.length}</span>
       </h2>

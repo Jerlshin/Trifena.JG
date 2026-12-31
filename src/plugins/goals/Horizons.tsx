@@ -12,6 +12,7 @@ import {
   standing,
 } from './engine';
 import { stateWords } from './Goal';
+import { Hill, shareOf } from './Hill';
 import { short } from './Path';
 import { isNow, isPast, type Row } from './reading';
 import type { Lookup, Model } from './useGoals';
@@ -137,7 +138,12 @@ export function List({
               </small>
             </button>
             {known && (
-              <span className="entry-value">
+              <span className="entry-value goal-far">
+                <Hill
+                  as="mini"
+                  goal={goal}
+                  share={shareOf(goal, reading?.value ?? goal.progress.value, model.today)}
+                />
                 {percent(goal, reading?.value ?? goal.progress.value)}%
               </span>
             )}

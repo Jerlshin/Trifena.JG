@@ -168,7 +168,18 @@ export function Entry({
           }}
         >
           <strong className={done ? 'struck' : ''}>{t.title}</strong>
-          {note && <small>{note}</small>}
+          {note && (
+            <small>
+              {t.at ? (
+                <>
+                  <b>{t.at}</b>
+                  {note.slice(t.at.length)}
+                </>
+              ) : (
+                note
+              )}
+            </small>
+          )}
         </button>
         {t.assignee && model.circle && (
           <span className="pill shared">{model.nameOf(t.assignee) ?? 'Someone who left'}</span>
@@ -181,13 +192,14 @@ export function Entry({
             aria-label={`${ready} of ${list.length} steps of ${t.title}`}
             onClick={() => unfold(!unfolded)}
           >
-            {ready}/{list.length}
+            {ready} of {list.length}
             <ChevronDown size={14} aria-hidden="true" />
           </Action>
         )}
         {next && model.canEdit(item) && (
           <Action
             tone="ghost"
+            className="task-on"
             aria-label={`Move ${t.title} to ${next}`}
             title={`Move to ${next}`}
             onClick={() => void model.move(item, next)}
