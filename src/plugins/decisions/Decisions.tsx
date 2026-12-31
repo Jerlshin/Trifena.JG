@@ -19,6 +19,7 @@ import {
   standing,
   states,
 } from './engine';
+import { Sureness } from './Marks';
 import { Question } from './Question';
 import { type Model, useDecisions } from './store';
 
@@ -54,7 +55,7 @@ function Cards({
   const [most, more] = useState(page);
   if (!rows.length) return null;
   return (
-    <section className="stack tight" aria-label={title}>
+    <section className="decision-group" aria-label={title}>
       <h2 className="eyebrow">
         {title} · {rows.length}
       </h2>
@@ -76,6 +77,12 @@ function Cards({
                 <span className="quiet" dir="auto">
                   {standing(row.payload)}
                 </span>
+                {row.payload.expect && row.payload.sure && model.on('confidence') && (
+                  <span className="decision-sure quiet">
+                    <Sureness sure={row.payload.sure} />
+                    {row.payload.sure}%<span className="sr-only"> sure</span>
+                  </span>
+                )}
                 {when && (
                   <span className={`pill ${isDue(row.payload, model.today) ? 'accent' : ''}`}>
                     {when}

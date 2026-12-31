@@ -152,6 +152,21 @@ function Practice({
   );
 }
 
+/** How far apart the days of this verse have grown: three marks, filled as the pauses lengthen. */
+function Ladder({ state }: { state: Recall }) {
+  const at = rungs.indexOf(rungOf(state));
+  return (
+    <p className="rungs quiet grow">
+      <span aria-hidden="true">
+        {rungs.slice(1).map((rung, i) => (
+          <i key={rung} data-on={i < at} />
+        ))}
+      </span>
+      {rungs[at]}
+    </p>
+  );
+}
+
 type Card = { item: Item<Verse>; state: Recall };
 /** One verse on a quiet page. A verse that is not due can be practised without changing its day. */
 export function PracticePage({
@@ -196,11 +211,10 @@ export function PracticePage({
     next();
   };
   return (
-    <section className="recall" aria-label="Practice">
+    <section className="recall" aria-label="Practice" data-more={at + 1 < queue.length}>
       <div className="line">
-        <p className="eyebrow grow">
-          {queue.length > 1 ? `${at + 1} of ${queue.length}` : 'Practice'}
-        </p>
+        <p className="eyebrow">{queue.length > 1 ? `${at + 1} of ${queue.length}` : 'Practice'}</p>
+        <Ladder state={now.state} />
         <Action tone="ghost" onClick={close}>
           Close practice
         </Action>
@@ -213,21 +227,23 @@ export function PracticePage({
           show(false);
         }}
       />
-      <Practice key={`${card.item.id} ${way}`} verse={now.item.payload} way={way} answer={show} />
+      <div className="recall-face" key={`${card.item.id} ${way}`}>
+        <Practice verse={now.item.payload} way={way} answer={show} />
+      </div>
       {extra ? (
         <>
           <p className="quiet">
             This verse rests until {format(now.state.next)}. Practising now changes nothing in its
             schedule.
           </p>
-          <div className="sheet-actions">
+          <div className="recall-answer">
             <Action tone="tonal" onClick={next}>
               {at + 1 < queue.length ? 'Next verse' : 'Done'}
             </Action>
           </div>
         </>
       ) : (
-        <div className="sheet-actions">
+        <div className="recall-answer">
           <Action onClick={() => say(false)}>Not yet, tomorrow again</Action>
           <Action tone={open ? 'primary' : 'tonal'} onClick={() => say(true)}>
             I knew it
@@ -296,7 +312,7 @@ export function Memory({ model, practise }: { model: Model; practise: (only?: st
       </>
     );
   return (
-    <div className="stack">
+    <div className="stack memory-desk">
       <div className="filters">
         <Action tone={due.length ? 'primary' : 'tonal'} onClick={() => practise()}>
           {due.length

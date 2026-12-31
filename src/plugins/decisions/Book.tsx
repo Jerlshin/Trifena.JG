@@ -117,7 +117,11 @@ function Left({ item, model }: Part) {
   const day = decidedDay(item, model.timezone);
   return (
     <section className="book-page" aria-label="Then">
-      {p.context && <Prose body={p.context} onWikiLink={follow} />}
+      {p.context && (
+        <div className="premise">
+          <Prose body={p.context} onWikiLink={follow} />
+        </div>
+      )}
       {easy && (
         <div className="leaf plain" role="status">
           <p>All of this is easy to undo. You could decide today and see how it goes.</p>

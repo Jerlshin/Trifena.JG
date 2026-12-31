@@ -15,7 +15,7 @@ import { X } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { type Entry, label, overlaps, type Passage, parsePassage, type Verse } from './engine';
-import { Translation } from './Keep';
+import { Edition, Translation } from './Keep';
 import type { Desk, Model } from './store';
 
 const longest = 20_000;
@@ -32,7 +32,7 @@ export function OpenInBible({ model, passage }: { model: Desk; passage: Passage 
   );
 }
 
-/** Two columns: the passage, and why it stands here. */
+/** A chain of passages, each with why it hangs here. */
 function References({
   v,
   editable,
@@ -78,7 +78,7 @@ function References({
                 ) : (
                   <span>{c}</span>
                 )}
-                <span className="quiet">{v.why?.[c]}</span>
+                {v.why?.[c] && <span className="quiet">{v.why[c]}</span>}
                 {editable && (
                   <Action
                     tone="ghost"
@@ -243,14 +243,14 @@ export function VersePage({
     ['Take it into a note', hand('notes', drafted, item)],
   ] as const;
   return (
-    <article className="manuscript stack">
-      <header>
+    <article className="manuscript verse-page stack">
+      <header className="verse-head">
         <h2 className="reference">
           <button type="button" onClick={() => read(v)}>
             {label(v)}
           </button>
         </h2>
-        {v.translation && <p className="quiet">{v.translation}</p>}
+        <Edition name={v.translation} />
       </header>
       <div className="verse-spread">
         <div className="stack verse-body">

@@ -73,13 +73,13 @@
 }
 @media (min-width: 1200px) {
   .binder {
-    grid-template-columns: 14rem 20rem minmax(0, 1fr);
+    grid-template-columns: 13rem 18.5rem minmax(0, 1fr);
   }
   .binder[data-columns="false"] {
     grid-template-columns: minmax(0, 1fr);
   }
   .binder[data-columns="false"][data-beside="false"] > .binder-page {
-    width: min(100%, 52rem);
+    width: min(100%, 54rem);
     margin-inline: auto;
   }
   /* Two pages need the room of the places. The list stays, to pick what goes beside. */
@@ -132,10 +132,15 @@
   width: 100%;
   min-height: var(--touch);
   padding: var(--space-3);
-  border-bottom: var(--rule);
   border-radius: var(--radius-sm);
   text-align: start;
   overflow-wrap: anywhere;
+}
+.note-row + .note-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--space-3) auto;
+  border-top: var(--rule);
 }
 .note-row strong,
 .note-found strong {
@@ -156,17 +161,15 @@
   background: var(--accent-soft);
   box-shadow: inset 3px 0 var(--accent);
 }
-/* A pinned note has a folded corner, a sealed one a seal. The words below say the same. */
+/* A pinned note carries a pin, a sealed one its wax. The words below say the same. */
 .note-row:is([data-pinned="true"], [data-sealed="true"]) {
   padding-inline-end: var(--space-8);
 }
-.note-row[data-pinned="true"]::after {
-  content: "";
+.note-mark {
   position: absolute;
-  inset: 0 0 auto auto;
-  width: 1.1rem;
-  height: 1.1rem;
-  background: linear-gradient(225deg, var(--bg-canvas) 50%, var(--border-strong) 50%);
+  inset: var(--space-4) var(--space-3) auto auto;
+  color: var(--accent);
+  fill: currentColor;
 }
 .note-row[data-sealed="true"]::after {
   content: "";
@@ -175,8 +178,8 @@
   width: 0.9rem;
   height: 0.9rem;
   border-radius: 50%;
-  background: var(--sun);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  background: color-mix(in srgb, var(--sun) 82%, var(--spruce));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spruce) 45%, transparent);
 }
 .snippet {
   color: var(--text-secondary);
@@ -232,9 +235,29 @@
   font-size: var(--small);
 }
 
-/* The page. */
+/* The page. One column for the title, the tools and the text, so everything begins on one line. */
+.note-sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+.notes .manuscript {
+  padding-block: var(--space-3) var(--space-10);
+}
+.notes .manuscript > *,
+.notes .filing > * {
+  width: 100%;
+  max-width: 41rem;
+  margin-inline: auto;
+}
+.notes .manuscript:has(.writing[data-mode="split"]) > * {
+  max-width: none;
+}
 .note-bar {
   min-height: var(--touch);
+  padding-inline-start: var(--space-2);
+  color: var(--text-secondary);
 }
 .note-done {
   display: none;
@@ -245,12 +268,297 @@
 .desk[data-keyboard="true"] .notes .chapter-head {
   display: none;
 }
-.note-measure {
-  max-width: var(--measure);
-  width: 100%;
+.note-pin {
+  min-width: var(--touch);
+  padding-inline: var(--space-2);
+  color: var(--text-secondary);
+}
+.note-pin[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.note-pin[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+/* The title and its shadow share one cell. The shadow wraps, and the field grows with it. */
+.note-heading {
+  display: grid;
+  min-width: 0;
+}
+.note-heading::after {
+  content: attr(data-words) " ";
+  visibility: hidden;
+}
+.note-heading > .note-title,
+.note-heading::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.note-heading > .note-title {
+  resize: none;
+  overflow: hidden;
+}
+.notes .manuscript :is(.note-title, .note-heading::after),
+.notes .manuscript .note-heading::after,
+.notes .manuscript > h2 {
+  padding: var(--space-2) var(--space-2) var(--unit);
+  font: 430 clamp(1.95rem, 2.8vw, 2.75rem) / 1.18 var(--font-display);
+  font-style: normal;
+  letter-spacing: -0.032em;
+}
+.note-title::placeholder {
+  color: var(--text-muted);
+}
+
+.notes .manuscript :is(.paper, .prose) {
+  max-width: none;
+  padding: var(--space-2);
+  line-height: 1.75;
+}
+.notes .manuscript .paper {
+  background: repeating-linear-gradient(
+      transparent 0 calc(1.75em - 1px),
+      color-mix(in srgb, var(--border-subtle) 62%, transparent) calc(1.75em - 1px) 1.75em
+    )
+    content-box;
+  caret-color: var(--accent);
+}
+@supports (field-sizing: content) {
+  :is(.codex, .daybook, .decision-book) .writing .paper {
+    resize: none;
+  }
+}
+
+/* Reading. Headings, quotes and marks are one family, told apart by size, slope and space. */
+.notes .manuscript .prose {
+  gap: var(--space-4);
+}
+.notes .prose :is(h2, h3) {
+  font-family: var(--font-display);
+  letter-spacing: -0.022em;
+  line-height: 1.25;
+  scroll-margin-top: calc(var(--sky-clearance) + var(--space-4));
+}
+.notes .prose h2 {
+  margin-top: var(--space-5);
+  font-size: 1.42em;
+  font-weight: 470;
+}
+.notes .prose h3 {
+  margin-top: var(--space-2);
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 500;
+}
+.notes .prose blockquote {
+  padding: var(--unit) 0 var(--unit) var(--space-5);
+  background: none;
+  border-inline-start: 2px solid color-mix(in srgb, var(--sun) 70%, transparent);
+  border-radius: 0;
+  color: var(--text-primary);
+  font: italic 390 1.08em / 1.6 var(--font-display);
+}
+.notes .prose hr {
+  width: var(--space-12);
+  margin-block: var(--space-3);
   margin-inline: auto;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+}
+.notes .prose .prose-table {
+  font-family: var(--font-sans);
+  font-size: var(--body);
+  letter-spacing: 0;
+}
+.note-measure {
   padding-inline: var(--space-2);
 }
+.notes .manuscript > .note-outline {
+  padding-inline: var(--space-2);
+}
+
+/* Everything about the page lies under it, on a sheet of its own. */
+.notes .filing {
+  gap: var(--space-4);
+  padding: var(--space-5) var(--margin);
+  background: var(--paper-wash);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
+}
+.note-ends {
+  padding-top: var(--space-2);
+  border-top: var(--rule);
+}
+.notes .note-ends > button {
+  padding-inline: var(--space-2);
+}
+.notes .note-ends > button:last-child {
+  margin-inline-start: auto;
+}
+
+/* The time capsule. Paper, a flap and wax: it closes once, and it opens once. */
+.capsule-envelope {
+  width: min(100%, 15rem);
+  height: auto;
+  overflow: visible;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.capsule-envelope :is(.envelope-back, .envelope-front, .envelope-flap, .envelope-letter) {
+  stroke: color-mix(in srgb, var(--border-strong) 70%, transparent);
+}
+.envelope-back {
+  fill: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-surface-hover));
+}
+.envelope-front {
+  fill: var(--card-stock);
+}
+.envelope-flap {
+  fill: color-mix(in srgb, var(--card-stock) 70%, var(--accent-soft));
+  transform-origin: 50% 72px;
+}
+.envelope-letter {
+  fill: var(--bg-elevated);
+}
+.envelope-lines {
+  fill: none;
+  stroke: var(--border-subtle);
+}
+.envelope-wax,
+.wax-mark {
+  fill: color-mix(in srgb, var(--sun) 82%, var(--spruce));
+  transform-origin: 120px 140px;
+}
+.envelope-press {
+  fill: none;
+  stroke: color-mix(in srgb, var(--moon) 78%, var(--sun));
+  stroke-width: 1.5;
+}
+.wax-mark {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.notes .letter {
+  border: var(--fine-rule);
+  border-radius: var(--radius-lg);
+  background: var(--card-stock);
+}
+.notes .letter > summary {
+  padding-inline: var(--space-4);
+  color: var(--text-primary);
+  font: 480 1.08rem / 1.3 var(--font-display);
+}
+.notes .letter > summary::before {
+  order: 2;
+  margin-inline-start: auto;
+}
+.letter-desk {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  text-align: center;
+}
+.letter-desk > .quiet {
+  max-width: 30rem;
+}
+.letter-desk .chips {
+  justify-content: center;
+}
+.letter-desk .chips .action[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.letter-date {
+  color: var(--text-primary);
+  font: italic 430 var(--subtitle) / 1.3 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.unsealed > .capsule-envelope {
+  width: 7.5rem;
+  margin-inline: auto;
+}
+.notes .capsule-page {
+  padding-block: var(--space-8);
+}
+.notes .capsule-page .seal {
+  align-content: center;
+  gap: var(--space-3);
+  min-height: min(32rem, 62dvh);
+  padding: var(--space-6) var(--space-4);
+  border: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--sun) 13%, transparent),
+    transparent 92%
+  );
+}
+.notes .capsule-page .seal > .capsule-envelope {
+  width: min(100%, 17rem);
+  margin-bottom: var(--space-5);
+}
+.notes .capsule-page :is(.seal, .unsealed) h2 {
+  font: italic 430 clamp(1.95rem, 2.8vw, 2.75rem) / 1.18 var(--font-display);
+  letter-spacing: -0.032em;
+}
+.notes .seal[data-ready="true"] > button {
+  margin-top: var(--space-4);
+}
+.notes .capsule-page .unsealed > h2 {
+  text-align: center;
+}
+.unsealed > .eyebrow {
+  margin-top: var(--space-4);
+  text-align: center;
+}
+.notes .capsule-page .unsealed > button {
+  align-self: center;
+}
+.notes .manuscript > .capsule-away {
+  width: fit-content;
+  color: var(--text-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seal[data-fresh="true"] .envelope-flap {
+    animation: flap-close var(--reveal) var(--ease-calm) backwards;
+  }
+  .seal[data-fresh="true"] .envelope-wax {
+    animation: wax-press var(--reveal) var(--ease-touch) var(--reveal) backwards;
+  }
+  .unsealed .envelope-letter,
+  .unsealed .envelope-letter + .envelope-lines {
+    animation: letter-rise var(--unfold) var(--ease-calm) backwards;
+  }
+  .unsealed > .prose {
+    animation: letter-settle var(--unfold) var(--ease-calm) backwards;
+  }
+}
+@keyframes flap-close {
+  from {
+    transform: scaleY(-0.9);
+  }
+}
+@keyframes wax-press {
+  from {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@keyframes letter-rise {
+  from {
+    transform: translateY(var(--space-12));
+  }
+}
+@keyframes letter-settle {
+  from {
+    transform: translateY(var(--space-8));
+  }
+}
+
 .note-outline ol {
   display: grid;
 }
@@ -264,6 +572,47 @@
   padding-inline-start: var(--space-8);
 }
 
+/* The writing surface of Notes, Journal, Scripture and Decisions: the tools stand in one quiet row
+   with the way of looking, and follow a long page. */
+:is(.codex, .daybook, .decision-book) .writing {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--unit);
+}
+:is(.codex, .daybook, .decision-book) .writing > :not(.tabs, .writing-bar, .writing-keys) {
+  flex: 1 0 100%;
+}
+:is(.codex, .daybook, .decision-book) .writing > .tabs button {
+  padding-inline: var(--space-2);
+}
+:is(.codex, .daybook, .decision-book) .writing > .writing-bar {
+  position: sticky;
+  top: calc(var(--sky-clearance) + var(--space-2));
+  z-index: var(--layer-tip);
+  gap: 0;
+  padding: 0;
+  background: var(--bg-surface);
+}
+:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action {
+  min-width: 2.125rem;
+  padding-inline: var(--tight);
+  background: none;
+  color: var(--text-secondary);
+}
+:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+:is(.codex, .daybook, .decision-book) .writing > .writing-bar .action[data-apart="true"] {
+  margin-left: var(--space-2);
+}
+/* A finger needs a wider key, so there the tools take a line of their own. */
+@media (pointer: coarse) {
+  :is(.codex, .daybook, .decision-book) .writing > .writing-bar > .action {
+    min-width: var(--touch);
+  }
+}
 /* Neighbours: mentions on the left, links on the right, this note between them. */
 .kinship {
   container-type: inline-size;
@@ -355,6 +704,7 @@
   .binder-places,
   .binder-list {
     padding: var(--space-3);
+    overflow: clip;
   }
   /* Within reach of the thumb, above the dock. */
   .binder-add {
@@ -365,6 +715,38 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-float);
   }
+  /* The list fades out under the field, so no half line shows between it and the dock. */
+  .binder-add::after {
+    content: "";
+    position: absolute;
+    inset: 100% calc(-1 * var(--space-3)) auto;
+    height: calc(var(--safe-dock) + var(--space-5));
+    background: linear-gradient(var(--paper-wash) 55%, transparent);
+    pointer-events: none;
+  }
+  .notes .manuscript {
+    padding: var(--space-2) var(--space-3) var(--space-8);
+  }
+  .notes .filing {
+    padding: var(--space-4) var(--space-4);
+  }
+  /* The first page and its three beginnings stand clear of the line for a quick thought. */
+  .notes .binder .empty {
+    padding: var(--space-3) 0 var(--space-6);
+  }
+  .notes .binder .empty > .chips {
+    justify-content: center;
+    gap: var(--unit);
+  }
+  .notes .writing {
+    justify-content: start;
+  }
+  .note-bar {
+    padding-inline-start: 0;
+  }
+  .desk[data-keyboard="true"] .binder-add::after {
+    display: none;
+  }
   .desk[data-keyboard="true"] .binder-add {
     bottom: var(--space-2);
   }
@@ -373,7 +755,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .desk[data-quiet="true"] .binder:has(.manuscript) > :is(.binder-places, .binder-list),
-.desk[data-quiet="true"] .binder-page :is(.disclosure, .note-measure) {
+.desk[data-quiet="true"] .binder-page :is(.disclosure, .note-measure, .note-pin, .record-block) {
   display: none;
 }
 

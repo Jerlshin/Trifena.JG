@@ -297,6 +297,26 @@ function SleepLines({ marks, last }: { marks: Marks; last: Day }) {
     />
   );
 }
+/** What a full or a pale square means, and how many days there were of each. No mood ranks first. */
+function MoodKey({ days, marks }: { days: Day[]; marks: Marks }) {
+  const counts = moods.map((_, i) => days.filter((d) => marks[d]?.mood === i + 1).length);
+  return (
+    <div className="mood-key">
+      <ul>
+        {moods.map((name, i) => (
+          <li key={name}>
+            <i className="mood-ink" data-mood={i + 1} aria-hidden="true" />
+            <span>{name}</span>
+            <small>
+              {counts[i]} {counts[i] === 1 ? 'day' : 'days'}
+            </small>
+          </li>
+        ))}
+      </ul>
+      <p className="quiet">The fuller a square, the brighter the mood.</p>
+    </div>
+  );
+}
 /** The pages of some months, oldest first. */
 async function pagesOf(repo: Parameters<typeof collect>[0], uid: string, months: string[]) {
   const rows = await Promise.all(
@@ -415,22 +435,24 @@ export function Year({
           next={year < thisYear ? () => set(year + 1) : undefined}
         />
         {marks ? (
-          <Heat
-            label={`Your days in ${year}`}
-            finding={wroteWords(writtenDays(marks, `${year}-01-01`, last), String(year))}
-            layout="year"
-            steps={5}
-            range={range}
-            values={range.map((d) => (marks[d]?.mood ? (marks[d]?.mood ?? 0) / 5 : null))}
-            marks={range.filter((d) => hasWords(marks[d]))}
-            keys={{ marks: 'Written' }}
-            say={(d) => describe({ ...marks[d], w: false })}
-            onOpen={open}
-          />
+          <div className="year-tapestry">
+            <Heat
+              label={`Your days in ${year}`}
+              finding={wroteWords(writtenDays(marks, `${year}-01-01`, last), String(year))}
+              layout="year"
+              steps={5}
+              range={range}
+              values={range.map((d) => (marks[d]?.mood ? (marks[d]?.mood ?? 0) / 5 : null))}
+              marks={range.filter((d) => hasWords(marks[d]))}
+              keys={{ marks: 'Written' }}
+              say={(d) => describe({ ...marks[d], w: false })}
+              onOpen={open}
+            />
+            <MoodKey days={range} marks={marks} />
+          </div>
         ) : (
           <Skeleton label="Opening your year…" shape="reading" />
         )}
-        <p className="quiet">The fuller a square, the brighter the mood.</p>
       </section>
       {marks && has && <Patterns marks={marks} last={last} open={open} />}
       <section className="chapter month-reader stack">

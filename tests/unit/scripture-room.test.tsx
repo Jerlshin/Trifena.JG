@@ -316,3 +316,36 @@ it('looks up no plan to answer for another measure', async () => {
   expect(await ids('plan:luke')).toContain('plan:luke');
   expect(await ids()).toEqual(['all', 'scripture.chapters', 'plan:luke']);
 });
+
+// ---- Whose words, and how far a verse has come ----
+
+it('names the translation beside a verse, and nothing where none was given', async () => {
+  await seed('a', verse(1, { translation: 'RSV-2CE' }));
+  await seed('b', verse(2));
+  await open(undefined, '/p/scripture/item/a');
+  const page = screen.getByRole('article');
+  expect(within(page).getByText('RSV-2CE')).toBeInTheDocument();
+  expect(document.querySelectorAll('.library .edition')).toHaveLength(1);
+});
+it('fills in a translation with one press, and takes it away with another', async () => {
+  await open();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Keep a verse' })[0] as HTMLElement);
+  await settle();
+  const field = screen.getByLabelText('Translation');
+  fireEvent.click(screen.getByRole('button', { name: 'NABRE' }));
+  expect(field).toHaveValue('NABRE');
+  expect(screen.getByRole('button', { name: 'NABRE' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'NABRE' }));
+  expect(field).toHaveValue('');
+});
+it('says in a word how far apart the days of a verse have grown', async () => {
+  const due = { level: 3, next: today, last: add(today, -4), reviews: 3 };
+  await seed('a', verse(1, { learn: true, memoryBy: { me: due } }));
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Memory' }));
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: 'Practise one verse' }));
+  const steps = document.querySelector('.rungs');
+  expect(steps).toHaveTextContent('Days');
+  expect(steps?.querySelectorAll('[data-on="true"]')).toHaveLength(1);
+});

@@ -59,7 +59,7 @@ function Picker({ model, value, set }: { model: Desk; value: Passage; set: (p: P
   return (
     <div className="stack">
       <CanonChoice model={model} />
-      <div className="controls">
+      <div className="passage-picker">
         <label className="field">
           Book
           <select
@@ -108,23 +108,36 @@ function Picker({ model, value, set }: { model: Desk; value: Passage; set: (p: P
     </div>
   );
 }
+/** Whose words these are, as a small label beside the reference. */
+export function Edition({ name }: { name: string }) {
+  return name ? <span className="edition">{name}</span> : null;
+}
 export function Translation({ value, set }: { value: string; set: (v: string) => void }) {
   return (
-    <label className="field">
-      Translation
-      <input
-        list="trifena-translations"
-        maxLength={24}
-        placeholder="RSV-2CE"
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-      <datalist id="trifena-translations">
-        {translations.map((t) => (
-          <option key={t} value={t} />
+    <div className="translation-choice">
+      <label className="field">
+        Translation
+        <input
+          list="trifena-translations"
+          maxLength={24}
+          placeholder="RSV-2CE"
+          value={value}
+          onChange={(e) => set(e.target.value)}
+        />
+        <datalist id="trifena-translations">
+          {translations.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+      </label>
+      <fieldset className="chips" aria-label="Often used">
+        {translations.slice(0, 5).map((t) => (
+          <Action key={t} aria-pressed={value === t} onClick={() => set(value === t ? '' : t)}>
+            {t}
+          </Action>
         ))}
-      </datalist>
-    </label>
+      </fieldset>
+    </div>
   );
 }
 const first: Passage = { book: 'JHN', chapter: 1, verse: 1, toChapter: 1, toVerse: 1 };
@@ -187,16 +200,21 @@ export function KeepVerse({
           }}
         />
       </label>
-      <p className="quiet" aria-live="polite">
-        {typed.trim() && !read ? 'Try a form like “John 3:16” or “Ps 23”.' : label(current)}
-        {hint && ` · ${hint} Numbering can differ between translations.`}
-      </p>
+      <div className="keep-name" aria-live="polite">
+        {typed.trim() && !read ? (
+          <p className="quiet">Try a form like “John 3:16” or “Ps 23”.</p>
+        ) : (
+          <p className="reference">{label(current)}</p>
+        )}
+        {hint && <p className="quiet">{hint} Numbering can differ between translations.</p>}
+      </div>
       {!typed.trim() && <Picker model={model} value={passage} set={set} />}
       <label className="field">
         The words, if you want them here
         <textarea
           maxLength={6000}
           placeholder="Type them from your own Bible"
+          className="passage"
           value={text}
           dir="auto"
           onChange={(e) => write(e.target.value)}
