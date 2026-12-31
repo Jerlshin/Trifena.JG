@@ -144,6 +144,11 @@ export interface SpaceContext {
   readOnly: boolean;
   /** The module this context belongs to. */
   manifest?: TrifenaPluginManifest;
+  /**
+   * A measure of another module, so numbers outside a page can match the ones on it. Null when that
+   * module is off or does not offer the measure any more.
+   */
+  measure?: (pluginId: string, metricId: string) => Promise<Measure | null>;
 }
 
 export interface PluginRouteDefinition {
@@ -256,6 +261,11 @@ export interface GoalMetricReading {
   /** A whole number, or minor units when the option carries a currency. */
   value: number;
   asOf: string;
+}
+/** One measure, found and ready to be read for any stretch of days. */
+export interface Measure {
+  option: GoalMetricOption;
+  read(range: DateRange): Promise<GoalMetricReading | null>;
 }
 /** Lets Goals follow another module's numbers without importing it. */
 export interface PluginGoalMetricProvider {
