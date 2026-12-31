@@ -69,6 +69,8 @@ it('shows two works in progress among sixty on a dashboard, without the whole li
   expect(screen.getByText('Dune')).toBeInTheDocument();
   expect(screen.getByText('Tide Tables')).toBeInTheDocument();
   expect(repo.rows({ path, whole: true }).whole).toBeFalsy();
+  // Two of three asked for is no whole list: links from the other works may still be missing.
+  expect(repo.holds(path)).toBe(false);
 });
 it('moves ten pages from the dashboard', async () => {
   const { repo } = await room([dune], <Widget />, {}, '/');
