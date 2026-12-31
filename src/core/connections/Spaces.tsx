@@ -418,6 +418,9 @@ export function Spaces({
   const visited = useSame(
     open.flatMap((p) => {
       if (feeds.some((f) => f.plugin === p && f.whole)) return [];
+      // A module that loads nothing ahead, such as the Journal, keeps its words to itself. Its list
+      // may be here for its own search, and stays out of titles, links and the command palette.
+      if (registry.getById(p)?.fullQuery?.(day)?.size === 0) return [];
       const rows = repo.peek<Indexed>({ path: pathOf(p), filter: shared, whole: true });
       return rows ? [digestOf(p, rows)] : [];
     }),

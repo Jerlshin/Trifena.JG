@@ -107,7 +107,7 @@ export function useDraft<T extends Text>(
     edited.current = true;
     ref.current = next;
     render(next);
-    set(keepDraft(key, next) ? 'Editing…' : full);
+    set(keepDraft(key, next, was) ? 'Editing…' : full);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void save.current(), 1500);
   }
