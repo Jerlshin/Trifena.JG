@@ -3,6 +3,8 @@ import {
   type Change,
   type Documents,
   type Filter,
+  type Later,
+  lateWrites,
   marked,
   marksOf,
   type Order,
@@ -63,6 +65,8 @@ export interface View {
 export interface Report {
   status(status: 'syncing' | 'synced' | 'offline' | 'error'): void;
   refused(error: unknown, changes: Change[]): void;
+  /** Someone else had changed the same words. `theirs` is kept, and `mine` is what was meant here. */
+  clashed?(mine: Change, theirs: BaseDocument): void;
 }
 
 /** A screen someone just left keeps listening this long, so coming back costs nothing. */
@@ -103,6 +107,9 @@ export function included(row: BaseDocument | undefined, change: Change) {
   if (mergeKey) return sorted(marksOf(row)[mergeKey]) === sorted(marked(row, change)[mergeKey]);
   return row.revision >= data.revision;
 }
+/** A record sent as it is, not a mark or a sum that is merged into one. */
+const entire = ({ mergeKey, add, baseRevision }: Change) =>
+  !mergeKey && !add && baseRevision === undefined;
 /** The same text for the same content. A store may hand back the fields of a mark in any order. */
 const sorted = (value: unknown) =>
   JSON.stringify(value, (_, v) =>
@@ -163,6 +170,8 @@ export class LocalDocuments implements Documents {
   private known = new Map<string, KeptList>();
   private unsent: { one: Waiting<Posted>; post: Posted }[] = [];
   private flying = 0;
+  /** The last change on its way to each record. */
+  private lanes = new Map<string, Promise<void>>();
   private closed = false;
   /** Resolves when the rows from the last visit are in memory. Never rejects and never hangs. */
   readonly remembered: Promise<void>;
@@ -189,7 +198,16 @@ export class LocalDocuments implements Documents {
     this.source = source.then(async (store) => {
       await this.remembered;
       // Older changes go first. The rules expect revisions in order.
-      for (const { one, post } of this.unsent) void this.resend(store, one.key, post);
+      // Two changes to one record wait for each other, all others go at once.
+      for (const { one, post } of this.unsent) {
+        const paths = post.changes.filter(entire).map((c) => c.path);
+        const ahead = Promise.all(paths.map((path) => this.lanes.get(path)));
+        const lane = ahead.then(() => this.resend(store, one.key, post));
+        for (const path of paths) this.lanes.set(path, lane);
+        void lane.then(() => {
+          for (const path of paths) if (this.lanes.get(path) === lane) this.lanes.delete(path);
+        });
+      }
       this.open = store;
       return store;
     });
@@ -613,7 +631,7 @@ export class LocalDocuments implements Documents {
     const post = this.hold({ changes, before: changes.map((c) => this.find(c.path) ?? null) });
     // Already on screen, so from here on it must survive anything, even the page closing right now.
     const kept = stash('records', this.uid, post);
-    const sent = this.send(post, kept, (store) => this.deliver(store, post)).then(
+    const sent = this.inTurn(post, kept).then(
       () => this.land(post),
       (error) => {
         this.withdraw(post);
@@ -636,7 +654,7 @@ export class LocalDocuments implements Documents {
       ),
     );
     const kept = this.open ? '' : stash('records', this.uid, post);
-    await this.send(post, kept, (store) => store.write(changes));
+    await this.send(post, kept, (store, later) => store.write(changes, later));
     for (const view of this.views.values()) {
       const mine = changes.filter((change) => this.touches(view, change));
       if (!mine.length) continue;
@@ -657,15 +675,53 @@ export class LocalDocuments implements Documents {
         this.render(view);
       }
   }
-  private async send(post: Posted, kept: string, deliver: (store: Documents) => Promise<void>) {
+  /**
+   * Changes to one record go one after the other. The rules only count revisions, so a second change
+   * would be taken where the first was refused, and with it what someone else wrote would be gone.
+   */
+  private inTurn(post: Posted, kept: string) {
+    const paths = post.changes.filter(entire).map((c) => c.path);
+    const ahead = kept ? paths.flatMap((path) => this.lanes.get(path) ?? []) : [];
+    let decided = () => {};
+    const lane = new Promise<void>((resolve) => {
+      decided = resolve;
+    });
+    for (const path of paths) this.lanes.set(path, lane);
+    void lane.then(() => {
+      for (const path of paths) if (this.lanes.get(path) === lane) this.lanes.delete(path);
+    });
+    const go = () =>
+      this.send(post, kept, (store, later) => this.deliver(store, post, later), decided);
+    if (!ahead.length) return go();
+    if (!navigator.onLine) this.report.status('offline');
+    return Promise.all(ahead).then(go);
+  }
+  /** The server took the change into its queue without an answer, and has now refused it after all. */
+  private async again(post: Posted, kept: string) {
+    this.doubt();
+    this.hold(post);
+    const store = this.open ?? (await this.source);
+    await this.resend(store, kept, post);
+  }
+  private async send(
+    post: Posted,
+    kept: string,
+    deliver: (store: Documents, later: Later) => Promise<void>,
+    decided = () => {},
+  ) {
     this.flying++;
     this.report.status('syncing');
     let failed = true;
+    let late: Promise<void> | undefined;
+    const risky = post.changes.some((c, i) => entire(c) && post.before[i]);
     try {
       const store = this.open ?? (await this.source);
-      const delivery = deliver(store);
+      const delivery = deliver(store, (decision) => {
+        late = decision;
+      });
       const first = post.changes[0];
-      if (kept && first)
+      // What someone else may have changed as well stays here until the server has decided.
+      if (kept && first && !risky)
         void store.saved?.(first.path).then(
           (safe) => safe && unstash(kept),
           () => {},
@@ -673,7 +729,20 @@ export class LocalDocuments implements Documents {
       await delivery;
       failed = false;
     } finally {
-      unstash(kept);
+      if (late) {
+        const settled = () => unstash(kept);
+        void late
+          .then(settled, (error) => {
+            if (risky) return this.again(post, kept);
+            settled();
+            lateWrites.failed(error);
+          })
+          .then(decided, decided);
+        if (!risky) unstash(kept);
+      } else {
+        unstash(kept);
+        decided();
+      }
       this.flying--;
       if (failed) this.report.status('error');
       else if (!this.flying) this.report.status(navigator.onLine ? 'synced' : 'offline');
@@ -683,10 +752,10 @@ export class LocalDocuments implements Documents {
    * The rules take a record only one revision ahead. This device may start from an older copy, so a
    * refusal is checked against the newest one and the same edit is made again on top of it.
    */
-  private async deliver(store: Documents, post: Posted) {
+  private async deliver(store: Documents, post: Posted, later?: Later) {
     for (let attempt = 0; ; attempt++)
       try {
-        return await store.write(post.changes);
+        return await store.write(post.changes, later);
       } catch (error) {
         if (attempt === 2 || error instanceof RevisionConflict) throw error;
         if (!(await this.redo(store, post).catch(() => false))) throw error;
@@ -702,7 +771,12 @@ export class LocalDocuments implements Documents {
       // Clocks differ between devices, so only an identical stamp proves this edit is in there.
       const { revision, updatedAt } = change.data;
       if (newest.revision === revision && newest.updatedAt === updatedAt) continue;
-      change.data = rebase(before, change.data, newest).next;
+      const { next, clashes } = rebase(before, change.data, newest);
+      if (change.careful && clashes.length) {
+        // Words of two people. Neither may vanish without being told, so this person decides.
+        this.report.clashed?.({ ...change, data: next }, newest);
+        change.data = rebase(before, change.data, newest, true).next;
+      } else change.data = next;
       post.before[i] = newest;
       moved = true;
     }
@@ -734,7 +808,17 @@ export class LocalDocuments implements Documents {
   /** Sending something twice is harmless: the rules refuse a repeat. Only a real loss is reported. */
   private async resend(store: Documents, key: string, post: Posted) {
     try {
-      await this.deliver(store, post);
+      for (let sure = false; !sure; ) {
+        let late: Promise<void> | undefined;
+        await this.deliver(store, post, (decision) => {
+          late = decision;
+        });
+        // Queued without an answer. Refused after all, it is made again on the newest copy.
+        sure = await (late ?? Promise.resolve()).then(
+          () => true,
+          () => false,
+        );
+      }
       this.land(post);
     } catch (error) {
       const first = post.changes[0];

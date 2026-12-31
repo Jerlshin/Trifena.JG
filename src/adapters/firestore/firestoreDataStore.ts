@@ -32,6 +32,7 @@ import {
   type Firestore,
   getDoc,
   getDocs,
+  getDocsFromCache,
   increment,
   limit,
   orderBy,
@@ -188,6 +189,7 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
   async signOut(): Promise<void> {
     const { auth, db } = getFirebaseServices();
     await deliverPendingWrites(waitForPendingWrites(db));
+    if (auth.currentUser) localStorage.removeItem(configsSlot(auth.currentUser.uid));
     await firebaseSignOut(auth);
     // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
     // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.
@@ -204,6 +206,25 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
   }
 }
 
+const configsSlot = (uid: string) => `trifena.configs.${uid}`;
+/** When this device last read all module settings and how many there were, if that was today. */
+function configsToday(uid: string) {
+  try {
+    const [at, count] = (localStorage.getItem(configsSlot(uid)) ?? '').split(' ').map(Number);
+    const age = Date.now() - (at || 0);
+    return at && count && age >= 0 && age < 20 * 3_600_000 ? { at, count } : undefined;
+  } catch {
+    return;
+  }
+}
+function rememberConfigs(uid: string, count: number) {
+  try {
+    localStorage.setItem(configsSlot(uid), `${Date.now()} ${count}`);
+  } catch {
+    // Without storage every start reads all of them, as before.
+  }
+}
+
 class FirestoreDataStore implements DataStore {
   readonly documents = new FirestoreDocuments(() => getFirebaseServices().db, keepsQueue);
   readonly backendName = 'firestore' as const;
@@ -211,6 +232,8 @@ class FirestoreDataStore implements DataStore {
   private async configs(uid: string) {
     const { db } = getFirebaseServices();
     const all = collection(db, 'users', uid, 'moduleConfigs');
+    const news = await this.newConfigs(uid).catch(() => undefined);
+    if (news) return news;
     const rows: ModuleConfig[] = [];
     let confirmed = true;
     let after: string | undefined;
@@ -223,7 +246,30 @@ class FirestoreDataStore implements DataStore {
       if (snap.size < 50) break;
       after = snap.docs.at(-1)?.id;
     }
+    if (confirmed) rememberConfigs(uid, rows.length);
     return { rows: rows.sort((a, b) => a.navOrder - b.navOrder), confirmed };
+  }
+  /**
+   * The settings of every module are read on each start, and hardly ever change. A device that has
+   * read all of them today asks only for what was changed since the day before, which leaves room for
+   * a device that was offline or has a wrong clock. Undefined when only the whole list will do.
+   */
+  private async newConfigs(uid: string) {
+    const last = configsToday(uid);
+    if (!last) return;
+    const all = collection(getFirebaseServices().db, 'users', uid, 'moduleConfigs');
+    // Fifty is as many as the rules hand out at once. Nobody has more modules than that by far.
+    const kept = await getDocsFromCache(query(all, limit(50)));
+    // The browser may have thrown some away.
+    if (kept.size < last.count || kept.size >= 50) return;
+    const known = new Map(kept.docs.map((d) => [d.id, d.data() as ModuleConfig]));
+    const since = new Date(last.at - 86_400_000).toISOString();
+    const snap = await getDocs(query(all, where('updatedAt', '>', since), limit(50)));
+    for (const d of snap.docs) known.set(d.id, d.data() as ModuleConfig);
+    return {
+      rows: [...known.values()].sort((a, b) => a.navOrder - b.navOrder),
+      confirmed: !snap.metadata.fromCache,
+    };
   }
 
   async loadWorkspace(uid: string): Promise<StoredWorkspace> {

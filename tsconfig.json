@@ -30,6 +30,7 @@
     "shared",
     "tests",
     "playwright.config.ts",
+    "playwright.emulated.config.ts",
     "vitest.rules.ts",
     "vite.config.ts",
     "vitest.config.ts"

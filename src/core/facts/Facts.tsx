@@ -6,13 +6,16 @@ import { useEffect, useState } from 'react';
 
 /**
  * What other modules know about a tag, a record or a day. Whoever is off or cannot answer stays
- * quiet, and without any answer nothing is drawn.
+ * quiet, and without any answer nothing is drawn. `only` names the one module whose answer matters,
+ * so the lists of all others are left alone.
  */
-export function useFacts(about: FactSubject, except?: string) {
+export function useFacts(about: FactSubject, except?: string, only?: string) {
   const { configs, registry, context, index } = useSpace();
   const [facts, set] = useState<Fact[]>([]);
   const asked = JSON.stringify(about);
-  const on = configs.flatMap((c) => (c.enabled ? [c.pluginId] : [])).join();
+  const on = configs
+    .flatMap((c) => (c.enabled && (!only || c.pluginId === only) ? [c.pluginId] : []))
+    .join();
   useEffect(() => {
     let live = true;
     const query = { about: JSON.parse(asked) as FactSubject };
