@@ -5,6 +5,7 @@ import { dateRecords, fillWhileIdle, keepShort } from '@core/data/upkeep';
 import { useListening, useRows } from '@core/data/useRows';
 import { type IndexedEntity, localIndex } from '@core/index/localIndex';
 import { entityUri, type Reference } from '@core/links/graph';
+import { measureOf } from '@core/plugins/live';
 import type { PluginRegistry } from '@core/plugins/registry';
 import type {
   FeedQuery,
@@ -522,12 +523,17 @@ export function Spaces({
       lifeAreas: areas,
       timezone: profile.timezone,
       currency: profile.displayCurrency,
+      weekStart,
       spaceId: space.root.slice(space.root.indexOf('/') + 1),
       spaceType: space.circle ? 'circle' : 'personal',
       viewerUid: uid,
       effectiveScope: scope,
       readOnly: !permits(scope, 'contribute'),
       manifest: registry.getById(p),
+      measure: async (other, id) =>
+        configMap.get(other)?.enabled
+          ? measureOf(registry.getById(other), context(other), id)
+          : null,
     };
   };
 

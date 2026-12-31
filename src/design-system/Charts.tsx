@@ -51,8 +51,15 @@ interface PlotProps extends Told {
   axis?: Format;
   /** What the labels are, as the first heading of the table. */
   by?: string;
-  /** A level across the plot, or one value for each label, such as an even pace. */
-  target?: { value: number | (number | null)[]; label: string };
+  /**
+   * A level across the plot, or one value for each label, such as an even pace. `say` puts a place
+   * into words, such as "2 ahead of an even pace", instead of naming the value there.
+   */
+  target?: {
+    value: number | (number | null)[];
+    label: string;
+    say?: (index: number) => string | undefined;
+  };
   /** The usual range: the same all along, or one for each label. Belongs to the first series. */
   band?: Range | (Range | null)[];
   bandLabel?: string;
@@ -172,6 +179,9 @@ function Plot({
     const value = at<number>(target?.value, i);
     return isSeen(value) ? format(value) : '';
   };
+  const beyond = (i: number) =>
+    target?.say?.(i) ??
+    (Array.isArray(target?.value) && aim(i) ? `${lower(target.label)} ${aim(i)}` : '');
   /** What else is true at this place, in words. */
   const beside = (i: number) =>
     [
@@ -182,7 +192,7 @@ function Plot({
     [
       `${labels[i] ?? ''}: ${series.map((s) => `${s.label} ${say(s, i)}`).join(', ')}`,
       stacked && `together ${format(total(i))}`,
-      Array.isArray(target?.value) && aim(i) && `${lower(target.label)} ${aim(i)}`,
+      beyond(i),
       Array.isArray(band) && range(i) && `${lower(bandLabel)} ${range(i)}`,
       beside(i),
     ]
@@ -409,9 +419,9 @@ function Plot({
                 <strong>{format(total(index))}</strong> <span className="quiet">together</span>
               </span>
             )}
-            {Array.isArray(target?.value) && aim(index) && (
+            {beyond(index) && (
               <span className="quiet">
-                {target.label} {aim(index)}
+                {target?.say?.(index) ?? `${target?.label} ${aim(index)}`}
               </span>
             )}
             {Array.isArray(band) && range(index) && (
@@ -533,7 +543,13 @@ function Target({
     <g>
       <path d={`M${left} ${y(value)}H${right}`} {...look} strokeDasharray="6 4" />
       {!columns && (
-        <text x={right} y={y(value) - 5} textAnchor="end" className="tick lifted">
+        // At the very top of the plot there is no room above the line, so the name hangs below it.
+        <text
+          x={right}
+          y={y(value) < 16 ? y(value) + 14 : y(value) - 5}
+          textAnchor="end"
+          className="tick lifted"
+        >
           {cut(label, Math.floor((right - left) / 6.4))}
         </text>
       )}

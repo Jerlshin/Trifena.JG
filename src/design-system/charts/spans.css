@@ -50,6 +50,7 @@
   font-size: 0.7rem;
   line-height: 1.1rem;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 .spans-fold {
   top: 1.75rem;

@@ -226,7 +226,7 @@ function documentsOf(uid: string): Documents {
     page: async (path, filter, after, size, age, order) =>
       (await ready()).page(path, filter, after, size, age, order),
     trash: async (path, size) => (await ready()).trash(path, size),
-    write: async (changes) => (await ready()).write(changes),
+    write: async (changes, later) => (await ready()).write(changes, later),
     remove: async (paths) => (await ready()).remove?.(paths),
     watch(path, filter, receive, size, after, order) {
       let live = true;
@@ -254,6 +254,7 @@ export function recordsOf(uid: string) {
       {
         status: (status) => announce.status(status),
         refused: (error, changes) => announce.refused(error, changes),
+        clashed: (mine, theirs) => announce.clashed?.(mine, theirs),
       },
     );
     locals.set(uid, local);

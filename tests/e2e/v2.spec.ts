@@ -5,6 +5,12 @@ import { offlineRates, onboard, settle, zone } from './seed';
 test.use({ timezoneId: zone, locale: 'en-GB' });
 
 async function audit(page: Page) {
+  // Colours count once a page has faded in. Axe measures them halfway on a busy computer.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

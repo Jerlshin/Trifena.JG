@@ -1,5 +1,6 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
+import { measureOf } from '@core/plugins/live';
 import type { DateRange, SpaceContext } from '@core/plugins/types';
 import {
   addDaysLocalDate as add,
@@ -90,6 +91,18 @@ describe('every number covers exactly the days it names', () => {
     const kept = Number.parseInt(line?.headline ?? '', 10);
     expect(kept).toBeGreaterThan(0);
     expect(kept).toBeLessThanOrEqual(21);
+  });
+  it('reads a measure only while its module still offers it', async () => {
+    const habits = registry.getById('habits');
+    const all = await measureOf(habits, context, 'all');
+    expect(all?.option.unit).toBe('check-ins');
+    expect((await all?.read(span(-6, 0)))?.value).toBeGreaterThan(0);
+    // A habit that is gone would read as nought, and a goal would take that for an answer.
+    expect(
+      await habits?.goalMetricProvider?.readMetric(context, 'habit:gone', span(-6, 0)),
+    ).toEqual(expect.objectContaining({ value: 0 }));
+    expect(await measureOf(habits, context, 'habit:gone')).toBeNull();
+    expect(await measureOf(registry.getById('travel'), context, 'all')).toBeNull();
   });
   it('counts a goal only from the day it starts', async () => {
     const metrics = registry.getById('habits')?.goalMetricProvider;

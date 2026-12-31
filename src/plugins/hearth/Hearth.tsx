@@ -92,7 +92,7 @@ function Room({ model, meals, tabs, tab, setTab, add }: RoomProps) {
   const [cooking, cook] = useState<{ item: Row; eat: number; meal?: Planned }>();
   const timers = useTimers();
   const claims = useClaims(model);
-  const { active: found, open, missing } = useOpenRecord(model, 'hearth');
+  const { active: found, open } = useOpenRecord(model, 'hearth');
   // A record of a part that is switched off is not opened by its address either.
   const active = found && model.on(parts[tabOf[found.payload.kind]]) ? found : undefined;
   const show = (id: string) => {
@@ -146,11 +146,6 @@ function Room({ model, meals, tabs, tab, setTab, add }: RoomProps) {
       <div className="page-stock">
         {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
         {!cooking && <TimerBar timers={timers} />}
-        {missing && (
-          <p role="status" className="notice">
-            This is not here any more. It may be in Trash, or it was never shared with you.
-          </p>
-        )}
         {tab === 'Groceries' && (
           <>
             {meals && (

@@ -9,6 +9,7 @@ import { BentoCanvas } from '@core/canvas/BentoCanvas';
 import { draftOf } from '@core/capture/handoff';
 import { type Session, Spaces } from '@core/connections/Spaces';
 import { readBoot } from '@core/data/boot';
+import { rebase } from '@core/data/documents';
 import { adoptDrafts, syncDrafts } from '@core/data/drafts';
 import { account, announce, recordsOf, storeFor } from '@core/data/runtime';
 import type { AuthUser } from '@core/data/types';
@@ -146,6 +147,20 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
             },
       );
     };
+    announce.clashed = (mine, theirs) => {
+      const { title } = (mine.data as { payload?: { title?: string } }).payload ?? {};
+      status.pushToast({
+        message: `Someone else changed ${title ? `“${title}”` : 'this'} at the same moment. Their version is kept.`,
+        tone: 'warning',
+        stay: true,
+        undoLabel: 'Use mine',
+        onUndo: () => {
+          // Only what this person wrote comes back, on top of whatever has happened since.
+          const now = repo.find(mine.path) ?? theirs;
+          repo.post([{ path: mine.path, data: rebase(theirs, mine.data, now).next }]);
+        },
+      });
+    };
     const retry = () =>
       void syncDrafts(repo, uid).catch(() => useShellStore.getState().setSyncStatus('error'));
     if (navigator.onLine) retry();
@@ -155,6 +170,7 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
       window.removeEventListener('online', retry);
       announce.status = () => {};
       announce.refused = () => {};
+      announce.clashed = undefined;
     };
   }, [repo, uid]);
 

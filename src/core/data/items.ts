@@ -51,9 +51,9 @@ export function useItems<T>(plugin: string) {
    * On screen before this returns. Sending it, and taking it back if refused, happens behind.
    * Undefined when the record is not complete enough to keep. A notice then says what is missing.
    */
-  function save(item: Item<T>, quiet = false) {
+  function save(item: Item<T>, quiet = false, careful = false) {
     try {
-      return keepItem(desk, item, known(item.id), { quiet }).saved;
+      return keepItem(desk, item, known(item.id), { quiet, careful }).saved;
     } catch (error) {
       if (!(error instanceof Unsaved)) throw error;
       pushToast({ message: error.message, tone: 'warning' });
@@ -62,11 +62,12 @@ export function useItems<T>(plugin: string) {
   }
   /**
    * Saves a form that was open for a while. What this person changed goes on top of the newest copy.
-   * If someone else changed the same field meanwhile nothing is saved, and the form can stay open.
+   * If someone else changed the same field meanwhile nothing is saved, and the form can stay open. When
+   * that is only found out behind, their words are kept and a notice offers this person's.
    */
   function edit(opened: Item<T>, draft: Item<T>) {
     const { next, clashes } = rebase(opened, draft, newest(opened));
-    if (!clashes.length) return save(next);
+    if (!clashes.length) return save(next, false, true);
     pushToast({
       message: 'This changed while you had it open. Your words are still here to copy.',
       tone: 'warning',

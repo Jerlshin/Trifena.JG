@@ -1,8 +1,16 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { InMemoryDataStore } from '@adapters/memory/memoryDataStore';
-import { type Change, change, type Documents, revise } from '@core/data/documents';
+import {
+  type Change,
+  change,
+  type Documents,
+  type Later,
+  rebase,
+  revise,
+} from '@core/data/documents';
 import { type Item, makeItem } from '@core/data/items';
 import { LocalDocuments } from '@core/data/local';
+import { undelivered } from '@core/data/outbox';
 import type { AuthUser } from '@core/data/types';
 import { applyPatch, loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +40,7 @@ class Server extends MemoryDocuments {
     for (const go of this.held.splice(0)) go();
   }
 }
-const report = { status: vi.fn(), refused: vi.fn() };
+const report = { status: vi.fn(), refused: vi.fn(), clashed: vi.fn() };
 const device = (source: Promise<Documents>) => new LocalDocuments('me', source, report);
 const titles = (repo: LocalDocuments) => repo.rows<Note>(list).rows?.map((n) => n.payload.title);
 const open: LocalDocuments[] = [];
@@ -252,5 +260,119 @@ describe('opening a workspace', () => {
     await store.patchWorkspace('me', patch);
     const again = await store.loadWorkspace('me');
     expect(again.moduleConfigs.filter((c) => c.enabled).map((c) => c.pluginId)).toEqual(['habits']);
+  });
+});
+
+describe('two people save the same record before either hears of the other', () => {
+  const edited = (n: Note, payload: Partial<Note['payload']>, careful = true) => ({
+    ...change(path, revise(n, { payload: { ...n.payload, ...payload } })),
+    ...(careful ? { careful } : {}),
+  });
+  const stored = async (server: Server, n: Note) =>
+    (await server.read<Note>(`${path}/${n.id}`))?.payload;
+  async function meet(careful: boolean) {
+    const server = new Server();
+    const first = note('Ferry');
+    const repo = await ready(server, first);
+    // The connection is slow, so nothing is heard of the other person until the answer comes.
+    server.hold = true;
+    repo.post([edited(first, { title: 'Night ferry', body: 'No bikes' }, careful)]);
+    server.hold = false;
+    const theirs = edited(first, { body: 'Three bikes' }, careful);
+    // Another device never saves in the same millisecond.
+    theirs.data = { ...theirs.data, updatedAt: new Date(Date.now() + 40).toISOString() };
+    await server.write([theirs]);
+    server.release();
+    await vi.waitFor(async () =>
+      expect((await server.read(`${path}/${first.id}`))?.revision).toBe(3),
+    );
+    return { server, first, repo };
+  }
+  it('keeps their words, saves the rest and says so once', async () => {
+    const { server, first, repo } = await meet(true);
+    expect(await stored(server, first)).toMatchObject({
+      title: 'Night ferry',
+      body: 'Three bikes',
+    });
+    expect(repo.find<Note>(`${path}/${first.id}`)?.payload.body).toBe('Three bikes');
+    expect(report.clashed).toHaveBeenCalledTimes(1);
+    const [mine, theirs] = report.clashed.mock.calls[0] ?? [];
+    expect(mine.data.payload.body).toBe('No bikes');
+    expect(theirs.payload.body).toBe('Three bikes');
+    expect(report.refused).not.toHaveBeenCalled();
+    // Bringing mine back later leaves what happened in between alone.
+    const later = { ...theirs, revision: 9, payload: { ...theirs.payload, title: 'Dawn ferry' } };
+    expect(rebase(theirs, mine.data, later).next.payload).toMatchObject({ body: 'No bikes' });
+  });
+  /** Without a connection a store queues what it gets, and the server decides much later. */
+  class Queue extends Server {
+    offline = false;
+    queued: (() => void)[] = [];
+    override async write(changes: Change[], later?: Later) {
+      if (!this.offline) return super.write(changes);
+      const decision = new Promise<void>((resolve) => this.queued.push(resolve)).then(() =>
+        super.write(changes),
+      );
+      if (later) later(decision);
+      else decision.catch(() => {});
+    }
+    reconnect() {
+      this.offline = false;
+      for (const go of this.queued.splice(0)) go();
+    }
+  }
+  it.each([1, 2])('without a connection, after %s saves in a row', async (saves) => {
+    const server = new Queue();
+    const first = note('Ferry');
+    const repo = await ready(server, first);
+    server.offline = true;
+    const one = edited(first, { title: 'Night ferry', body: 'No bikes' });
+    repo.post([one]);
+    await settled();
+    if (saves === 2) repo.post([edited(one.data as Note, { title: 'Late ferry' })]);
+    await settled();
+    // Not decided yet, so it would survive the end of this page.
+    expect(undelivered('me')).toBe(true);
+    server.offline = false;
+    const theirs = edited(first, { body: 'Three bikes' });
+    theirs.data = { ...theirs.data, updatedAt: new Date(Date.now() + 40).toISOString() };
+    await server.write([theirs]);
+    server.reconnect();
+    await vi.waitFor(() => expect(undelivered('me')).toBe(false));
+    expect(await stored(server, first)).toMatchObject({
+      title: saves === 2 ? 'Late ferry' : 'Night ferry',
+      body: 'Three bikes',
+    });
+    expect(report.clashed).toHaveBeenCalledTimes(1);
+    expect(report.refused).not.toHaveBeenCalled();
+  });
+  it('an edit of an earlier visit is made again on the newest copy', async () => {
+    const server = new Queue();
+    const first = note('Ferry');
+    const repo = await ready(server, first);
+    server.offline = true;
+    repo.post([edited(first, { title: 'Night ferry' })]);
+    await settled();
+    await repo.close(false);
+    // The page is gone, and what the store had queued is refused where nobody hears it.
+    server.offline = false;
+    const theirs = edited(first, { body: 'Three bikes' });
+    theirs.data = { ...theirs.data, updatedAt: new Date(Date.now() + 40).toISOString() };
+    await server.write([theirs]);
+    const next = device(Promise.resolve(server));
+    open.push(next);
+    await vi.waitFor(async () =>
+      expect(await stored(server, first)).toMatchObject({
+        title: 'Night ferry',
+        body: 'Three bikes',
+      }),
+    );
+    expect(report.clashed).not.toHaveBeenCalled();
+    expect(undelivered('me')).toBe(false);
+  });
+  it('lets the later one win without a word for a tick', async () => {
+    const { server, first } = await meet(false);
+    expect(await stored(server, first)).toMatchObject({ title: 'Night ferry', body: 'No bikes' });
+    expect(report.clashed).not.toHaveBeenCalled();
   });
 });

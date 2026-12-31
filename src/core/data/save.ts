@@ -88,14 +88,22 @@ export function keepItem<T>(
   desk: Desk,
   item: Item<T>,
   before?: Item<T>,
-  { quiet = false, extra = [] }: { quiet?: boolean; extra?: Change[] } = {},
+  {
+    quiet = false,
+    careful = false,
+    extra = [],
+  }: { quiet?: boolean; careful?: boolean; extra?: Change[] } = {},
 ) {
   const { repo, manifest } = desk;
   const day = getTodayLocalDate(desk.timezone);
   const next = timed(item, manifest, day);
   if (!next.deletedAt) check(next, manifest);
   const counted = totals(desk, next, day);
-  const saved = put(repo, [change(pathOf(desk), next), ...extra, ...(counted ? [counted] : [])]);
+  const saved = put(repo, [
+    { ...change(pathOf(desk), next), ...(careful ? { careful } : {}) },
+    ...extra,
+    ...(counted ? [counted] : []),
+  ]);
   if (!quiet && !next.deletedAt) announce(desk, day, next, before);
   return { saved, item: next };
 }
