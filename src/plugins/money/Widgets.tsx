@@ -1,97 +1,159 @@
 import type { Item } from '@core/data/items';
-import { useListening } from '@core/data/useRows';
-import { cash } from '@core/ui/cash';
 import { addDaysLocalDate as addDays } from '@shared/dates/localDate';
-import { useState } from 'react';
-import { Skeleton } from '../../design-system/Primitives';
-import { type Bill, type Budget, flow, isKind } from './engine';
-import { BudgetRow, dueLabel, PaySheet } from './Money';
-import { useMoney } from './useMoney';
+import type { WidgetSize } from '@shared/schemas/base';
+import { useMemo } from 'react';
+import { Trend } from '../../design-system/Charts';
+import { Action, Skeleton } from '../../design-system/Primitives';
+import { flow } from './engine';
+import { cash, short } from './figures';
+import { Ahead, hasLiquid, useLeft } from './Overview';
+import { BudgetRow, DueRow } from './Plans';
+import { usualPace } from './plan';
+import { type Money, useMoney } from './useMoney';
+import { monthName, paceWords } from './words';
 
-export function Cashflow() {
-  const model = useMoney(1);
-  const { spent, earned } = flow(model.live, model.home, model.table);
-  if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
+type Sized = { size?: WidgetSize };
+/** Stands last in every size, where all rooms have their way in. */
+const Open = ({ model }: { model: Money }) => (
+  <Action onClick={() => model.navigate('/p/money')}>Open money</Action>
+);
+function Left({ model }: { model: Money }) {
+  const { left, words, unknown } = useLeft(model);
+  return (
+    <>
+      <span className="quiet">{left.payday ? `Until ${left.payday}` : 'Until the month ends'}</span>
+      <strong className="amount">{cash(left.left, model.home)}</strong>
+      <span className="quiet">
+        {words}
+        {unknown.length > 0 && `. Without ${unknown.join(', ')}, no rate is known yet`}
+      </span>
+    </>
+  );
+}
+function Spent({ model, chart }: { model: Money; chart: boolean }) {
+  const { live, month, today, home, desk, table } = model;
+  const { book } = desk;
+  const pace = useMemo(
+    () => usualPace(live, month, { home, table, today, book }),
+    [live, month, home, table, today, book],
+  );
+  const spent = pace.now[pace.until - 1] ?? 0;
+  if (!chart)
+    return (
+      <>
+        <span className="quiet">Spent in {monthName(month)}</span>
+        <strong className="amount">{cash(spent, home)}</strong>
+      </>
+    );
+  return (
+    <Trend
+      label="Running total of spending"
+      finding={paceWords(pace, month, today, home)}
+      by="Day of the month"
+      labels={pace.now.map((_, i) => String(i + 1))}
+      series={[{ id: 'now', label: monthName(month), values: pace.now, slot: 'water' }]}
+      band={pace.band ?? undefined}
+      bandLabel="Usual"
+      format={(v) => cash(v, home)}
+      axis={(v) => short(v, home)}
+      height={120}
+      table={false}
+    />
+  );
+}
+function Balances({ model }: { model: Money }) {
+  const { live, month, home, table, open, balances } = model;
+  const { spent, earned, missing } = flow(
+    live.filter((e) => e.day.startsWith(month)),
+    home,
+    table,
+  );
+  return (
+    <>
+      <div className="line">
+        <span className="grow">
+          <span className="under quiet">Spent in {monthName(month)}</span>
+          <strong className="amount">{cash(spent, home)}</strong>
+        </span>
+        <span>
+          <span className="under quiet">Came in</span>
+          <strong>{cash(earned, home)}</strong>
+        </span>
+      </div>
+      {missing > 0 && <span className="quiet">{missing} without an exchange rate left out.</span>}
+      {open.slice(0, 5).map((w) => (
+        <span className="line quiet rule" key={w.id}>
+          <span className="grow">{w.payload.title}</span>
+          {cash(balances[w.id] ?? 0, w.payload.currency)}
+        </span>
+      ))}
+    </>
+  );
+}
+/** One widget in five sizes: what is left, what was spent, the wallets, and the weeks ahead. */
+export function Cashflow({ size = '2x1' }: Sized) {
+  const model = useMoney(['wallet', 'bill', 'payday']);
+  const { ready, loaded, sure, wallets, entries, space } = model;
+  if (!ready || !loaded) return <Skeleton shape="widget" label="Opening money…" />;
+  const known = model.feature('runway') && hasLiquid(model) && sure;
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
-      <h2>{model.space.circle ? 'Shared this month' : 'This month'}</h2>
-      {model.wallets.length || model.entries.length ? (
-        <>
-          <div className="line">
-            <span className="grow">
-              <span className="under quiet">Spent</span>
-              <strong className="amount">{cash(spent, model.home)}</strong>
-            </span>
-            <span>
-              <span className="under quiet">Came in</span>
-              <strong>{cash(earned, model.home)}</strong>
-            </span>
-          </div>
-          {model.open.slice(0, 3).map((w) => (
-            <span className="line quiet rule" key={w.id}>
-              <span className="grow">{w.payload.title}</span>
-              {cash(model.balances[w.id] ?? 0, w.payload.currency)}
-            </span>
-          ))}
-        </>
-      ) : (
+      <h2>{space.circle ? 'Shared this month' : size[0] === '4' && known ? 'Ahead' : 'Now'}</h2>
+      {!wallets.length && !entries.length ? (
         <p className="quiet">Add a wallet to see what comes in and goes out.</p>
+      ) : size === '1x1' ? (
+        known ? (
+          <Left model={model} />
+        ) : (
+          <Spent model={model} chart={false} />
+        )
+      ) : size === '2x2' ? (
+        <Balances model={model} />
+      ) : size[0] === '4' && known ? (
+        <Ahead model={model} height={size === '4x1' ? 150 : 220} />
+      ) : (
+        <Spent model={model} chart />
       )}
-      <button type="button" className="action" onClick={() => model.navigate('/p/money')}>
-        Open money
-      </button>
+      <Open model={model} />
     </div>
   );
 }
-export function Plans() {
-  const model = useMoney(1);
-  const { repo, path } = model;
-  const [paying, pay] = useState<Item<Bill>>();
-  const queries = ['budget', 'bill'].map((kind) => ({
-    path,
-    filter: { 'payload.kind': kind, deletedAt: null },
-    size: 8,
-  }));
-  useListening(repo, queries);
-  const plans = queries.flatMap((q) => repo.rows<Item<Budget | Bill>>(q).rows ?? []);
-  const budgets = plans.filter(isKind<Budget>('budget'));
-  const due = plans
-    .filter(isKind<Bill>('bill'))
-    .filter((b) => b.payload.due <= addDays(model.today, 7))
-    .sort((a, b) => a.payload.due.localeCompare(b.payload.due));
-  if (!model.loaded) return <Skeleton shape="widget" label="Opening money…" />;
+export function Plans({ size = '2x1' }: Sized) {
+  const model = useMoney(['wallet', 'budget', 'plan', 'bill', 'payday']);
+  const { ready, loaded, today, navigate } = model;
+  if (!ready || !loaded) return <Skeleton shape="widget" label="Opening money…" />;
+  const most = size === '1x1' ? 1 : size === '2x1' || size === '4x1' ? 2 : 4;
+  const budgets = model.feature('budgets') ? model.budgets : [];
+  const due = (model.feature('bills') ? [...model.bills, ...model.paydays] : [])
+    .filter((b) => b.payload.active && b.payload.due <= addDays(today, 7))
+    .sort((a, b) => (a.payload.due < b.payload.due ? -1 : 1));
+  const open = (id: string) => navigate(`/p/money/item/${id}`);
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
-      <h2>Budgets &amp; Bills</h2>
-      {budgets.slice(0, 3).map((b) => (
-        <BudgetRow key={b.id} model={model} budget={b.payload} />
-      ))}
-      {due.slice(0, 3).map((b) => (
-        <div className="line rule" key={b.id}>
-          <span className="grow">
-            {b.payload.title}{' '}
-            <span className="quiet">
-              {cash(b.payload.amount, b.payload.currency)}, {dueLabel(b.payload.due, model.today)}
-            </span>
-          </span>
-          {model.canAdd && (
-            <button
-              type="button"
-              className="action"
-              aria-label={`Pay ${b.payload.title}`}
-              onClick={() => pay(b)}
-            >
-              Pay
-            </button>
-          )}
-        </div>
+      <h2>{budgets.length || !due.length ? 'Budgets and bills' : 'Bills'}</h2>
+      {due.length > 0 && (
+        <ul className="entries">
+          {due.slice(0, most).map((b) => (
+            <DueRow key={b.id} model={model} item={b} open={open} />
+          ))}
+        </ul>
+      )}
+      {(size === '1x1' && due.length ? [] : budgets.slice(0, most)).map((b) => (
+        <Plan key={b.id} model={model} item={b} />
       ))}
       {!budgets.length && !due.length && (
         <p className="quiet">No budgets yet, and nothing due this week.</p>
       )}
-      {paying && <PaySheet model={model} bill={paying} close={() => pay(undefined)} />}
+      <Open model={model} />
     </div>
   );
+}
+/** A budget for a year or one that carries over needs months this device may not have here. */
+function Plan({ model, item }: { model: Money; item: Item<Money['budgets'][number]['payload']> }) {
+  const { per, carry, title } = item.payload;
+  if (!model.full && (per === 'Year' || carry))
+    return <p className="quiet">{title} is worked out once Money was open on this device.</p>;
+  return <BudgetRow model={model} item={item} />;
 }
