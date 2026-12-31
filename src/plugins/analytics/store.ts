@@ -162,10 +162,10 @@ export function useWeek(start: Day, budget?: { reads: number; fresh: number }) {
   const over = addDays(start, 6) < today;
   const { item, settled, keep } = useOwn<Snapshot>(idOfWeek(start));
   const stored = item?.payload.kind === 'digest' ? item.payload : undefined;
-  const [asked, ask] = useState('');
+  const [asked, ask] = useState<{ week: Day; before?: unknown }>();
   // A week that was kept complete, or is older than the last one, stays as it is until asked for.
   const rests =
-    asked !== start && !!stored && ((stored.final && !!stored.figures) || start < latest);
+    asked?.week !== start && !!stored && ((stored.final && !!stored.figures) || start < latest);
   const { report, busy, count, renew } = useRooms(
     settled && !rests ? `week ${start}` : '',
     (hand) => weekIn(hand, session, start),
@@ -186,12 +186,13 @@ export function useWeek(start: Day, budget?: { reads: number; fresh: number }) {
     !!live?.lines.length &&
     (report?.asOf ?? 0) >= closed &&
     news;
-  const answered = asked === start && !busy && !!live;
+  // Only an answer that came after the press is what was asked for.
+  const answered = asked?.week === start && !busy && !!live && report !== asked.before;
   useEffect(() => {
     if (!live) return;
     if (answered) {
       keep({ ...live, refreshed: new Date().toISOString() });
-      ask('');
+      ask(undefined);
     } else if (save) keep(live);
     // The answer itself is new on every render. These two say when there is something to write.
   }, [save, answered]);
@@ -205,7 +206,7 @@ export function useWeek(start: Day, budget?: { reads: number; fresh: number }) {
     canRefresh: !stored || !over || renewable(stored, latest),
     count,
     refresh() {
-      if (over && mine) ask(start);
+      if (over && mine) ask({ week: start, before: report });
       renew();
     },
     /** A line of one's own. It stays when the week is written again. */

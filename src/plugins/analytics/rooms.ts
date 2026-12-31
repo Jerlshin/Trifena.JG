@@ -163,18 +163,21 @@ export function useRooms<T>(
       if (!live) return;
       // Days before today are what counts here. What was heard since midnight has them complete.
       const midnight = localMidnightMillis(getTodayLocalDate(profile.timezone), profile.timezone);
-      const stale = [...hand.asked.values()]
+      const visit = `${name} ${midnight}`;
+      const pressed = turn > 0 && !caught.current;
+      if (caught.current === visit || (!fresh && !pressed)) return;
+      caught.current = visit;
+      const known = [...hand.asked.values()]
         .flatMap((asked) => [...asked.values()])
-        .filter((a) => a.heard < midnight)
         .sort((a, b) => a.heard - b.heard);
-      if (fresh && stale.length && caught.current !== `${name} ${midnight}`) {
-        caught.current = `${name} ${midnight}`;
-        const before = repo.noted;
-        const some = stale.slice(0, turn ? stale.length : fresh);
-        await Promise.all(some.map(({ query }) => hear(repo, query)));
-        if (live && before === repo.noted)
-          show(await latest.current.work(handOf(latest.current.session, 0, full)));
-      }
+      // By itself a visit asks for the oldest few. Someone who presses the button gets all of it.
+      const some = pressed ? known : known.filter((a) => a.heard < midnight).slice(0, fresh);
+      if (!some.length) return;
+      const before = repo.noted;
+      const unique = new Map(some.map(({ query }) => [JSON.stringify(query), query]));
+      await Promise.all([...unique.values()].map((query) => hear(repo, query)));
+      if (live && before === repo.noted)
+        show(await latest.current.work(handOf(latest.current.session, 0, full)));
     }
     void run()
       .catch(() => undefined)

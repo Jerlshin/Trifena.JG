@@ -204,6 +204,10 @@ describe('the room', () => {
       figures: expect.arrayContaining([expect.objectContaining({ id: 'body.sleep', avg: true })]),
     });
     expect(weeks().length).toBeLessThanOrEqual(count + 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Write it again' }));
+    await waitFor(() =>
+      expect(weeks().at(-1)).toMatchObject({ line: 'We moved.', refreshed: expect.any(String) }),
+    );
   });
   it('shows the last seven days on a dashboard, and names who was not counted', async () => {
     await seed();
@@ -213,5 +217,24 @@ describe('the room', () => {
     await settle(200);
     expect(screen.getByText('Last seven days')).toBeTruthy();
     expect(server.sent).toEqual([]);
+    // Another device adds to yesterday. A press on the button hears of it.
+    const day = add(today, -1);
+    const id = day.slice(0, 7);
+    const month = await server.read<BaseDocument & { marks: Record<string, object> }>(
+      `users/me/bodyRollups/${id}`,
+    );
+    const old = screen.getByText('Movement').parentElement?.textContent;
+    await server.write([
+      change('users/me/bodyRollups', {
+        ...(month as BaseDocument),
+        revision: 2,
+        updatedAt: new Date().toISOString(),
+        marks: { ...month?.marks, [day]: { sleepHours: 7, moveMins: 400 } },
+      } as BaseDocument),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() =>
+      expect(screen.getByText('Movement').parentElement?.textContent).not.toBe(old),
+    );
   });
 });
