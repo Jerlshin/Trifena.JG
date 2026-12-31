@@ -428,7 +428,7 @@ test('an old weekday recipe is suggested, and an unknown address is explained', 
   await tonight.getByRole('button', { name: 'Cooked' }).click();
   await expect(tonight).toContainText('Cooked');
   await page.goto('/p/hearth/item/nowhere');
-  await expect(page.getByText('This is not here any more.')).toBeVisible();
+  await expect(page.getByText('This record is no longer here.')).toBeVisible();
 });
 
 test('the dashboard ticks groceries and counts what it knows', async ({ page }) => {

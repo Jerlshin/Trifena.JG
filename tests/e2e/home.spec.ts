@@ -425,8 +425,9 @@ test('a label of a circle says nothing to someone who is not in it', async ({ pa
   await page.goto(`/p/home/item/mower?in=${circle}`);
   await expect(page.locator('h1')).toBeVisible();
   await expect(
-    page.getByText(/not here|no access|not shared|cannot be opened/i).first(),
+    page.getByText('This address leads into a circle that this account is not part of.'),
   ).toBeVisible();
+  await expect(sound(page)).resolves.toBeUndefined();
   await expect(page.locator('body')).not.toContainText('Lawn mower');
   await expect(page.locator('body')).not.toContainText('Shed');
 });
@@ -554,7 +555,7 @@ test('a chore is written down for an asset, in certain months', async ({ page })
 
 test('an unknown address and a search without a hit are explained', async ({ page }) => {
   await visit(page, house(), laptop, '/p/home/item/nowhere');
-  await expect(page.getByText('This is not here any more.')).toBeVisible();
+  await expect(page.getByText('This record is no longer here.')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Find a chore' }).fill('submarine');
   await expect(page.getByText('No chore has “submarine” in it.')).toBeVisible();
   await expect(sound(page)).resolves.toBeUndefined();

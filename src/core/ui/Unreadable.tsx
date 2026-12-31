@@ -38,17 +38,21 @@ export function Unreadable({ records }: { records: readonly BaseDocument[] }) {
  * still arriving, and about a record that was here a moment ago and has just been deleted.
  */
 export function Missing({ pluginId }: { pluginId: string }) {
-  const { focus, whole, records, broken, navigate } = useSpace();
+  const { focus, whole, records, broken, navigate, space } = useSpace();
   const seen = useRef('');
   const asked = focus?.pluginId === pluginId ? focus.id : undefined;
   const all = [...(records[pluginId] ?? []), ...(broken[pluginId] ?? [])];
   const here = all.some((r) => r.id === asked && !r.deletedAt);
   if (asked && here) seen.current = asked;
   if (!asked || here || !whole[pluginId] || seen.current === asked) return null;
+  // A label or a link of a circle this person is not in. What it names stays unknown to them.
+  const circle = new URLSearchParams(location.search).get('in');
   return (
     <div className="line notice" role="status">
       <span className="grow">
-        This record is no longer here. If it was deleted in the last 30 days, it is in Trash.
+        {circle && circle !== space.circle
+          ? 'This address leads into a circle that this account is not part of. Someone in the circle can invite you, or you can sign in with your other account.'
+          : 'This record is no longer here. If it was deleted in the last 30 days, it is in Trash.'}
       </span>
       <Action onClick={() => navigate(`/p/${pluginId}`)}>Close</Action>
     </div>

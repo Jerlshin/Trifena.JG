@@ -107,7 +107,7 @@ function Room({
   const [find, search] = useState('');
   const hand = useHandoff('home');
   const plans = !!(hand('tasks', { title: '' }) ?? hand('rhythm', { title: '' }));
-  const { active: found, open: turnTo, missing } = useOpenRecord(model, 'home');
+  const { active: found, open: turnTo } = useOpenRecord(model, 'home');
   // A record of a part that is switched off is not opened by its address either.
   const active = found && tabs.includes(tabOf[found.payload.kind]) ? found : undefined;
   const open = (id?: string) => {
@@ -164,11 +164,6 @@ function Room({
     <>
       <div className="page-stock">
         {tabs.length > 1 && <Tabs values={tabs} value={tab} set={setTab} />}
-        {missing && (
-          <p role="status" className="notice">
-            This is not here any more. It may be in Trash, or it was never shared with you.
-          </p>
-        )}
         {tab === 'Upkeep' ? (
           <House
             model={model}
