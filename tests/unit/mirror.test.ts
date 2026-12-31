@@ -560,14 +560,16 @@ describe('a burst of changes made here', () => {
     expect(first).toBeGreaterThanOrEqual(120);
     expect(second).toBe(1);
   });
-  it('is read back once also when the last of them were not confirmed before leaving', async () => {
-    // A change two seconds after a confirmed one can be at most two seconds younger.
+  it('is read back once also when somebody else changed something with it', async () => {
     expect((await comeBack(180_000, 2_000))[1]).toBe(1);
   });
   it('is read back again while something older could still turn up', async () => {
     expect((await comeBack(5_000))[1]).toBeGreaterThan(1);
     // Somebody else changed two records a moment before this visit. Those two are asked for again.
     expect((await comeBack(5_000, 180_000))[1]).toBe(2);
+  });
+  it('does not trust what it knew about the clock for longer than a day', async () => {
+    expect((await comeBack(2 * 86_400_000))[1]).toBeGreaterThan(1);
   });
 });
 describe('how old an answer is', () => {

@@ -21,6 +21,27 @@ const byId = (rows: Iterable<BaseDocument>) => [...rows].sort((a, b) => (a.id < 
 const denied = (error: unknown) =>
   !!error && typeof error === 'object' && Reflect.get(error, 'code') === 'permission-denied';
 
+const clock = 'trifena.clock';
+/**
+ * The latest moment a stamp can have been given, by the clock of this device. A stamp is never seen
+ * before it is given, so the smallest gap seen today is at least the difference between both clocks.
+ * Without it, changes from minutes ago look new to the next visit and are all read once more. An older
+ * gap is not used, because a clock may have been set meanwhile.
+ */
+function givenAt(stamp: number) {
+  const now = Date.now();
+  let gap = now - stamp;
+  try {
+    const kept = JSON.parse(localStorage.getItem(clock) ?? '{}') as { gap?: number; at?: number };
+    const useful = typeof kept.gap === 'number' && Math.abs(now - (kept.at ?? 0)) < day;
+    if (useful && kept.gap !== undefined && kept.gap <= gap) gap = kept.gap;
+    else localStorage.setItem(clock, JSON.stringify({ gap, at: now }));
+  } catch {
+    // Without storage every stamp counts as new, which only costs reads.
+  }
+  return Math.min(now, stamp + gap);
+}
+
 /**
  * Keeps every document of one list. The first time it goes through all pages. After that it only
  * asks what is new since the last answer, so a list of thousands costs one read to open.
@@ -40,8 +61,6 @@ export class Mirror {
   private countedAt = 0;
   /** When the server last said what is new here, also on an earlier visit. */
   heardAt = 0;
-  /** When the server last confirmed a change made here. Its stamp is no newer than that. */
-  private landedAt = 0;
   /** Shown here but not confirmed. Read again if the server never mentions them. */
   private unsure = new Set<string>();
   private waiting = new Set<() => void>();
@@ -57,7 +76,6 @@ export class Mirror {
 
   state(ahead: string[]): ListState {
     const { complete, cursor, movedAt, firm, after, checkedAt, countedAt, heardAt } = this;
-    const { landedAt } = this;
     const unsure = [...new Set([...this.unsure, ...ahead])];
     return {
       complete,
@@ -68,7 +86,6 @@ export class Mirror {
       checkedAt,
       countedAt,
       heardAt,
-      landedAt,
       unsure,
     };
   }
@@ -81,7 +98,6 @@ export class Mirror {
     this.checkedAt = state.checkedAt;
     this.countedAt = state.countedAt;
     this.heardAt = state.heardAt ?? 0;
-    this.landedAt = state.landedAt ?? 0;
     this.unsure = new Set(state.unsure);
     return byId(rows());
   }
@@ -174,30 +190,10 @@ export class Mirror {
     this.list.update(() => [], true);
     this.tell();
   }
-  /** The server has a change that was made here. */
-  landed() {
-    this.landedAt = Date.now();
-  }
-  /**
-   * The latest this stamp can have been given, by the clock of this device. The stamp of a change made
-   * here is as old as its confirmation, and the server's own stamps say how much later another came.
-   */
-  private given(stamp: number, docs: BaseDocument[]) {
-    if (!this.landedAt || !this.unsure.size) return Date.now();
-    const rows = new Map(this.list.rows().map((row) => [row.id, row]));
-    const ours = docs.flatMap(({ id, syncedAt, revision, updatedAt }) => {
-      const row = this.unsure.has(id) ? rows.get(id) : undefined;
-      return syncedAt && row?.revision === revision && row.updatedAt === updatedAt
-        ? [syncedAt]
-        : [];
-    });
-    if (!ours.length) return Date.now();
-    return Math.min(Date.now(), this.landedAt + Math.max(0, stamp - Math.max(...ours)));
-  }
   private note(docs: BaseDocument[]) {
     const newest = Math.max(0, ...docs.map((d) => d.syncedAt ?? 0));
     if (newest > this.cursor) {
-      this.movedAt = this.given(newest, docs);
+      this.movedAt = givenAt(newest);
       this.cursor = newest;
     }
     for (const { id, syncedAt } of docs) if (syncedAt) this.unsure.delete(id);

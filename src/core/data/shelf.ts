@@ -19,8 +19,6 @@ export interface ListState {
   countedAt: number;
   /** When the server last said what is new. Missing from earlier versions. */
   heardAt?: number;
-  /** When it last confirmed a change made here. Missing from earlier versions. */
-  landedAt?: number;
   /** Rows shown before the server had confirmed them. */
   unsure: string[];
 }
