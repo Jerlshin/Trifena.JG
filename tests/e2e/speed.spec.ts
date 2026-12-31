@@ -258,6 +258,11 @@ test('open modules come back at once, without a placeholder or a second read', a
   for (const [name, heading] of places) {
     await go(name, heading);
     await page.waitForTimeout(far * 2);
+    // Net worth is noted once for each month that ended, when the page is idle. That is not a return.
+    if (name === 'Money')
+      await page.waitForFunction(() =>
+        Object.keys(localStorage).some((key) => key.startsWith('trifena.money.worth.')),
+      );
   }
   const before = await page.evaluate(() => window.billed);
   const took: Record<string, number> = {};

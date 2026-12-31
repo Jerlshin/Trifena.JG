@@ -118,7 +118,7 @@ test('a link is there before its target has arrived, and one tap looks through e
   const linked = page.getByRole('region', { name: 'Connected records' });
   await expect(linked).toContainText('The goal this note serves');
   await expect(linked).not.toContainText('Call the dentist');
-  await page.getByRole('button', { name: /^Look for links in \d+ more modules$/ }).click();
+  await page.getByRole('button', { name: 'Look for links in other modules' }).click();
   await expect(linked).toContainText('Call the dentist');
   await expect(page.getByText(/^Looking through/)).toHaveCount(0);
 });

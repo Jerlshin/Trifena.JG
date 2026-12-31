@@ -82,13 +82,12 @@ export function Related({ id, pluginId }: { id: string; pluginId?: string }) {
 
   const links = [...seen.values()];
   const more = unseen.filter((p) => p !== (pluginId ?? current?.pluginId));
-  const rooms = more.length === 1 ? 'one more module' : `${more.length} more modules`;
   // Reading every module can cost thousands of reads on a new device, so a person asks for it.
   const further =
     more.length > 0 &&
     (looking ? (
       <p className="quiet" role="status">
-        Looking through {rooms}…
+        Looking through your other modules…
       </p>
     ) : (
       <Action
@@ -98,7 +97,7 @@ export function Related({ id, pluginId }: { id: string; pluginId?: string }) {
           survey();
         }}
       >
-        Look for links in {rooms}
+        Look for links in other modules
       </Action>
     ));
   if (!links.length) return further || null;
