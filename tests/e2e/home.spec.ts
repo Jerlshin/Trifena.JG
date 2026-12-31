@@ -553,6 +553,22 @@ test('a chore is written down for an asset, in certain months', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Boiler' }).locator('.chore')).toHaveCount(2);
 });
 
+test('a form changes the rhythm and leaves the last time to the history', async ({ page }) => {
+  await visit(page, house(), laptop, '/p/home/item/kettle');
+  await button(page, 'Edit').click();
+  const form = page.getByRole('dialog', { name: 'Descale the kettle' });
+  await expect(form.getByLabel('Last done')).toHaveCount(0);
+  await expect(form.getByRole('status')).toContainText('puts that right');
+  await form.getByLabel('Every').fill('90');
+  await expect(form.getByRole('status')).toContainText('Next in 18 days');
+  expect(await scan(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Save chore' }).click();
+  await expect(form.getByText('Next in 18 days')).toBeVisible();
+  await expect
+    .poll(async () => (await payload(page, 'kettle')) as unknown)
+    .toMatchObject({ cadenceDays: 90, lastDone: ago(72), activity: { [ago(72)]: 1 } });
+});
+
 test('an unknown address and a search without a hit are explained', async ({ page }) => {
   await visit(page, house(), laptop, '/p/home/item/nowhere');
   await expect(page.getByText('This record is no longer here.')).toBeVisible();
@@ -561,6 +577,97 @@ test('an unknown address and a search without a hit are explained', async ({ pag
   await expect(sound(page)).resolves.toBeUndefined();
   await button(page, 'Show all rooms').click();
   await expect(chores(page)).not.toHaveCount(0);
+});
+
+test('a cost goes to Money once, and both pages count it once', async ({ page }) => {
+  const wallet: Doc = [
+    `${root}/modules/money/items/bank`,
+    {
+      ...base('bank'),
+      author: uid,
+      shared: false,
+      cap: 'full_edit',
+      payload: {
+        kind: 'wallet',
+        title: 'Everyday',
+        type: 'Bank',
+        currency: 'EUR',
+        archived: false,
+      },
+    },
+  ];
+  await visit(page, [...house(), wallet], laptop, '/p/home/item/service');
+  const record = page.getByRole('dialog', { name: 'Have the boiler serviced' });
+  await record.getByRole('button', { name: 'Add a day, time or cost' }).click();
+  await record.getByLabel('Cost').fill('120');
+  await record.getByLabel('Note').fill('Kern came by');
+  await record.getByRole('button', { name: 'Mark as done' }).click();
+  await record.getByRole('button', { name: 'Add to Money: Kern came by' }).click();
+  const capture = page.getByRole('dialog').filter({ hasText: 'Save expense' });
+  await expect(capture.getByLabel('Amount', { exact: true })).toHaveValue('120.00');
+  await capture.getByRole('button', { name: 'Save expense' }).click();
+  await expect(capture).toHaveCount(0);
+  const history = record.getByRole('region', { name: 'History' });
+  await expect(history).toContainText('€120.00 in Money');
+  await expect(record.getByRole('button', { name: /Add to Money/ })).toHaveCount(0);
+  // Also after a new start, when only the address is known.
+  await page.goto('/p/home/item/boiler');
+  const thing = page.getByRole('dialog', { name: 'Boiler' });
+  const worth = thing.getByRole('region', { name: 'Repair or replace?' });
+  await expect(worth).toContainText('€360.00');
+  await expect(worth).toContainText('€3,560.00');
+  await expect(thing.getByRole('region', { name: 'Its life so far' })).toContainText(
+    '€120.00 in Money',
+  );
+  await expect(thing.getByRole('button', { name: 'Add to Money: Kern came by' })).toHaveCount(0);
+});
+
+test('a few jobs become one task, and one gets a time', async ({ page }) => {
+  await visit(page, house());
+  await button(page, 'Plan a few jobs').click();
+  const sheet = page.getByRole('dialog', { name: 'Plan a few jobs' });
+  await sheet.getByRole('checkbox', { name: /Descale the kettle/ }).check();
+  await sheet.getByRole('checkbox', { name: /Have the boiler serviced/ }).check();
+  await expect(sheet.getByRole('status')).toContainText('2 jobs chosen, about 60 min');
+  expect(await scan(page)).toEqual([]);
+  await sheet.getByRole('button', { name: 'Add to Tasks' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click();
+  const tasks = async () =>
+    (await stored(page, /modules\/tasks\/items/)).map(([, d]) => d.payload) as unknown[];
+  await expect.poll(tasks).toEqual([
+    expect.objectContaining({
+      title: 'Around the house',
+      links: [
+        expect.objectContaining({ targetId: 'kettle' }),
+        expect.objectContaining({ targetId: 'service' }),
+      ],
+    }),
+  ]);
+  await page.goto('/p/home/item/gutters');
+  await page.getByRole('dialog').getByRole('button', { name: 'Set a time for it' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Save/ }).click();
+  const events = async () =>
+    (await stored(page, /modules\/rhythm\/items/)).map(([, d]) => d.payload) as unknown[];
+  await expect.poll(events).toEqual([
+    expect.objectContaining({
+      title: 'Clear the gutters',
+      links: [expect.objectContaining({ targetId: 'gutters' })],
+    }),
+  ]);
+});
+
+test('work done without a connection is kept and sent', async ({ page, context }) => {
+  await visit(page, house(), phone);
+  await context.setOffline(true);
+  await page
+    .getByRole('region', { name: 'Next up' })
+    .getByRole('button', { name: 'Done today' })
+    .click();
+  await expect(row(page, 'Descale the kettle')).toContainText('Done today');
+  await context.setOffline(false);
+  await page.reload();
+  await expect(row(page, 'Descale the kettle')).toContainText('Done today');
+  await expect.poll(() => marks(page, 'kettle')).toHaveLength(1);
 });
 
 test('the dashboard shows what is next and takes it as done', async ({ page }) => {
