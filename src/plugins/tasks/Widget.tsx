@@ -5,7 +5,7 @@ import { Action } from '../../design-system/Primitives';
 import { Tick } from '../../design-system/Tick';
 import { Compose } from './Compose';
 import { details } from './Entry';
-import { byTime, daysOf, isLate, isOpen, type Row, sheet, span, upcoming } from './engine';
+import { byTime, daysOf, isLate, isOpen, type Row, sheet, soon, span, upcoming } from './engine';
 import { dayName } from './parse';
 import { count, type Model, useTasks } from './useTasks';
 
@@ -34,9 +34,13 @@ function Card({ item, model }: { item: Row; model: Model }) {
     </div>
   );
 }
+/** Whether some came in no order, from before tasks carried the day they want to be seen. */
+const mixed = ({ whole, items }: Model) =>
+  !whole && items.some(({ payload }) => !payload.soon && soon(payload));
 /** How many are left, honest about a dashboard that only has the next few. */
 function left(n: number, model: Model) {
-  return !model.whole && model.items.length >= 8 && n >= model.items.length
+  const { whole, items } = model;
+  return mixed(model) || (!whole && items.length >= 8 && n >= items.length)
     ? `${n} or more`
     : `${n}`;
 }
@@ -124,8 +128,11 @@ export default function Widget({
             );
           })}
         </ul>
-        {!model.whole && model.items.length >= 8 && (
-          <p className="quiet">Made from the next {model.items.length}. Tasks has all of them.</p>
+        {(mixed(model) || (!model.whole && model.items.length >= 8)) && (
+          <p className="quiet">
+            Made from {mixed(model) ? '' : 'the next '}
+            {count(model.items.length)}. Tasks has all of them.
+          </p>
         )}
         <Action onClick={goto}>Open tasks</Action>
       </div>

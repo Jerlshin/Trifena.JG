@@ -320,8 +320,10 @@ describe('marks in one document', () => {
 describe('two people changing one list', () => {
   type List = BaseDocument & { payload: { lines: { id: string; text: string; done?: boolean }[] } };
   const line = (id: string, done = false) => ({ id, text: id, done });
+  // Three versions of one record were made once, so they share the moment it was made.
+  const made = base('list');
   const list = (...lines: { id: string; text: string; done?: boolean }[]): List => ({
-    ...base('list'),
+    ...made,
     payload: { lines },
   });
   const ids = (l: List) => l.payload.lines.map((x) => `${x.id}${x.done ? '✓' : ''}`).join(' ');

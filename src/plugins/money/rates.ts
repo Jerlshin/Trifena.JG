@@ -1,5 +1,5 @@
 import { base, change, type Documents } from '@core/data/documents';
-import { addDaysLocalDate, assertLocalDate } from '@shared/dates/localDate';
+import { addDaysLocalDate, assertLocalDate, type LocalDateString } from '@shared/dates/localDate';
 import {
   type FxTable,
   FxTableSchema,
@@ -60,6 +60,8 @@ async function cached(repo: Documents, day: string) {
     return null;
   }
 }
+/** The table somebody saved on a day, for a balance of that day. One read, and no guess without it. */
+export const storedRates = (repo: Documents, day: LocalDateString) => cached(repo, day);
 /**
  * The first person to need rates on a UTC day fetches them for everyone. Later readers cost one
  * read. If the shared copy looks wrong next to the last table this device saw, the source decides.

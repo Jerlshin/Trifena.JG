@@ -1,0 +1,394 @@
+/* Notes: places, list and page. The page is good paper, and what stands around it steps back. */
+.binder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  align-items: start;
+}
+.binder-places,
+.binder-list {
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--paper-wash);
+  border-radius: var(--deckle);
+  box-shadow: var(--binding);
+}
+.binder-places {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.binder-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+[role="dialog"] .binder-places {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.binder-title {
+  flex-wrap: wrap;
+}
+.binder-title h2 {
+  font: 480 var(--subtitle) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.binder-page {
+  min-width: 0;
+  animation: note-open var(--tap) var(--ease-calm);
+}
+@keyframes note-open {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .binder-page {
+    animation: none;
+  }
+}
+@media (min-width: 768px) {
+  .binder {
+    grid-template-columns: minmax(14rem, 32%) minmax(0, 1fr);
+  }
+  /* The columns stay beside a long page. Only their rows scroll, the search field does not. */
+  .binder > :is(.binder-places, .binder-list) {
+    position: sticky;
+    top: calc(var(--sky-clearance) + var(--space-3));
+    max-height: max(24rem, calc(100dvh - var(--sky-clearance) - var(--safe-dock)));
+  }
+  .binder > .binder-places {
+    overflow-y: auto;
+  }
+  .binder > .binder-list > .note-rows {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .binder-list > :not(.note-rows) {
+    flex: none;
+  }
+}
+@media (min-width: 1200px) {
+  .binder {
+    grid-template-columns: 14rem 20rem minmax(0, 1fr);
+  }
+  .binder[data-columns="false"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .binder[data-columns="false"][data-beside="false"] > .binder-page {
+    width: min(100%, 52rem);
+    margin-inline: auto;
+  }
+  /* Two pages need the room of the places. The list stays, to pick what goes beside. */
+  .binder[data-beside="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .binder[data-beside="true"] > :is(.binder-places, .binder-list) {
+    display: none;
+  }
+}
+
+/* One place, with how much is kept there. */
+.binder-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--unit) var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.binder-place > .grow {
+  min-width: 0;
+}
+.binder-place:hover {
+  background: var(--bg-surface-hover);
+}
+.binder-place[aria-current="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 620;
+}
+[data-level="1"] > .binder-place {
+  padding-inline-start: var(--space-5);
+}
+[data-level="2"] > .binder-place {
+  padding-inline-start: var(--space-8);
+}
+[data-level="3"] > .binder-place {
+  padding-inline-start: var(--space-10);
+}
+
+/* One note in the list. */
+.note-row {
+  position: relative;
+  display: grid;
+  gap: var(--micro);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-3);
+  border-bottom: var(--rule);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.note-row strong,
+.note-found strong {
+  font: 510 1.12rem / 1.3 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.note-row small {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.note-row:hover {
+  background: var(--bg-surface-hover);
+}
+.note-row:focus-visible {
+  outline-offset: calc(-1 * var(--unit));
+}
+.note-row[aria-current="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+/* A pinned note has a folded corner, a sealed one a seal. The words below say the same. */
+.note-row:is([data-pinned="true"], [data-sealed="true"]) {
+  padding-inline-end: var(--space-8);
+}
+.note-row[data-pinned="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: linear-gradient(225deg, var(--bg-canvas) 50%, var(--border-strong) 50%);
+}
+.note-row[data-sealed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: var(--space-3) var(--space-3) auto auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.snippet {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.snippet mark {
+  background: var(--sunlit);
+  color: inherit;
+  border-radius: var(--tick);
+}
+.note-found {
+  display: grid;
+  gap: var(--micro);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The tags of all notes, set like the index at the end of a book. */
+.book-index {
+  columns: 13rem;
+  column-gap: var(--margin);
+}
+.book-index > div {
+  break-inside: avoid;
+  padding-bottom: var(--space-4);
+}
+.book-index dt {
+  font: 440 var(--subtitle) / 1.3 var(--font-display);
+  border-bottom: var(--rule);
+}
+:is(.book-index, .note-outline) button,
+.kin {
+  width: 100%;
+  min-height: var(--touch);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.book-index button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+:is(.book-index, .note-outline) button:hover,
+.kin:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+.book-index small {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+
+/* The page. */
+.note-bar {
+  min-height: var(--touch);
+}
+.note-done {
+  display: none;
+}
+.desk[data-keyboard="true"] .note-done {
+  display: inline-flex;
+}
+.desk[data-keyboard="true"] .notes .chapter-head {
+  display: none;
+}
+.note-measure {
+  max-width: var(--measure);
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--space-2);
+}
+.note-outline ol {
+  display: grid;
+}
+.note-outline [data-level="1"] {
+  font-weight: 620;
+}
+.note-outline [data-level="3"] {
+  padding-inline-start: var(--space-4);
+}
+.note-outline :is([data-level="4"], [data-level="5"], [data-level="6"]) {
+  padding-inline-start: var(--space-8);
+}
+
+/* Neighbours: mentions on the left, links on the right, this note between them. */
+.kinship {
+  container-type: inline-size;
+  margin-block: var(--space-3);
+}
+.kin-side {
+  display: grid;
+  align-content: start;
+  gap: var(--unit);
+  min-width: 0;
+}
+.kin-grid {
+  display: grid;
+  gap: var(--space-4) var(--space-5);
+}
+.kin-beyond {
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--rule);
+  font-size: var(--small);
+}
+.kin-lines,
+.kin-self {
+  display: none;
+}
+@container (min-width: 34rem) {
+  .kin-grid[data-plain="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .kin-grid[data-plain="false"] {
+    grid-template-columns: minmax(0, 1fr) 2.5rem auto 2.5rem minmax(0, 1fr);
+    gap: var(--unit) var(--space-2);
+  }
+  .kin-grid[data-plain="false"] .kin-side {
+    display: contents;
+  }
+  .kin-grid[data-plain="false"] .kin-self {
+    display: block;
+    grid-area: 2 / 3;
+    align-self: center;
+    justify-self: center;
+    max-width: 11rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    font: 510 1rem / 1.3 var(--font-display);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .kin-grid[data-plain="false"] .kin-lines {
+    display: block;
+    grid-row: 2;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    color: var(--border-strong);
+  }
+  /* Every row takes the same share of the height, so each line ends beside its row. */
+  .kin-grid[data-plain="false"] .kin-side > :is(ul, p:first-of-type) {
+    grid-row: 2;
+    display: grid;
+    grid-auto-rows: 1fr;
+    align-items: center;
+  }
+  .kin-grid[data-plain="false"] .kin-side > ul + p {
+    grid-row: 3;
+  }
+  .kin-grid[data-plain="false"] [data-side="left"] > * {
+    grid-column: 1;
+    text-align: end;
+  }
+  .kin-grid[data-plain="false"] [data-side="left"] .kin {
+    text-align: end;
+  }
+  .kin-grid[data-plain="false"] [data-side="right"] > * {
+    grid-column: 5;
+  }
+  .kin-grid[data-plain="false"] [data-side="left"] > .kin-lines {
+    grid-column: 2;
+  }
+  .kin-grid[data-plain="false"] [data-side="right"] > .kin-lines {
+    grid-column: 4;
+  }
+}
+
+@media (max-width: 767px) {
+  .notes[data-page="true"] > .chapter-head {
+    display: none;
+  }
+  .binder-places,
+  .binder-list {
+    padding: var(--space-3);
+  }
+  /* Within reach of the thumb, above the dock. */
+  .binder-add {
+    position: sticky;
+    bottom: calc(var(--safe-dock) + var(--space-5));
+    padding: var(--space-2);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+  .desk[data-keyboard="true"] .binder-add {
+    bottom: var(--space-2);
+  }
+}
+.desk[data-quiet="true"] .binder {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk[data-quiet="true"] .binder:has(.manuscript) > :is(.binder-places, .binder-list),
+.desk[data-quiet="true"] .binder-page :is(.disclosure, .note-measure) {
+  display: none;
+}
+
+/* On paper: the note, and nothing else of the room. */
+@media print {
+  .notes :is(.binder-places, .binder-list, .note-bar, .filing, .disclosure, .note-measure, .tabs),
+  .notes :is(.writing-bar, .writing-keys, .writing-handoff, .record-block, .scope) {
+    display: none;
+  }
+  .binder {
+    display: block;
+  }
+  .notes .manuscript {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+}

@@ -1,400 +1,537 @@
-import { makeItem, useItems } from '@core/data/items';
-import { useDraft } from '@core/data/useDraft';
+import type { Item } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
-import { featureEnabled } from '@core/plugins/live';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
+import { useOpenRecord } from '@core/ui/Record';
 import { Comments, Totals } from '@core/ui/Sharing';
-import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
-import { Command } from 'cmdk';
-import { useEffect, useState } from 'react';
-import { Heading, Skeleton } from '../../design-system/Primitives';
-import { Empty } from '../../design-system/Surface';
+import { plain } from '@core/writing/markdown';
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { QuickAdd } from '../../design-system/Fields';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
+import { Empty, Sheet } from '../../design-system/Surface';
+import { useMedia } from '../../design-system/useMedia';
 import { Sealed } from './Capsule';
-import { expandTemplate, type Note, note, sealed, templates } from './engine';
+import {
+  cleanFolder,
+  dayId,
+  dayOf,
+  type Filter,
+  type Found,
+  fits,
+  mentionsOf,
+  monthWords,
+  type Note,
+  opensIn,
+  sealed,
+  unwritten,
+  written,
+} from './engine';
+import { useFound, useKeys } from './find';
+import { Jump, Snippet } from './Jump';
+import { type NotesModel, type Started, type Template, useNotes } from './model';
+import {
+  CapsuleLine,
+  DailyTemplate,
+  Months,
+  Places,
+  RenameFolder,
+  shelfName,
+  shortDate,
+  TagIndex,
+  TemplateSheet,
+} from './Places';
 
 export const Editor = loadable(() => import('./Editor'));
 
-export function useNotes() {
-  const model = useItems<Note>('notes');
-  const today = getTodayLocalDate(model.profile.timezone);
-  function add(title: string, body: string, pinned = false) {
-    const n = note(title, body, today, model.index);
-    const entry = makeItem(model.uid, { ...n, pinned }, !model.mine);
-    void model.save(entry);
-    return entry;
-  }
-  const items = [...model.items].sort(
-    (a, b) =>
-      Number(b.payload.pinned) - Number(a.payload.pinned) || b.updatedAt.localeCompare(a.updatedAt),
-  );
-  return { ...model, add, items, today };
-}
+const page = 60;
+type Overlay = 'places' | 'tags' | 'months' | 'templates' | 'jump' | 'beside' | 'rename';
 
-function Compose({
-  model,
-  done,
-  pin = false,
-}: {
-  model: ReturnType<typeof useNotes>;
-  done?: () => void;
-  pin?: boolean;
-}) {
-  const [text, set] = useState('');
-  return model.canAdd ? (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        model.add(pin ? 'Scratchpad' : text.split('\n')[0]?.slice(0, 70) || 'Note', text, pin);
-        set('');
-        done?.();
-      }}
-    >
-      <textarea
-        className="input"
-        aria-label="Quick note text"
-        placeholder="A thought worth keeping…"
-        value={text}
-        maxLength={4000}
-        onChange={(e) => set(e.target.value)}
-      />
-      <button type="submit" className="action primary" disabled={!text.trim()}>
-        {pin ? 'Pin scratchpad' : 'Save note'}
-      </button>
-    </form>
-  ) : null;
-}
-
-export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <Compose model={useNotes()} done={onComplete} />;
-}
-
-/** Live inline-editable Pinned Scratchpad widget with debounced auto-save. */
-function LiveScratchpad({
-  item,
-  path,
-  editable,
-}: {
-  item: ReturnType<typeof useNotes>['items'][number];
-  path: string;
-  editable: boolean;
-}) {
-  const { row, status, patch, flush } = useDraft<Note>(item, path, { place: 'Scratchpad' });
-  return (
-    <div className="stack tight">
-      <strong>{row.payload.title}</strong>
-      {editable ? (
-        <>
-          <textarea
-            className="input"
-            rows={4}
-            aria-label="Pinned scratchpad"
-            value={row.payload.body}
-            maxLength={4000}
-            onChange={(e) => patch({ body: e.target.value })}
-            onBlur={() => void flush()}
-          />
-          <span className="quiet">{status}</span>
-        </>
-      ) : (
-        <p className="quiet pre">{row.payload.body.slice(0, 500)}</p>
-      )}
-    </div>
-  );
-}
-
-export function Widget({ config }: { config?: Record<string, unknown> } = {}) {
-  const model = useNotes();
-  if (model.scope === 'summary_only') return <Totals plugin="notes" />;
-  const customTitle = typeof config?.label === 'string' && config.label ? config.label : '';
-  const pinned = model.items.find((i) => i.payload.pinned);
-  return (
-    <div className="widget stack notebook-widget">
-      <span className="eyebrow">Notes</span>
-      <h2>{customTitle || 'Pinned Scratchpad'}</h2>
-      {pinned ? (
-        sealed(pinned.payload) ? (
-          <>
-            <strong>{pinned.payload.title}</strong>
-            <p className="quiet">
-              Sealed until {formatLocalDate(pinned.payload.capsule?.unlockDate ?? model.today)}
-            </p>
-          </>
-        ) : (
-          <LiveScratchpad
-            key={pinned.id}
-            item={pinned}
-            path={model.path}
-            editable={model.canEdit(pinned)}
-          />
-        )
-      ) : (
-        <Compose model={model} pin />
-      )}
-      <button
-        className="action"
-        type="button"
-        onClick={() => {
-          const target = model.index.find((i) => i.id === pinned?.id);
-          if (target) model.jump(target);
-          else model.navigate('/p/notes');
-        }}
-      >
-        Open notes
-      </button>
-    </div>
-  );
+/** Goes to a field that is about to appear. Someone who began to type elsewhere meanwhile stays there. */
+function focusSoon(field: string) {
+  const before = document.activeElement;
+  requestAnimationFrame(() => {
+    const now = document.activeElement;
+    if (now === before || !now?.matches('input, textarea'))
+      document.querySelector<HTMLElement>(field)?.focus();
+  });
 }
 
 export default function Notes() {
   const model = useNotes();
-  const ctx = model.context('notes');
-  const showTemplates = featureEnabled(ctx.settings, 'templates', true);
-  const [template, select] = useState<keyof typeof templates>('Blank');
-  const [folder, filter] = useState('');
+  const { items, today, profile, space, scope, ready, canAdd, on } = model;
+  const phone = useMedia('(max-width: 767px)');
+  const wide = useMedia('(min-width: 1200px)');
+  const { active, open: ask, missing } = useOpenRecord(model, 'notes');
+  /** The note someone chose, or a page that is not stored before its first words. */
+  const [chosen, choose] = useState<string>();
+  const [fresh, begin] = useState<Item<Note>>();
+  const [second, putBeside] = useState('');
+  const [columns, fold] = useState(true);
+  const [filter, narrow] = useState<Filter>({});
   const [query, search] = useState('');
-  const [browsing, browse] = useState(false);
-  const [active, open] = useState('');
-  const focused = model.focus?.pluginId === 'notes' ? model.focus.id : null;
+  const [size, more] = useState(page);
+  const [over, show] = useState<Overlay>();
+  const list = useRef<HTMLDivElement>(null);
+  const focused = model.focus?.pluginId === 'notes' ? model.focus.id : '';
 
-  useEffect(() => {
-    if (focused) {
-      open(focused);
-      browse(false);
-      filter('');
-      search('');
-    }
-  }, [focused]);
-
-  const q = query.trim().toLowerCase();
-  const visible = model.items.filter(
-    (i) =>
-      (!folder || i.payload.folder === folder) &&
-      (!q ||
-        `${i.payload.title} ${i.payload.body} ${i.payload.tags.join(' ')}`
-          .toLowerCase()
-          .includes(q)),
-  );
-  const item = visible.find((i) => i.id === active) ?? visible[0];
-
-  function create(titleOverride?: string) {
-    const rawBody = expandTemplate(templates[template], {
-      date: model.today,
-      space: model.space.title,
-    });
-    const i = model.add(
-      titleOverride ?? (template === 'Blank' ? 'Untitled' : template),
-      titleOverride ? '' : rawBody,
-    );
-    filter('');
-    search('');
-    open(i.id);
-    browse(false);
+  function open(id?: string) {
+    ask(id);
+    choose(id);
+    if (id !== fresh?.id) begin(undefined);
+    show(undefined);
   }
+  useEffect(() => {
+    // Search, links and addresses choose a note too. The filters of before would hide where it is.
+    if (!focused) return;
+    choose(focused);
+    narrow({});
+    search('');
+  }, [focused, model.visit]);
+  const arrived = !!fresh && active?.id === fresh.id;
+  useEffect(() => {
+    // From here on the stored note is shown, also when it is deleted on another device.
+    if (arrived) begin(undefined);
+  }, [arrived]);
+  // Wide pages have room for a note from the start. It stays the same one while the list moves on.
+  const first = useRef('');
+  if (!phone && ready && !items.some((i) => i.id === first.current))
+    first.current = items[0]?.id ?? '';
+  const stored = active ?? items.find((i) => i.id === (chosen ? '' : first.current));
+  const item =
+    (chosen && active?.id !== chosen && fresh?.id === chosen ? fresh : undefined) ??
+    (phone && !chosen ? undefined : stored);
 
-  const pinned = model.items.find((i) => i.payload.pinned);
-
+  function start(entry: Item<Note>) {
+    begin(entry);
+    ask(entry.id);
+    choose(entry.id);
+    show(undefined);
+    focusSoon('#workspace .note-title');
+  }
+  const place = (): Started => (filter.folder ? { folder: filter.folder } : {});
+  function create() {
+    // An empty page that was left behind is used first, so pages nobody wrote on never pile up.
+    const blank = items.find((n) => unwritten(n) && n.author === model.uid && model.canEdit(n));
+    if (blank && cleanFolder(blank.payload.folder) === (filter.folder ?? '')) start(blank);
+    else begun(model.add('', '', place()));
+  }
+  /** Shows what was just stored. When nothing could be kept, the page says so and stays. */
+  const begun = (note?: Item<Note>) => note && start(note);
+  const daily = () => {
+    const note = model.ofToday();
+    if (note.revision) open(note.id);
+    else start(note);
+  };
+  const scratchpad = () => {
+    const pinned = items.find((i) => i.payload.pinned && !sealed(i.payload));
+    if (pinned) open(pinned.id);
+    else begun(model.add('Scratchpad', '', { pinned: true }));
+  };
+  function look() {
+    if (phone) open();
+    fold(true);
+    focusSoon('#workspace .notes input[type=search]');
+  }
+  function walk(step: number) {
+    const rows = [...(list.current?.querySelectorAll<HTMLButtonElement>('.note-row') ?? [])];
+    const now = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const from = now < 0 ? rows.findIndex((r) => r.ariaCurrent) - (step > 0 ? 1 : -1) : now;
+    rows[Math.max(0, Math.min(rows.length - 1, from + step))]?.focus();
+  }
+  const readsOnly = scope === 'summary_only';
+  useKeys({
+    plain: {
+      n: !readsOnly && canAdd && create,
+      t: !readsOnly && canAdd && on('daily') && daily,
+      '/': !readsOnly && look,
+      j: () => walk(1),
+      k: () => walk(-1),
+      e: () => {
+        const write = [...document.querySelectorAll<HTMLButtonElement>('.manuscript .tabs button')];
+        write.find((b) => b.textContent === 'Write')?.click();
+        focusSoon('.manuscript .paper');
+      },
+      Escape: !!(second || (phone && item)) && (() => (second ? putBeside('') : open())),
+    },
+    command: {
+      p: !readsOnly && (() => show('jump')),
+      L: wide && !!item && (() => (second ? putBeside('') : show('beside'))),
+      '\\': wide && (() => fold(!columns)),
+    },
+  });
   useRoomVerbs(
-    model.scope === 'summary_only'
+    readsOnly
       ? []
       : [
-          model.canAdd && ['New note', () => create()],
-          (pinned || model.canAdd) && [
-            'Scratchpad',
-            () => {
-              const id = pinned?.id ?? model.add('Scratchpad', '', true).id;
-              search('');
-              filter('');
-              browse(false);
-              open(id);
-            },
-          ],
+          canAdd && ['New note', create],
+          ['Find note', look],
+          canAdd && on('daily') && ['Today’s note', daily],
+          canAdd && ['Scratchpad', scratchpad],
           !!item &&
+            item.revision > 0 &&
             model.canEdit(item) &&
             !sealed(item.payload) &&
-            featureEnabled(ctx.settings, 'capsules', true) && [
+            on('capsules') && [
               'Time capsule',
-              () => {
-                browse(false);
+              () =>
                 requestAnimationFrame(() => {
                   const letter = document.querySelector<HTMLDetailsElement>(
                     '#workspace details.letter',
                   );
-                  if (letter) {
-                    letter.open = true;
-                    letter.querySelector('summary')?.focus();
-                    letter.scrollIntoView({ block: 'center' });
-                  }
-                });
-              },
+                  if (!letter) return;
+                  letter.open = true;
+                  letter.querySelector('summary')?.focus();
+                  letter.scrollIntoView({ block: 'center' });
+                }),
             ],
-          [
-            'Find note',
-            () => {
-              browse(true);
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLInputElement>('#workspace .notebooks input[type=search]')
-                  ?.focus(),
-              );
-            },
-          ],
         ],
   );
-  if (model.scope === 'summary_only') return <Totals plugin="notes" />;
-  if (!model.ready) return <Skeleton shape="reading" label="Opening notes…" />;
+  const about = items.find((i) => i.id === filter.linked);
+  const shown = useMemo(() => {
+    const mentions =
+      about && new Set(mentionsOf(about.id, about.payload.title, items).map((n) => n.id));
+    return items.filter((n) => fits(n, filter, { today, timezone: profile.timezone, mentions }));
+  }, [items, filter, about, today, profile.timezone]);
+  const found = useFound(shown, query);
+  const rows: Found[] = query.trim()
+    ? (found ?? [])
+    : shown.map((entry) => ({ item: entry, score: 0 }));
+
+  if (readsOnly) return <Totals plugin="notes" />;
+  if (!ready) return <Skeleton shape="reading" label="Opening notes…" />;
+
+  const set = (next: Filter) => {
+    narrow(next);
+    more(page);
+    if (phone) open();
+    show(undefined);
+  };
+  const chips: [string, Filter][] = [
+    ...(filter.tag ? [[`#${filter.tag}`, { ...filter, tag: undefined }] as [string, Filter]] : []),
+    ...(filter.month
+      ? [
+          [monthWords(filter.month, shown.length), { ...filter, month: undefined }] as [
+            string,
+            Filter,
+          ],
+        ]
+      : []),
+    ...(filter.linked
+      ? [
+          [`Mentions ${about?.payload.title || 'a note'}`, { ...filter, linked: undefined }] as [
+            string,
+            Filter,
+          ],
+        ]
+      : []),
+  ];
+  const narrowed = !!query.trim() || Object.values(filter).some((v) => v && v !== 'all');
+  const name = filter.folder ?? shelfName(filter.shelf ?? 'all');
+  const line = filter.shelf === 'sealed' && !query.trim();
+  const places = <Places model={model} filter={filter} choose={set} look={show} />;
+  const paper = (entry: Item<Note>, side: boolean) => (
+    <div className="stack" key={side ? `side-${entry.id}` : entry.id}>
+      {sealed(entry.payload) ? (
+        <Sealed item={entry} model={model} close={() => (side ? putBeside('') : open())} />
+      ) : (
+        <Editor
+          waiting={<Skeleton shape="reading" label="Opening notebook…" />}
+          item={entry}
+          model={model}
+          beside={side}
+          open={side ? putBeside : open}
+          close={() => (side ? putBeside('') : open())}
+          start={(title, body, rest) => begun(model.add(title, body, rest))}
+          mentions={(id) => set({ linked: id })}
+        />
+      )}
+      {!side && entry.revision > 0 && (space.circle || entry.shared) && (
+        <Comments item={entry} plugin="notes" />
+      )}
+    </div>
+  );
+  const beside =
+    wide && second && second !== item?.id ? items.find((i) => i.id === second) : undefined;
+
   return (
-    <div className="page notes codex showcase">
+    <div className="page broad notes codex showcase" data-page={!!(phone && item)}>
       <Heading
         title="Notes"
-        kicker={`${model.space.title} · ${model.space.circle ? 'Shared notebooks' : 'Notebooks'}`}
+        kicker={`${space.title} · ${space.circle ? 'Shared notebooks' : 'Notebooks'}`}
       >
         <ModuleMenu pluginId="notes">
+          <DailyTemplate model={model} />
           <Totals plugin="notes" />
         </ModuleMenu>
-        {model.canAdd && (
-          <>
-            {showTemplates && (
-              <select
-                className="input"
-                aria-label="Note template"
-                value={template}
-                onChange={(e) => select(e.target.value as keyof typeof templates)}
-              >
-                {Object.keys(templates).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            )}
-            <button type="button" className="action primary" onClick={() => create()}>
-              New note
-            </button>
-          </>
+        {canAdd && on('daily') && <Action onClick={daily}>Today’s note</Action>}
+        {canAdd && on('templates') && (
+          <Action onClick={() => show('templates')}>From a template</Action>
+        )}
+        {canAdd && (
+          <Action tone="primary" onClick={create}>
+            New note
+          </Action>
         )}
       </Heading>
-      <button
-        className="action mobile-only"
-        type="button"
-        aria-expanded={browsing}
-        onClick={() => browse(!browsing)}
-      >
-        {browsing ? 'Close notebooks' : `Browse notes · ${model.items.length}`}
-      </button>
-      <div className="notebooks" data-browse={browsing || !item}>
-        <div className="stack">
-          <input
-            className="input"
-            type="search"
-            aria-label="Search notes"
-            placeholder="Search notes & #tags…"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          <select
-            className="input"
-            aria-label="Filter notebooks"
-            value={folder}
-            onChange={(e) => filter(e.target.value)}
-          >
-            <option value="">All notebooks ({model.items.length})</option>
-            {[...new Set(model.items.map((i) => i.payload.folder))].map((f) => (
-              <option key={f} value={f}>
-                {f} ({model.items.filter((i) => i.payload.folder === f).length})
-              </option>
-            ))}
-          </select>
-          <div className="stack library">
-            {visible.map((i) => (
-              <button
-                type="button"
-                className="note-index"
-                aria-pressed={item?.id === i.id}
-                key={i.id}
-                onClick={() => {
-                  open(i.id);
-                  browse(false);
-                }}
-              >
-                {sealed(i.payload) ? '✉ ' : i.payload.pinned ? '◆ ' : ''}
-                <strong>{i.payload.title || 'Untitled'}</strong>
-                <span>
-                  {i.payload.folder} ·{' '}
-                  {new Intl.DateTimeFormat(undefined, {
-                    timeZone: model.profile.timezone,
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  }).format(new Date(i.updatedAt))}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        {item ? (
-          <div className="stack">
-            {sealed(item.payload) ? (
-              <Sealed key={item.id} item={item} model={model} />
-            ) : (
-              <Editor
-                waiting={<Skeleton shape="reading" label="Opening notebook…" />}
-                key={item.id}
-                path={model.path}
-                item={item}
-                editable={model.canEdit(item)}
-                remove={model.trash}
-                onCreateLinked={model.canAdd ? (title) => create(title) : undefined}
-              />
-            )}
-            {(model.space.circle || item.shared) && (
-              <Comments key={item.id} item={item} plugin="notes" />
-            )}
-          </div>
-        ) : (
-          <Empty motif="quill">
-            <h2>
-              {model.items.length
-                ? 'No notes match these filters.'
-                : 'A fresh page for your ideas.'}
-            </h2>
-            {!model.items.length && model.canAdd && (
-              <p>What would you like to remember about today?</p>
-            )}
-            {model.items.length > 0 && (
-              <button
-                type="button"
-                className="action tonal"
-                onClick={() => {
-                  filter('');
-                  search('');
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-            {model.canAdd && (
-              <button type="button" className="action primary" onClick={() => create()}>
-                Start writing
-              </button>
-            )}
-          </Empty>
+      {phone && item && <h1 className="sr-only">Notes</h1>}
+      <div className="binder" data-columns={columns} data-beside={!!beside}>
+        {wide && columns && (
+          <nav className="binder-places" aria-label="Places">
+            {places}
+          </nav>
         )}
+        {(phone ? !item : columns || !wide) && (
+          <section className="binder-list" aria-label="List of notes">
+            <div className="line one-row">
+              <input
+                className="input grow"
+                type="search"
+                aria-label="Search notes"
+                placeholder="Titles, text and #tags"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  more(page);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') search('');
+                  if (e.key !== 'ArrowDown') return;
+                  e.preventDefault();
+                  list.current?.querySelector<HTMLButtonElement>('.note-row')?.focus();
+                }}
+              />
+              {!wide && <Action onClick={() => show('places')}>Places</Action>}
+            </div>
+            <div className="line binder-title">
+              <h2 className="grow">{name}</h2>
+              <span className="quiet" role="status">
+                {rows.length === 1 ? '1 note' : `${rows.length.toLocaleString()} notes`}
+              </span>
+              {filter.folder && canAdd && (
+                <Action tone="ghost" onClick={() => show('rename')}>
+                  Rename folder
+                </Action>
+              )}
+            </div>
+            {chips.length > 0 && (
+              <div className="chips">
+                {chips.map(([label, without]) => (
+                  <Action
+                    key={label}
+                    className="tag"
+                    aria-label={`Remove filter ${label}`}
+                    onClick={() => set(without)}
+                  >
+                    {label}
+                    <X size={14} aria-hidden="true" />
+                  </Action>
+                ))}
+              </div>
+            )}
+            {!model.whole && (
+              <p className="quiet" role="status">
+                Older notes are still arriving on this device.
+              </p>
+            )}
+            <div className="note-rows" ref={list}>
+              {line ? (
+                <CapsuleLine model={model} open={open} />
+              ) : (
+                rows
+                  .slice(0, size)
+                  .map((hit) => (
+                    <Row
+                      key={hit.item.id}
+                      {...hit}
+                      model={model}
+                      on={hit.item.id === item?.id}
+                      open={() => open(hit.item.id)}
+                    />
+                  ))
+              )}
+            </div>
+            {rows.length > size && !line && (
+              <Action onClick={() => more(size + page)}>Show more · {rows.length - size}</Action>
+            )}
+            {!rows.length && items.length > 0 && !(query.trim() && !found) && (
+              <div className="stack">
+                <p>{narrowed ? 'No notes match this.' : 'Nothing here yet.'}</p>
+                {narrowed && (
+                  <Action
+                    className="start"
+                    onClick={() => {
+                      search('');
+                      set({});
+                    }}
+                  >
+                    Show all notes
+                  </Action>
+                )}
+              </div>
+            )}
+            {phone && !items.length && (
+              <Blank model={model} begin={(t) => begun(model.from(t))} write={create} />
+            )}
+            {phone && canAdd && (
+              <div className="binder-add">
+                <QuickAdd
+                  label="A new note in one line"
+                  placeholder="A thought worth keeping…"
+                  maxLength={4000}
+                  add={(text) => {
+                    const { title, body } = written(text);
+                    model.add(title, body, place());
+                  }}
+                />
+              </div>
+            )}
+          </section>
+        )}
+        {(!phone || item) && (
+          <div className="binder-page">
+            {item ? (
+              paper(item, false)
+            ) : chosen && !missing ? (
+              <Skeleton shape="reading" label="Opening notebook…" />
+            ) : (
+              <Blank model={model} begin={(t) => begun(model.from(t))} write={create} />
+            )}
+          </div>
+        )}
+        {beside && <div className="binder-page">{paper(beside, true)}</div>}
       </div>
+      {over === 'places' && (
+        <Sheet title="Places" close={() => show(undefined)}>
+          <nav className="binder-places" aria-label="Places">
+            {places}
+          </nav>
+        </Sheet>
+      )}
+      {over === 'tags' && (
+        <TagIndex notes={items} choose={(tag) => set({ tag })} close={() => show(undefined)} />
+      )}
+      {over === 'months' && (
+        <Months model={model} choose={(month) => set({ month })} close={() => show(undefined)} />
+      )}
+      {over === 'templates' && (
+        <TemplateSheet
+          model={model}
+          pick={(t) => begun(model.from(t, place()))}
+          close={() => show(undefined)}
+        />
+      )}
+      {over === 'rename' && filter.folder && (
+        <RenameFolder
+          model={model}
+          folder={filter.folder}
+          done={(folder) => set(folder ? { folder } : {})}
+          back={(gone) => {
+            const folder = filter.folder;
+            narrow((now) => (now.folder === gone ? { folder } : now));
+          }}
+          close={() => show(undefined)}
+        />
+      )}
+      {(over === 'jump' || over === 'beside') && (
+        <Jump
+          notes={over === 'beside' ? items.filter((i) => i.id !== item?.id) : items}
+          title={over === 'beside' ? 'Put a second note beside this one' : 'Go to a note'}
+          open={(id) => {
+            show(undefined);
+            if (over === 'beside') putBeside(id);
+            else open(id);
+          }}
+          close={() => show(undefined)}
+        />
+      )}
     </div>
   );
 }
 
-export function Commands({ query, close }: { query: string; close: () => void }) {
-  const model = useNotes();
-  return query.trim() ? (
-    <Command.Item
-      value={`capture-note ${query}`}
-      onSelect={() => {
-        model.add(query.slice(0, 70), query);
-        close();
-      }}
+/** One note in the list: its title, where it was found or how it begins, and when. */
+function Row({
+  item,
+  snippet,
+  model,
+  on,
+  open,
+}: Found & { model: NotesModel; on: boolean; open: () => void }) {
+  const n = item.payload;
+  const { today, profile } = model;
+  const day = n.day ?? dayOf(item, profile.timezone);
+  // How it begins, without the signs that only mean something on the page itself.
+  const begins = plain(
+    (n.body.split('\n').find((l) => l.trim()) ?? '').replace(
+      /^\s*(?:#{1,6}|>|\d+[.)]|[-*+](?:\s+\[[ x]\])?)\s+/i,
+      '',
+    ),
+  );
+  return (
+    <button
+      type="button"
+      className="note-row"
+      aria-current={on || undefined}
+      data-sealed={sealed(n)}
+      data-pinned={n.pinned}
+      onClick={open}
     >
-      Create note · {query}
-    </Command.Item>
-  ) : null;
+      <strong>{n.title || 'Untitled'}</strong>
+      {snippet ? (
+        <Snippet {...snippet} />
+      ) : (
+        begins && <small className="snippet">{begins.slice(0, 90)}</small>
+      )}
+      <small>
+        {[
+          n.pinned && 'Pinned',
+          sealed(n) && n.capsule && opensIn(n.capsule.unlockDate, today),
+          n.conflictOf && 'Second version',
+          item.id === dayId(today) ? 'Today' : shortDate(day),
+          n.folder,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </small>
+    </button>
+  );
+}
+
+function Blank({
+  model,
+  begin,
+  write,
+}: {
+  model: NotesModel;
+  begin: (template: Template) => void;
+  write: () => void;
+}) {
+  if (!model.canAdd)
+    return (
+      <Empty motif="quill">
+        <h2>No notes here yet.</h2>
+      </Empty>
+    );
+  return (
+    <Empty motif="quill">
+      <h2>A blank page.</h2>
+      <Action tone="primary" onClick={write}>
+        Start writing
+      </Action>
+      {model.on('templates') && (
+        <div className="chips">
+          {['Checklist', 'Meeting', 'Reflection'].flatMap((name) => {
+            const template = model.templates.find((t) => t.id === `starter-${name}`);
+            return template ? (
+              <Action key={name} onClick={() => begin(template)}>
+                {name}
+              </Action>
+            ) : (
+              []
+            );
+          })}
+        </div>
+      )}
+    </Empty>
+  );
 }

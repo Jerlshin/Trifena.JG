@@ -40,15 +40,18 @@ export function scoreOmnibox(
   raw: string,
   readers: readonly Reader[],
   ctx: CaptureContext,
+  settingsOf: (plugin: string) => CaptureContext['settings'] = () => undefined,
 ): ScoredCandidate[] {
   const text = raw.trim();
   if (!text) return [];
-  const found = readers.flatMap((reader) => ask(reader, text, ctx));
+  const known = (reader: Reader) => ({ ...ctx, settings: settingsOf(reader.plugin.id) });
+  const found = readers.flatMap((reader) => ask(reader, text, known(reader)));
   if (found.length) return found.sort((a, b) => b.confidence - a.confidence);
   const order = findDay(text, ctx.today) ? ['tasks', 'notes'] : ['notes', 'tasks'];
   for (const id of order) {
     const reader = readers.find((r) => r.plugin.id === id);
-    const plain = reader && ask(reader, `${id === 'tasks' ? 'task' : 'note'} ${text}`, ctx);
+    const plain =
+      reader && ask(reader, `${id === 'tasks' ? 'task' : 'note'} ${text}`, known(reader));
     if (plain?.length) return plain.map((c) => ({ ...c, confidence: 0.1 }));
   }
   return [];
