@@ -27,6 +27,8 @@ export interface KeptList {
 }
 interface Part extends Kept {
   path: string;
+  /** How many records this part holds. In the header: how many the whole list has. */
+  n: number;
 }
 const month = 30 * 86_400_000;
 const most = 80;
@@ -109,6 +111,9 @@ export class Shelf {
       try {
         if (!head || Date.now() - head.at > longest) throw Error('old');
         const state = JSON.parse(head.rows) as ListState;
+        // A write that failed once, on a full device, would leave a gap nobody notices.
+        const held = found.reduce((sum, p) => sum + (p === head ? 0 : (p.n ?? 0)), 0);
+        if (held < (head.n ?? Number.POSITIVE_INFINITY)) throw Error('incomplete');
         const rows = () =>
           found.flatMap((p) => (p === head ? [] : (JSON.parse(p.rows) as BaseDocument[])));
         this.lists.set(path, { path, complete: state.complete, state, rows });
@@ -186,9 +191,10 @@ export class Shelf {
           const store = table.objectStore('lists');
           const piles = new Map([...touched].map((n) => [n, [] as BaseDocument[]]));
           for (const row of rows) piles.get(partOf(row.id))?.push(row);
-          for (const [n, pile] of piles)
-            store.put({ key: `${path}#${n}`, path, rows: JSON.stringify(pile), at } satisfies Part);
-          store.put({ key: path, path, rows: JSON.stringify(state), at } satisfies Part);
+          const put = (key: string, value: unknown, n: number) =>
+            store.put({ key, path, rows: JSON.stringify(value), at, n } satisfies Part);
+          for (const [n, pile] of piles) put(`${path}#${n}`, pile, pile.length);
+          put(path, state, rows.length);
         }
       } catch {
         // The device is full or closing. The server copy is unaffected.
