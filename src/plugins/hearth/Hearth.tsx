@@ -1,580 +1,168 @@
-import { base, change } from '@core/data/documents';
-import { type Item, makeItem, useItems } from '@core/data/items';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
-import type { Reference } from '@core/links/types';
-import { featureEnabled } from '@core/plugins/live';
-import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
-import {
-  formatLocalDate as format,
-  getTodayLocalDate,
-  isValidLocalDate,
-} from '@shared/dates/localDate';
-import type { BaseDocument } from '@shared/schemas/base';
-import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { QuickAdd } from '../../design-system/Fields';
-import { Action, Heading, Problem } from '../../design-system/Primitives';
+import { type LocalDateString as Day, formatLocalDate as format } from '@shared/dates/localDate';
+import { Fragment, useEffect, useState } from 'react';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
-import { TickRow } from '../../design-system/Tick';
+import {
+  amountText,
+  type HearthEntry,
+  type Planned,
+  partsOf,
+  type Row,
+  recipientOf,
+} from './engine';
+import { Form } from './Form';
+import { Groceries, Usuals } from './Groceries';
+import {
+  focusOn,
+  type Meals,
+  type Model,
+  pressRow,
+  stepRow,
+  useHearth,
+  useKeys,
+  useMeals,
+  useTimers,
+} from './model';
+import { Cook, Outside, RecipeView, TimerBar } from './Recipe';
+import { DaySheet, type Seat, SeatSheet, Tonight, Week } from './Table';
+import { useClaims, Wishes, WishView } from './Wishes';
 
-export interface HearthEntry {
-  kind: 'grocery' | 'recipe' | 'wishlist';
-  title: string;
-  aisle?: string;
-  checked?: boolean;
-  dayOfWeek?: string;
-  ingredients?: string[];
-  recipientUid?: string;
-  url?: string;
-  priceHint?: string;
-  revealAt?: string;
-  body: string;
-  areaId?: string;
-  tags: string[];
-  links: Reference[];
-  activity: Record<string, number>;
-}
-
-export interface WishlistClaim extends BaseDocument {
-  itemId: string;
-  recipientUid: string;
-  author: string;
-  claimerLabel: string;
-  revealAt: number;
-}
-
-const AISLES = ['Produce', 'Pantry', 'Dairy & Cold', 'Bakery', 'Household', 'Other'];
-const DAYS = [
-  'Unplanned',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
-const kinds = { Grocery: 'grocery', Meal: 'recipe', Wish: 'wishlist' } as const;
-type KindName = keyof typeof kinds;
-type Row = Item<HearthEntry>;
-
-function useHearth() {
-  const model = useItems<HearthEntry>('hearth');
-  const today = getTodayLocalDate(model.profile.timezone);
-  const of = (kind: HearthEntry['kind']) => model.items.filter((i) => i.payload.kind === kind);
-  const groceries = of('grocery');
-  /** One new entry, dated today, in whichever space is open. */
-  function add(entry: Pick<HearthEntry, 'kind' | 'title'> & Partial<HearthEntry>) {
-    return model.save(
-      makeItem<HearthEntry>(
-        model.uid,
-        { body: '', tags: [], links: [], activity: { [today]: 1 }, ...entry },
-        !model.mine,
-      ),
-    );
-  }
-  return {
-    ...model,
-    today,
-    add,
-    toBuy: groceries.filter((i) => !i.payload.checked),
-    bought: groceries.filter((i) => i.payload.checked),
-    meals: of('recipe').sort((a, b) => week(a.payload.dayOfWeek) - week(b.payload.dayOfWeek)),
-    wishes: of('wishlist'),
-  };
-}
-type Model = ReturnType<typeof useHearth>;
-/** Monday first, and anything without a day last. */
-const week = (day = 'Unplanned') => (DAYS.indexOf(day) + DAYS.length - 1) % DAYS.length;
-
-function Form({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
-  const [opened] = useState(item);
-  const old = opened?.payload;
-  const [kindName, setKind] = useState<KindName>(
-    (Object.keys(kinds) as KindName[]).find((k) => kinds[k] === old?.kind) ?? 'Grocery',
-  );
-  const kind = kinds[kindName];
-  const [title, setTitle] = useState(old?.title ?? '');
-  const [aisle, setAisle] = useState(old?.aisle ?? 'Produce');
-  const [dayOfWeek, setDay] = useState(old?.dayOfWeek ?? 'Unplanned');
-  const [ingredients, setIngredients] = useState(old?.ingredients?.join('\n') ?? '');
-  const [priceHint, setPrice] = useState(old?.priceHint ?? '');
-  const [revealAt, setReveal] = useState(old?.revealAt ?? '');
-  const [body, setBody] = useState(old?.body ?? '');
-
-  return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!title.trim()) return;
-        const entry = {
-          kind,
-          title: title.trim(),
-          body: body.trim(),
-          ...(kind === 'grocery' ? { aisle, checked: old?.checked ?? false } : {}),
-          ...(kind === 'recipe'
-            ? {
-                dayOfWeek,
-                ingredients: ingredients
-                  .split('\n')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              }
-            : {}),
-          ...(kind === 'wishlist'
-            ? {
-                recipientUid: old?.recipientUid ?? opened?.author ?? model.uid,
-                ...(priceHint.trim() ? { priceHint: priceHint.trim() } : {}),
-                ...(revealAt ? { revealAt } : {}),
-              }
-            : {}),
-        };
-        if (!opened || !old) {
-          void model.add(entry);
-          return done();
-        }
-        const { tags, links, activity, areaId } = old;
-        const payload = { ...entry, tags, links, activity, ...(areaId ? { areaId } : {}) };
-        if (model.edit(opened, { ...opened, payload })) done();
-      }}
-    >
-      {!item && <Tabs values={Object.keys(kinds) as KindName[]} value={kindName} set={setKind} />}
-      <label className="field">
-        {kind === 'grocery' ? 'Grocery item' : kind === 'recipe' ? 'Meal or recipe' : 'Wish item'}
-        <input
-          required
-          maxLength={120}
-          placeholder={
-            kind === 'grocery'
-              ? 'Oat milk, Sourdough, Spinach…'
-              : kind === 'recipe'
-                ? 'Roast lemon chicken & greens'
-                : 'Ceramic pour-over kettle'
-          }
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      {kind === 'grocery' && (
-        <label className="field">
-          Aisle
-          <select value={aisle} onChange={(e) => setAisle(e.target.value)}>
-            {AISLES.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {kind === 'recipe' && (
-        <>
-          <label className="field">
-            Planned day
-            <select value={dayOfWeek} onChange={(e) => setDay(e.target.value)}>
-              {DAYS.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Ingredients (one per line)
-            <textarea
-              placeholder={'2 lemons\n1 bunch thyme\nOlive oil'}
-              value={ingredients}
-              onChange={(e) => setIngredients(e.target.value)}
-            />
-          </label>
-        </>
-      )}
-      {kind === 'wishlist' && (
-        <div className="controls">
-          <label className="field">
-            Price hint (optional)
-            <input
-              maxLength={40}
-              placeholder="~€45"
-              value={priceHint}
-              onChange={(e) => setPrice(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Secret reveal date (optional)
-            <input type="date" value={revealAt} onChange={(e) => setReveal(e.target.value)} />
-          </label>
-        </div>
-      )}
-      <label className="field">
-        Notes / Link
-        <textarea maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />
-      </label>
-      <div className="sheet-actions">
-        <Action type="submit" tone="primary" disabled={!title.trim()}>
-          Save {kindName.toLowerCase()}
-        </Action>
-      </div>
-    </form>
-  );
-}
-
-export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <Form model={useHearth()} done={onComplete} />;
-}
-
-export function Widget() {
-  const model = useHearth();
-  const planned = model.meals.filter((m) => week(m.payload.dayOfWeek) < DAYS.length - 1);
-  return (
-    <div className="widget stack">
-      <span className="eyebrow">Hearth</span>
-      <h2>{model.toBuy.length ? `${model.toBuy.length} to buy` : 'Groceries & Table'}</h2>
-      {model.toBuy.length ? (
-        <div>
-          {model.toBuy.slice(0, 4).map((item) => (
-            <Grocery key={item.id} model={model} item={item} />
-          ))}
-        </div>
-      ) : planned.length ? (
-        <div className="entries">
-          {planned.slice(0, 3).map((m) => (
-            <div key={m.id} className="entry">
-              <span className="entry-name">
-                <strong>{m.payload.title}</strong>
-              </span>
-              <span className="pill">{m.payload.dayOfWeek}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="quiet">Keep groceries, weekly dinners and gift wishlists together.</p>
-      )}
-      <Action onClick={() => model.navigate('/p/hearth')}>Open hearth</Action>
-    </div>
-  );
-}
-
-function Grocery({ model, item, removable }: { model: Model; item: Row; removable?: boolean }) {
-  const line = (
-    <TickRow
-      label={item.payload.title}
-      note={item.payload.body}
-      on={!!item.payload.checked}
-      disabled={!model.canEdit(item)}
-      set={(checked) => void model.update(item, { checked })}
-    />
-  );
-  if (!removable || !model.canEdit(item)) return line;
-  return (
-    <div className="removable">
-      {line}
-      <Action
-        tone="ghost"
-        aria-label={`Remove ${item.payload.title}`}
-        onClick={() => model.trash(item)}
-      >
-        <X size={16} aria-hidden="true" />
-      </Action>
-    </div>
-  );
-}
-function Groceries({ model }: { model: Model }) {
-  const { toBuy, bought } = model;
-  const aisles = [...new Set([...AISLES, ...toBuy.map((i) => i.payload.aisle ?? 'Other')])];
-  const clearable = bought.filter(model.canEdit);
-  return (
-    <div className="chapter hearth-groceries">
-      {model.canAdd && (
-        <div className="hearth-add">
-          <QuickAdd
-            label="Quick add grocery"
-            placeholder="Oat milk, sourdough…"
-            add={(title) =>
-              void model.add({ kind: 'grocery', title, aisle: 'Produce', checked: false })
-            }
-          />
-        </div>
-      )}
-      {toBuy.length ? (
-        <div className="aisles">
-          {aisles.map((aisle) => {
-            const rows = toBuy.filter((i) => (i.payload.aisle ?? 'Other') === aisle);
-            return (
-              rows.length > 0 && (
-                <section key={aisle}>
-                  <h2 className="eyebrow">{aisle}</h2>
-                  {rows.map((item) => (
-                    <Grocery key={item.id} model={model} item={item} removable />
-                  ))}
-                </section>
-              )
-            );
-          })}
-        </div>
-      ) : (
-        <Empty motif="sprig">
-          <h2>Your grocery list is clear.</h2>
-          <p>Add what the kitchen needs above, and tick items off in any aisle.</p>
-        </Empty>
-      )}
-      {bought.length > 0 && (
-        <details className="disclosure" open={!toBuy.length}>
-          <summary>In the basket · {bought.length}</summary>
-          <div>
-            {bought.map((item) => (
-              <Grocery key={item.id} model={model} item={item} removable />
-            ))}
-          </div>
-          {clearable.length > 0 && (
-            <Action onClick={() => model.trash(...clearable)}>
-              <X size={16} aria-hidden="true" />
-              Clear the basket
-            </Action>
-          )}
-        </details>
-      )}
-    </div>
-  );
-}
-
-function Meals({ model, open }: { model: Model; open: (id: string) => void }) {
-  async function shop(recipe: Row) {
-    const list = recipe.payload.ingredients ?? [];
-    try {
-      await Promise.all(
-        list.map((title) =>
-          model.add({
-            kind: 'grocery',
-            title,
-            aisle: 'Pantry',
-            checked: false,
-            body: `For ${recipe.payload.title}`,
-          }),
-        ),
-      );
-    } catch {
-      return; // Saving already said so.
-    }
-    useShellStore.getState().pushToast({
-      message: `Added ${list.length} ingredients to Groceries`,
-      tone: 'positive',
-    });
-  }
-  if (!model.meals.length)
-    return (
-      <Empty motif="sprig">
-        <h2>Set the table for the week.</h2>
-        <p>Plan weekly meals and push ingredients straight to Groceries.</p>
-      </Empty>
-    );
-  return (
-    <div className="meal-list">
-      {model.meals.map((meal) => {
-        const list = meal.payload.ingredients ?? [];
-        return (
-          <article key={meal.id} className="meal">
-            <p className="eyebrow">{meal.payload.dayOfWeek ?? 'Unplanned'}</p>
-            <div className="stack">
-              <button type="button" className="lead" onClick={() => open(meal.id)}>
-                {meal.payload.title}
-              </button>
-              {meal.payload.body && <p className="record-text">{meal.payload.body}</p>}
-            </div>
-            <div className="stack">
-              {list.length > 0 ? (
-                <ul className="ingredients">
-                  {list.map((line, i) => (
-                    <li key={`${line}-${i}`}>{line}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="quiet">No ingredients listed.</p>
-              )}
-              {model.canAdd && list.length > 0 && (
-                <Action
-                  tone="tonal"
-                  aria-label={`Add ingredients to Groceries: ${meal.payload.title}`}
-                  onClick={() => void shop(meal)}
-                >
-                  Add ingredients to Groceries
-                </Action>
-              )}
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
-/** When a claim may be shown to the person it is for. Without a date, never. */
-const reveals = (w: Row) =>
-  w.payload.revealAt ? Date.parse(`${w.payload.revealAt}T00:00:00Z`) : Infinity;
-const recipientOf = (w: Row) => w.payload.recipientUid ?? w.author;
-
-function Wishlists({ model, open }: { model: Model; open: (id: string) => void }) {
-  const { wishes, uid, repo, people } = model;
-  const { circle } = model.space;
-  const [claims, setClaims] = useState<Record<string, WishlistClaim | null>>({});
-  const [failed, fail] = useState('');
-  // The server opens a claim at midnight UTC. Whoever it is for waits for their own morning as well.
-  const surprise = (w: Row) =>
-    recipientOf(w) === uid && (Date.now() < reveals(w) || model.today < (w.payload.revealAt ?? ''));
-  // Claims about your own wishes are never requested. The server would refuse them as well.
-  const readable = wishes
-    .filter((w) => !surprise(w))
-    .map((w) => w.id)
-    .join(' ');
-  useEffect(() => {
-    if (!circle || !readable) return;
-    let alive = true;
-    const one = (id: string) =>
-      repo
-        .read<WishlistClaim>(`circles/${circle}/wishlistClaims/${id}`)
-        .then((doc) => [id, doc] as const)
-        .catch(() => [id, null] as const);
-    void Promise.all(readable.split(' ').map(one)).then((pairs) => {
-      if (alive) setClaims(Object.fromEntries(pairs));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [circle, repo, readable]);
-
-  async function claim(wish: Row) {
-    const recipientUid = recipientOf(wish);
-    if (!circle || recipientUid === uid) return;
-    const doc: WishlistClaim = {
-      ...base(wish.id),
-      itemId: wish.id,
-      recipientUid,
-      author: uid,
-      claimerLabel: model.profile.displayName,
-      revealAt: Number.isFinite(reveals(wish)) ? reveals(wish) : Date.now() + 365 * 86400_000,
-    };
-    fail('');
-    try {
-      await repo.write([change(`circles/${circle}/wishlistClaims`, doc)]);
-    } catch {
-      return fail(wish.id);
-    }
-    setClaims((all) => ({ ...all, [wish.id]: doc }));
-    useShellStore.getState().pushToast({
-      message: `Secretly claimed “${wish.payload.title}”. Hidden from the recipient.`,
-      tone: 'positive',
-    });
-  }
-
-  if (!wishes.length)
-    return (
-      <Empty motif="sprig">
-        <h2>Thoughtful wishes, kept in secret.</h2>
-        <p>
-          Keep gift ideas and wishlists here. In a circle, server rules hide who claimed a gift from
-          the person it is for.
-        </p>
-      </Empty>
-    );
-  const forWhom = [...new Set(wishes.map(recipientOf))].sort(
-    (a, b) => Number(b === uid) - Number(a === uid),
-  );
-  return (
-    <div className="room-list">
-      {forWhom.map((person) => (
-        <section key={person} className="dated room">
-          <h2>
-            {person === uid
-              ? 'Your wishes'
-              : `For ${people.find((p) => p.uid === person)?.label ?? 'a member'}`}
-          </h2>
-          <div className="dated-body">
-            {!circle && (
-              <p className="quiet">Share a wish in a circle so others can claim it in secret.</p>
-            )}
-            {circle && person === uid && (
-              <p className="quiet">
-                Claims on your wishes stay hidden from you. The server enforces it.
-              </p>
-            )}
-            {wishes
-              .filter((w) => recipientOf(w) === person)
-              .map((wish) => {
-                const taken = !surprise(wish) && claims[wish.id];
-                return (
-                  <div key={wish.id} className="entry">
-                    <button type="button" className="entry-name" onClick={() => open(wish.id)}>
-                      <strong>{wish.payload.title}</strong>
-                      {(wish.payload.priceHint || wish.payload.body) && (
-                        <small>
-                          {[wish.payload.priceHint, wish.payload.body].filter(Boolean).join(' · ')}
-                        </small>
-                      )}
-                    </button>
-                    {taken ? (
-                      <span className="pill positive">
-                        Secretly claimed by {taken.claimerLabel}
-                      </span>
-                    ) : (
-                      circle &&
-                      model.canAdd &&
-                      person !== uid && (
-                        <Action
-                          tone="tonal"
-                          aria-label={`Secretly claim gift: ${wish.payload.title}`}
-                          onClick={() => void claim(wish)}
-                        >
-                          Secretly claim gift
-                        </Action>
-                      )
-                    )}
-                    {failed === wish.id && (
-                      <Problem>
-                        That claim was not saved. Someone may have claimed it first.
-                      </Problem>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
+const parts = { Groceries: 'groceries', Meals: 'meals', Wishlists: 'wishlists' } as const;
+type Tab = keyof typeof parts;
+const starts: Record<Tab, HearthEntry['kind']> = {
+  Groceries: 'grocery',
+  Meals: 'recipe',
+  Wishlists: 'wishlist',
+};
+const tabOf: Record<HearthEntry['kind'], Tab> = {
+  grocery: 'Groceries',
+  recipe: 'Meals',
+  wishlist: 'Wishlists',
+};
 
 export default function Hearth() {
   const model = useHearth();
-  const { settings } = model.context('hearth');
-  const tabs = (['Groceries', 'Meals', 'Wishlists'] as const).filter((t) =>
-    featureEnabled(settings, t.toLowerCase(), true),
-  );
-  const [chosen, setTab] = useState<(typeof tabs)[number]>('Groceries');
+  // The log is read only where meals are used.
+  return model.on('meals') ? <WithMeals model={model} /> : <Room model={model} />;
+}
+function WithMeals({ model }: { model: Model }) {
+  return <Room model={model} meals={useMeals(model)} />;
+}
+function Room({ model, meals }: { model: Model; meals?: Meals }) {
+  const { today, recipes } = model;
+  const tabs = (Object.keys(parts) as Tab[]).filter((t) => model.on(parts[t]));
+  const [chosen, setTab] = useState<Tab>('Groceries');
   const tab = tabs.includes(chosen) ? chosen : tabs[0];
-  const [adding, setAdding] = useState(false);
+  const [adding, add] = useState<HearthEntry['kind']>();
   const [editing, edit] = useState(false);
-  const { active, open } = useOpenRecord(model, 'hearth');
+  const [shopping, shop] = useState(false);
+  const [week, turn] = useState<Day>(today);
+  const [seat, sit] = useState<Seat>();
+  const [planning, plan] = useState<Row>();
+  const [cooking, cook] = useState<{ item: Row; eat: number; meal?: Planned }>();
+  const timers = useTimers();
+  const claims = useClaims(model);
+  const { active: found, open, missing } = useOpenRecord(model, 'hearth');
+  // A record of a part that is switched off is not opened by its address either.
+  const active = found && model.on(parts[tabOf[found.payload.kind]]) ? found : undefined;
   const show = (id: string) => {
     edit(false);
     open(id);
   };
+  const { ask } = claims;
+  const wish = active?.payload.kind === 'wishlist' ? active : undefined;
+  const wishes = tab === 'Wishlists' ? model.wishes : wish;
+  useEffect(() => {
+    // The person a wish is for asks only when they open it, and only once its day has come.
+    if (Array.isArray(wishes)) ask(wishes.filter((w) => recipientOf(w) !== model.uid));
+    if (wish) ask([wish]);
+  }, [ask, wishes, wish, model.uid]);
 
-  useRoomVerbs([model.canAdd && ['Add item', () => setAdding(true)], ...turns(tabs, setTab)]);
+  const start = () => add(tab ? starts[tab] : undefined);
+  const canCook = model.on('cook');
+  const cookIt = (item: Row, meal?: Planned, eat = meal?.eat ?? item.payload.servings ?? 1) =>
+    cook({ item, meal, eat });
+  const readable = (r: Row) =>
+    !!r.payload.steps?.length || !!r.payload.body.trim() || partsOf(r.payload).length > 0;
+  useRoomVerbs([
+    model.canAdd && tabs.includes('Groceries') && ['Add groceries', () => add('grocery')],
+    tabs.includes('Groceries') &&
+      model.toBuy.length > 0 && [
+        'Shop',
+        () => {
+          setTab('Groceries');
+          shop(true);
+        },
+      ],
+    meals?.may && ['Plan a meal', () => sit({ day: today, slot: 'dinner' })],
+    ...turns(tabs, setTab),
+  ]);
+  useKeys({
+    j: () => stepRow(1),
+    k: () => stepRow(-1),
+    x: () => pressRow('tick'),
+    e: () => pressRow('open'),
+    s:
+      model.toBuy.length > 0 &&
+      tabs.includes('Groceries') &&
+      (() => {
+        setTab('Groceries');
+        shop(true);
+      }),
+    t: !!meals && (() => turn(today)),
+    '/': () => focusOn('.page input[type="search"], .page .quick-add input'),
+  });
+  if (!model.ready) return <Skeleton label="Setting the table…" />;
   return (
     <div className="page broad showcase">
-      <Heading title="Hearth" kicker={`${model.space.title} · ${format(model.today)}`}>
+      <Heading title="Hearth" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="hearth" />
-        {model.canAdd && (
-          <Action tone="primary" onClick={() => setAdding(true)}>
-            Add entry
+        {model.canAdd && tabs.length > 0 && (
+          <Action tone="primary" onClick={start}>
+            {tab === 'Meals' ? 'Add recipe' : tab === 'Wishlists' ? 'Add wish' : 'Add groceries'}
           </Action>
         )}
       </Heading>
       <div className="page-stock">
         {tabs.length > 1 && tab && <Tabs values={tabs} value={tab} set={setTab} />}
-        {tab === 'Groceries' && <Groceries model={model} />}
-        {tab === 'Meals' && <Meals model={model} open={show} />}
-        {tab === 'Wishlists' && <Wishlists model={model} open={show} />}
+        {!cooking && <TimerBar timers={timers} />}
+        {missing && (
+          <p role="status" className="notice">
+            This is not here any more. It may be in Trash, or it was never shared with you.
+          </p>
+        )}
+        {tab === 'Groceries' && (
+          <>
+            {meals && (
+              <Tonight
+                model={model}
+                meals={meals}
+                open={show}
+                seat={sit}
+                cook={canCook ? cookIt : undefined}
+              />
+            )}
+            <div className="kitchen">
+              <Groceries model={model} open={show} shopping={shopping} shop={shop} />
+              {model.on('usuals') && <Usuals model={model} />}
+            </div>
+          </>
+        )}
+        {tab === 'Meals' && meals && (
+          <Week
+            model={model}
+            meals={meals}
+            day={week}
+            turn={turn}
+            open={show}
+            seat={sit}
+            plan={plan}
+          />
+        )}
+        {tab === 'Wishlists' && <Wishes model={model} claims={claims} open={show} />}
         {!tab && (
           <Empty motif="sprig">
             <p>Every part of this module is hidden. Your records are safe.</p>
@@ -583,44 +171,145 @@ export default function Hearth() {
       </div>
 
       {adding && (
-        <Sheet stowable title="Add to Hearth" close={() => setAdding(false)}>
-          <Form model={model} done={() => setAdding(false)} />
+        <Sheet stowable title="Add to Hearth" close={() => add(undefined)}>
+          <Form model={model} start={adding} done={() => add(undefined)} />
         </Sheet>
       )}
-      {active && (
+      {seat && meals && (
+        <SeatSheet
+          model={model}
+          meals={meals}
+          seat={seat}
+          open={show}
+          close={() => sit(undefined)}
+        />
+      )}
+      {planning && meals && (
+        <DaySheet
+          model={model}
+          meals={meals}
+          recipe={planning}
+          day={week}
+          close={() => plan(undefined)}
+        />
+      )}
+      {cooking && (
+        <Cook
+          item={cooking.item}
+          eat={cooking.eat}
+          timers={timers}
+          done={
+            meals?.may && cooking.meal?.state !== 'cooked'
+              ? () =>
+                  meals.cooked(
+                    cooking.meal ?? {
+                      day: today,
+                      slot: 'dinner',
+                      title: cooking.item.payload.title,
+                      recipe: cooking.item.id,
+                      state: 'planned',
+                    },
+                  )
+              : undefined
+          }
+          close={() => cook(undefined)}
+        />
+      )}
+      {active && !cooking && (
         <Sheet stowable title={active.payload.title} close={() => open(undefined)}>
           {editing ? (
             <Form model={model} item={active} done={() => edit(false)} />
           ) : (
-            <>
-              <p className="quiet">
-                {active.payload.aisle ??
-                  active.payload.dayOfWeek ??
-                  active.payload.priceHint ??
-                  'A wish'}
-                {active.payload.revealAt &&
-                  isValidLocalDate(active.payload.revealAt) &&
-                  ` · Claims open on ${format(active.payload.revealAt, undefined, { dateStyle: 'long' })}`}
-              </p>
-              {active.payload.body && <p className="record-text">{active.payload.body}</p>}
-              {!!active.payload.ingredients?.length && (
-                <ul className="ingredients">
-                  {active.payload.ingredients.map((line, i) => (
-                    <li key={`${line}-${i}`}>{line}</li>
-                  ))}
-                </ul>
-              )}
-              <RecordFoot
-                model={model}
-                item={active}
-                plugin="hearth"
-                edit={() => edit(true)}
-                close={() => open(undefined)}
-              />
-            </>
+            <Record
+              model={model}
+              meals={meals}
+              claims={claims}
+              item={active}
+              edit={() => edit(true)}
+              close={() => open(undefined)}
+              cook={
+                canCook && readable(active)
+                  ? (eat) => {
+                      const meal = meals
+                        ?.on(today)
+                        .find((m) => m.recipe === active.id && m.state === 'planned');
+                      cookIt(active, meal, eat);
+                      open(undefined);
+                    }
+                  : undefined
+              }
+              plan={
+                meals?.may && recipes.includes(active)
+                  ? () => {
+                      open(undefined);
+                      plan(active);
+                    }
+                  : undefined
+              }
+            />
           )}
         </Sheet>
       )}
     </div>
+  );
+}
+function Record({
+  model,
+  meals,
+  claims,
+  item,
+  edit,
+  close,
+  cook,
+  plan,
+}: {
+  model: Model;
+  meals?: Meals;
+  claims: ReturnType<typeof useClaims>;
+  item: Row;
+  edit: () => void;
+  close: () => void;
+  cook?: (eat: number) => void;
+  plan?: () => void;
+}) {
+  const p = item.payload;
+  const foot = <RecordFoot model={model} item={item} plugin="hearth" edit={edit} close={close} />;
+  if (p.kind === 'recipe' && meals)
+    return (
+      <RecipeView model={model} meals={meals} item={item} cook={cook} plan={plan}>
+        {foot}
+      </RecipeView>
+    );
+  if (p.kind === 'wishlist')
+    return (
+      <WishView model={model} claims={claims} wish={item}>
+        {foot}
+      </WishView>
+    );
+  const facts = [
+    ['How much', amountText(p)],
+    ['Aisle', p.aisle],
+    ['List', p.list],
+    ['For', p.for],
+    ['Bought', p.boughtOn && format(p.boughtOn as Day, undefined, { dateStyle: 'long' })],
+  ].filter((f): f is [string, string] => !!f[1]);
+  return (
+    <>
+      <dl className="facts">
+        {facts.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd dir="auto">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {p.body && (
+        <p className="record-text" dir="auto">
+          {p.body}
+        </p>
+      )}
+      <Outside url={p.url} />
+      {foot}
+    </>
   );
 }
