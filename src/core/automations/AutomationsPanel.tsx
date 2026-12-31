@@ -26,6 +26,7 @@ const finer: Record<string, { module: string; says: string }> = {
   'book.finished': { module: 'library', says: 'a book, film or course is finished' },
   'chore.cost': { module: 'home', says: 'upkeep is done and cost something' },
   'decision.lesson': { module: 'decisions', says: 'a review of a decision holds a lesson' },
+  'habit.logged': { module: 'habits', says: 'a habit is checked in' },
   'goal.milestone': { module: 'goals', says: 'a milestone of a goal is reached' },
   'contact.asks': { module: 'people', says: 'a contact is noted and questions are still open' },
   'prayer.answered': { module: 'scripture', says: 'a prayer is answered' },

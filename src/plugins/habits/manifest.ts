@@ -1,7 +1,19 @@
-import { live } from '@core/plugins/live';
+import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { z } from 'zod';
+
+const day = z.string().refine(isValidLocalDate);
+const amount = z.number().finite();
+/** When it is wanted and how much of it: on the habit, and on each period of its past. */
+const rule = {
+  goal: amount.nonnegative(),
+  minGoal: amount.nonnegative().optional(),
+  schedule: z.enum(['Daily', 'Weekdays', 'Weekly quota', 'Every N days']),
+  interval: z.number().int().positive(),
+  days: z.array(z.number().int().min(0).max(6)),
+  perMonth: z.number().int().min(1).max(31).optional(),
+};
 
 export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
@@ -35,34 +47,58 @@ export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
           description: 'Automatically soften targets when Low-Battery Mode is active.',
           defaultEnabled: true,
         },
+        {
+          key: 'strength',
+          label: 'Strength',
+          description:
+            'Show how settled a habit is, from 0 to 100. Switched off, graphs show the plain share.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'timers',
+          label: 'Timers',
+          description: 'Start, pause and stop a clock for habits that are measured in minutes.',
+          defaultEnabled: true,
+        },
       ],
       payloadSchema: z.object({
         title: z.string(),
         mode: z.enum(['Binary', 'Limit', 'Target', 'Routine']),
-        goal: z.number().finite().nonnegative(),
-        minGoal: z.number().finite().nonnegative().optional(),
+        ...rule,
         unit: z.string(),
         steps: z.array(z.string()),
-        start: z.string().refine(isValidLocalDate),
+        start: day,
         anchor: z.string(),
         area: z.string(),
         areaId: z.string().optional(),
         cue: z.string(),
-        schedule: z.enum(['Daily', 'Weekdays', 'Weekly quota', 'Every N days']),
-        interval: z.number().int().positive(),
-        days: z.array(z.number().int().min(0).max(6)),
         state: z.enum(['Active', 'Paused', 'Archived']),
         summary: z.boolean(),
-        vacationUntil: z.string().refine(isValidLocalDate).optional(),
+        vacationUntil: day.optional(),
+        rank: amount.optional(),
+        by: amount.int().positive().optional(),
+        stepIds: z.array(z.string()).optional(),
+        periods: z
+          .array(z.object({ from: day, ...rule }))
+          .max(40)
+          .optional(),
+        breaks: z
+          .array(z.object({ from: day, to: day.optional(), reason: z.string().max(80).optional() }))
+          .max(40)
+          .optional(),
+        links: contentFields.links.optional(),
       }),
-      dashboardQuery: () => ({ filter: { 'payload.state': 'Active', deletedAt: null }, size: 8 }),
-      commands: async () => ({ default: (await import('./Today')).Commands }),
+      accepts: ['title', 'links'],
+      // The ring and the totals others see need every active habit, and few people keep many.
+      dashboardQuery: () => ({ filter: { 'payload.state': 'Active', deletedAt: null }, size: 40 }),
+      commands: () => import('./Commands'),
     },
     {
+      omnibox: () => import('./capture'),
       insights: () => import('./insights'),
       route: () => import('./Habits'),
-      widget: async () => ({ default: (await import('./Today')).Widget }),
-      capture: async () => ({ default: (await import('./Today')).Capture }),
+      widget: () => import('./Widget'),
+      capture: async () => ({ default: (await import('./Quick')).Capture }),
       label: 'Log a habit',
     },
   );

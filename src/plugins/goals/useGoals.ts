@@ -3,6 +3,7 @@ import { type Change, entryId, revise } from '@core/data/documents';
 import { useItems } from '@core/data/items';
 import { logKey, type Mark, useLog } from '@core/data/logs';
 import { type Desk, keepItem, Unsaved } from '@core/data/save';
+import { useNoted } from '@core/data/useRows';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { type LocalDateString as Day, getTodayLocalDate } from '@shared/dates/localDate';
@@ -88,7 +89,8 @@ export function useStandings(
   rows: readonly Row[],
   historyOf?: (row: Row) => Entry[],
 ): Lookup {
-  const { c, today, settled: isSettled, allReady, configs, index } = model;
+  const { c, today, settled: isSettled, allReady, configs, index, repo } = model;
+  const noted = useNoted(repo);
   const [asked, set] = useState<Record<string, Reading>>({});
   const linked = rows.filter((r) => !known(c, r.payload, today));
   const key = JSON.stringify([
@@ -109,7 +111,7 @@ export function useStandings(
     return () => {
       live = false;
     };
-  }, [key, index]);
+  }, [key, index, noted]);
   return (row) => known(c, row.payload, today, historyOf?.(row)) ?? asked[row.id];
 }
 

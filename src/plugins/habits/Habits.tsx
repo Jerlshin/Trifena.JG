@@ -1,528 +1,467 @@
-import { change } from '@core/data/documents';
-import { makeItem } from '@core/data/items';
-import { useRoomVerbs } from '@core/layout/instruments';
-import { featureEnabled } from '@core/plugins/live';
-import { useShellStore } from '@core/state/shellStore';
+import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
-import { Comments, Sharing } from '@core/ui/Sharing';
+import { useOpenRecord } from '@core/ui/Record';
 import { Movable, Sort } from '@core/ui/Sort';
-import { arrayMove } from '@dnd-kit/sortable';
 import {
+  addDaysLocalDate as add,
   assertLocalDate,
   type LocalDateString as Day,
   formatLocalDate as format,
+  isValidLocalDate,
 } from '@shared/dates/localDate';
-import { useState } from 'react';
-import { Heading, Skeleton } from '../../design-system/Primitives';
-import { Ring } from '../../design-system/Ring';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
-import {
-  anchors,
-  clear,
-  consistency,
-  days,
-  type Entry,
-  type Habit,
-  key,
-  modes,
-  scheduled,
-  schedules,
-} from './engine';
-import { CheckIn, List, Matrix, Pulse, type Rhythm, useDay, useHabits } from './Today';
+import { useMedia } from '../../design-system/useMedia';
+import { CheckIn } from './CheckIn';
+import { Editor } from './Editor';
+import { days, type Entry, groups, scheduled, upNext, weekday } from './engine';
+import { Lead } from './Lead';
+import { Matrix } from './Matrix';
+import { Beside, HabitPage } from './Page';
+import { Pause } from './Pause';
+import { Remind } from './Remind';
+import { Row } from './Row';
+import { Running } from './Running';
+import { Cheers, Pulse, Together } from './Together';
+import { type Model, useDay, useHabits } from './useHabits';
 
-const Group = loadable(async () => ({ default: (await import('./Graphs')).Group }));
 const Graphs = loadable(() => import('./Graphs'));
-function Editor({
-  model,
-  day,
-  entry,
-  routine = false,
-  close,
-}: {
-  model: Rhythm;
-  day: Day;
-  entry?: Entry;
-  routine?: boolean;
-  close: () => void;
-}) {
-  const [h, set] = useState<Habit>(
-    entry?.payload ?? {
-      title: '',
-      goal: 8,
-      unit: 'glasses',
-      anchor: 'Anytime',
-      steps: [],
-      area: '',
-      cue: '',
-      start: day,
-      schedule: 'Daily',
-      interval: 3,
-      days: [0, 1, 2, 3, 4, 5, 6],
-      state: 'Active',
-      summary: false,
-      mode: routine ? 'Routine' : 'Binary',
-    },
-  );
-  const patch = (v: Partial<Habit>) => set({ ...h, ...v });
-  const [opened] = useState(entry);
-  const [cap, limit] = useState(entry?.cap ?? 'full_edit');
-  const [circle, select] = useState('');
-  const choices = model.members.filter(
-    (m) => m.role !== 'viewer' && ['contribute', 'full_edit'].includes(m.scopes.habits ?? ''),
-  );
-  const [step, write] = useState('');
-  const canSave = h.title.trim() && h.days.length && (h.mode !== 'Routine' || h.steps.length);
-  const save = () => {
-    if (circle) {
-      // A shared copy carries the definition only. Existing personal logs stay under the author.
-      const copy = makeItem(model.uid, { ...h, summary: false }, true);
-      model.repo.post([change(`circles/${circle}/modules/habits/items`, copy)]);
-      model.select(`circles/${circle}`);
-    } else {
-      const saved = opened
-        ? model.edit(opened, { ...opened, payload: h, cap })
-        : model.save(makeItem(model.uid, h, !!model.space.circle));
-      if (!saved) return;
-    }
-    close();
+
+/** The last fourteen days in the hand, and the week around the chosen day on a desk. */
+function DayStrip({ model, wide, go }: { model: Model; wide: boolean; go: (day: Day) => void }) {
+  const { date, today, weekStart } = model;
+  const back = (weekday(date) - (weekStart === 'sunday' ? 6 : 0) + 7) % 7;
+  const first = add(date, -back);
+  const range = wide
+    ? Array.from({ length: 7 }, (_, i) => add(first, i))
+    : days(date < add(today, -13) ? date : today, 14).reverse();
+  const step = (by: number) => {
+    const day = add(date, by);
+    if (day < today) go(day);
+    else go(today);
   };
-  function changeState(state: Habit['state']) {
-    if (!entry) return;
-    void model.update(entry, { state });
-    useShellStore.getState().pushToast({
-      message: `Habit ${state.toLowerCase()}`,
-      undoLabel: 'Undo',
-      onUndo: () => void model.update(entry, { state: entry.payload.state }),
-    });
-    close();
-  }
   return (
-    <Sheet stowable title={entry ? 'Edit habit' : 'New habit'} close={close}>
-      <span className="eyebrow">{model.space.title}</span>
-      <label className="field">
-        Habit name
-        <input
-          value={h.title}
-          maxLength={90}
-          placeholder="Read a chapter"
-          onChange={(e) => patch({ title: e.target.value })}
-        />
-      </label>
-      {!entry && <Tabs values={modes} value={h.mode} set={(mode) => patch({ mode })} />}
-      {['Target', 'Limit'].includes(h.mode) && (
-        <div className="split">
-          <label className="field">
-            {h.mode === 'Limit' ? 'Maximum' : 'Target'}
-            <input
-              type="number"
-              min={h.mode === 'Limit' ? 0 : 1}
-              value={h.goal}
-              onChange={(e) =>
-                patch({ goal: Math.max(h.mode === 'Limit' ? 0 : 1, Number(e.target.value)) })
-              }
-            />
-          </label>
-          <label className="field">
-            Unit
-            <input value={h.unit} onChange={(e) => patch({ unit: e.target.value })} />
-          </label>
-          {h.mode === 'Target' && (
-            <label className="field">
-              Low-battery minimum (optional)
-              <input
-                type="number"
-                min={0}
-                placeholder={String(Math.max(1, Math.ceil(h.goal / 3)))}
-                value={h.minGoal ?? ''}
-                onChange={(e) =>
-                  patch({
-                    minGoal: e.target.value ? Math.max(0, Number(e.target.value)) : undefined,
-                  })
-                }
-              />
-            </label>
-          )}
-        </div>
-      )}
-      {h.mode === 'Routine' && (
-        <>
-          <Sort ids={h.steps} drop={(i, j) => patch({ steps: arrayMove(h.steps, i, j) })}>
-            {h.steps.map((s) => (
-              <Movable key={s} id={s} label={s} className="line">
-                {s}
-                <button
-                  type="button"
-                  className="action"
-                  onClick={() => patch({ steps: h.steps.filter((x) => x !== s) })}
-                >
-                  Remove
-                </button>
-              </Movable>
-            ))}
-          </Sort>
-          <form
-            className="line"
-            onSubmit={(e) => {
-              e.preventDefault();
-              patch({ steps: [...h.steps, step.trim()] });
-              write('');
-            }}
-          >
-            <input
-              className="input grow"
-              aria-label="Routine step"
-              value={step}
-              onChange={(e) => write(e.target.value)}
-            />
-            <button
-              className="action"
-              type="submit"
-              disabled={!step.trim() || h.steps.includes(step.trim())}
+    <section className="habit-week" aria-label="Day">
+      <div className="line date-line">
+        <span className="grow">{date === today ? 'Today' : format(date)}</span>
+        {wide && (
+          <>
+            <Action tone="ghost" aria-label="The week before" onClick={() => step(-7)}>
+              <ChevronLeft size={18} aria-hidden="true" />
+            </Action>
+            <Action
+              tone="ghost"
+              aria-label="The week after"
+              disabled={add(first, 6) >= today}
+              onClick={() => step(7)}
             >
-              Add step
-            </button>
-          </form>
-        </>
-      )}
-      <div className="line">
-        <label className="field grow">
-          Schedule
-          <select
-            value={h.schedule}
-            onChange={(e) => {
-              const schedule = e.target.value as Habit['schedule'];
-              patch({
-                schedule,
-                ...(schedule === 'Weekdays'
-                  ? { days: [0, 1, 2, 3, 4] }
-                  : schedule === 'Daily'
-                    ? { days: [0, 1, 2, 3, 4, 5, 6] }
-                    : {}),
-              });
-            }}
-          >
-            {schedules.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        {['Weekly quota', 'Every N days'].includes(h.schedule) && (
-          <label className="field">
-            {h.schedule === 'Weekly quota' ? 'Times per week' : 'Interval'}
-            <input
-              type="number"
-              min={1}
-              max={h.schedule === 'Weekly quota' ? 7 : 365}
-              value={h.interval}
-              onChange={(e) =>
-                patch({
-                  interval: Math.min(
-                    h.schedule === 'Weekly quota' ? 7 : 365,
-                    Math.max(1, Math.floor(Number(e.target.value))),
-                  ),
-                })
-              }
-            />
-          </label>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Action>
+          </>
         )}
-        <label className="field grow">
-          Anchor
-          <select value={h.anchor} onChange={(e) => patch({ anchor: e.target.value })}>
-            {anchors.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
+        <input
+          type="date"
+          aria-label="Log date"
+          className="input"
+          max={today}
+          value={date}
+          onChange={(e) => {
+            const { value } = e.target;
+            if (isValidLocalDate(value) && value <= today) go(assertLocalDate(value));
+          }}
+        />
+        <Action disabled={date === today} onClick={() => go(today)}>
+          Today
+        </Action>
       </div>
-      <p className="quiet">Active days · leave rest days unselected</p>
-      <div className="line">
-        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((label, i) => (
+      <div className={wide ? 'day-strip habit-week-line' : 'strip day-strip'}>
+        {range.map((d) => (
           <button
-            key={label}
             type="button"
-            className="action"
-            aria-pressed={h.days.includes(i)}
-            onClick={() =>
-              patch({ days: h.days.includes(i) ? h.days.filter((d) => d !== i) : [...h.days, i] })
-            }
+            className="day-key"
+            key={d}
+            aria-pressed={d === date}
+            disabled={d > today}
+            onClick={() => go(d)}
           >
-            {label}
+            {format(d, undefined, { weekday: 'short' })} <strong>{Number(d.slice(8))}</strong>
+            <span className="sr-only"> {format(d, undefined, { month: 'long' })}</span>
           </button>
         ))}
       </div>
-      <div className="split">
-        <label className="field">
-          After…
-          <input
-            value={h.cue}
-            placeholder="my morning coffee"
-            onChange={(e) => patch({ cue: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          Life area
-          <input value={h.area} onChange={(e) => patch({ area: e.target.value })} />
-        </label>
-      </div>
-      <label className="field">
-        Start date
-        <input
-          type="date"
-          value={h.start}
-          max={day}
-          onChange={(e) => {
-            if (e.target.value) patch({ start: assertLocalDate(e.target.value) });
-          }}
-        />
-      </label>
-      {model.mine ? (
-        <label className="field">
-          Visibility
-          <select
-            value={circle || (h.summary ? 'summary_only' : 'private')}
-            onChange={(e) => {
-              const v = e.target.value;
-              select(v === 'private' || v === 'summary_only' ? '' : v);
-              patch({ summary: v === 'summary_only' });
-            }}
-          >
-            <option value="private">Private</option>
-            <option value="summary_only">Summary only · future check-ins</option>
-            {choices.map((m) => (
-              <option key={m.circle} value={m.circle}>
-                Shared circle · {m.name}
-              </option>
-            ))}
-          </select>
-          {circle
-            ? 'Only the habit definition is copied. Past logs and private notes stay here.'
-            : 'Only people with an explicit grant can see summaries.'}
-        </label>
-      ) : (
-        <p className="scope">Shared circle habit · everyone logs independently</p>
-      )}
-      {entry && model.space.circle && model.space.role === 'owner' && (
-        <Sharing item={{ ...entry, cap }} edit={(next) => limit(next.cap)} />
-      )}
-      <div className="line">
-        {entry && (
-          <>
-            <button type="button" className="action" onClick={() => changeState('Paused')}>
-              Pause
-            </button>
-            <button type="button" className="action" onClick={() => changeState('Archived')}>
-              Archive
-            </button>
-          </>
-        )}
-        <button
-          className="action primary grow"
-          type="button"
-          disabled={!canSave}
-          onClick={() => save()}
-        >
-          {circle ? 'Create circle habit' : 'Save habit'}
-        </button>
-      </div>
-    </Sheet>
+    </section>
   );
 }
-export default function Habits() {
-  const today = useDay();
-  const [chosen, choose] = useState<Day>();
-  const date = chosen ?? today;
-  const model = useHabits(date);
-  const dailyRate = consistency(model.active, [date], model.marks);
-  const [editor, edit] = useState<Entry | 'new' | 'routine'>();
-  const [tab, set] = useState<'Check in' | 'Graphs'>('Check in');
 
-  const [picker, pick] = useState<'Log habit' | 'Grace' | 'Routine'>();
-  const [logging, log] = useState<Entry>();
-  const scheduledToday = model.active.filter((h) => scheduled(h.payload, date));
-  const routines = scheduledToday.filter((h) => h.payload.mode === 'Routine');
-
-  useRoomVerbs(
-    model.canLog
-      ? [
-          scheduledToday.length > 0 && ['Log habit', () => pick('Log habit')],
-          scheduledToday.length > 0 && ['Grace', () => pick('Grace')],
-          ['Routine', () => (routines.length ? pick('Routine') : edit('routine'))],
-          ['New habit', () => edit('new')],
-          ['Graphs', () => set('Graphs')],
-          ['Check in', () => set('Check in')],
-        ]
-      : [],
+/** The habits of one day by time of day. What belongs to now is open, the others are one tap away. */
+function Today({
+  model,
+  open,
+  more,
+  current,
+  add: create,
+  rest,
+}: {
+  model: Model;
+  open: (h: Entry) => void;
+  more: (h: Entry) => void;
+  current?: string;
+  add?: () => void;
+  /** Opens a break for several habits at once. */
+  rest: () => void;
+}) {
+  const { active, date, today } = model;
+  const [arranging, arrange] = useState(false);
+  const now = date === today && model.on('anchors') ? model.part : undefined;
+  const asks = active.filter((h) => !['none', 'break'].includes(model.pointOf(h, date).state));
+  const other = active.filter((h) => !asks.includes(h));
+  const parts = model.on('anchors') ? groups(asks, now) : [{ anchor: '', rows: asks }];
+  const row = (h: Entry) => (
+    <Row
+      key={h.id}
+      h={h}
+      d={date}
+      model={model}
+      open={open}
+      more={more}
+      current={h.id === current}
+    />
   );
-  if (!model.ready) return <Skeleton label="Opening habits…" />;
-  return (
-    <div className="page habits showcase">
-      <Heading title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
-        <ModuleMenu pluginId="habits" />
-        {model.canLog && (
-          <button className="action primary" type="button" onClick={() => edit('new')}>
-            New habit
-          </button>
-        )}
-      </Heading>
-      <div className="page-stock">
-        {!model.canLog ? (
-          <>
-            <Pulse root={model.space.root} date={today} title="Shared progress" />
-            {model.space.circle && (
-              <Group
-                waiting={<Skeleton label="Opening group history…" />}
-                model={model}
-                today={today}
-              />
-            )}
-            {model.active.map((h) => (
-              <p key={h.id}>{h.payload.title}</p>
-            ))}
-          </>
-        ) : (
-          <>
-            <Tabs values={['Check in', 'Graphs'] as const} value={tab} set={set} />
-            {tab === 'Graphs' ? (
-              <Graphs
-                waiting={<Skeleton label="Opening your year…" />}
-                model={model}
-                today={today}
-              />
-            ) : (
-              <>
-                <div className="line date-line">
-                  <span className="grow">{date === today ? 'Today' : format(date)}</span>
-                  <input
-                    type="date"
-                    aria-label="Log date"
-                    className="input"
-                    max={today}
-                    value={date}
-                    onChange={(e) => {
-                      if (e.target.value && e.target.value <= today)
-                        choose(assertLocalDate(e.target.value));
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="action"
-                    disabled={date === today}
-                    onClick={() => choose(undefined)}
-                  >
-                    Today
-                  </button>
-                </div>
-                <div className="strip day-strip">
-                  {days(today, 14)
-                    .reverse()
-                    .map((d) => (
-                      <button
-                        type="button"
-                        className="day-key"
-                        key={d}
-                        aria-pressed={d === date}
-                        onClick={() => choose(d)}
-                      >
-                        {format(d, undefined, { weekday: 'short' })}
-                        <strong>{d.slice(-2)}</strong>
-                      </button>
-                    ))}
-                </div>
-                {model.active.length ? (
-                  <>
-                    <div className="daily-checks">
-                      <div className="completion">
-                        <Ring value={dailyRate ?? 0} size={114} />
-                        <div>
-                          <p className="eyebrow">Daily rhythm</p>
-                          <h2>
-                            {dailyRate === null ? 'Rest day' : `${Math.round(dailyRate * 100)}%`}
-                          </h2>
-                        </div>
-                      </div>
-                      <List model={model} date={date} edit={edit} />
-                    </div>
-                    {featureEnabled(model.context('habits').settings, 'matrix', true) && (
-                      <Matrix model={model} date={date} />
-                    )}
-                  </>
-                ) : (
-                  <Empty motif="sprig">
-                    <h2>Start with a ritual you already enjoy.</h2>
-                    <p>A walk, a page or a glass of water.</p>
-                    <button type="button" className="action" onClick={() => edit('new')}>
-                      Plan a habit
-                    </button>
-                  </Empty>
-                )}
-                {model.items
-                  .filter((h) => h.payload.state !== 'Active')
-                  .map((h) => (
-                    <div className="line panel" key={h.id}>
-                      {h.payload.title} · {h.payload.state}
-                      {model.canEdit(h) && (
-                        <button
-                          type="button"
-                          className="action"
-                          onClick={() => void model.update(h, { state: 'Active' })}
-                        >
-                          Resume
-                        </button>
-                      )}
-                    </div>
-                  ))}
-              </>
-            )}
-          </>
-        )}
-        {tab === 'Check in' &&
-          model.space.circle &&
-          model.active.map((h) => <Discussion key={h.id} item={h} />)}
-      </div>
-      {picker && (
-        <Sheet title={picker} close={() => pick(undefined)}>
-          <p className="quiet">
-            {format(date)} ·{' '}
-            {picker === 'Grace' ? 'Choose a habit to rest today.' : 'Choose a habit to check in.'}
-          </p>
-          {(picker === 'Routine' ? routines : scheduledToday).map((h) => (
-            <button
-              type="button"
-              className="action"
-              key={h.id}
-              onClick={() => {
-                if (picker === 'Grace')
-                  model.log(h, date, { ...(model.marks[key(h.id, date)] ?? clear), skip: true });
-                else log(h);
-                pick(undefined);
+  const next = upNext(asks, date, model.marks, model.frame, now);
+  if (!active.length)
+    return (
+      <Empty motif="sprig">
+        <h2>Start with a ritual you already enjoy.</h2>
+        <p>A walk, a page or a glass of water.</p>
+        {create && <Action onClick={create}>Plan a habit</Action>}
+      </Empty>
+    );
+  if (arranging)
+    return (
+      <div className="habit-today daily-checks">
+        <p className="quiet">Drag a habit to its place within its time of day.</p>
+        {groups(active).map(({ anchor, rows }) => (
+          <section key={anchor} aria-label={anchor}>
+            <h3 className="eyebrow">{anchor}</h3>
+            <Sort
+              ids={rows.map((h) => h.id)}
+              drop={(from, to) => {
+                const h = rows[from];
+                if (h) model.place(h, [from, to]);
               }}
             >
-              {h.payload.title}
-            </button>
-          ))}
-        </Sheet>
+              {rows.map((h) => (
+                <Movable
+                  key={h.id}
+                  id={h.id}
+                  label={h.payload.title}
+                  className="line one-row habit-row"
+                  enabled={model.canEdit(h)}
+                >
+                  <strong className="grow">{h.payload.title}</strong>
+                </Movable>
+              ))}
+            </Sort>
+          </section>
+        ))}
+        <Action tone="primary" className="start" onClick={() => arrange(false)}>
+          Done arranging
+        </Action>
+      </div>
+    );
+  return (
+    <div className="habit-today daily-checks">
+      <Lead model={model} next={next} size={150} more={more} />
+      {parts.map(({ anchor, rows }) => {
+        if (parts.length < 2)
+          return (
+            <section key="all" aria-label="Habits">
+              {rows.map(row)}
+            </section>
+          );
+        const kept = rows.filter((h) => model.pointOf(h, date).credit === 1).length;
+        const here = !now || anchor === now || anchor === 'Anytime';
+        return (
+          <Fold
+            key={`${anchor} ${here}`}
+            title={anchor}
+            note={`${kept} of ${rows.length}`}
+            open={here || rows.some((h) => h.id === next?.id)}
+          >
+            {rows.map(row)}
+          </Fold>
+        );
+      })}
+      {other.length > 0 && (
+        <Fold title="Not today" note={String(other.length)}>
+          {other.map(row)}
+        </Fold>
       )}
-      {logging && <CheckIn h={logging} model={model} d={date} close={() => log(undefined)} />}
-      {editor && (
-        <Editor
-          day={date}
-          model={model}
-          entry={typeof editor === 'string' ? undefined : editor}
-          routine={editor === 'routine'}
-          close={() => edit(undefined)}
-        />
+      <Cheers model={model} />
+      {active.some(model.canEdit) && (
+        <div className="line">
+          {active.length > 1 && (
+            <Action tone="ghost" onClick={() => arrange(true)}>
+              Arrange
+            </Action>
+          )}
+          <Action tone="ghost" onClick={rest}>
+            Take a break
+          </Action>
+        </div>
       )}
     </div>
   );
 }
-
-function Discussion({ item }: { item: Entry }) {
-  const [open, set] = useState(false);
+function Fold({
+  title,
+  note,
+  open = false,
+  children,
+}: {
+  title: string;
+  note?: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  // Opened once by itself. After that it is the person who opens and closes it.
+  const [shown, show] = useState(open);
   return (
-    <details className="panel" onToggle={(e) => set(e.currentTarget.open)}>
-      <summary>Discuss {item.payload.title}</summary>
-      {open && <Comments item={item} plugin="habits" />}
+    <details open={shown} onToggle={(e) => show(e.currentTarget.open)}>
+      <summary>
+        <h3 className="eyebrow">{title}</h3>
+        {note && <small className="quiet">{note}</small>}
+      </summary>
+      {shown && children}
     </details>
+  );
+}
+
+/** Habits that wait: on a long break, or put away with their history. */
+function Waiting({ model, open }: { model: Model; open: (h: Entry) => void }) {
+  const lists = [
+    ['Paused', 'On a break'],
+    ['Archived', 'Put away'],
+  ] as const;
+  return lists.map(([state, title]) => {
+    const rows = model.items.filter((h) => h.payload.state === state);
+    if (!rows.length) return null;
+    return (
+      <Fold key={state} title={title} note={String(rows.length)}>
+        {rows.map((h) => (
+          <div className="habit-row" key={h.id}>
+            <button type="button" className="entry-name" onClick={() => open(h)}>
+              <strong>{h.payload.title}</strong>
+            </button>
+            {model.canEdit(h) && (
+              <Action aria-label={`Resume ${h.payload.title}`} onClick={() => model.resume(h)}>
+                Resume
+              </Action>
+            )}
+          </div>
+        ))}
+      </Fold>
+    );
+  });
+}
+
+type Asked =
+  | { what: 'log' | 'edit' | 'pause' | 'remind'; h: Entry }
+  | { what: 'new' | 'break' | 'choose' | 'rest' };
+
+export default function Habits() {
+  const today = useDay();
+  const [chosen, choose] = useState<Day>();
+  const date = chosen && chosen <= today ? chosen : today;
+  const model = useHabits(date, today);
+  const beside = useMedia('(min-width: 768px)');
+  const laptop = useMedia('(min-width: 1024px)');
+  const { active: record, open, missing } = useOpenRecord(model, 'habits');
+  const [asked, ask] = useState<Asked>();
+  const circle = !!model.space.circle;
+  const tabs = circle
+    ? (['Check in', 'Graphs', 'Together'] as const)
+    : (['Check in', 'Graphs'] as const);
+  type Tab = 'Check in' | 'Graphs' | 'Together';
+  const [turned, turn] = useState<Tab>('Check in');
+  const tab: Tab = model.canLog
+    ? (tabs as readonly Tab[]).includes(turned)
+      ? turned
+      : 'Check in'
+    : 'Together';
+  const { canLog, canAdd, active } = model;
+  const asks = active.filter((h) => scheduled(h.payload, date));
+  const now = date === today && model.on('anchors') ? model.part : undefined;
+  const next = upNext(asks, date, model.marks, model.frame, now);
+  const show = (h?: Entry) => open(h?.id);
+  const done = () => ask(undefined);
+  const go = (day: Day) => choose(day === today ? undefined : day);
+  // A link or the search shows its habit, whatever was open here before.
+  useEffect(() => {
+    if (model.visit) ask(undefined);
+  }, [model.visit]);
+
+  useRoomVerbs([
+    canLog && asks.length > 0 && ['Log habit', () => ask({ what: 'choose' })],
+    canLog && asks.length > 0 && ['Rest day', () => ask({ what: 'rest' })],
+    canAdd && active.some(model.canEdit) && ['Take a break', () => ask({ what: 'break' })],
+    canAdd && ['New habit', () => ask({ what: 'new' })],
+    ...(canLog ? turns<Tab>(tabs, turn) : []),
+  ]);
+  if (!model.ready && !model.items.length) return <Skeleton label="Opening habits…" />;
+
+  const page = record && (
+    <Beside beside={beside} id={record.id} title={record.payload.title} close={() => show()}>
+      <HabitPage
+        key={record.id}
+        h={record}
+        model={model}
+        edit={() => ask({ what: 'edit', h: record })}
+        pause={() => ask({ what: 'pause', h: record })}
+        remind={() => ask({ what: 'remind', h: record })}
+        more={() => ask({ what: 'log', h: record })}
+        go={(day) => {
+          go(day);
+          turn('Check in');
+          if (!beside) show();
+        }}
+        close={() => show()}
+      />
+    </Beside>
+  );
+  const matrix = model.on('matrix') && active.length > 0;
+  const own = asked && 'h' in asked ? asked : undefined;
+  // Always the copy that is current, so nothing is saved on top of an older one.
+  const h = own && (model.items.find((x) => x.id === own.h.id) ?? own.h);
+  return (
+    <div className="page habits showcase">
+      <Heading title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
+        <ModuleMenu pluginId="habits" />
+        {canAdd && (
+          <Action tone="primary" onClick={() => ask({ what: 'new' })}>
+            New habit
+          </Action>
+        )}
+      </Heading>
+      <div className="page-stock">
+        <Running model={model} />
+        {missing && (
+          <p role="status" className="line">
+            <span className="grow">This habit is not here any more. It may be in the Trash.</span>
+            <Action onClick={() => show()}>All habits</Action>
+          </p>
+        )}
+        {canLog && <Tabs values={tabs as readonly Tab[]} value={tab} set={turn} />}
+        {tab === 'Check in' && laptop && active.length > 0 && (
+          <DayStrip model={model} wide go={go} />
+        )}
+        <div
+          className="habit-desk"
+          data-open={beside && (!!page || (tab === 'Check in' && matrix))}
+        >
+          <div className="habit-main">
+            {tab === 'Graphs' ? (
+              <Graphs
+                waiting={<Skeleton label="Opening your history…" />}
+                model={model}
+                open={show}
+              />
+            ) : tab === 'Together' ? (
+              <>
+                <Pulse
+                  model={model}
+                  root={model.space.root}
+                  title={circle ? 'All of us today' : 'Shared progress'}
+                />
+                {circle && <Together model={model} />}
+                {!canLog && active.length > 0 && (
+                  <section className="chapter" aria-label="Habits">
+                    <h2>Habits</h2>
+                    {active.map((x) => (
+                      <button
+                        key={x.id}
+                        type="button"
+                        className="entry entry-name"
+                        onClick={() => show(x)}
+                      >
+                        <strong>{x.payload.title}</strong>
+                      </button>
+                    ))}
+                  </section>
+                )}
+              </>
+            ) : (
+              <>
+                {!laptop && active.length > 0 && <DayStrip model={model} wide={false} go={go} />}
+                <Today
+                  key={date}
+                  model={model}
+                  open={show}
+                  more={(x) => ask({ what: 'log', h: x })}
+                  current={beside ? record?.id : undefined}
+                  add={canAdd ? () => ask({ what: 'new' }) : undefined}
+                  rest={() => ask({ what: 'break' })}
+                />
+                {!beside && matrix && <Matrix model={model} count={7} open={show} />}
+                <Waiting model={model} open={show} />
+              </>
+            )}
+          </div>
+          {beside && page}
+          {beside && !page && tab === 'Check in' && matrix && (
+            <Matrix model={model} count={14} open={show} />
+          )}
+        </div>
+        {!beside && page}
+      </div>
+      {(asked?.what === 'choose' || asked?.what === 'rest') && (
+        <Sheet title={asked.what === 'rest' ? 'Rest day' : 'Log habit'} close={done}>
+          <p className="quiet">
+            {date === today ? 'Today' : format(date)} ·{' '}
+            {asked.what === 'rest'
+              ? 'A rest counts neither for nor against.'
+              : 'Choose a habit to check in.'}
+          </p>
+          <div className="stack tight">
+            {(next ? [next, ...asks.filter((x) => x.id !== next.id)] : asks).map((x) => {
+              const resting = model.checkOf(x, date).skip;
+              return (
+                <Action
+                  key={x.id}
+                  aria-pressed={asked.what === 'rest' ? resting : undefined}
+                  onClick={() => {
+                    if (asked.what === 'choose') return ask({ what: 'log', h: x });
+                    model.rest(x, date);
+                    done();
+                  }}
+                >
+                  {x.payload.title}
+                  {asked.what === 'rest' && resting && ' · resting'}
+                </Action>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
+      {h && own?.what === 'log' && (
+        <CheckIn
+          h={h}
+          day={date}
+          model={model}
+          close={done}
+          open={record?.id === h.id ? undefined : () => show(h)}
+          edit={() => ask({ what: 'edit', h })}
+          pause={() => ask({ what: 'pause', h })}
+        />
+      )}
+      {asked?.what === 'new' && <Editor model={model} close={done} />}
+      {h && own?.what === 'edit' && <Editor model={model} entry={h} close={done} />}
+      {h && own?.what === 'pause' && <Pause model={model} h={h} close={done} />}
+      {asked?.what === 'break' && <Pause model={model} close={done} />}
+      {h && own?.what === 'remind' && <Remind model={model} h={h} close={done} />}
+    </div>
   );
 }

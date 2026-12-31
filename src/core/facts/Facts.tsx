@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { useNoted } from '@core/data/useRows';
 import { parseEntityUri } from '@core/links/types';
 import type { Fact, FactSubject } from '@core/plugins/types';
 import { PluginIcon } from '@core/ui/Icon';
@@ -10,7 +11,8 @@ import { useEffect, useState } from 'react';
  * so the lists of all others are left alone.
  */
 export function useFacts(about: FactSubject, except?: string, only?: string) {
-  const { configs, registry, context, index } = useSpace();
+  const { configs, registry, context, index, repo } = useSpace();
+  const noted = useNoted(repo);
   const [facts, set] = useState<Fact[]>([]);
   const asked = JSON.stringify(about);
   const on = configs
@@ -29,7 +31,7 @@ export function useFacts(about: FactSubject, except?: string, only?: string) {
     return () => {
       live = false;
     };
-  }, [asked, on, except, index]);
+  }, [asked, on, except, index, noted]);
   return facts;
 }
 export function Facts({

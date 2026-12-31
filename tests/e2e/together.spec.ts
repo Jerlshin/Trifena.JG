@@ -71,15 +71,29 @@ test('one day of Body holds two quick answers, and an older day can be opened', 
 }) => {
   await settle(page, []);
   await page.goto('/p/body');
-  await page.getByLabel(/^Movement/).fill('30');
-  await button(page, 'Run').click();
-  await expect(page.getByLabel(/^Movement/)).toHaveValue('30');
-  await expect(button(page, 'Run')).toHaveAttribute('aria-pressed', 'true');
+  const movement = page.getByRole('region', { name: 'Movement', exact: true });
+  // Two answers one after the other, and the second must not undo the first.
+  await button(page, 'Add movement').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByLabel('Minutes').fill('30');
+  await button(page, 'Save movement').click();
+  await button(page, 'Strong').click();
+  const kept = async () => {
+    await expect(movement).toContainText('Run · 30 min');
+    await expect(button(page, 'Strong')).toHaveAttribute('aria-pressed', 'true');
+  };
+  await kept();
   await page.reload();
-  await expect(page.getByLabel(/^Movement/)).toHaveValue('30');
+  await kept();
   await page.getByLabel('Another day').fill('2026-01-15');
-  await expect(page.getByLabel(/^Movement/)).toHaveValue('');
-  await page.getByLabel(/^Movement/).fill('45');
-  await button(page, 'Walk').click();
-  await expect(page.getByRole('heading', { name: /^Seven days to/ })).toBeVisible();
+  await expect(movement).toContainText('Not noted');
+  await expect(button(page, 'Strong')).toHaveAttribute('aria-pressed', 'false');
+  await button(page, 'Add movement').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Walk', exact: true }).click();
+  await page.getByLabel('Minutes').fill('45');
+  await button(page, 'Save movement').click();
+  await expect(movement).toContainText('Walk · 45 min');
+  // The day before it stays empty: nothing slid onto another date.
+  await page.getByLabel('Another day').fill('2026-01-14');
+  await expect(movement).toContainText('Not noted');
 });

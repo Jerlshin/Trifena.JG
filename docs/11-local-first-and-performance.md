@@ -8,6 +8,9 @@ Written on 31 December 2026 with the performance release. The rules that follow 
 2. **The first frame.** `boot.ts` remembers who was here and how their workspace was arranged. The theme, shell and layout are drawn from it. Firebase confirms the account in the background and corrects it if needed.
 3. **Records.** `LocalDocuments` (`src/core/data/local.ts`) is the copy every screen reads from. It starts with the rows of the last visit, listens to Firestore, and keeps a list open for five minutes after someone leaves it.
 4. **Changes.** `put` shows a change in the same call. It is written to the outbox before the call returns and removed once Firestore has it on disk. A refusal takes the change back and offers another try. If the record moved on elsewhere, the same edit is made again on top of the newer copy.
+   - **Two people, one field.** A form saved with `edit` never replaces what someone else wrote in the same field. Their words stay, everything else is saved, and a notice that does not go away by itself offers “Use mine”. For a tick or another small change made with `update`, the later one wins.
+   - **In order.** Changes to one record go one after the other. The rules only count revisions, so a second change could otherwise be accepted where the first was refused.
+   - **Offline.** Firestore queues a change without an answer. An edit to an existing record stays in the outbox until the server has decided, also when the page is closed meanwhile.
 5. **Code.** Pages, widgets and capture forms load through `loadable`. Hovering, touching or focusing a destination starts its download. The modules that are switched on follow while nothing else is happening. A module that is off is never fetched.
 
 `repo.write` still waits for the server. It is for changes other people depend on: joining, approving, sealing a note, answers that open for everyone at once, claiming a gift.
@@ -65,6 +68,12 @@ Added with modules v3. A list used to hold its first fifty records, so a total c
 | Most modules, second visit | 3 to 4 | 3 to 4 |
 
 `tests/e2e/quota.spec.ts` measures this and fails above the limits.
+
+**Sums over other rooms.** An expense, a noted call or a month of marks is not a record in a list, so `index` does not move with it. `useNoted(repo)` does. Whatever adds up another room's numbers listens to both.
+
+## The real rules in a browser
+
+`npm run test:emulated` runs the built app against the Auth and Firestore emulators with the rules that are deployed. It counts what goes over the wire and fails on any refusal. It covers every room, circles of 2, 10 and 50, one change reaching a second device, clashing edits made offline, a wish the recipient cannot find out about, and two people shopping from one list. It needs Java, as `npm run test:rules` does.
 
 ## Decisions worth knowing
 

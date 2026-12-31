@@ -101,7 +101,7 @@ Every screen runs on the system since Phase B. Read [the information architectur
 - Keep stylesheet rules inside the design system. `src/styles/index.css` is imports only. Tailwind supplies its theme and reset, and no utility classes are generated, so a utility in a view does nothing. `npm run check:design` fails on any class the system does not draw, on utilities hidden in variables, on raw colour, layer, spacing, radius or motion values, and on one selector defined in two files. There is no exception list. Add a composition class in the file that owns it: `base`, `print`, `workspace`, `modules`, `records` (shared rows and fields), `life/<module>` or `places` (Connections, River, Rituals, Forge, Settings, Manage modules).
 - Give each view a clear heading, focus order, natural phone layout, meaningful waiting, empty, denied and recovery states. Make all interaction possible with keyboard and touch. Preserve reduced motion, safe areas, numeric alignment, named controls and non-colour equivalents for graphs. Keep private content out of transitions between audiences.
 - Exercise new primitives in the dev-only `/design` workbench. Records opened from a list use `useOpenRecord` and `RecordFoot` from `src/core/ui/Record.tsx`. Text that saves while typing uses `SettledInput`, which waits 1,500 ms. Add seeded Playwright comparisons and WCAG 2.1 AA checks at all three target sizes in both modes. Review intentional image changes before updating and committing baselines. Never relax thresholds to pass a change.
-- Run `npm run verify:release` before handoff. It includes Biome, the design contract, dependency rules, typecheck, unit tests, build, bundle budget, rules emulator and browser suite. Record observed results and anything still awaiting human or hardware verification in the final verification document. Production release requires a separate authorized task.
+- Run `npm run verify:release` before handoff. It includes Biome, the design contract, dependency rules, typecheck, unit tests, build, bundle budget, rules emulator, the app against the emulators and the browser suite. Rules and emulator suites need Java on the PATH. Record observed results and anything still awaiting human or hardware verification in the final verification document. Production release requires a separate authorized task.
 
 ### Personal OS
 
@@ -115,7 +115,7 @@ Read [the Personal OS report](docs/personal-os/RELEASE-REPORT.md) before editing
 
 ## 8. Local-first constitution
 
-Read [how it works and why](docs/11-local-first-and-performance.md) before changing data flow, loading or the service worker.
+Read [how it works and why](docs/11-local-first-and-performance.md) before changing data flow, loading or the service worker. How modules talk to the core and to each other is in [the build contracts](docs/modules-v3/06-build-contracts.md).
 
 - **Screens never wait for the server.** Read with `useList`, `useRows` or `useItems`. Save with `put(repo, changes)`, or with `save`, `edit` and `update` from `useItems`, and close the form at once. Do not disable a button until a save returns, and do not refetch after one.
 - Use `repo.write` only where other people depend on the answer: joining, approving, sealing, answers that open together, claims. Use `baseRevision` only for long text and restores.
@@ -123,6 +123,8 @@ Read [how it works and why](docs/11-local-first-and-performance.md) before chang
 - Load views with `loadable` and `src/core/plugins/views.ts`, never with `React.lazy` or `Suspense`. Wrap a part that may fail in `SafeView`.
 - Every wait at the start needs a limit and a visible way out. Nothing optional may hold up the first screen: circles, rates, search index, other modules.
 - A change on screen must survive closing the page in the same instant. The outbox does this, so do not go around it.
+- Save an open form with `edit` and a small change on the spot with `update`. `edit` never replaces words someone else wrote in the same field, also when that is only found out later. Do not go around it with `put`.
+- Never read a month that lies ahead (`monthsIn` stops at this one), or a whole list for one measure (`listMetrics(context, only)`). A page that adds up another room's numbers listens to `index` and to `useNoted(repo)`.
 - Animate only `transform` and `opacity`. No `backdrop-filter`.
 - Deploy with `npm run deploy:firebase`, which carries earlier files along. Never let the host answer a missing `/assets/` file with a page.
 - `npm run test:speed` must stay green. Do not raise its limits to pass a change.

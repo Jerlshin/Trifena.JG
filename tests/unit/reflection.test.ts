@@ -1,6 +1,6 @@
 import { InMemoryDataStore } from '@adapters/memory/memoryDataStore';
 import { draftKey, flushDraft, keepDraft } from '@core/data/drafts';
-import { blankDay, type Moods, questionFor } from '@plugins/journal/engine';
+import { blankDay, copiesOf, type Moods, questionFor } from '@plugins/journal/engine';
 import {
   canonOf,
   dailyCursor,
@@ -131,10 +131,20 @@ describe('journal', () => {
     expect(saved?.revision).toBe(1);
     const index = () => documents.read<Moods>('users/a/journalRollups/2026-12');
     expect((await index())?.marks).toEqual({ '2026-12-30': { mood: 4, energy: 2 } });
-    // Another device writes the same day without having seen this page.
-    keepDraft(key, { ...page, payload: { ...page.payload, mood: 1 } });
-    const copy = await flushDraft<typeof page.payload>(documents, key, 'a');
-    expect(copy?.payload.conflictOf).toBe('2026-12-30');
-    expect((await index())?.marks['2026-12-30']?.mood).toBe(4);
+    // Another device writes the same day without having seen this page. Both moods are kept.
+    keepDraft(key, { ...page, payload: { ...page.payload, mood: 1, body: 'Mine' } });
+    const joined = await flushDraft<typeof page.payload>(documents, key, 'a');
+    expect(joined?.payload.moments?.map((m) => m.mood)).toEqual([4, 1]);
+    // By hand: (4 + 1) / 2 = 2.5, rounded up. The range says what the average hides.
+    expect((await index())?.marks['2026-12-30']).toMatchObject({ mood: 3, lo: 1, hi: 4 });
+    // A third one has another text. The page goes on, and the text it cannot take is a copy.
+    keepDraft(key, { ...page, payload: { ...page.payload, body: 'Another text' } });
+    await flushDraft(documents, key, 'a');
+    const copies = (await documents.page<typeof page>(path)).filter((p) => p.payload.conflictOf);
+    expect(copies.map((c) => [c.payload.conflictOf, c.payload.body])).toEqual([
+      ['2026-12-30', 'Mine'],
+    ]);
+    const mark = (await index())?.marks['2026-12-30'];
+    expect([mark?.mood, copiesOf(mark)]).toEqual([3, [copies[0]?.id]]);
   });
 });

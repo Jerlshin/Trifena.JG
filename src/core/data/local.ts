@@ -614,6 +614,21 @@ export class LocalDocuments implements Documents {
     const [dir, id] = cut(change.path);
     return view.path === dir && (!view.key.startsWith('doc:') || view.filter.id === id);
   }
+  /** How often something beside the lists changed here: a ledger, a log or a month of marks. */
+  noted = 0;
+  private listeners = new Set<() => void>();
+  onNote(tell: () => void) {
+    this.listeners.add(tell);
+    return () => {
+      this.listeners.delete(tell);
+    };
+  }
+  /** Records of a list reach the screen with the list. Whoever adds up the rest has to be told. */
+  private note({ changes }: Posted) {
+    if (changes.every((c) => /\/items\/[^/]+$/.test(c.path))) return;
+    this.noted++;
+    for (const tell of [...this.listeners]) tell();
+  }
   /** Puts a change on top of everything shown here. */
   private hold(post: Posted) {
     this.waiting.set(post, Promise.resolve());
@@ -625,6 +640,7 @@ export class LocalDocuments implements Documents {
           touched.add(view);
         }
     for (const view of touched) this.render(view);
+    this.note(post);
     return post;
   }
   post(changes: Change[]) {
@@ -804,6 +820,7 @@ export class LocalDocuments implements Documents {
       view.ahead = view.ahead.filter((a) => a.post !== post);
       this.render(view);
     }
+    this.note(post);
   }
   /** Sending something twice is harmless: the rules refuse a repeat. Only a real loss is reported. */
   private async resend(store: Documents, key: string, post: Posted) {

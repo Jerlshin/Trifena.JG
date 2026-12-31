@@ -301,6 +301,24 @@ describe('marks in one document', () => {
     });
     expect(marked(old, of({}, { mergeKey: 'a' }))).toEqual({ b: 1 });
   });
+  it('patches maps inside a mark at every depth, as Firestore does', () => {
+    const old = doc({ a: { m: { kg100: 7140, pulse: 58 }, deep: { x: { y: 1, z: 2 } }, l: [1] } });
+    const of = (mark: Record<string, unknown>): Change => ({
+      ...change('users/me/bodyRollups', doc({ a: mark })),
+      mergeKey: 'a',
+      patch: true,
+    });
+    expect(marked(old, of({ m: { pulse: 61 }, deep: { x: { y: null } }, l: [2] }))).toEqual({
+      a: { m: { kg100: 7140, pulse: 61 }, deep: { x: { z: 2 } }, l: [2] },
+    });
+    // An empty map takes everything under it away. tests/rules/logs.test.ts shows the same there.
+    expect(marked(old, of({ m: {} }))).toMatchObject({ a: { m: {}, l: [1] } });
+    expect(marked(old, of({ sym: { sore: 2, tired: null } }))).toMatchObject({
+      a: { sym: { sore: 2 } },
+    });
+    // The mark that was there is left as it was.
+    expect(marksOf(old)).toMatchObject({ a: { m: { kg100: 7140, pulse: 58 } } });
+  });
   it('keeps both glasses of water poured on two devices before either heard of the other', async () => {
     const server = new MemoryDocuments();
     const path = 'users/me/bodyRollups';

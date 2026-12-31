@@ -582,6 +582,17 @@ Firestore allows 10 document lookups per single request and 20 per batch. R-4 ad
 
 **Tests to add** to the 27 emulator tests: stamps from a client clock refused; stamps left out accepted; a log mark in someone else's name refused; two marks in one commit refused; replacing another person's mark refused for contribute, allowed for full edit, and never under a changed name; a partner cannot read any log; a helper can tick a grocery and cannot rename it; a helper can finish an assigned task and not an unassigned one; viewers can do neither; a claim with a wrong recipient, a past reveal day, or on a deleted wish refused; the recipient cannot tell a claimed wish from a free one by any call; an orphaned claim can be released but not by the recipient; a `patch` mark leaves the other fields of that mark in place, in the emulator and in the memory adapter alike.
 
+**As built.** `firebase/firestore.rules` differs from the text above in these points. For the owner to review before a release.
+
+| Rule | Difference | Reason |
+| --- | --- | --- |
+| R-1 | A stamp that is not a timestamp is accepted. A ledger month may keep the stamp it had | An older app sends back what it read as a plain map. Refusing that would lose its changes. The queries that ask what changed never see such a value |
+| R-2 | In one's own space many marks may change in one commit | A backup brings back a whole year. In a circle it stays one signed mark per commit |
+| R-3 | **Wider:** four more fields. Grocery `soon`. Chore `notYet` and `turn`. Task `moved` | Written by the same tap. A finished chore is no longer "not yet" and passes to the next person. A repeating task goes back to its own rhythm |
+| R-3 | Narrower: nothing in Trash can be ticked | Not in the text above |
+| R-4 | Narrower: whoever wrote a wish cannot claim it, and in a circle its recipient is fixed | Otherwise a wish could be handed to another name to learn whether it is claimed |
+| All | Access is worked out once as a number, with the same outcome | A request may take 1,000 steps |
+
 ---
 
 ## 6. Moving without breaking anyone
