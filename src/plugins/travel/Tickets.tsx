@@ -116,7 +116,9 @@ export function bookedWords(b: Booking, home: string): string {
   const day = (d?: string) => (d && isValidLocalDate(d) ? shortDay(d) : '');
   const at = (time?: string, tz?: string) => clockWords(time, tz, home);
   const later = b.endDate && b.endDate !== b.date;
-  const from = [day(b.date), at(b.at, b.tz)].filter(Boolean).join(', ');
+  // One clock for both ends is named once, at the end.
+  const same = !!b.at && !!b.endAt && (b.endTz ?? b.tz) === b.tz;
+  const from = [day(b.date), same ? b.at : at(b.at, b.tz)].filter(Boolean).join(', ');
   const to = [
     later ? day(b.endDate) : '',
     at(b.endAt, b.endTz ?? b.tz),
@@ -187,15 +189,18 @@ export function Ticket({
         <div className="ticket-stub">
           {code && <Code code={code} title={title} />}
           {edit && (
-            <Tick
-              label={`${title} is used`}
-              on={used}
-              set={(on) =>
-                model.change(row, (t) => ({
-                  bookings: t.bookings.map((b) => (b.id === booking.id ? { ...b, used: on } : b)),
-                }))
-              }
-            />
+            <span className="ticket-used">
+              <Tick
+                label={`${title} is used`}
+                on={used}
+                set={(on) =>
+                  model.change(row, (t) => ({
+                    bookings: t.bookings.map((b) => (b.id === booking.id ? { ...b, used: on } : b)),
+                  }))
+                }
+              />
+              <small aria-hidden="true">Used</small>
+            </span>
           )}
         </div>
       )}

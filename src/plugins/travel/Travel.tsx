@@ -2,7 +2,11 @@ import { useHandoff } from '@core/capture/handoff';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
-import { formatLocalDate as format, getTodayLocalDate } from '@shared/dates/localDate';
+import {
+  diffDaysLocalDate as diff,
+  formatLocalDate as format,
+  getTodayLocalDate,
+} from '@shared/dates/localDate';
 import { type ReactNode, useState } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
 import { Print } from '../../design-system/Print';
@@ -163,15 +167,22 @@ function Journey({
   row,
   tab: chosen,
   setTab,
+  stay,
 }: {
   model: Model;
   row: Row;
   tab?: Tab;
+  /** Whatever changes in a sheet, also where the trip stands, this one remains on the page. */
+  stay: () => void;
   setTab: (tab: Tab) => void;
 }) {
   const wide = useMedia('(min-width: 768px)');
   const roomy = useMedia('(min-width: 1024px)');
-  const [what, open] = useState<Open>();
+  const [what, show] = useState<Open>();
+  const open = (next?: Open) => {
+    if (next) stay();
+    show(next);
+  };
   const t = row.payload;
   const { on } = model;
   const stage = model.stage(row);
@@ -408,13 +419,21 @@ function Journey({
   );
 }
 
+/** Days after a trip in which its page still comes first when no other trip is planned. */
+const justHome = 14;
 export default function Travel() {
   const model = useTravel();
   const { active, open, missing } = useOpenRecord(model, 'travel');
   const [adding, add] = useState(false);
   const [tab, setTab] = useState<Tab>();
   const { trips, stage, first } = model;
-  const shown = active ?? (missing ? undefined : first);
+  const today = getTodayLocalDate(model.home, model.now);
+  // Nothing ahead: whoever has just come home still finds the trip to finish its page.
+  const home = trips.filter((r) => {
+    const days = diff(r.payload.endDate, today);
+    return stage(r).phase === 'Memory' && days >= 0 && days <= justHome;
+  });
+  const shown = active ?? (missing ? undefined : (first ?? home.at(-1)));
   useDepartures(model);
   useNames(model, shown);
   const ahead = trips.filter((r) => r.id !== shown?.id && stage(r).phase !== 'Memory');
@@ -440,10 +459,7 @@ export default function Travel() {
   ]);
   return (
     <div className="page broad showcase">
-      <Heading
-        title="Travel"
-        kicker={`${model.space.title} · ${format(getTodayLocalDate(model.home, model.now))}`}
-      >
+      <Heading title="Travel" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="travel" />
         {model.canAdd && trips.length > 0 && (
           <Action tone="primary" onClick={() => add(true)}>
@@ -454,7 +470,14 @@ export default function Travel() {
       <div className="page-stock">
         {missing && <p className="quiet">This trip is not here any more.</p>}
         {shown ? (
-          <Journey key={shown.id} model={model} row={shown} tab={tab} setTab={setTab} />
+          <Journey
+            key={shown.id}
+            model={model}
+            row={shown}
+            tab={tab}
+            setTab={setTab}
+            stay={() => open(shown.id)}
+          />
         ) : (
           (model.ready || trips.length > 0) && (
             <Empty motif="boat">
