@@ -65,6 +65,18 @@ export function settle(commit: Promise<void>, patience = 8000) {
     });
   });
 }
+/** The fields of a patch. Null takes a field away, also inside a map, and is never kept as a value. */
+const named = (fields: object): DocumentData =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, value]) => [
+      name,
+      value === null
+        ? deleteField()
+        : typeof value === 'object' && !Array.isArray(value)
+          ? named(value)
+          : value,
+    ]),
+  );
 /** Merged changes touch only their own marks, so two devices never undo each other. */
 function shape(change: Change): { data: DocumentData; options: SetOptions } {
   const { path, mergeKey, patch, add } = change;
@@ -80,8 +92,7 @@ function shape(change: Change): { data: DocumentData; options: SetOptions } {
   if (!mergeKey) return { data, options: {} };
   const mark = marksOf(change.data)[mergeKey] ?? null;
   if (patch && mark && typeof mark === 'object') {
-    const fields = Object.entries(mark).map(([k, v]) => [k, v === null ? deleteField() : v]);
-    const marks = { [mergeKey]: Object.fromEntries(fields) };
+    const marks = { [mergeKey]: named(mark) };
     return { data: { ...data, marks, revision: increment(1) }, options: { merge: true } };
   }
   // Merging would keep fields that this version of the mark no longer has.
