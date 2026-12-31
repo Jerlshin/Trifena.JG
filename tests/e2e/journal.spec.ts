@@ -174,6 +174,45 @@ test('two devices without a connection, and both moments stay', async ({ page, c
   expect(await stored(page)).toHaveLength(1);
 });
 
+test('two texts that clash are both kept, found again and put together', async ({
+  page,
+  context,
+}) => {
+  await open(page);
+  const second = await context.newPage();
+  await second.clock.setFixedTime(morning);
+  await second.goto('/p/journal');
+  const body = (p: Page) => p.getByRole('textbox', { name: 'Your page' });
+  await expect(body(second)).toBeVisible();
+  await context.setOffline(true);
+  await body(page).fill('Written at the desk');
+  await body(second).fill('Written on the train');
+  await expect(page.getByText('Draft saved on this device')).toBeVisible();
+  await expect(second.getByText('Draft saved on this device')).toBeVisible();
+  await context.setOffline(false);
+  await expect.poll(async () => (await stored(page)).length).toBe(2);
+  const texts = (await stored(page)).map((d) => d.payload.body).sort();
+  expect(texts).toEqual(['Written at the desk', 'Written on the train']);
+  // Weeks later the page still says so.
+  await second.close();
+  await page.reload();
+  await expect(page.getByText('Two versions.')).toBeVisible();
+  await button(page, 'Look at both').click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('Written at the desk');
+  await expect(sheet).toContainText('Written on the train');
+  await sheet.getByRole('button', { name: /^Keep all: The other version/ }).click();
+  await sheet.getByRole('button', { name: /^Save/ }).click();
+  await sheet.getByRole('button', { name: 'Move to Trash' }).click();
+  await expect(page.getByText('Two versions.')).toHaveCount(0);
+  // One page is left with the chosen words. The other waits in Trash and is not destroyed.
+  await expect.poll(async () => (await stored(page)).filter((d) => !d.deletedAt).length).toBe(1);
+  expect(await stored(page)).toHaveLength(2);
+  const copy = (await stored(page)).find((d) => d.deletedAt);
+  expect(['Written at the desk', 'Written on the train']).toContain(copy?.payload.body);
+  await expect.poll(async () => (await pageOf(page))?.body).toBe(copy?.payload.body);
+});
+
 test('the third of May opens the third of May', async ({ page }) => {
   await open(page, spring());
   // From the calendar.
