@@ -1,4 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
+import { fullLife } from '../fullLife';
+import { life, offlineRates, settle } from './seed';
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -97,4 +99,71 @@ test('two sandbox accounts use a fragment, wait for approval, share and disconne
   await page.getByRole('dialog').getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect(guest.getByText('Get seeds')).toHaveCount(0);
   await expect(button(guest, /Switch space, Mine/)).toBeVisible();
+});
+
+/** How many records of a module the server has, and how many this device keeps. */
+const copies = (page: Page, module: string) =>
+  page.evaluate(async (name) => {
+    const path = `users/local-sandbox-owner/modules/${name}/items`;
+    const server = (
+      JSON.parse(localStorage.getItem('trifena.sandbox.documents') ?? '[]') as [string, unknown][]
+    ).filter(([key]) => key.startsWith(`${path}/`)).length;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('trifena_rows_v1_local-sandbox-owner');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const parts = await new Promise<{ key: string; path: string; rows: string }[]>((resolve) => {
+      const request = db.transaction('lists').objectStore('lists').getAll();
+      request.onsuccess = () => resolve(request.result);
+    });
+    db.close();
+    const device = parts
+      .filter((p) => p.path === path && p.key !== path)
+      .reduce((sum, p) => sum + JSON.parse(p.rows).length, 0);
+    return { server, device };
+  }, module);
+const whole = (page: Page, module: string) =>
+  expect
+    .poll(async () => {
+      const { server, device } = await copies(page, module);
+      return server > 0 && device === server;
+    })
+    .toBe(true);
+test('a short list first seen on the dashboard is kept in full', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, life());
+  for (const module of ['habits', 'tasks', 'goals']) {
+    await page.goto('/');
+    await expect(page.locator('.widget').first()).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.goto(`/p/${module}`);
+    await whole(page, module);
+  }
+});
+test('a copy that lost a part on this device heals itself', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, fullLife());
+  await page.goto('/p/people');
+  await whole(page, 'people');
+  // One part is lost, as after a failed write. The header still says that the list is complete.
+  await page.goto('/settings');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('trifena_rows_v1_local-sandbox-owner');
+        request.onsuccess = () => {
+          const table = request.result.transaction('lists', 'readwrite');
+          table.objectStore('lists').delete('users/local-sandbox-owner/modules/people/items#3');
+          table.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  const damaged = await copies(page, 'people');
+  expect(damaged.device).toBeLessThan(damaged.server);
+  await page.goto('/p/people');
+  await whole(page, 'people');
 });
