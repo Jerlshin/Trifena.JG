@@ -2,6 +2,9 @@ import { contentFields, live } from '@core/plugins/live';
 import type { TrifenaPluginManifest } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { z } from 'zod';
+import type { Note } from './engine';
+
+const day = z.string().refine(isValidLocalDate);
 
 export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
   return live(
@@ -19,13 +22,31 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         {
           key: 'capsules',
           label: 'Time-Capsule letters',
-          description: 'Allow sealing notes until a chosen future date.',
+          description: 'Put the words of a note away until a day you choose.',
           defaultEnabled: true,
         },
         {
           key: 'templates',
           label: 'Starter templates',
-          description: 'Show template selector next to New note.',
+          description: 'Start a note from a template. Any note of yours can be one.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'daily',
+          label: 'Today’s note',
+          description: 'One note for each day, for work and lists. The Journal stays separate.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'outline',
+          label: 'Outline',
+          description: 'List the headings beside a long note.',
+          defaultEnabled: true,
+        },
+        {
+          key: 'neighbours',
+          label: 'Neighbours',
+          description: 'Draw the notes that link to each other.',
           defaultEnabled: true,
         },
       ],
@@ -37,15 +58,30 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         conflictOf: z.string().optional(),
         capsule: z
           .object({
-            unlockDate: z.string().refine(isValidLocalDate),
+            unlockDate: day,
             unlockAt: z.number().int(),
             timezone: z.string(),
             opened: z.boolean(),
           })
           .optional(),
+        template: z.boolean().optional(),
+        day: day.optional(),
+        alias: z.array(z.string()).optional(),
+        changed: z.object({ by: z.string(), revision: z.number().int() }).optional(),
       }),
-      dashboardQuery: () => ({ filter: { 'payload.pinned': true, deletedAt: null }, size: 1 }),
-      commands: async () => ({ default: (await import('./Notes')).Commands }),
+      // A sealed note wants to be seen on the day it opens. `engine.ts` stays out of the first download.
+      soon: ({ capsule }: Note) => (capsule && !capsule.opened ? capsule.unlockDate : undefined),
+      happened: (before: Note | undefined, { capsule }: Note) =>
+        capsule?.opened && before?.capsule && !before.capsule.opened ? ['capsule.opened'] : [],
+      accepts: ['title', 'body', 'tags', 'links', 'url'],
+      dashboardQuery: () => ({
+        filter: { deletedAt: null },
+        size: 2,
+        order: { by: 'payload.soon' },
+        // Any two notes say nothing. The pinned one is asked for by the widget.
+        rest: 0,
+      }),
+      commands: async () => ({ default: (await import('./Quick')).Commands }),
     },
     {
       omnibox: () => import('./capture'),
@@ -56,8 +92,8 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         await page.Editor.preload();
         return page;
       },
-      widget: async () => ({ default: (await import('./Notes')).Widget }),
-      capture: async () => ({ default: (await import('./Notes')).Capture }),
+      widget: async () => ({ default: (await import('./Quick')).Widget }),
+      capture: async () => ({ default: (await import('./Quick')).Capture }),
       label: 'Quick note',
     },
   );

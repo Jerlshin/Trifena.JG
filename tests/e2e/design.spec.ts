@@ -49,7 +49,8 @@ for (const [width, height] of [
         ['/', '.tiles', 'home'],
         ['/p/habits', '.daily-checks', 'habits'],
         ['/p/money', '.balance', 'money'],
-        ['/p/notes', '.note-title', 'notes'],
+        // A phone begins with the list of notes, wider screens show a page beside it.
+        ['/p/notes', width < 768 ? '.note-row' : '.note-title', 'notes'],
       ] as const;
       for (const [url, selector, title] of visits) {
         await page.goto(url);
@@ -64,6 +65,7 @@ for (const [width, height] of [
           await inspect(page, `${prefix}history`);
         }
         if (title === 'notes') {
+          if (width < 768) await page.locator('.note-row').first().click();
           await press('Read');
           await expect(page.locator('.writing-tools')).toHaveCount(0);
           await inspect(page, `${prefix}reading`);

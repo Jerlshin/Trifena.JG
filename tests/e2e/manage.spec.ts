@@ -58,8 +58,12 @@ test('nothing leaves Trash for good without a second, named step', async ({ page
   await page.getByLabel('New task', { exact: true }).fill('Old errand');
   await button(page, 'Add task').click();
   await button(page, 'Old errand').click();
-  await page.getByRole('dialog').getByRole('button', { name: /trash/i }).click();
-  await button(page, 'Trifena Horizon menu').click();
+  await page
+    .getByRole('region', { name: 'Task details' })
+    .getByRole('button', { name: /trash/i })
+    .click();
+  // The page scrolled to that button, so the bar has moved out of the way. The keys open it anywhere.
+  await page.keyboard.press('Alt+h');
   await button(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Trash' }).click();
   await button(page, 'Delete permanently Old errand').click();

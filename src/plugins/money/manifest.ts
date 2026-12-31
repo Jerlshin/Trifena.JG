@@ -113,7 +113,8 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       accepts: ['title', 'body', 'day', 'minorUnits', 'currency', 'tags', 'from'],
       payloadSchema: shape,
       standalone: true,
-      dashboardQuery: () => ({ filter: { 'payload.kind': 'wallet', deletedAt: null }, size: 8 }),
+      // The same question as `useKinds` asks, so both are answered by one list.
+      dashboardQuery: () => ({ filter: { 'payload.kind': 'wallet', deletedAt: null }, size: 50 }),
       // The ledger is append-only, so it travels as entries that are posted again, never overwritten.
       exportAdapter: {
         async exportJson(c: SpaceContext) {

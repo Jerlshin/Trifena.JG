@@ -607,6 +607,10 @@ body:has(> .veil) .notifications {
   transform: translateY(calc(-100% + var(--space-3) - env(safe-area-inset-top)));
   opacity: 0.36;
 }
+/* Only a strip of glass stays in sight. Words in it would be too faint to read. */
+.horizon[data-tucked="true"]:not(:focus-within) .island > * {
+  opacity: 0;
+}
 .desk[data-quiet="true"] .horizon {
   transform: translateY(-150%);
   opacity: 0;

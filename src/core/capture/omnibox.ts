@@ -23,14 +23,9 @@ export async function loadReaders(manifests: readonly TrifenaPluginManifest[]): 
   );
   return found.flat();
 }
-/** Each module hears its own settings and nobody else's. */
-export interface Hearing extends CaptureContext {
-  settingsOf?: (plugin: string) => Record<string, unknown> | undefined;
-}
-function ask({ plugin, omnibox }: Reader, text: string, { settingsOf, ...ctx }: Hearing) {
+function ask({ plugin, omnibox }: Reader, text: string, ctx: CaptureContext) {
   try {
-    const settings = settingsOf?.(plugin.id);
-    const found = omnibox.match(text, settings ? { ...ctx, settings } : ctx);
+    const found = omnibox.match(text, ctx);
     return found && found.confidence > 0 ? [{ ...found, pluginName: plugin.displayName }] : [];
   } catch {
     // One module that stumbles over a word must not take the line away from the others.
@@ -44,16 +39,19 @@ function ask({ plugin, omnibox }: Reader, text: string, { settingsOf, ...ctx }: 
 export function scoreOmnibox(
   raw: string,
   readers: readonly Reader[],
-  ctx: Hearing,
+  ctx: CaptureContext,
+  settingsOf: (plugin: string) => CaptureContext['settings'] = () => undefined,
 ): ScoredCandidate[] {
   const text = raw.trim();
   if (!text) return [];
-  const found = readers.flatMap((reader) => ask(reader, text, ctx));
+  const known = (reader: Reader) => ({ ...ctx, settings: settingsOf(reader.plugin.id) });
+  const found = readers.flatMap((reader) => ask(reader, text, known(reader)));
   if (found.length) return found.sort((a, b) => b.confidence - a.confidence);
   const order = findDay(text, ctx.today) ? ['tasks', 'notes'] : ['notes', 'tasks'];
   for (const id of order) {
     const reader = readers.find((r) => r.plugin.id === id);
-    const plain = reader && ask(reader, `${id === 'tasks' ? 'task' : 'note'} ${text}`, ctx);
+    const plain =
+      reader && ask(reader, `${id === 'tasks' ? 'task' : 'note'} ${text}`, known(reader));
     if (plain?.length) return plain.map((c) => ({ ...c, confidence: 0.1 }));
   }
   return [];
