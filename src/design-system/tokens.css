@@ -486,3 +486,37 @@
     --orb: 3.25rem;
   }
 }
+
+/* The signed-out print. The water, sky and reading surfaces follow the selected plate. */
+:where(:root) .welcome {
+  --vellum: color-mix(in srgb, var(--shade) 88%, var(--paper-sky));
+  --lagoon: color-mix(in srgb, var(--water) 22%, var(--shade));
+  --glassed: color-mix(in srgb, var(--card-stock) 88%, transparent);
+  --gilt: #693908;
+  --lacquer: #a94024;
+  --wax-rim: inset 1px 2px 3px #ffbf75, inset -2px -3px 4px #601520, 0 4px 8px #54291640;
+  --firelight: 0 0 5px 1px var(--glint), 0 0 16px 5px var(--sunlit);
+  --etching: 1px solid color-mix(in srgb, var(--gilt) 34%, transparent);
+  --shore: #092e2b;
+  --foam: #fff9e8;
+  --blush: #ffc399;
+  --chapter-gap: clamp(4rem, 10vw, 10rem);
+  --art-width: min(85%, 77rem);
+  --inscription: clamp(1.04rem, 1.32vw, 1.22rem);
+  --first-line: clamp(4.8rem, min(8.3vw, 13svh), 9rem);
+  --illumination: clamp(3rem, 5.3vw, 5.2rem);
+  --lettering: 0.96rem;
+  --fine-type: 0.79rem;
+  --seal-size: 2.2rem;
+  --letter-edge: clamp(1.5rem, 5vw, 3.5rem);
+  --cover-depth: max(46rem, 100svh);
+  --frond: clamp(14rem, 34vw, 42rem);
+}
+[data-theme="dark"] .welcome {
+  --gilt: #fccc89;
+  --shore: #051526;
+  --blush: #ffd8ad;
+}
+[data-world="coast"] .welcome {
+  --shore: #071f36;
+}

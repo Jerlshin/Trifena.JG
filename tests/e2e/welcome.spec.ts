@@ -1,0 +1,154 @@
+import { expect, type Page, test } from '@playwright/test';
+import { scan, sound } from './look';
+
+test.use({ locale: 'en-GB', reducedMotion: 'reduce', colorScheme: 'light' });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+for (const [width, height] of [
+  [1440, 900],
+  [820, 1180],
+  [390, 844],
+] as const) {
+  for (const world of ['River', 'Coast']) {
+    test(`signed-out print · ${world} · ${width}`, async ({ page }) => {
+      test.setTimeout(90000);
+      await page.setViewportSize({ width, height });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.goto('/');
+      await page.locator('#together').waitFor();
+      await button(page, world).click();
+      await page.evaluate(() =>
+        Promise.all(
+          Array.from(document.images, (image) => {
+            image.loading = 'eager';
+            return image.decode();
+          }),
+        ),
+      );
+      for (const light of ['Morning', 'Golden hour', 'Evening', 'Night']) {
+        const hour = button(page, light);
+        await hour.click();
+        await expect(hour).toHaveAttribute('aria-pressed', 'true');
+        await page.mouse.move(0, 0);
+        await page.locator('.cover .woodcut').evaluate(async (print) => {
+          const plate = new Image();
+          plate.src = getComputedStyle(print).backgroundImage.split('"')[1] ?? '';
+          await plate.decode();
+        });
+        await sound(page);
+        expect(
+          await page
+            .locator('.waterglass')
+            .evaluateAll((panels) => panels.every((p) => p.scrollWidth <= p.clientWidth)),
+        ).toBe(true);
+        await expect(page).toHaveScreenshot(`${width}-${world}-${light.replace(' ', '-')}.png`, {
+          fullPage: true,
+          animations: 'disabled',
+          maxDiffPixelRatio: 0.0007,
+          timeout: 15000,
+        });
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('keyboard opens the letter, explores all sixteen rooms and keeps the story local', async ({
+  page,
+  context,
+}) => {
+  const plugins: string[] = [];
+  context.on('request', (request) => {
+    if (request.url().includes('/assets/plugin-')) plugins.push(request.url());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const note = button(page, 'A note for you');
+  await note.press('Enter');
+  const letter = page.getByRole('dialog');
+  await expect(letter).toContainText('someone I love');
+  expect(await scan(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(note).toBeFocused();
+  await page.getByRole('link', { name: 'Wander inside' }).click();
+  await expect(page.locator('#modules')).toBeInViewport();
+  await context.setOffline(true);
+  for (const [scene, rooms] of [
+    ['Morning rhythm', ['Habits', 'Notes', 'Body', 'Time']],
+    ['Quiet study', ['Scripture', 'Journal', 'Library', 'Tasks']],
+    ['Home & travel', ['Travel', 'People', 'Upkeep', 'Hearth']],
+    ['Calm finances', ['Money', 'Goals', 'Insights', 'Decisions']],
+  ] as const) {
+    await button(page, scene).press('Enter');
+    for (const name of rooms) {
+      await button(page, name).press('Space');
+      await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.sample-page h4')).not.toBeEmpty();
+    }
+  }
+  await button(page, 'The River').click();
+  await button(page, 'Read in Story Mode').click();
+  await expect(page.locator('.sample-page')).toContainText('By June');
+  await button(page, 'Trifena Forge').click();
+  await page.getByLabel('Name your room').fill('Wildflowers');
+  await expect(page.locator('.sample-page')).toContainText('Wildflowers');
+  await context.setOffline(false);
+  expect(plugins).toEqual([]);
+});
+
+test('each ritual unfolds in private, and a second tap seals it again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await button(page, 'Night').click();
+  const choice = page.getByRole('switch');
+  for (const [name, words] of [
+    ['Together Days', 'Five walks'],
+    ['Appreciation Jar', 'porch light'],
+    ['Time-Capsule Letters', 'magnolias'],
+    ['Secret Wishlists', 'binoculars'],
+    ['State of Us', 'Sunday mornings'],
+  ] as const) {
+    if (name !== 'Together Days') await button(page, name).press('Enter');
+    await expect(button(page, name)).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('.ritual-words button').press('Space');
+    await expect(page.locator('.ritual-words')).toContainText(words);
+    await expect(choice).not.toBeChecked();
+    await button(page, 'Tuck it away').click();
+    await expect(page.locator('.ritual-words')).not.toContainText(words);
+  }
+  await choice.press('Space');
+  await expect(choice).toBeChecked();
+  await sound(page);
+  await page.reload();
+  await expect(choice).not.toBeChecked();
+});
+
+test('art can be paused, responds to motion changes and takes the light path on a small device', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }),
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const main = page.locator('.welcome');
+  await expect(main).toHaveAttribute('data-still', 'false');
+  await button(page, 'Pause artwork').click();
+  await expect(main).toHaveAttribute('data-still', 'true');
+  await button(page, 'Play artwork').click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(main).toHaveAttribute('data-still', 'true');
+  await expect(page.locator('.blossoms img')).toHaveCSS('animation-name', 'none');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(main).toHaveAttribute('data-matte', 'true');
+  expect(
+    await page.locator('.cover-studio').evaluate((dial) => dial.scrollWidth <= dial.clientWidth),
+  ).toBe(true);
+  await sound(page);
+  await button(page, 'Start your space').click();
+  await expect(button(page, 'Choose modules')).toBeVisible();
+});

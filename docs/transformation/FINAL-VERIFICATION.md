@@ -157,3 +157,27 @@ The [Personal OS release report](../personal-os/RELEASE-REPORT.md) supersedes pr
 Hardware frame pacing, mobile keyboard and safe-area behaviour, assistive technology and real multi-account sign-in remain manual checks.
 
 The Personal OS merge `e95b86c` is live on [Firebase Hosting](https://trifena-life.web.app). [Live verification](../personal-os/RELEASE-REPORT.md#live-verification) records the exact file, HTTP/2, header, Firestore denial and signed-out Chromium checks.
+
+## Signed-out homepage · 1 January 2027
+
+[Artwork, prompts and interaction boundaries](../living-art/SIGNED-OUT.md) · [Browser checks](../../tests/e2e/welcome.spec.ts)
+
+The change covers the signed-out surface and its existing Google entry points. The sign-in adapter, setup, workspace, modules, rules, indexes and hosting policy are unchanged. The room examples use local state, including the illustration of consent. Signing in still offers the selected world and hour to first-time setup.
+
+The production build for `trifena-life` measured **154,380 bytes** of HTML-referenced JavaScript after gzip, against 160,000. The signed-out chapters are a separate 5,263-byte gzip chunk. No disabled module entered the shell or install precache. The three transparent WebPs total 476,506 bytes. The branch is requested on opening, the swans and book use native lazy loading, and all three travel in the service worker’s offline copy. The full precache is 100 entries, 3,318.66 KiB.
+
+The 24 full-page proofs cover River and Coast in Morning, Golden hour, Evening and Night at 1440×900, 820×1180 and 390×844. The original six cover references were also reviewed and refreshed. The comparison threshold remains 0.0007. In addition to axe, a local Chromium pass hid the text fill and sampled the background pixels inside the text line boxes against the computed ink, using the production Google labels and reduced motion. The lowest ratios across these views were 4.60∶1 for ordinary text and 4.59∶1 for large text. This caught light passing through lettering and a washed-out caption over the warm landscape.
+
+A separate scroll with motion enabled exercised the letter, scene changes and the closing threshold. Checks at 320, 390, 820, 1024, 1440 and 1920 CSS pixels found no horizontal page overflow or clipped controls. Physical touch and battery behaviour, sustained hardware frame rates, assistive technology and completing sign-in with a real Google identity remain manual checks.
+
+The final `npm run verify:release` exited 0 using Node 26.3.0, Temurin 25.0.5.1 and the host’s Indian English locale. The default C locale had selected US date formats, and British English differed in punctuation. No date expectations were edited.
+
+| Local gate | Observed |
+| --- | --- |
+| TypeScript, Biome and dependency boundaries | Zero errors or lint warnings, 682 checked files, 505 modules and 3,541 dependencies with zero violations |
+| Design contract | 181 tokens and 928 classes |
+| Vitest | 2,323 tests in 96 files |
+| Firestore rules and real adapter | 60 rules tests in 6 files and 10 browser tests against Auth and Firestore emulators |
+| Playwright | 385 app tests and 9 isolated speed tests, all passing, 306 reference images in total |
+| Homepage | No axe WCAG 2.1 A or AA violations, clipping or horizontal overflow in the 24-view matrix |
+| Estimated dashboard reads | 67 first, 25 repeat |

@@ -27,6 +27,9 @@ const files = [
   '/art/night.webp',
   '/art/coast-day.webp',
   '/art/coast-night.webp',
+  '/art/bough.webp',
+  '/art/pair.webp',
+  '/art/book.webp',
   '/fonts/dm-sans.woff2',
   '/fonts/fraunces.woff2',
   '/fonts/fraunces-i.woff2',
@@ -133,7 +136,10 @@ try {
       document.addEventListener('securitypolicyviolation', () => window.violations++);
     });
     await page.goto(site, { waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Continue with Google', exact: true }).first().waitFor();
+    const entries = page.getByRole('button', { name: 'Continue with Google', exact: true });
+    await entries.first().waitFor();
+    assert.equal(await entries.count(), 2);
+    await page.locator('#together').waitFor();
     await page.evaluate(() => document.fonts.ready);
     const boot = await page.evaluate(() => Math.round(performance.now()));
     const check = async () => {
