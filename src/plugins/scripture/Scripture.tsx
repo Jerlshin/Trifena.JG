@@ -158,6 +158,12 @@ export default function Scripture() {
         )}
         {(tab === 'Reading' || tab === 'Verses') && <Find read={read} />}
       </div>
+      {missing && (
+        <p className="quiet" role="status">
+          What this link led to is not here any more. It may be in Trash, or somebody stopped
+          sharing it.
+        </p>
+      )}
       {tab === 'Verses' ? (
         <Verses
           model={model}
@@ -167,7 +173,6 @@ export default function Scripture() {
             open(undefined);
           }}
           active={verse}
-          missing={missing}
           open={openVerse}
           browsing={browsing}
           read={read}

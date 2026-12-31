@@ -47,7 +47,6 @@ export function Verses({
   sieve,
   sift,
   active,
-  missing,
   open,
   browsing,
   read,
@@ -57,8 +56,6 @@ export function Verses({
   sieve: Sieve;
   sift: (next: Sieve) => void;
   active: Item<Verse> | undefined;
-  /** An address led to a verse that is not here any more. */
-  missing: boolean;
   open: (id: string) => void;
   browsing: boolean;
   read: (p: Passage) => void;
@@ -84,7 +81,7 @@ export function Verses({
     );
   const visible = sieved(verses, sieve);
   const topics = allTopics(verses);
-  const item = active ?? (missing ? undefined : visible[0]);
+  const item = active ?? visible[0];
   const whole = !!topic && !query.trim() && !book;
   const sortable = whole && visible.length > 1 && visible.every((v) => model.canEdit(v as never));
   const drop = (from: number, to: number) => {
@@ -171,11 +168,6 @@ export function Verses({
       </div>
       {item ? (
         <VersePage key={item.id} item={item} model={model} read={read} />
-      ) : missing ? (
-        <Empty motif="quill">
-          <h2>This verse is not here any more.</h2>
-          <p>It may be in Trash, or somebody stopped sharing it.</p>
-        </Empty>
       ) : (
         <Empty motif="quill">
           <h2>No verses match that filter.</h2>
