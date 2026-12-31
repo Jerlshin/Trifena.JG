@@ -244,6 +244,17 @@ export function valueIn(e: Entry, currency: string, table: FxTable | null) {
     estimated: true,
   };
 }
+/** An amount in another currency at today's rate. Null without a rate, never one to one. */
+export function converted(
+  minorUnits: number,
+  from: string,
+  to: string,
+  table: FxTable | null,
+): number | null {
+  if (from === to) return minorUnits;
+  const rate = table && snapshotRate(table, from, to);
+  return rate ? applyFx(createMoney(minorUnits, from), to, rate).minorUnits : null;
+}
 export interface Flow {
   spent: number;
   earned: number;
@@ -265,12 +276,18 @@ export function flow(entries: Posted[], currency: string, table: FxTable | null)
   }
   return total;
 }
-export function byCategory(entries: Posted[], currency: string, table: FxTable | null) {
+export function byCategory(
+  entries: Posted[],
+  currency: string,
+  table: FxTable | null,
+  name = (category: string) => category,
+) {
   const totals = new Map<string, number>();
   for (const e of entries) {
     if (e.kind !== 'expense') continue;
     const v = valueIn(e, currency, table);
-    if (v) totals.set(e.category, (totals.get(e.category) ?? 0) - v.value);
+    const filed = name(e.category);
+    if (v) totals.set(filed, (totals.get(filed) ?? 0) - v.value);
   }
   return [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 }
@@ -292,17 +309,13 @@ export function byTag(entries: Posted[], currency: string, table: FxTable | null
 
 /** Annualized cost of active recurring bills in home currency. */
 export function annualBillCost(bills: Bill[], home: string, table: FxTable | null): number {
-  let total = 0;
-  for (const b of bills) {
-    if (!b.active) continue;
-    const amt = createMoney(b.amount * rhythms[b.every].yearly, b.currency);
-    if (b.currency === home) total += amt.minorUnits;
-    else {
-      const rate = table && snapshotRate(table, b.currency, home);
-      if (rate) total += applyFx(amt, home, rate).minorUnits;
-    }
-  }
-  return total;
+  return bills
+    .filter((b) => b.active)
+    .reduce(
+      (sum, b) =>
+        sum + (converted(b.amount * rhythms[b.every].yearly, b.currency, home, table) ?? 0),
+      0,
+    );
 }
 
 export function spendingByDay(entries: Posted[], currency: string, table: FxTable | null) {
@@ -315,9 +328,14 @@ export function spendingByDay(entries: Posted[], currency: string, table: FxTabl
   return totals;
 }
 
-export function pace(limit: number, spent: number, today: Day) {
-  const length = daysInMonth(today.slice(0, 7));
-  const day = Number(today.slice(8));
+/** `length` and `day` count the days of a period, a month unless it says otherwise. */
+export function pace(
+  limit: number,
+  spent: number,
+  today: Day,
+  length = daysInMonth(today.slice(0, 7)),
+  day = Number(today.slice(8)),
+) {
   const ratio = limit > 0 ? spent / limit : 0;
   const expected = day / length;
   const left = limit - spent;
@@ -333,11 +351,35 @@ export function nextDue({ due, every, anchor }: Pick<Bill, 'due' | 'every' | 'an
 }
 /** The same bill on the same date always has one identifier, so it cannot be paid twice. */
 export const paymentId = (bill: string, due: Day) => `b_${bill}_${due}`;
+/** An identifier taken back once is used up. Every device counts on in the same way. */
+export function unused(id: string, entries: Pick<Posted, 'id' | 'reverses'>[]) {
+  const undone = new Set(entries.map((e) => e.reverses));
+  let next = id;
+  for (let n = 2; undone.has(next); n++) next = `${id}_${n}`;
+  return next;
+}
+/** Which day of its bill an entry paid for. */
+export const paidDay = (id: string) =>
+  (/^b_.+_(\d{4}-\d{2}-\d{2})(?:_\d+)?$/.exec(id)?.[1] ?? null) as Day | null;
+/**
+ * A bill after its payment is undone. It moves back only while its next date is still the one that
+ * payment set. Whoever changed it since had a reason.
+ */
+export function unpaid<T extends Bill | Payday>(bill: T, entry: Pick<Posted, 'id'>): T | null {
+  const due = paidDay(entry.id);
+  if (!due || nextDue({ ...bill, due }) !== bill.due) return null;
+  const { paid: _, ...rest } = bill;
+  return { ...rest, due } as T;
+}
 /** Charges that arrive about a month apart for about the same amount, not yet tracked as a bill. */
-export function likelyBills(entries: Posted[], bills: Bill[]) {
+export function likelyBills(
+  entries: Posted[],
+  bills: Pick<Bill, 'title' | 'currency'>[],
+  kind: 'expense' | 'income' = 'expense',
+) {
   const groups = new Map<string, Posted[]>();
   for (const e of standing(entries)) {
-    if (e.kind !== 'expense' || e.bill || !e.wallet) continue;
+    if (e.kind !== kind || e.bill || !e.wallet) continue;
     const key = `${e.title.trim().toLowerCase()} ${e.currency}`;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
