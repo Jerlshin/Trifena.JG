@@ -47,6 +47,16 @@ export const Editor = loadable(() => import('./Editor'));
 const page = 60;
 type Overlay = 'places' | 'tags' | 'months' | 'templates' | 'jump' | 'beside' | 'rename';
 
+/** Goes to a field that is about to appear. Someone who began to type elsewhere meanwhile stays there. */
+function focusSoon(field: string) {
+  const before = document.activeElement;
+  requestAnimationFrame(() => {
+    const now = document.activeElement;
+    if (now === before || !now?.matches('input, textarea'))
+      document.querySelector<HTMLElement>(field)?.focus();
+  });
+}
+
 export default function Notes() {
   const model = useNotes();
   const { items, today, profile, space, scope, ready, canAdd, on } = model;
@@ -97,9 +107,7 @@ export default function Notes() {
     ask(entry.id);
     choose(entry.id);
     show(undefined);
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLInputElement>('#workspace .note-title')?.focus(),
-    );
+    focusSoon('#workspace .note-title');
   }
   const place = (): Started => (filter.folder ? { folder: filter.folder } : {});
   function create() {
@@ -123,9 +131,7 @@ export default function Notes() {
   function look() {
     if (phone) open();
     fold(true);
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLInputElement>('#workspace .notes input[type=search]')?.focus(),
-    );
+    focusSoon('#workspace .notes input[type=search]');
   }
   function walk(step: number) {
     const rows = [...(list.current?.querySelectorAll<HTMLButtonElement>('.note-row') ?? [])];
@@ -144,9 +150,7 @@ export default function Notes() {
       e: () => {
         const write = [...document.querySelectorAll<HTMLButtonElement>('.manuscript .tabs button')];
         write.find((b) => b.textContent === 'Write')?.click();
-        requestAnimationFrame(() =>
-          document.querySelector<HTMLTextAreaElement>('.manuscript .paper')?.focus(),
-        );
+        focusSoon('.manuscript .paper');
       },
       Escape: !!(second || (phone && item)) && (() => (second ? putBeside('') : open())),
     },

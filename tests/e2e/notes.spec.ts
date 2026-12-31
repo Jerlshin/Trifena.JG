@@ -442,3 +442,19 @@ for (const { width, height, theme } of screens)
         fullPage: true,
       });
   });
+
+test('a new page never pulls anyone out of the line they are writing', async ({ page }) => {
+  await open(page, []);
+  // A busy computer draws late. The frame that puts the cursor in the title comes after the typing.
+  await page.evaluate(() => {
+    const draw = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) => draw(() => setTimeout(() => run(0), 600));
+  });
+  await button(page, 'New note').click();
+  await page.getByLabel('Note title').fill('Orchard');
+  await page.getByLabel('Note body').click();
+  await page.waitForTimeout(900);
+  await page.keyboard.type('Pears first');
+  await expect(page.getByLabel('Note body')).toHaveValue('Pears first');
+  await expect(page.getByLabel('Note title')).toHaveValue('Orchard');
+});
