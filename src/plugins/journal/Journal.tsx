@@ -10,14 +10,14 @@ import {
   isValidLocalDate,
   getWeekStartLocalDate as weekOf,
 } from '@shared/dates/localDate';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Action, Heading } from '../../design-system/Primitives';
 import { Empty, Tabs } from '../../design-system/Surface';
 import { Turn } from './Calendar';
 import { DayView } from './Day';
 import { focusSoon, useKeys } from './keys';
 import { Pages } from './Pages';
-import { askFor, takeAsked } from './page';
+import { askedFor, askFor, onAsked } from './page';
 import Questions from './Questions';
 import { Settings } from './Settings';
 import { Week } from './Week';
@@ -73,12 +73,9 @@ type Tab = 'Day' | 'Week' | 'Year' | 'Pages';
 export default function Journal() {
   const { mine, space, profile, context, focus, visit, weekStart } = useSpace();
   const today = getTodayLocalDate(profile.timezone);
-  // Words from the palette are picked up by the search itself, which is opened for them.
-  const [tab, view] = useState<Tab>(() => {
-    const asked = takeAsked();
-    askFor(asked);
-    return asked ? 'Pages' : 'Day';
-  });
+  const [tab, view] = useState<Tab>('Day');
+  const asked = useSyncExternalStore(onAsked, askedFor);
+  const [search, look] = useState({ query: '', at: 0 });
   const [day, set] = useState<Day>(today);
   const [week, turn] = useState<Day>();
   const [year, leaf] = useState(Number(today.slice(0, 4)));
@@ -109,6 +106,13 @@ export default function Journal() {
     view('Day');
   }, [wanted, visit]);
 
+  useEffect(() => {
+    if (!asked) return;
+    look((s) => ({ query: asked, at: s.at + 1 }));
+    view('Pages');
+    askFor('');
+  }, [asked]);
+
   const write = () => {
     open(today);
     focusSoon('.daybook .day-page textarea');
@@ -117,7 +121,7 @@ export default function Journal() {
     open(today);
     focusSoon('.daybook .scale button');
   };
-  const search = () => {
+  const find = () => {
     view('Pages');
     focusSoon('.journal-pages input[type=search]');
   };
@@ -143,7 +147,7 @@ export default function Journal() {
           n: add,
           e: write,
           t: () => open(today),
-          '/': search,
+          '/': find,
           j: () => step(-1),
           k: () => step(1),
         }
@@ -194,7 +198,9 @@ export default function Journal() {
             <Week start={week ?? weekOf(today, weekStart)} today={today} set={turn} open={open} />
           )}
           {tab === 'Year' && <Year year={year} today={today} set={leaf} open={open} />}
-          {tab === 'Pages' && <Pages open={open} week={openWeek} />}
+          {tab === 'Pages' && (
+            <Pages key={search.at} first={search.query} open={open} week={openWeek} />
+          )}
         </Cover>
       </div>
     </div>

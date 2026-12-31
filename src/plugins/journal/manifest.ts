@@ -104,7 +104,6 @@ export function journal(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       ]),
       accepts: ['title', 'body', 'links'],
       commands: async () => ({ default: (await import('./Quick')).Commands }),
-      standalone: true,
       // Every view asks for the one page it shows, so nothing is loaded ahead of time.
       dashboardQuery: () => ({ filter: {}, size: 0 }),
       fullQuery: () => ({ filter: {}, size: 0 }),

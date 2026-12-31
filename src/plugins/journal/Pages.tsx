@@ -11,7 +11,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { Empty } from '../../design-system/Surface';
 import { type Entry, find, isWritten, thankful, wordsOf } from './engine';
-import { pathIn, takeAsked } from './page';
+import { pathIn } from './page';
 
 const few = 40;
 /** Every page on this device. The first time they are fetched, after that only what is new. */
@@ -26,10 +26,19 @@ function usePages() {
   );
   return { pages, whole };
 }
-export function Pages({ open, week }: { open: (day: Day) => void; week: (day: Day) => void }) {
+export function Pages({
+  first,
+  open,
+  week,
+}: {
+  /** Words another place looked for. */
+  first: string;
+  open: (day: Day) => void;
+  week: (day: Day) => void;
+}) {
   const { context } = useSpace();
   const { pages, whole } = usePages();
-  const [query, type] = useState(takeAsked);
+  const [query, type] = useState(first);
   const [thanks, only] = useState(false);
   const [size, more] = useState(few);
   const asked = useDeferredValue(query);

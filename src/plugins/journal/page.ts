@@ -91,13 +91,15 @@ export async function changeSeen(desk: Desk, day: Day, edit: Edit) {
 export const sendDay = ({ repo, uid, root }: Desk, day: Day) =>
   flushDraft<DayPage>(repo, draftKey(uid, pathIn(root), day), uid).catch(() => undefined);
 
-/** Words the command palette hands to the search of the Journal. */
+/** Words the command palette hands to the search of the Journal, whether or not it is open yet. */
 let asked = '';
+const listeners = new Set<() => void>();
 export function askFor(query: string) {
   asked = query;
+  for (const l of listeners) l();
 }
-export function takeAsked() {
-  const query = asked;
-  asked = '';
-  return query;
+export const askedFor = () => asked;
+export function onAsked(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }

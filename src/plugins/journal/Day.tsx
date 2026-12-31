@@ -22,7 +22,7 @@ import type { BaseDocument } from '@shared/schemas/base';
 import { useEffect, useRef, useState } from 'react';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
-import { Calendar, useMonth } from './Calendar';
+import { Calendar, describe, useMonth } from './Calendar';
 import {
   blankDay,
   choicesOf,
@@ -352,6 +352,7 @@ function Before({ today, open }: { today: Day; open: (day: Day) => void }) {
     return (
       <section className="record-block" key={id} aria-label={name}>
         <h2 className="eyebrow">{name}</h2>
+        {page.mood || page.energy ? <p className="quiet">{describe(page)}</p> : null}
         {page.line && (
           <p className="memory" dir="auto">
             {page.line}

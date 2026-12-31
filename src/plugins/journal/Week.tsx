@@ -116,7 +116,7 @@ export function Week({
             <button
               type="button"
               disabled={d > today}
-              aria-label={`${format(d, undefined, { weekday: 'long', ...short })}, ${describe(marks[d])}`}
+              aria-label={`${format(d, undefined, { weekday: 'short', ...short })}, ${describe(marks[d])}`}
               onClick={() => open(d)}
             >
               <small>{format(d, undefined, { weekday: 'short' })}</small>
