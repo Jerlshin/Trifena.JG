@@ -170,7 +170,7 @@ export function useKeys(keys: Record<string, (() => void) | false | undefined>) 
 }
 /** j and k go from one row to the next, wherever rows are marked. */
 export function stepFocus(by: 1 | -1) {
-  const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')].filter(
+  const stops = [...document.querySelectorAll<HTMLElement>('[data-row]')].filter(
     (el) => el.getClientRects().length,
   );
   const at = stops.indexOf(document.activeElement as HTMLElement);

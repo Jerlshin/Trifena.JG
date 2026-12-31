@@ -78,7 +78,7 @@ export default function Rhythm() {
     k: () => stepFocus(-1),
     e: () => {
       const row = document.activeElement;
-      if (!(row instanceof HTMLElement) || !row.matches('[data-stop]')) return;
+      if (!(row instanceof HTMLElement) || !row.matches('[data-row]')) return;
       editNext.current = true;
       row.click();
       editNext.current = false;

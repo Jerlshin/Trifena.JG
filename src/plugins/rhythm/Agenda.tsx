@@ -171,7 +171,7 @@ export function Slot({
       type="button"
       className="slot"
       data-kind={kind}
-      data-stop
+      data-row
       // The length of a block follows its minutes, within what a list can hold.
       style={{ minHeight: `${Math.min(9, 3.25 + h.minutes / 30)}rem` }}
       onClick={() => open(h)}
@@ -200,7 +200,7 @@ export function Guest({ model, event }: { model: Model; event: TimelineEvent }) 
     else model.navigate(event.routePath);
   };
   return (
-    <button type="button" className="slot guest" data-stop onClick={go}>
+    <button type="button" className="slot guest" data-row onClick={go}>
       <span className="slot-time">
         {event.at ?? ''}
         {event.minutes ? <small>{lengthWords(event.minutes)}</small> : null}
@@ -395,7 +395,7 @@ export function Agenda({
     <>
       <Strip model={model} chosen={from} own={own} choose={choose} />
       {next && from === today && (
-        <button type="button" className="leaf next-up" data-stop onClick={() => open(next)}>
+        <button type="button" className="leaf next-up" data-row onClick={() => open(next)}>
           <span className="eyebrow">Next · {untilWords(next, today, now)}</span>
           <span className="lead">{next.entry.title}</span>
           <span className="quiet">

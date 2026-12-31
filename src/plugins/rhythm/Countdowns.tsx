@@ -31,7 +31,7 @@ export function Lead({
 }) {
   const [line] = h.entry.body.split('\n');
   return (
-    <button type="button" className="leaf countdown-lead" data-stop onClick={() => open(h)}>
+    <button type="button" className="leaf countdown-lead" data-row onClick={() => open(h)}>
       <span className="eyebrow">{eyebrow}</span>
       <Remaining day={h.day} today={model.today} />
       <span className="lead">{h.entry.title}</span>
@@ -51,7 +51,7 @@ function Cards({
   return (
     <div className="countdowns">
       {list.map((h) => (
-        <button key={h.id} type="button" className="countdown" data-stop onClick={() => open(h)}>
+        <button key={h.id} type="button" className="countdown" data-row onClick={() => open(h)}>
           <Remaining day={h.day} today={model.today} since={h.entry.since} />
           <strong>{h.entry.title}</strong>
           <small>

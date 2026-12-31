@@ -161,7 +161,7 @@ export function Found({
     <div className="entries">
       {list.slice(0, 100).map((h) => (
         <div key={h.id} className="entry">
-          <button type="button" className="entry-name" data-stop onClick={() => open(h)}>
+          <button type="button" className="entry-name" data-row onClick={() => open(h)}>
             <strong>{h.entry.title}</strong>
             <small>
               {format(h.day, undefined, { dateStyle: 'medium' })}
