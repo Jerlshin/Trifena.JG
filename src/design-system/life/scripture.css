@@ -24,6 +24,10 @@
   font: 440 clamp(1.9rem, 3.4vw, 3rem) / 1.1 var(--font-display);
   letter-spacing: -0.04em;
 }
+.topic-line > .note-index {
+  flex: 1;
+  min-width: 0;
+}
 .codex .library > div > .note-index {
   width: 100%;
 }
@@ -74,8 +78,222 @@
   border-radius: var(--deckle);
   box-shadow: var(--rim);
 }
+.plan[data-paused="true"] {
+  background: none;
+  box-shadow: none;
+  border-block: var(--rule);
+}
+
+/* What waits when the room opens: the next portion, and one verse of one's own. */
+.desk-today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--inset) var(--margin);
+  align-items: center;
+  padding: var(--inset);
+  background: var(--grain), var(--card-stock);
+  border-radius: var(--deckle);
+  box-shadow: var(--rim);
+}
+.own-verse {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: left;
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--sun);
+}
+.own-verse .passage {
+  font-size: 1.2rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  padding-block: var(--micro);
+}
+.widget-portion {
+  font: 440 1.5rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.find-passage {
+  flex: 1 1 13rem;
+  max-width: 22rem;
+}
+
+/* The page of a passage: words in the column, one's own notes level with them in the margin. */
+.passage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+}
+.passage-head > .stack {
+  flex: 1 1 15rem;
+}
+.initial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 6.5rem;
+  height: 6.5rem;
+  color: var(--accent);
+}
+.initial b {
+  font: 420 4.6rem / 1 var(--font-display);
+}
+.initial i {
+  position: absolute;
+  background: var(--sun);
+}
+.initial i:nth-child(odd) {
+  inset-inline: 0;
+  height: 2px;
+}
+.initial i:nth-child(even) {
+  inset-block: 0;
+  width: 2px;
+  background: var(--water);
+}
+.initial i:nth-child(1) {
+  top: var(--unit);
+}
+.initial i:nth-child(2) {
+  right: var(--unit);
+}
+.initial i:nth-child(3) {
+  bottom: var(--unit);
+}
+.initial i:nth-child(4) {
+  left: var(--unit);
+}
+.kept-verses {
+  display: grid;
+  gap: var(--inset);
+}
+.kept-verse {
+  display: grid;
+  grid-template-columns: minmax(0, 58ch) minmax(0, 16rem);
+  gap: var(--space-4) var(--margin);
+  align-items: start;
+}
+.kept-verse .passage {
+  position: relative;
+  padding-left: var(--space-8);
+  font-size: 1.35rem;
+}
+.verse-number {
+  position: absolute;
+  left: 0;
+  font: 560 0.85rem / 2.1rem var(--font-sans);
+  color: var(--text-secondary);
+}
+.margin-notes {
+  display: grid;
+  gap: var(--space-4);
+}
+.margin-notes:not(:empty) {
+  padding-left: var(--space-4);
+  border-left: var(--fine-rule);
+}
+.codex :is(.margin-notes, .thought) .prose {
+  font: 400 1rem / 1.6 var(--font-sans);
+  letter-spacing: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.thoughts {
+  display: grid;
+  gap: var(--space-5);
+}
+.thought {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  border-top: var(--rule);
+  padding-top: var(--space-4);
+}
+.thought textarea {
+  width: 100%;
+  min-height: 8rem;
+}
+.codex .reference > button {
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.reference > button:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--unit);
+}
+.crossings {
+  display: grid;
+}
+.crossings li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 1.4fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch);
+  border-bottom: var(--rule);
+  overflow-wrap: anywhere;
+}
+.crossings li > button:first-child {
+  min-height: var(--touch);
+  text-align: left;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--unit);
+}
+.topic-line {
+  display: flex;
+  align-items: center;
+}
+
+/* Practice. A hidden word keeps its room, so no line moves when it appears. */
+.recall-text {
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  line-height: 1.7;
+}
+.recall-text mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline wavy var(--sun);
+  text-underline-offset: var(--unit);
+}
+.recall-field {
+  font: 420 1.35rem / 1.6 var(--font-display);
+}
+.cloze {
+  border-bottom: 1px dashed var(--border-strong);
+}
+.cloze-rest {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .initial[data-first="true"] i:nth-child(odd) {
+    animation: rule-across var(--draw) var(--ease-calm) both;
+  }
+  .initial[data-first="true"] i:nth-child(even) {
+    animation: rule-down var(--draw) var(--ease-calm) both;
+  }
+}
+@keyframes rule-across {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes rule-down {
+  from {
+    transform: scaleY(0);
+  }
+}
 @media (max-width: 1180px) {
-  .verse-spread {
+  .verse-spread,
+  .kept-verse {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--inset);
   }
@@ -97,6 +315,7 @@
   .codex-bar {
     width: 100%;
   }
+  .desk-today,
   .plan,
   .recall {
     padding: var(--space-4);

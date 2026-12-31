@@ -27,7 +27,7 @@ import { freshnessScore } from '@plugins/home/Home';
 import { annualBillCost, byTag } from '@plugins/money/engine';
 import { warmthRatio } from '@plugins/people/People';
 import { exportEvents, readFile } from '@plugins/rhythm/calendar';
-import { maskVerseText, scheduleMemory } from '@plugins/scripture/engine';
+import { fresh, mask, reviewed } from '@plugins/scripture/recall';
 import { parse } from '@plugins/tasks/engine';
 import { assertLocalDate } from '@shared/dates/localDate';
 import { REFERENCE_EUR_RATES_MICROS, sameCurrency, withinReferenceBands } from '@shared/money/fx';
@@ -150,19 +150,20 @@ describe('Trifena v2.0 Core Integration Fabric & Tier 1/2/Forge Engines', () => 
     expect(resolveActiveLayouts(prefs, 'default').layouts).toEqual(prefs.bentoLayouts);
   });
 
-  it('masks Scripture passages progressively and schedules spaced-repetition memory reviews', () => {
-    const verse = 'The Lord is my shepherd I shall not want';
-    expect(maskVerseText(verse, 1)).toContain('__');
-    expect(maskVerseText(verse, 2)).not.toEqual(verse);
+  it('hides the words of a kept verse and schedules spaced-repetition memory reviews', () => {
+    const words = 'Some words a person typed from their own book';
+    const hidden = (way: 'letters' | 'words') =>
+      mask(words, way).filter((p) => p.shown !== undefined).length;
+    expect(hidden('words')).toBeGreaterThan(0);
+    expect(hidden('letters')).toBeGreaterThan(hidden('words'));
 
-    const first = scheduleMemory('2026-12-30', undefined, 'good');
-    expect(first.level).toBe(1);
-    expect(first.reviews).toBe(1);
-    expect(first.nextReview).toBe('2027-01-01');
+    const chosen = fresh('2026-12-30');
+    const first = reviewed(chosen, true, chosen.next);
+    expect(first).toMatchObject({ level: 1, reviews: 1 });
 
-    const again = scheduleMemory('2027-01-01', first, 'again');
-    expect(again.level).toBe(0);
-    expect(again.nextReview).toBe('2027-01-02');
+    const again = first && reviewed(first, false, first.next);
+    expect(again?.level).toBe(0);
+    expect(again && again.next > first.next).toBe(true);
   });
 
   it('computes Money Trip Envelopes and Annualized Bill Costs with exact integers', () => {
