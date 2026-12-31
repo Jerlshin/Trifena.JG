@@ -72,7 +72,8 @@ function Head({ item, model, back }: Part & { back: () => void }) {
   const p = item.payload;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    // Whoever came by a link has not chosen anything here yet, so nothing is marked for them.
+    if (document.activeElement !== document.body) heading.current?.focus({ preventScroll: true });
     // Beside its list the book is in view already. On its own it begins at the top.
     if (heading.current && heading.current.getBoundingClientRect().top < 0)
       window.scrollTo({ top: 0 });
