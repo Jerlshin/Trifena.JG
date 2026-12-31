@@ -156,6 +156,29 @@ describe('money in the River', () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
     expect(rows[1]?.routePath).toBe('/p/money/item/hall');
   });
+  it('tells a page of plans what is still to come, without asking for the ledger', async () => {
+    await keep('hall', bill);
+    await post('gift', entry('2026-12-23', -4000, { title: 'Gift' }));
+    const local = new LocalDocuments('me', Promise.resolve(repo), {
+      status: () => {},
+      refused: () => {},
+    });
+    const c = ctx({ repo: local });
+    const path = `${root}/ledgerMonths`;
+    const stop = local.follow({ path, whole: true }, () => {});
+    await vi.waitFor(() => expect(local.holds(path)).toBe(true));
+    stop();
+    const asked = [vi.spyOn(repo, 'read'), vi.spyOn(repo, 'page'), vi.spyOn(repo, 'watch')];
+    const plans = await insights.timeline(c, december, true);
+    expect(plans.map((e) => [e.date, e.title]).sort()).toEqual([
+      ['2026-12-21', 'Climbing hall'],
+      ['2026-12-23', '€40.00 spent'],
+      ['2026-12-28', 'Climbing hall'],
+    ]);
+    const paths = asked.flatMap((spy) => spy.mock.calls.map(([at]) => String(at)));
+    expect(paths.filter((at) => at.includes('ledger'))).toEqual([]);
+    await local.close(false);
+  });
   it('leaves bills out where they are turned off, paused or in the past', async () => {
     await keep('hall', bill);
     const off = ctx({ settings: { features: { bills: false } } });

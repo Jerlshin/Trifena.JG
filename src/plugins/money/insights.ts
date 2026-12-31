@@ -70,6 +70,18 @@ async function load(c: SpaceContext, r: DateRange): Promise<Posted[]> {
     (e) => e.day >= r.startDate && e.day <= r.endDate,
   );
 }
+/**
+ * Entries someone wrote down for a day still to come. They are rare, so a page of plans takes them
+ * from what this device holds and does not ask for the ledger.
+ */
+async function dated(c: SpaceContext, r: DateRange): Promise<Posted[]> {
+  const repo = repository(c);
+  if (!(repo instanceof LocalDocuments)) return [];
+  await repo.remembered;
+  return standing(entriesOf(repo.held<MonthDoc>(ledgerPath(c)))).filter(
+    (e) => e.day > today(c) && e.day >= r.startDate && e.day <= r.endDate,
+  );
+}
 /** Records of some kinds. A dashboard that does not hold the list asks only for these. */
 async function kept<T extends Record_>(c: SpaceContext, ...kinds: T['kind'][]) {
   try {
@@ -222,8 +234,8 @@ async function coming(c: SpaceContext, r: DateRange): Promise<TimelineEvent[]> {
       }),
   );
 }
-export const timeline: Insights['timeline'] = async (c, r) => {
-  const [entries, ahead] = await Promise.all([load(c, r), coming(c, r)]);
+export const timeline: Insights['timeline'] = async (c, r, plans) => {
+  const [entries, ahead] = await Promise.all([plans ? dated(c, r) : load(c, r), coming(c, r)]);
   const currency = home(c);
   const spent = entries.filter((e) => e.kind === 'expense');
   const daily = spendingByDay(spent, currency, await table(c));
