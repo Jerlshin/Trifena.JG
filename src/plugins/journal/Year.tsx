@@ -28,6 +28,7 @@ import {
   groupNames,
   groups,
   hasPage,
+  hasWords,
   type Marks,
   type Moods,
   momentsOf,
@@ -421,9 +422,9 @@ export function Year({
             steps={5}
             range={range}
             values={range.map((d) => (marks[d]?.mood ? (marks[d]?.mood ?? 0) / 5 : null))}
-            marks={range.filter((d) => marks[d]?.w)}
+            marks={range.filter((d) => hasWords(marks[d]))}
             keys={{ marks: 'Written' }}
-            say={(d) => describe({ ...marks[d], w: null })}
+            say={(d) => describe({ ...marks[d], w: false })}
             onOpen={open}
           />
         ) : (

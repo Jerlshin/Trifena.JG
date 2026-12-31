@@ -23,6 +23,7 @@ import {
   type DayPage,
   type Entry,
   find,
+  hasWords,
   momentSize,
   moods,
   writtenDays,
@@ -124,8 +125,8 @@ function Month({ today }: { today: Day }) {
       table={false}
       range={range}
       values={range.map((d) => (marks[d]?.mood ? (marks[d]?.mood ?? 0) / 5 : null))}
-      marks={range.filter((d) => marks[d]?.w)}
-      say={(d) => describe({ ...marks[d], w: null })}
+      marks={range.filter((d) => hasWords(marks[d]))}
+      say={(d) => describe({ ...marks[d], w: false })}
       onOpen={(d) => jump({ id: d, pluginId: 'journal' })}
     />
   );

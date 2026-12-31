@@ -1,7 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { LocalDateString as Day } from '../../shared/dates/localDate';
 import { base } from '../../src/core/data/documents';
-import { blankDay, type DayPage, type Moods, moodIndex } from '../../src/plugins/journal/engine';
+import {
+  answerId,
+  blankDay,
+  type DayPage,
+  type Moods,
+  moodIndex,
+} from '../../src/plugins/journal/engine';
 import { screens, sound } from './look';
 import { company, offlineRates, settle, uid, zone } from './seed';
 
@@ -347,20 +353,24 @@ test('what was going on stays outside until a line is put on the page', async ({
       },
     ],
   ]);
+  // A link leads to the note, also when no other room has been opened on this device.
+  const body = page.getByRole('textbox', { name: 'Your page' });
+  await body.pressSequentially('See [[Balc');
+  await page.getByRole('option', { name: /Balcony plan/ }).click();
+  const linked = page.getByRole('region', { name: 'Linked on this page' });
+  await expect(linked.getByRole('button', { name: 'Balcony plan' })).toBeVisible();
+  await body.fill('');
+  await expect(linked).toHaveCount(0);
   await page.getByText('What was going on').click();
   const put = button(page, /Put “.*Balcony plan.*” on the page/);
   await expect(put).toBeVisible();
-  expect(await stored(page)).toHaveLength(0);
+  expect((await pageOf(page))?.body ?? '').toBe('');
   await put.click();
-  await expect(page.getByRole('textbox', { name: 'Your page' })).toHaveValue(/- .*Balcony plan/);
-  // A link leads to the note.
-  await page.getByRole('textbox', { name: 'Your page' }).fill('');
-  await page.getByRole('textbox', { name: 'Your page' }).pressSequentially('See [[Balc');
+  await expect(body).toHaveValue(/- .*Balcony plan/);
+  await body.fill('');
+  await body.pressSequentially('See [[Balc');
   await page.getByRole('option', { name: /Balcony plan/ }).click();
-  await page
-    .getByRole('region', { name: 'Linked on this page' })
-    .getByRole('button', { name: 'Balcony plan' })
-    .click();
+  await linked.getByRole('button', { name: 'Balcony plan' }).click();
   await expect(page).toHaveURL(/\/p\/notes/);
 });
 
@@ -383,6 +393,73 @@ test('a circle sees questions and never a page', async ({ page }) => {
       .filter((row) => /For nobody else|Lilac|harbour|Too many things/.test(row)),
   );
   expect(shared).toEqual([]);
+});
+
+test('earlier answers come newest first, as far back as there are any', async ({ page }) => {
+  const answers = Array.from({ length: 70 }).flatMap((_, i) => {
+    // Every other day, and a long silence before the oldest ones.
+    const back = i < 60 ? 2 + i * 2 : 300 + i;
+    const prompt = new Date(Date.UTC(2026, 4, 14) - back * 864e5).toISOString().slice(0, 10);
+    const id = answerId(prompt, uid);
+    const answer = {
+      ...base(id),
+      revision: 1,
+      prompt,
+      author: uid,
+      question: `Q ${i}`,
+      body: `A ${i}`,
+    };
+    return ['answers', 'receipts'].map(
+      (kind) => [`circles/garden/${kind}/${id}`, answer] as [string, unknown],
+    );
+  });
+  await open(page, [...(company(today) as [string, unknown][]), ...answers]);
+  await page.getByRole('button', { name: /Switch space/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Garden/ })
+    .click();
+  const row = button(page, /^Q \d+/);
+  await expect(row.first()).toHaveAccessibleName(/^Q 0/);
+  const before = await row.count();
+  await button(page, 'Load earlier').click();
+  await expect.poll(() => row.count()).toBeGreaterThan(before);
+  for (let i = 0; i < 6 && (await row.count()) < 70; i++) {
+    const now = await row.count();
+    await button(page, 'Load earlier').click();
+    await expect.poll(() => row.count()).toBeGreaterThan(now);
+  }
+  await expect(row).toHaveCount(70);
+  await expect(row.last()).toHaveAccessibleName(/^Q 69/);
+  await expect(button(page, 'Load earlier')).toHaveCount(0);
+  await row.last().click();
+  await expect(page.getByText('A 69')).toBeVisible();
+});
+
+test('the card on the first screen and the sheet write on the same page', async ({ page }) => {
+  await open(page);
+  await page.goto('/');
+  const card = page.locator('.widget').filter({ hasText: '10-Second Check-In' });
+  await card.getByRole('group', { name: 'Mood' }).getByRole('button', { name: 'Good' }).click();
+  await card.getByRole('group', { name: 'Energy' }).getByRole('button', { name: 'Low' }).click();
+  // Leaving at once loses nothing.
+  await page.goto('/p/journal');
+  await expect(mood(page, 'Good')).toHaveAttribute('aria-pressed', 'true');
+  await expect(energy(page, 'Low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(thread(page).getByRole('listitem')).toHaveCount(1);
+  // The sheet over the open page takes the same moment further.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('dialog').getByRole('combobox').fill('Add a moment');
+  await page
+    .getByRole('option', { name: /Add a moment/ })
+    .first()
+    .click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Add a moment', exact: true }).click();
+  await sheet.getByLabel(/^One line about/).fill('From the sheet');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(line(page)).toHaveValue('From the sheet');
+  await expect.poll(async () => (await pageOf(page))?.moments?.length).toBe(1);
 });
 
 /** Five weeks with moods, feelings and words, so every picture has something to draw. */

@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { Skeleton } from '../../design-system/Primitives';
 import { describe, Turn, useMonth } from './Calendar';
 import { Copies, useOne } from './Day';
-import { blankWeek, copiesOf, type Marks, type WeekPage, weekQuestions } from './engine';
+import { blankWeek, copiesOf, hasWords, type Marks, type WeekPage, weekQuestions } from './engine';
 import { pathIn } from './page';
 
 function WeekForm({ item, path, marks }: { item: Item<WeekPage>; path: string; marks: Marks }) {
@@ -123,7 +123,7 @@ export function Week({
               <i
                 className="dot mood-ink"
                 data-mood={marks[d]?.mood || undefined}
-                data-written={!!marks[d]?.w && !marks[d]?.mood}
+                data-written={hasWords(marks[d]) && !marks[d]?.mood}
               />
             </button>
           </li>

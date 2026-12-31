@@ -1,9 +1,17 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
+import { InMemoryDataStore } from '@adapters/memory/memoryDataStore';
 import { subscribeCoreEvents } from '@core/automations/engine';
-import { type Change, change, type Documents } from '@core/data/documents';
+import {
+  commitImportPersonalBackup,
+  computeSha256Hex,
+  dryRunImportPersonalBackup,
+  exportPersonalBackupJson,
+} from '@core/backup/backupService';
+import { base, type Change, change, type Documents } from '@core/data/documents';
 import { draftKey, flushDraft, keepDraft, recover } from '@core/data/drafts';
 import type { Item } from '@core/data/item';
 import { LocalDocuments } from '@core/data/local';
+import { loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
 import { commit, match } from '@plugins/journal/capture';
@@ -174,7 +182,6 @@ describe('the month of numbers', () => {
     expect(doc?.marks[day]).toEqual({ mood: 0, energy: 0, w: true });
     expect(hasPage(doc?.marks[day])).toBe(true);
     expect(writtenDays(doc?.marks ?? {}, '2026-05-01', '2026-05-31')).toBe(1);
-    expect(hasPage({ mood: 0, energy: 0 })).toBe(false);
   });
   it('keeps the range beside the average, and at most four feelings', () => {
     const p = withMoments(page({ gratitude: ['a secret reason', '', ''] }), [
@@ -212,6 +219,17 @@ describe('the month of numbers', () => {
   });
 });
 
+it('counts a page with words of the first version, whose mark held two zeros', async () => {
+  expect(hasPage({ mood: 0, energy: 0 })).toBe(true);
+  // A page emptied again by this version is not one.
+  const store = new MemoryDocuments();
+  await store.write(moodIndex(path, saved() as never));
+  const mark = (await store.read<Moods>(month))?.marks[day];
+  expect(mark).toEqual({ mood: 0, energy: 0, w: false });
+  expect(hasPage(mark)).toBe(false);
+  // Only a note about a second version: nothing is said about the page itself.
+  expect(hasPage({ copy_x: true })).toBe(false);
+});
 describe('two devices', () => {
   const both = (a: Partial<DayPage>, b: Partial<DayPage>, before?: Partial<DayPage>) =>
     joinPages(page(a), page(b), before && page(before)) as { page: DayPage; copy?: DayPage };
@@ -642,7 +660,85 @@ describe('what someone sets up', () => {
   });
 });
 
+/** The order in which a backup is written before its checksum is made. The first format had its own. */
+const sorted = (value: unknown, first = false): unknown =>
+  Array.isArray(value)
+    ? value.map((v) => sorted(v, first))
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => (first ? a.localeCompare(b) : a < b ? -1 : 1))
+            .map(([k, v]) => [k, sorted(v, first)]),
+        )
+      : value;
 describe('records of earlier versions', () => {
+  it.each([1, 2, 3, 4, 5])(
+    'come back from a backup of version %i as they were',
+    async (version) => {
+      const registry = createDefaultPluginRegistry();
+      const store = new InMemoryDataStore({ persistToBrowserStorage: false });
+      const uid = 'someone';
+      await loadOrBootstrapWorkspace(store, {
+        uid,
+        email: null,
+        displayName: 'A',
+        photoUrl: null,
+        provider: 'local-sandbox',
+      });
+      const at = `users/${uid}/modules/journal/items`;
+      const first = { ...blankDay(uid, day), revision: 1, payload: old };
+      const words = {
+        ...blankDay(uid, '2026-05-04'),
+        revision: 1,
+        payload: { ...blankDay(uid, '2026-05-04').payload, body: 'வணக்கம், nur Worte' },
+      };
+      const { at: rollups, numbers } = {
+        at: `users/${uid}/journalRollups`,
+        numbers: { [day]: { mood: 4, energy: 2 }, '2026-05-04': { mood: 0, energy: 0 } },
+      };
+      await store.documents.write([
+        change(at, first as never),
+        change(at, words as never),
+        change(rollups, { ...base('2026-05'), marks: numbers } as never),
+      ]);
+      // The first format kept plain records of a module, not its documents.
+      if (version === 1)
+        for (const { id, payload } of [first, words])
+          await store.savePluginRecord(uid, {
+            ...base(id),
+            pluginId: 'journal',
+            entityType: 'items',
+            localDate: payload.day,
+            payload: { ...payload },
+          });
+      const archive = await exportPersonalBackupJson(store, registry, uid);
+      const { customPlugins: _, ...rest } = archive.data;
+      const { journal } = archive.data.plugins;
+      const data = version > 3 ? archive.data : { ...rest, plugins: journal ? { journal } : {} };
+      const { profile, preferences, moduleConfigs, legacy } = archive.data;
+      const content = version > 1 ? data : { profile, preferences, moduleConfigs, plugins: legacy };
+      const file = JSON.stringify({
+        ...archive,
+        format: `trifena-backup-v${version}`,
+        schemaVersion: version,
+        data: content,
+        sha256Checksum: await computeSha256Hex(JSON.stringify(sorted(content, version === 1))),
+      });
+      const fresh = new InMemoryDataStore({ persistToBrowserStorage: false });
+      const { archive: read } = await dryRunImportPersonalBackup(fresh, uid, file, 'skip_existing');
+      await commitImportPersonalBackup(fresh, uid, read, 'skip_existing');
+      if (version === 1) {
+        // Kept as it was, under the name it had. Nothing in it is guessed.
+        const found = await fresh.listPluginRecords(uid, 'journal', { limit: 9 });
+        expect(found.map((r) => r.payload)).toEqual(expect.arrayContaining([old, words.payload]));
+        return;
+      }
+      expect((await fresh.documents.read<Item<DayPage>>(`${at}/${day}`))?.payload).toEqual(old);
+      const marks = (await fresh.documents.read<Moods>(`${rollups}/2026-05`))?.marks ?? {};
+      expect(marks).toEqual(numbers);
+      expect(writtenDays(marks, '2026-05-01', '2026-05-31')).toBe(2);
+    },
+  );
   const schema = createDefaultPluginRegistry().getById('journal')?.payloadSchema;
   it('are read, look the same and stay as they were after an edit', () => {
     expect(schema?.safeParse(old).success).toBe(true);

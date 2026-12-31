@@ -117,8 +117,8 @@ export interface Mark {
   /** The lowest and highest mood, where they differ. */
   lo?: number | null;
   hi?: number | null;
-  /** Something is written. */
-  w?: true | null;
+  /** Something is written. False says for certain that nothing is, neither words nor numbers. */
+  w?: boolean | null;
   f?: string[] | null;
   /** `copy_` and an identifier: a second version of this page is kept. */
   [copy: `copy_${string}`]: true | null | undefined;
@@ -293,9 +293,15 @@ export function wordsOf(p: Entry) {
 export const momentsIn = (m: Mark) => m.n ?? (m.mood || m.energy || m.f?.length ? 1 : 0);
 export const isWritten = (p: Entry) => !!wordsOf(p);
 export const isBlank = (p: DayPage) => !momentsOf(p).length && !isWritten(p);
+/**
+ * Whether a day holds words. The first version noted two zeros for a page with words and no mood, and
+ * nothing else. Where this version finds neither, it writes `w: false`.
+ */
+export const hasWords = (m: Partial<Mark> | undefined) =>
+  !!(m?.w ?? (m?.mood === 0 && m.energy === 0 && !m.n && !m.f?.length));
 /** A day with a mood, with energy or with words. Words alone are enough. */
 export const hasPage = (m: Mark | undefined) =>
-  !!(m?.mood || m?.energy || m?.w || m?.n || m?.f?.length);
+  !!(m?.mood || m?.energy || m?.n || m?.f?.length) || hasWords(m);
 export const copiesOf = (m: Mark | undefined) =>
   Object.entries(m ?? {}).flatMap(([key, on]) =>
     on && key.startsWith('copy_') ? [key.slice(5)] : [],
@@ -317,7 +323,7 @@ export function moodIndex(path: string, item: Item<{ title: string; body: string
     n: moments.length > (p.mood || p.energy || feelings.length ? 1 : 0) ? moments.length : null,
     lo: lo < hi ? lo : null,
     hi: lo < hi ? hi : null,
-    w: isWritten(p) || null,
+    w: isWritten(p) || (p.mood || p.energy ? null : false),
     f: feelings.length ? feelings.slice(0, 4) : null,
   };
   return [markChange(path, p.day, mark)];

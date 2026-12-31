@@ -11,7 +11,7 @@ import {
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
-import { energies, type Mark, type Marks, type Moods, moods } from './engine';
+import { energies, hasWords, type Mark, type Marks, type Moods, moods } from './engine';
 
 export const monthTitle = (month: string) =>
   format(assertLocalDate(`${month}-01`), undefined, { month: 'long', year: 'numeric' });
@@ -22,7 +22,7 @@ export function describe(mark: Partial<Pick<Mark, 'mood' | 'energy' | 'n' | 'w'>
       mark?.mood && `mood ${moods[mark.mood - 1]?.toLowerCase()}`,
       mark?.energy && `energy ${energies[mark.energy - 1]?.toLowerCase()}`,
       n > 1 && `${n} moments`,
-      mark?.w && 'written',
+      hasWords(mark) && 'written',
     ]
       .filter(Boolean)
       .join(', ') || 'no page'
@@ -104,7 +104,7 @@ export function Calendar({ day, today, set }: { day: Day; today: Day; set: (d: D
             <i
               className="dot mood-ink"
               data-mood={marks[d]?.mood || undefined}
-              data-written={!!marks[d]?.w && !marks[d]?.mood}
+              data-written={hasWords(marks[d]) && !marks[d]?.mood}
             />
           </button>
         ))}
