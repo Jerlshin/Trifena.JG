@@ -675,6 +675,10 @@ test('in a circle: someone who may only look finds nothing to press', async ({ p
   await enter(page, shared('view_only'));
   await toGarden(page);
   await expect(page.getByText(/^12 of 40 boards/)).toBeVisible();
+  // What was said about it waits behind its name, because it is a question of its own.
+  await expect(page.getByRole('region', { name: 'Comments' })).toHaveCount(0);
+  await page.getByText('Links, sharing and comments').click();
+  await expect(page.getByRole('region', { name: 'Comments' })).toBeVisible();
   for (const name of ['New goal', 'Edit', '+1 to Paint the fence', 'Let it rest'])
     await expect(press(page, name)).toHaveCount(0);
   await expect(press(page, /^Review/)).toHaveCount(0);

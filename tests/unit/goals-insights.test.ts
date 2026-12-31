@@ -59,6 +59,7 @@ const rows = [
       { id: 'b', title: 'A long one', done: false, due: day('2026-06-18') },
     ],
     nextReview: day('2026-06-20'),
+    reviewedOn: day('2026-06-16'),
     links: [{ targetPlugin: 'library', targetId: 'dune', label: 'Dune' }],
   }),
   row('rest', { due: day('2026-06-18'), state: 'Resting', target: 5 }),

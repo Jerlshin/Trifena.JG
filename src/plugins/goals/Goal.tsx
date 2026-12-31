@@ -352,6 +352,10 @@ export function GoalPage({
   const { today, parts } = model;
   const { payload: goal, id } = row;
   const { rest, wake } = useMoves(model);
+  const [looking, look] = useState(false);
+  // What people say about a goal is a read of its own, so it waits until it is opened.
+  const told = !!model.space.circle || row.shared;
+  const [foot, reveal] = useState(false);
   const way = useWay(model, history, row, reading);
   const editable = model.canEdit(row);
   const active = goal.state === 'Active';
@@ -426,23 +430,61 @@ export function GoalPage({
               </p>
             </section>
           )}
-          {goal.tags.map((tag) => (
-            <Facts
-              key={tag}
-              about={{ tag }}
-              except="goals"
-              title={`From your other rooms: #${tag}`}
+          {goal.tags.length > 0 && (
+            // Every other module is asked for these, so it waits until someone wants to know.
+            <details className="disclosure" onToggle={(e) => look(e.currentTarget.open)}>
+              <summary>What your other rooms know about this</summary>
+              {looking &&
+                goal.tags.map((tag) => (
+                  <Facts
+                    key={tag}
+                    about={{ tag }}
+                    except="goals"
+                    title={`From your other rooms: #${tag}`}
+                  />
+                ))}
+              <p className="quiet">
+                Books, trips, entries and hours with the same tag as this goal stand here.
+              </p>
+            </details>
+          )}
+          {told ? (
+            <>
+              {goal.links.length > 0 && (
+                <section aria-label="What moves this" className="record-block">
+                  <h3 className="eyebrow">What moves this</h3>
+                  <ul className="chips">
+                    {goal.links.map((l) => (
+                      <li key={`${l.targetPlugin}:${l.targetId}`}>
+                        <Action
+                          onClick={() => model.jump({ id: l.targetId, pluginId: l.targetPlugin })}
+                        >
+                          {l.label}
+                        </Action>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <details className="disclosure" onToggle={(e) => reveal(e.currentTarget.open)}>
+                <summary>Links, sharing and comments</summary>
+                {foot && (
+                  <RecordFoot model={model} item={row} plugin="goals" close={() => moved()} />
+                )}
+              </details>
+            </>
+          ) : (
+            <RecordFoot
+              model={model}
+              item={row}
+              plugin="goals"
+              edit={() => edit(true)}
+              close={() => moved()}
             />
-          ))}
-          <RecordFoot
-            model={model}
-            item={row}
-            plugin="goals"
-            edit={() => edit(true)}
-            close={() => moved()}
-          />
+          )}
           {editable && (
             <div className="line">
+              {told && <Action onClick={() => edit(true)}>Edit</Action>}
               {active ? (
                 <Action onClick={() => rest(row) && moved('Resting')}>Let it rest</Action>
               ) : (

@@ -72,6 +72,8 @@ export interface Goal {
   perWeek?: number;
   review?: 'Monthly' | 'Quarterly' | 'None';
   nextReview?: Day;
+  /** The last review. Whoever asks about later days needs no history. */
+  reviewedOn?: Day;
   finish?: Finish;
   restedOn?: Day;
   /** Seconds. What was noted before this moment counted something else. */

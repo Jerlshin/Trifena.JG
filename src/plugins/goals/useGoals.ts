@@ -113,6 +113,35 @@ export function useStandings(
   return (row) => known(c, row.payload, today, historyOf?.(row)) ?? asked[row.id];
 }
 
+/**
+ * Linked goals that are not open are read once a day for their daily number, and then rest. The day
+ * is noted on this device. Without it the next visit reads them again and nothing else changes.
+ */
+export function useDailyLook(model: Model, actives: readonly Row[]) {
+  const { uid, space, today, settled: complete } = model;
+  const key = `trifena.goals.looked.${uid}.${space.root.replace('/', '.')}`;
+  const [looked] = useState(() => {
+    try {
+      return localStorage.getItem(key) === today;
+    } catch {
+      return false;
+    }
+  });
+  return {
+    ask: !looked,
+    note(lookup: Lookup) {
+      if (looked || !complete) return;
+      const linked = actives.filter((r) => r.payload.metric);
+      if (!linked.length || linked.some((r) => (lookup(r)?.how ?? 'later') === 'later')) return;
+      try {
+        localStorage.setItem(key, today);
+      } catch {
+        // Nothing is lost.
+      }
+    },
+  };
+}
+
 const plainMark = ({ by: _, ...rest }: Mark<Step>): Step => rest;
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -224,6 +253,7 @@ export function useHistory(model: Model, rows: readonly Row[]) {
           ...goal,
           ...(said === 'rested' ? { state: 'Resting' as const, restedOn: today } : {}),
           nextReview: reviewed(goal, today),
+          reviewedOn: today,
         },
         [change(today, key, step)],
       );

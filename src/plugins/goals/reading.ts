@@ -136,7 +136,7 @@ export async function historyOf(c: SpaceContext, goals: readonly Row[], today: D
 /** Where all of them stand, in the order given. */
 export async function standings(c: SpaceContext, goals: readonly Row[], today: Day) {
   const byHand = goals.filter(
-    ({ payload: g }) => !g.metric && isCounted(g) && !(g.state === 'Reached' && g.finish),
+    ({ payload: g }) => !g.metric && isCounted(g) && g.state !== 'Reached',
   );
   // A dashboard shows the number kept on the goal. Its history would cost a read a year.
   const history =

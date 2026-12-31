@@ -105,7 +105,8 @@ export const timeline: Insights['timeline'] = async (c, r) => {
         }),
       );
   }
-  if (reviews && goals.length && isOwn(c)) {
+  // The history costs a read, so it is asked only when a review can lie in these days.
+  if (reviews && isOwn(c) && goals.some((g) => (g.payload.reviewedOn ?? '') >= r.startDate)) {
     const history = await historyOf(
       c,
       goals.map((g) => ({ ...g, payload: { ...g.payload, start: assertLocalDate(r.startDate) } })),

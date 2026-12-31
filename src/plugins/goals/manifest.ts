@@ -68,6 +68,7 @@ export function goals(spec: TrifenaPluginManifest): TrifenaPluginManifest {
         perWeek: whole.positive('Say how much belongs into a week.').optional(),
         review: z.enum(['Monthly', 'Quarterly', 'None']).optional(),
         nextReview: day.optional(),
+        reviewedOn: day.optional(),
         finish: z.object({ day, value: whole, line: z.string().max(1000).optional() }).optional(),
         restedOn: day.optional(),
         epoch: whole.optional(),

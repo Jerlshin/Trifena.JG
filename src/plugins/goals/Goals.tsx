@@ -15,7 +15,7 @@ import { byDate, List, Overview } from './Horizons';
 import { tick } from './Milestones';
 import { askable, isDue, Review } from './Review';
 import type { Row } from './reading';
-import { useGoals, useHistory, useKeeping, useKeys, useStandings } from './useGoals';
+import { useDailyLook, useGoals, useHistory, useKeeping, useKeys, useStandings } from './useGoals';
 
 export { Widget } from './Widget';
 
@@ -171,13 +171,20 @@ export default function Goals() {
     model,
     readable ? [...items.filter((r) => r.payload.state !== 'Reached'), ...(row ? [row] : [])] : [],
   );
-  const asked = tab === 'Overview' ? shown : [...actives, ...(row ? [row] : [])];
+  const daily = useDailyLook(model, actives);
+  const asked =
+    tab === 'Overview'
+      ? shown
+      : [...actives.filter((r) => daily.ask || !r.payload.metric), ...(row ? [row] : [])];
   const lookup = useStandings(
     model,
     readable ? asked.filter((r, i) => asked.findIndex((o) => o.id === r.id) === i) : [],
     history.open && history.ready ? history.of : undefined,
   );
   useKeeping(model, history, readable ? actives : [], current, lookup);
+  useEffect(() => {
+    if (readable) daily.note(lookup);
+  });
 
   const open = (id: string | undefined) => {
     leave(visit);
