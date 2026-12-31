@@ -295,6 +295,7 @@ export default function Body() {
           item={training}
           day={day}
           prefs={prefs}
+          save={diary.save}
           close={() => begin(undefined)}
         />
       )}

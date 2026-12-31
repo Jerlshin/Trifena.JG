@@ -98,7 +98,7 @@ export function Water({ diary, prefs }: Part) {
   );
 }
 export function Movement({ diary, add }: Part & { add: (move?: Move) => void }) {
-  const { noted, days, day, save, raw } = diary;
+  const { noted, days, day, save } = diary;
   const { moves, moved, rest } = noted;
   const usual = usualOf(days, day, (d) => d.moved || null);
   const value = moved ? length(moved) : moves.length ? '' : rest ? 'Rest day' : 'Not noted';
@@ -115,7 +115,7 @@ export function Movement({ diary, add }: Part & { add: (move?: Move) => void }) 
             <Action
               aria-pressed={rest}
               onClick={() =>
-                save(rest ? { moveType: null } : choicePatch(raw(), { moveType: 'Rest' }))
+                save(rest ? { moveType: null } : (raw) => choicePatch(raw, { moveType: 'Rest' }))
               }
             >
               Rest day
@@ -254,9 +254,11 @@ export function MoveForm({
   );
 }
 export function Feeling({ diary }: { diary: Diary }) {
-  const { noted, save, raw } = diary;
+  const { noted, save } = diary;
   const pick = (recovery: Recovery) =>
-    save(noted.recovery === recovery ? { recovery: null } : choicePatch(raw(), { recovery }));
+    save(
+      noted.recovery === recovery ? { recovery: null } : (raw) => choicePatch(raw, { recovery }),
+    );
   return (
     <Vital name="Recovery" note={noted.recovery ? undefined : 'How does your body feel?'}>
       <div className="chips">
@@ -270,14 +272,16 @@ export function Feeling({ diary }: { diary: Diary }) {
   );
 }
 export function Factors({ diary, prefs }: Part) {
-  const { noted, save, raw } = diary;
+  const { noted, save } = diary;
   // Something noted earlier stays in reach, also when its name is no longer on the list.
   const names = [...new Set([...prefs.factors, ...noted.factors])];
   const signs = [...new Set([...prefs.symptoms, ...Object.keys(noted.sym)])];
   function toggle(name: string) {
-    const now = raw().factors ?? [];
-    const next = now.includes(name) ? now.filter((f) => f !== name) : [...now, name];
-    save({ factors: next.length ? next : null });
+    const on = !noted.factors.includes(name);
+    save(({ factors = [] }) => {
+      const next = [...factors.filter((f) => f !== name), ...(on ? [name] : [])];
+      return { factors: next.length ? next : null };
+    });
   }
   return (
     <>

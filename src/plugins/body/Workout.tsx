@@ -62,11 +62,13 @@ export function WorkoutSheet({
   item,
   day,
   prefs,
+  save,
   close,
 }: {
   item: Item<Care>;
   day: Day;
   prefs: Prefs;
+  save: Diary['save'];
   close: () => void;
 }) {
   const { payload } = item;
@@ -113,12 +115,15 @@ export function WorkoutSheet({
         return fail(`Please check the numbers for ${x.name}.`);
       if (sets.length) lifts.push({ x: x.name, sets });
     }
-    const now = read(diary.raw());
     const kind = prefs.kinds.includes(payload.category) ? payload.category : 'Strength';
-    diary.save(
-      {
-        ...movePatch([...now.moves, { id: fromRoutine(item.id, entryId()), kind, mins: minutes }]),
-        ...(lifts.length ? { lifts: [...now.lifts, ...lifts] } : {}),
+    const id = fromRoutine(item.id, entryId());
+    save(
+      (raw) => {
+        const now = read(raw);
+        return {
+          ...movePatch([...now.moves, { id, kind, mins: minutes }]),
+          ...(lifts.length ? { lifts: [...now.lifts, ...lifts] } : {}),
+        };
       },
       `${payload.title} noted, ${length(minutes)}`,
     );

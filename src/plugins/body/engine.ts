@@ -266,6 +266,49 @@ export function undoing(raw: Mark = {}, patch: Patch): Patch {
 
 // ---- What is usual ----
 
+/**
+ * The way back some time later. A list or the water may hold something newer by then, so only what
+ * the patch added goes and only what it took away returns.
+ */
+export function takingBack(now: Mark = {}, before: Mark = {}, patch: Patch): Patch {
+  const back = undoing(before, patch) as Record<string, unknown>;
+  const list = (from: object, name: string) => {
+    const value = Reflect.get(from, name) as unknown;
+    return Array.isArray(value) ? value : [];
+  };
+  const same = (a: unknown) => (b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  /** Undefined when nothing came in between, so the old list returns exactly as it was. */
+  const mend = (is: object, was: object, made: object, name: string) => {
+    const [here, gave, set] = [list(is, name), list(was, name), list(made, name)];
+    if (same(here)(set)) return undefined;
+    const kept = here.filter((x) => !set.some(same(x)) || gave.some(same(x)));
+    return [...kept, ...gave.filter((x) => !set.some(same(x)) && !kept.some(same(x)))];
+  };
+  for (const name of ['factors', 'lifts', 'moves'] as const) {
+    if (!(name in patch)) continue;
+    const next = mend(
+      { ...now, moves: read(now).moves },
+      { ...before, moves: read(before).moves },
+      patch,
+      name,
+    );
+    if (!next) continue;
+    if (name === 'moves') Object.assign(back, movePatch(next as Move[]));
+    else back[name] = next.length ? next : null;
+  }
+  if (patch.ml !== undefined && now.ml !== (patch.ml ?? undefined))
+    Object.assign(back, waterPatch((read(now).ml ?? 0) - (patch.ml ?? 0) + (read(before).ml ?? 0)));
+  if (patch.meds) {
+    const meds = { ...(back.meds as Record<string, unknown>) };
+    for (const id of Object.keys(patch.meds)) {
+      const next = mend(now.meds ?? {}, before.meds ?? {}, patch.meds, id);
+      if (next) meds[id] = next.length ? next : null;
+    }
+    back.meds = meds;
+  }
+  return back as Patch;
+}
+
 export type Days = ReadonlyMap<Day, Noted>;
 export const reach = 28;
 /** Fewer days say more about chance than about a person. */

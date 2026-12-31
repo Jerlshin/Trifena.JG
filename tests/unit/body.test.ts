@@ -1,12 +1,16 @@
 import { base, type Change, change, marked } from '@core/data/documents';
 import { createDefaultPluginRegistry } from '@core/plugins/catalog';
 import {
+  apart,
   averages,
+  byKind,
   type Care,
   choicePatch,
   cycles,
   doses,
+  fromRoutine,
   isNoted,
+  lastDone,
   lastSets,
   leftNow,
   type Mark,
@@ -21,6 +25,7 @@ import {
   shift,
   sides,
   sleepPatch,
+  takingBack,
   undoing,
   usualNight,
   usualOf,
@@ -309,6 +314,41 @@ describe('care', () => {
 });
 
 describe('workouts and cycles', () => {
+  it('names the three largest kinds and adds up the rest', () => {
+    const moved = (...all: [string, number][]) =>
+      read({ moves: all.map(([kind, mins], i) => ({ id: `${i}`, kind, mins })) });
+    const [a, b]: Day[] = ['2026-12-17', today];
+    const days = new Map<Day, Noted>([
+      [a as Day, moved(['Walk', 30], ['Run', 20], ['Yoga', 5], ['Swim', 0])],
+      [b as Day, moved(['Walk', 10], ['Climb', 60], ['Row', 4], ['', 3])],
+    ]);
+    expect(byKind(days, [[a as Day], [b as Day]])).toEqual([
+      { kind: 'Climb', mins: [0, 60] },
+      { kind: 'Walk', mins: [30, 10] },
+      { kind: 'Run', mins: [20, 0] },
+      { kind: 'Other', mins: [5, 7] },
+    ]);
+    expect(byKind(new Map(), [[today]])).toEqual([]);
+  });
+  it('counts both sides also when there are too few to compare', () => {
+    const days = new Map<Day, Noted>([
+      ['2026-12-16', read({ factors: ['late'], recovery: 'Light' })],
+      ['2026-12-17', read({ sleepHours: 6 })],
+      [today, read({ sleepHours: 8 })],
+    ]);
+    const has = (d: Noted) => d.factors.includes('late');
+    const both = apart(days, listDays('2026-12-16', today), has, (d) => d.slept, 1);
+    expect([both.with.length, both.without.length]).toEqual([1, 1]);
+    expect(sides(days, listDays('2026-12-16', today), has, (d) => d.slept, 1)).toBeNull();
+  });
+  it('knows when a routine was last done, now and in an earlier version', () => {
+    const done = read({ moves: [{ id: fromRoutine('push', 'e1'), kind: 'Strength', mins: 40 }] });
+    const days = new Map<Day, Noted>([['2026-12-10', done]]);
+    const old = { activity: { '2026-12-02': 1, '2026-12-14': 0 } };
+    expect(lastDone(days, 'push', old, today)).toBe('2026-12-10');
+    expect(lastDone(days, 'push', old, '2026-12-05')).toBe('2026-12-02');
+    expect(lastDone(days, 'pus', { activity: {} }, today)).toBeNull();
+  });
   it('finds the last time an exercise was done', () => {
     const lift = (x: string, kg10: number) => read({ lifts: [{ x, sets: [{ reps: 5, kg10 }] }] });
     const days = new Map<Day, Noted>([
@@ -363,6 +403,48 @@ describe('changing one thing', () => {
       expect({ ...rest, ...(m && Object.keys(m).length ? { m } : {}) }).toEqual(old);
       expect(Object.keys(sym ?? {})).toEqual([]);
     }
+  });
+  it('takes back only its own part when something newer came in between', () => {
+    const run = { id: 'run', kind: 'Run', mins: 28 };
+    const yoga = { id: 'yoga', kind: 'Yoga', mins: 40 };
+    // The 20 minutes come from an earlier version, which knew only their sum.
+    const old: Mark = { moveMins: 20, moveType: 'Walk', ml: 250, water: 1, meds: { d: ['08:00'] } };
+    const own = read(old).moves;
+    const change: Patch = {
+      ...movePatch([...own, run]),
+      ...waterPatch(500),
+      factors: ['late'],
+      meds: { d: ['08:00', '20:00'] },
+    };
+    const newer = after(after(old, change), {
+      ...movePatch([...own, run, yoga]),
+      ...waterPatch(1000),
+      factors: ['late', 'outdoors'],
+      meds: { d: ['08:00', '20:00', '22:00'] },
+    });
+    const back = after(newer, takingBack(newer, old, change));
+    expect(back.moves?.map((m) => m.mins)).toEqual([20, 40]);
+    expect(back).toMatchObject({
+      moveMins: 60,
+      moveType: 'Yoga',
+      ml: 750,
+      factors: ['outdoors'],
+      meds: { d: ['08:00', '22:00'] },
+    });
+    // Nothing in between: the day is exactly what it was.
+    const { factors: _, ...same } = after(
+      after(old, change),
+      takingBack(after(old, change), old, change),
+    );
+    expect(same).toEqual(old);
+    // What was removed comes home beside what was added since.
+    const without = after(newer, { factors: null });
+    const later = after(without, { factors: ['sun'] });
+    expect(takingBack(later, newer, { factors: null }).factors).toEqual([
+      'sun',
+      'late',
+      'outdoors',
+    ]);
   });
   it('sends one day of one month, as a patch', () => {
     const sent: Change = dayChange('me', today, { ml: 250, water: 1 });

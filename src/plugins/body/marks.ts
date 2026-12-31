@@ -1,4 +1,4 @@
-import { base, type Change, change, type Documents, put } from '@core/data/documents';
+import { base, type Change, change, type Documents, marked, put } from '@core/data/documents';
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import type { BodyMonth, Mark, Patch } from './engine';
 
@@ -23,6 +23,12 @@ export function dayChange(uid: string, day: Day, patch: Patch, month?: BodyMonth
   } as BodyMonth;
   return { ...change(pathOf(uid), data), mergeKey: day, patch: true };
 }
+/** One day after a change, as every store will hold it. */
+export const patched = (raw: Mark, patch: Patch) =>
+  marked(
+    { ...base('2000-01'), marks: { '2000-01-01': raw } } as BodyMonth,
+    dayChange('', '2000-01-01', patch),
+  )['2000-01-01'] as Mark;
 export const saveDay = (
   repo: Documents,
   uid: string,

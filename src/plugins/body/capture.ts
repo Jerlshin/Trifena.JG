@@ -28,7 +28,7 @@ import {
   type Patch,
   read,
   sleepPatch,
-  undoing,
+  takingBack,
   waterPatch,
 } from './engine';
 import { pathOf, saveDay } from './marks';
@@ -253,13 +253,16 @@ export async function commit(
     patch = { m: { [measures[said.measure].field]: first, ...(second ? { dia: second } : {}) } };
   }
   if (!patch) return refused;
-  const back = undoing(raw, patch);
+  const given = patch;
   await saveDay(repo, uid, day, patch, month);
   const [title, value] = sayIt(said, prefs);
   return {
     ok: true,
     uri: entityUri(`users/${uid}`, 'body', 'day', day),
     label: `${title} · ${value} · ${format(day)}`,
-    undo: () => void saveDay(repo, uid, day, back, month),
+    undo: async () => {
+      const last = await repo.read<BodyMonth>(path);
+      await saveDay(repo, uid, day, takingBack(last?.marks?.[day], raw, given), last);
+    },
   };
 }

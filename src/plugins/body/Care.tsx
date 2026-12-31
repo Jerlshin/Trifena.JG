@@ -29,13 +29,17 @@ export function Doses({ item, model, diary, today }: Part & { item: Item<Care> }
   const now = timeNow(timezone);
   const late = day < today;
   const rows = doses(payload, taken, day);
-  function keep(next: string[], say: string) {
+  function keep(change: (taken: string[]) => string[], say: string) {
+    const old = payload.activity[day] ? [''] : [];
+    save(({ meds }) => {
+      const next = change(meds?.[id] ?? old).sort();
+      return { meds: { [id]: next.length ? next : null } };
+    }, say);
     // The tick of an earlier version has moved into the day, so it must not stay on the item too.
-    if (!diary.noted.meds[id] && payload.activity[day]) {
+    if (!diary.noted.meds[id] && old.length) {
       const { [day]: _, ...activity } = payload.activity;
       model.update(item, { activity });
     }
-    save({ meds: { [id]: next.length ? next.sort() : null } }, say);
   }
   /** On an earlier day the planned time is the better guess, and nothing is said without one. */
   const note = (at: string | null) => (late ? (at ?? '') : now);
@@ -62,7 +66,7 @@ export function Doses({ item, model, diary, today }: Part & { item: Item<Care> }
                 aria-label={`${name}: note as taken`}
                 onClick={() => {
                   const time = note(at);
-                  keep([...taken, time], time ? `Taken ${clock(time)}` : 'Taken');
+                  keep((all) => [...all, time], time ? `Taken ${clock(time)}` : 'Taken');
                 }}
               >
                 Taken
@@ -72,11 +76,10 @@ export function Doses({ item, model, diary, today }: Part & { item: Item<Care> }
                 tone="ghost"
                 aria-label={`Take back: ${name}`}
                 onClick={() => {
-                  const gone = taken.indexOf(dose.taken ?? '');
-                  keep(
-                    taken.filter((_, k) => k !== gone),
-                    'Taken back',
-                  );
+                  keep((all) => {
+                    const gone = all.indexOf(dose.taken ?? '');
+                    return all.filter((_, k) => k !== gone);
+                  }, 'Taken back');
                 }}
               >
                 Take back
