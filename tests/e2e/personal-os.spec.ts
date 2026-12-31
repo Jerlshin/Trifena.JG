@@ -181,7 +181,7 @@ test('drag the dock, hold and turn the dial, flick to an action, and return home
   await expect(first).toHaveAccessibleName('Log habit');
   await page.mouse.move(cx - 180, cy - 50);
   await page.mouse.wheel(0, 150);
-  await expect(first).toHaveAccessibleName('Grace');
+  await expect(first).toHaveAccessibleName('Rest day');
   await page.mouse.down();
   await page.mouse.move(cx - 40, cy - 185, { steps: 12 });
   await page.mouse.up();

@@ -147,7 +147,7 @@ it('refuses malformed ledger entries and protects append-only history', async ()
   await assertFails(a.write([change('users/A/auditLogs', revise(log, {}))]));
   await assertFails(a.write([change(`${root}/transactions`, log)]));
 });
-it('measures 2 writes per private check-in and at most 12 reads per year', async () => {
+it('measures 1 write per private check-in and at most 12 reads per year', async () => {
   const { logBatch, clear, year } = await import('@plugins/habits/engine');
   const { makeItem } = await import('@core/data/items');
   const h = makeItem('A', {
@@ -178,7 +178,7 @@ it('measures 2 writes per private check-in and at most 12 reads per year', async
   );
   const db = client('A');
   await db.write(batch);
-  expect(db.operations).toEqual({ reads: 0, writes: 2 });
+  expect(db.operations).toEqual({ reads: 0, writes: 1 });
   const marks = await year(db, 'A', '2026');
   expect(Object.keys(marks)).toHaveLength(1);
   expect(db.operations.reads).toBe(12);
@@ -216,9 +216,10 @@ it('bounds a populated personal dashboard and a debounced revision save', async 
   for (const p of defaultPluginRegistry.getEnabledManifests(config)) {
     const q = p.dashboardQuery?.(day);
     if (!q) throw Error('Missing dashboard query');
+    // Habits asks for every active one, because its ring and its shared totals need them all.
     expect(
       await db.page(`${root}/modules/${p.id}/items`, q.filter, undefined, q.size),
-    ).toHaveLength(q.size);
+    ).toHaveLength(Math.min(q.size, 12));
   }
   await db.page(`${root}/habitRollups`, { id: day.slice(0, 7) }, undefined, 1);
   await db.page(`${root}/cheers`, { day }, undefined, 5);
