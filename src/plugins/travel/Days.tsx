@@ -252,7 +252,7 @@ export function PlanLine({
   );
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: keys for the button inside
-    <div className="entry plan" data-done={!!plan.done} data-plan={plan.id} onKeyDown={keys}>
+    <div className="entry plan-line" data-done={!!plan.done} data-plan={plan.id} onKeyDown={keys}>
       {children}
       {!planning && plan.day && (
         <Tick

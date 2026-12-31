@@ -16,7 +16,6 @@ import {
   ISO_4217_CURRENCIES,
   parseAmountInput,
 } from '@shared/money/minorUnits';
-import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import {
@@ -265,10 +264,11 @@ function Stops({
           />
           <Action
             tone="ghost"
+            className="start"
             aria-label={`Remove ${s.place || `place ${i + 1}`}`}
             onClick={() => set(stops.filter((o) => o.id !== s.id))}
           >
-            <X size={16} aria-hidden="true" />
+            Remove
           </Action>
         </fieldset>
       ))}

@@ -224,7 +224,7 @@ function Journey({
     const spineOf = spine && days;
     if (phase === 'Memory')
       return (
-        <div className="spread">
+        <div className="trip-table">
           <div className="stack">
             {t.body && <p className="record-text memory">{t.body}</p>}
             {spineOf}
@@ -283,7 +283,7 @@ function Journey({
       );
     if (phase === 'Active')
       return (
-        <div className="spread">
+        <div className="trip-table">
           <div className="stack">
             {parts.now}
             {parts.line}
@@ -310,7 +310,7 @@ function Journey({
     return (
       <>
         {parts.line}
-        <div className={roomy ? 'planning-table' : 'spread'}>
+        <div className={roomy ? 'planning-table' : 'trip-table'}>
           {roomy && (
             <div className="stack">
               {ideas}
@@ -327,21 +327,25 @@ function Journey({
       </>
     );
   }
+  // With a suitcase in one hand the cover makes room for what comes next.
+  const slim = !wide && phase === 'Active';
   return (
-    <article className="journey" data-phase={phase} aria-label={t.title}>
+    <article className="journey" data-phase={phase} data-slim={slim} aria-label={t.title}>
       <header>
         <div className="grow">
-          <p className="eyebrow">
-            {t.destination === t.title ? span(t) : `${t.destination} · ${span(t)}`}
-          </p>
+          {!slim && (
+            <p className="eyebrow">
+              {t.destination === t.title ? span(t) : `${t.destination} · ${span(t)}`}
+            </p>
+          )}
           <h2>{t.title}</h2>
           <p className="lead">{whenWords(t, stage)}</p>
-          <p className="quiet">{placeWords(t, stage)}</p>
+          {!slim && <p className="quiet">{placeWords(t, stage)}</p>}
         </div>
-        <Print motif="boat" />
+        {!slim && <Print motif="boat" />}
         <div className="line">
           <Action onClick={() => open('more')}>Trip details</Action>
-          {editable && (
+          {editable && !slim && (
             <Action tone="ghost" onClick={() => open('edit')}>
               Edit
             </Action>

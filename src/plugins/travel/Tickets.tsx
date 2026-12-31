@@ -95,6 +95,7 @@ export function MapButton({ place, children }: { place: string; children?: React
 export function LinkButton({ url, title }: { url?: string; title: string }) {
   const address = url && webAddress(url);
   if (!address) return null;
+  const site = new URL(address).hostname.replace(/^www\./, '');
   return (
     <a
       className="action"
@@ -102,10 +103,10 @@ export function LinkButton({ url, title }: { url?: string; title: string }) {
       target="_blank"
       rel="noopener noreferrer"
       referrerPolicy="no-referrer"
-      aria-label={`Open the page of ${title}`}
+      aria-label={`${site}, about ${title}`}
     >
       <ExternalLink size={16} aria-hidden="true" />
-      {new URL(address).hostname.replace(/^www\./, '')}
+      {site}
     </a>
   );
 }
@@ -168,12 +169,7 @@ export function Ticket({
           {used && ' · used'}
         </p>
         {edit ? (
-          <button
-            type="button"
-            className="entry-name"
-            aria-label={`Change ${title}`}
-            onClick={() => edit(booking)}
-          >
+          <button type="button" className="entry-name" onClick={() => edit(booking)}>
             {name}
           </button>
         ) : (
