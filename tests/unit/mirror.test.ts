@@ -527,3 +527,99 @@ describe('what a list leaves on this device', () => {
     expect(kept()).toEqual(ids);
   });
 });
+describe('a burst of changes made here', () => {
+  /** Changes 120 records, leaves, and comes back after a while as another visit would. */
+  async function comeBack(after: number, byOther?: number) {
+    const server = new Server();
+    await seed(server, own, many(120));
+    const repo = device(server);
+    const visit = async () => {
+      server.reads = 0;
+      const stop = repo.follow(whole(own), () => {});
+      await pause();
+      stop();
+      repo.quiet('users/me/');
+      return server.reads;
+    };
+    const now = vi.spyOn(Date, 'now');
+    let time = realNow();
+    now.mockImplementation(() => time);
+    await visit();
+    time += 120_000;
+    await visit();
+    await visit();
+    time += 120_000;
+    // Each save goes out while nobody follows the list, so its stamp is only learnt later.
+    await repo.write(many(120).map((n) => change(own, { ...n, revision: 2 }, 1)));
+    await pause();
+    time += byOther ?? 0;
+    if (byOther)
+      await server.write([5, 6].map((n) => change(own, { ...note(n, 'Theirs'), revision: 3 }, 2)));
+    time += after;
+    const reads = [await visit(), await visit()];
+    now.mockRestore();
+    return reads;
+  }
+  const realNow = Date.now.bind(Date);
+  it('is read back once, when the server had confirmed it more than a minute before', async () => {
+    const [first = 0, second] = await comeBack(180_000);
+    expect(first).toBeGreaterThanOrEqual(120);
+    expect(second).toBe(1);
+  });
+  it('is read back once also when somebody else changed something with it', async () => {
+    expect((await comeBack(180_000, 2_000))[1]).toBe(1);
+  });
+  it('is read back again while something older could still turn up', async () => {
+    expect((await comeBack(5_000))[1]).toBeGreaterThan(1);
+    // Somebody else changed two records a moment before this visit. Those two are asked for again.
+    expect((await comeBack(5_000, 180_000))[1]).toBe(2);
+  });
+  it('does not trust what it knew about the clock for longer than a day', async () => {
+    expect((await comeBack(2 * 86_400_000))[1]).toBeGreaterThan(1);
+  });
+});
+describe('how old an answer is', () => {
+  const month = { path: 'users/me/habitRollups', filter: { id: '2026-12' }, size: 1 };
+  it('is known once the server has answered, also when it had nothing', async () => {
+    const repo = device(new Server());
+    expect([repo.heard(month), repo.heard(whole(own))]).toEqual([0, 0]);
+    const began = Date.now();
+    repo.follow(month, () => {})();
+    repo.follow(whole(own), () => {});
+    await pause();
+    expect(repo.heard(month)).toBeGreaterThanOrEqual(began);
+    expect(repo.heard(whole(own))).toBeGreaterThanOrEqual(began);
+  });
+  it('stays with the rows on this device, and is unknown for rows of an earlier version', async () => {
+    const kept: [string, number | undefined][] = [];
+    vi.spyOn(Shelf.prototype, 'keep').mockImplementation((key, _, heard) => {
+      kept.push([key, heard]);
+    });
+    const server = new Server();
+    const first = device(server);
+    first.follow(month, () => {});
+    await pause();
+    const [key = '', heard = 0] = kept.at(-1) ?? [];
+    expect(heard).toBeGreaterThan(0);
+    for (const [saved, expected] of [
+      [heard, heard],
+      [undefined, 0],
+    ] as const) {
+      vi.spyOn(Shelf.prototype, 'load').mockResolvedValueOnce([
+        { key, rows: '[]', at: Date.now(), heard: saved },
+      ]);
+      const next = device(server);
+      await next.remembered;
+      expect(next.heard(month)).toBe(expected);
+    }
+    vi.restoreAllMocks();
+  });
+  it('is forgotten when the rows may be wrong', async () => {
+    const repo = device(new Server());
+    repo.follow(month, () => {})();
+    await pause();
+    repo.quiet('users/me/');
+    repo.doubt();
+    expect(repo.heard(month)).toBe(0);
+  });
+});

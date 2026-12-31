@@ -404,7 +404,8 @@ export function Spaces({
     const plugin = registry.getById(p);
     const short = plugin?.dashboardQuery?.(day);
     const path = pathOf(p);
-    const none = plugin?.fullQuery?.(day)?.size === 0;
+    // A module that only looks at others keeps its own records in one's own space and nowhere else.
+    const none = plugin?.fullQuery?.(day)?.size === 0 || (!!plugin?.derived && !mine);
     const capturing = quickCaptureOpen && quickCaptureTarget === p;
     if (none) return [];
     if (mode !== 'small' || capturing || surveyed === activeIdentity || !isBrief(p))
@@ -552,14 +553,18 @@ export function Spaces({
     whole,
     broken,
     warm: (p) => {
-      if (!open.includes(p) || registry.getById(p)?.fullQuery?.(day)?.size === 0) return;
+      const plugin = registry.getById(p);
+      if (!open.includes(p) || plugin?.fullQuery?.(day)?.size === 0) return;
+      if (plugin?.derived && !mine) return;
       repo.follow({ path: pathOf(p), filter: shared, whole: true }, () => {})();
     },
     records,
     index,
     survey: () => survey(activeIdentity),
     unseen: open.filter((p) => {
-      if (alone || registry.getById(p)?.fullQuery?.(day)?.size === 0) return false;
+      const plugin = registry.getById(p);
+      // Nothing links from the notes a module makes about others, so none can be missing.
+      if (alone || plugin?.derived || plugin?.fullQuery?.(day)?.size === 0) return false;
       return mine || space.circle ? !repo.holds(pathOf(p)) : !whole[p];
     }),
     focus: deepPlugin && deepId ? { pluginId: deepPlugin, id: deepId } : focus,

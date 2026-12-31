@@ -21,6 +21,27 @@ const byId = (rows: Iterable<BaseDocument>) => [...rows].sort((a, b) => (a.id < 
 const denied = (error: unknown) =>
   !!error && typeof error === 'object' && Reflect.get(error, 'code') === 'permission-denied';
 
+const clock = 'trifena.clock';
+/**
+ * The latest moment a stamp can have been given, by the clock of this device. A stamp is never seen
+ * before it is given, so the smallest gap seen today is at least the difference between both clocks.
+ * Without it, changes from minutes ago look new to the next visit and are all read once more. An older
+ * gap is not used, because a clock may have been set meanwhile.
+ */
+function givenAt(stamp: number) {
+  const now = Date.now();
+  let gap = now - stamp;
+  try {
+    const kept = JSON.parse(localStorage.getItem(clock) ?? '{}') as { gap?: number; at?: number };
+    const useful = typeof kept.gap === 'number' && Math.abs(now - (kept.at ?? 0)) < day;
+    if (useful && kept.gap !== undefined && kept.gap <= gap) gap = kept.gap;
+    else localStorage.setItem(clock, JSON.stringify({ gap, at: now }));
+  } catch {
+    // Without storage every stamp counts as new, which only costs reads.
+  }
+  return Math.min(now, stamp + gap);
+}
+
 /**
  * Keeps every document of one list. The first time it goes through all pages. After that it only
  * asks what is new since the last answer, so a list of thousands costs one read to open.
@@ -38,6 +59,8 @@ export class Mirror {
   /** The last quick look at what was written lately, and the last count of everything. */
   private checkedAt = 0;
   private countedAt = 0;
+  /** When the server last said what is new here, also on an earlier visit. */
+  heardAt = 0;
   /** Shown here but not confirmed. Read again if the server never mentions them. */
   private unsure = new Set<string>();
   private waiting = new Set<() => void>();
@@ -52,9 +75,19 @@ export class Mirror {
   ) {}
 
   state(ahead: string[]): ListState {
-    const { complete, cursor, movedAt, firm, after, checkedAt, countedAt } = this;
+    const { complete, cursor, movedAt, firm, after, checkedAt, countedAt, heardAt } = this;
     const unsure = [...new Set([...this.unsure, ...ahead])];
-    return { complete, cursor, movedAt, firm, after, checkedAt, countedAt, unsure };
+    return {
+      complete,
+      cursor,
+      movedAt,
+      firm,
+      after,
+      checkedAt,
+      countedAt,
+      heardAt,
+      unsure,
+    };
   }
   recall({ state, rows }: KeptList) {
     this.complete = state.complete;
@@ -64,6 +97,7 @@ export class Mirror {
     this.after = state.after;
     this.checkedAt = state.checkedAt;
     this.countedAt = state.countedAt;
+    this.heardAt = state.heardAt ?? 0;
     this.unsure = new Set(state.unsure);
     return byId(rows());
   }
@@ -101,6 +135,7 @@ export class Mirror {
     this.movedAt = 0;
     this.firm = 0;
     this.after = undefined;
+    this.heardAt = 0;
     this.unsure.clear();
   }
 
@@ -156,14 +191,12 @@ export class Mirror {
     this.tell();
   }
   private note(docs: BaseDocument[]) {
-    for (const { id, syncedAt } of docs) {
-      if (!syncedAt) continue;
-      if (syncedAt > this.cursor) {
-        this.cursor = syncedAt;
-        this.movedAt = Date.now();
-      }
-      this.unsure.delete(id);
+    const newest = Math.max(0, ...docs.map((d) => d.syncedAt ?? 0));
+    if (newest > this.cursor) {
+      this.movedAt = givenAt(newest);
+      this.cursor = newest;
     }
+    for (const { id, syncedAt } of docs) if (syncedAt) this.unsure.delete(id);
   }
   private take(docs: BaseDocument[], settled: boolean) {
     this.note(docs);
@@ -171,6 +204,7 @@ export class Mirror {
     // nothing older can still turn up, and the overlap would only read all of them again.
     if (settled && Date.now() - this.movedAt > overlap) this.firm = this.cursor + 1;
     for (const doc of docs) if (!doc.syncedAt) this.unsure.add(doc.id);
+    if (settled) this.heardAt = Date.now();
     this.list.update((rows) => {
       if (!docs.length) return rows;
       const next = new Map(rows.map((row) => [row.id, row]));
@@ -209,7 +243,7 @@ export class Mirror {
       this.after = done ? undefined : page.at(-1)?.id;
       if (done) {
         this.complete = true;
-        this.checkedAt = this.countedAt = Date.now();
+        this.checkedAt = this.countedAt = this.heardAt = Date.now();
         // Something may have changed on a page already read. Those moments are asked for again.
         this.cursor = Math.max(0, this.cursor - (Date.now() - began));
         this.movedAt = Date.now();
@@ -305,6 +339,7 @@ export class Mirror {
             for (const old of pages.splice(at + 1)) old.stop();
           if (end && !pages[at + 1]) open(end);
           this.complete = pages.every((p) => p.settled);
+          if (this.complete) this.heardAt = Date.now();
           this.list.update(
             (known) =>
               this.complete

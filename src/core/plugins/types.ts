@@ -84,6 +84,8 @@ export type CommitResult =
       /** What was really stored, for the notice: "Lunch · €12.00 · Cash". */
       label: string;
       undo?: () => void;
+      /** An address to open instead of a notice, for a line that only looks something up. */
+      open?: string;
     }
   | { ok: false; why: string };
 /** Reads one line of text for a module. Loaded with the capture sheet, never before. */

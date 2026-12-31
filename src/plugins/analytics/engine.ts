@@ -7,8 +7,9 @@ import {
   type LocalDateString as Day,
   diffDaysLocalDate as diff,
   listDaysLocalDate as listDays,
-  getWeekStartLocalDate as monday,
+  getWeekStartLocalDate as weekOf,
 } from '@shared/dates/localDate';
+import { quantile as at, type Usual, usual } from '@shared/stats';
 
 export const spans = ['7 days', '30 days', '90 days', 'This year', 'Custom'] as const;
 export type Span = (typeof spans)[number];
@@ -42,14 +43,21 @@ export function daily(series: NormalizedTimeSeries, days: Day[]): (number | null
 }
 export const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-export const total = overall;
+/** One number for a stretch of days. Counts add up, a level is where it stands, the rest is averaged. */
+export function total(series: NormalizedTimeSeries) {
+  const { aggregation, points } = series;
+  if (aggregation === 'sum') return overall(series);
+  if (aggregation === 'last') return points.at(-1)?.value ?? 0;
+  return mean(points.map((p) => p.value));
+}
+export type WeekStart = 'monday' | 'sunday';
 /** Weeks for long ranges, days for short ones, so a chart never becomes a comb. */
-export function buckets(series: NormalizedTimeSeries, days: Day[]) {
+export function buckets(series: NormalizedTimeSeries, days: Day[], weekStart?: WeekStart) {
   const values = daily(series, days);
   if (days.length <= 31) return { labels: days, values };
   const groups = new Map<Day, number[]>();
   days.forEach((day, i) => {
-    const week = monday(day);
+    const week = weekOf(day, weekStart);
     const row = groups.get(week) ?? [];
     const value = values[i];
     if (value !== null && value !== undefined) row.push(value);
@@ -134,6 +142,8 @@ export interface Link {
   /** Average of b on days when a was above its middle value, and on the rest. */
   more: number;
   less: number;
+  /** `below`: a is at its highest on most days, so the days it fell short stand against the rest. */
+  split: 'above' | 'below';
   strength: 'slight' | 'moderate' | 'strong';
 }
 export interface Findings {
@@ -156,10 +166,11 @@ function pair(a: (number | null)[], b: (number | null)[], lag: number) {
   return { xs, ys };
 }
 /** A yes-or-no pattern needs a few days on each side before it means anything. */
+export const fewest = 5;
 function varies(values: number[]) {
   const counts = new Map<number, number>();
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  return values.length - Math.max(0, ...counts.values()) >= 4;
+  return values.length - Math.max(0, ...counts.values()) >= fewest;
 }
 /**
  * Compares modules with each other and reports only what is unlikely to be chance.
@@ -168,8 +179,15 @@ function varies(values: number[]) {
  * to each other resemble each other, so the sample is counted as smaller than it looks. The more
  * pairs are tried, the more certain each one has to be.
  */
-export function compare(all: NormalizedTimeSeries[], days: Day[]): Findings {
-  const series = all.filter((s) => s.correlatable).map((s) => ({ s, values: daily(s, days) }));
+export function* comparing(
+  all: NormalizedTimeSeries[],
+  days: Day[],
+  /** A question somebody asked may also be about two measures of one room. */
+  asked = false,
+): Generator<void, Findings> {
+  const series = all
+    .filter((s) => asked || s.correlatable)
+    .map((s) => ({ s, values: daily(s, days) }));
   const tests: {
     a: NormalizedTimeSeries;
     b: NormalizedTimeSeries;
@@ -180,62 +198,47 @@ export function compare(all: NormalizedTimeSeries[], days: Day[]): Findings {
   let waiting = 0;
   for (const [i, one] of series.entries())
     for (const two of series.slice(i + 1)) {
-      if (one.s.pluginId === two.s.pluginId) continue;
-      const candidates = [
+      if (!asked && one.s.pluginId === two.s.pluginId) continue;
+      yield;
+      const usable = [
         { from: one, to: two, lag: 0 as const },
         { from: one, to: two, lag: 1 as const },
         { from: two, to: one, lag: 1 as const },
-      ].map((c) => ({
-        a: c.from.s,
-        b: c.to.s,
-        lag: c.lag,
-        ...pair(c.from.values, c.to.values, c.lag),
-      }));
-      const usable = candidates.filter(
-        (c) => c.xs.length >= enoughDays && varies(c.xs) && varies(c.ys),
-      );
+      ]
+        .map((c) => ({
+          a: c.from.s,
+          b: c.to.s,
+          lag: c.lag,
+          ...pair(c.from.values, c.to.values, c.lag),
+        }))
+        .filter((c) => c.xs.length >= enoughDays && varies(c.xs) && varies(c.ys));
       if (usable.length) tests.push(...usable);
       else waiting++;
     }
-  const critical = tests.length ? quantile(1 - 0.05 / (2 * tests.length)) : 0;
+  // Every pair is looked at three ways, and all of them count, also where one had too few days.
+  const critical = tests.length ? at95(tests.length) : 0;
   const links: Link[] = [];
   for (const { a, b, lag, xs, ys } of tests) {
-    const rx = ranks(xs);
-    const ry = ranks(ys);
-    const r = correlation(rx, ry);
-    if (r === null) continue;
-    const drift =
-      (correlation(rx.slice(1), rx.slice(0, -1)) ?? 0) *
-      (correlation(ry.slice(1), ry.slice(0, -1)) ?? 0);
-    const size = xs.length * (drift > 0 ? (1 - drift) / (1 + drift) : 1);
-    if (size < 8) continue;
-    const z = Math.atanh(Math.max(-0.999, Math.min(0.999, r)));
-    const margin = (critical * 1.03) / Math.sqrt(size - 3);
-    const low = Math.tanh(z - margin);
-    const high = Math.tanh(z + margin);
-    if ((low <= 0 && high >= 0) || Math.abs(r) < 0.25) continue;
-    const middle = [...xs].sort((p, q) => p - q)[Math.floor((xs.length - 1) / 2)] ?? 0;
-    const more = ys.filter((_, i) => (xs[i] ?? 0) > middle);
-    const less = ys.filter((_, i) => (xs[i] ?? 0) <= middle);
-    if (!more.length || !less.length) continue;
-    const size2 = Math.abs(r);
+    yield;
+    const found = measure(xs, ys, critical);
+    if (!found || (found.low <= 0 && found.high >= 0) || Math.abs(found.r) < 0.25) continue;
+    const halves = halved(xs, ys);
+    if (!halves) continue;
+    const size = Math.abs(found.r);
     links.push({
       a,
       b,
       lag,
       days: xs.length,
-      r,
-      low,
-      high,
-      more: mean(more),
-      less: mean(less),
-      strength: size2 >= 0.6 ? 'strong' : size2 >= 0.4 ? 'moderate' : 'slight',
+      ...found,
+      ...halves,
+      strength: size >= 0.6 ? 'strong' : size >= 0.4 ? 'moderate' : 'slight',
     });
   }
   // One pair can show up on the same day and the next. The clearer of the two speaks for both.
   const best = new Map<string, Link>();
   for (const link of links) {
-    const key = [link.a.seriesId, link.b.seriesId].sort().join(' ');
+    const key = pairKey(link.a.seriesId, link.b.seriesId);
     const known = best.get(key);
     if (!known || Math.abs(link.r) > Math.abs(known.r)) best.set(key, link);
   }
@@ -245,30 +248,264 @@ export function compare(all: NormalizedTimeSeries[], days: Day[]): Findings {
     waiting,
   };
 }
+export const pairKey = (a: string, b: string) => [a, b].sort().join(' ');
+/** How far out a result has to be, when this many are tried and at most one in twenty may be chance. */
+const at95 = (tests: number) => quantile(1 - 0.05 / (2 * tests));
+function measure(xs: number[], ys: number[], critical: number) {
+  const rx = ranks(xs);
+  const ry = ranks(ys);
+  const r = correlation(rx, ry);
+  if (r === null) return null;
+  const drift =
+    (correlation(rx.slice(1), rx.slice(0, -1)) ?? 0) *
+    (correlation(ry.slice(1), ry.slice(0, -1)) ?? 0);
+  const size = xs.length * (drift > 0 ? (1 - drift) / (1 + drift) : 1);
+  if (size < 8) return null;
+  const z = Math.atanh(Math.max(-0.999, Math.min(0.999, r)));
+  const margin = (critical * 1.03) / Math.sqrt(size - 3);
+  return { r, low: Math.tanh(z - margin), high: Math.tanh(z + margin) };
+}
+function halved(xs: number[], ys: number[]) {
+  const middle = [...xs].sort((p, q) => p - q)[Math.floor((xs.length - 1) / 2)] ?? 0;
+  const above = xs.some((x) => x > middle);
+  // A habit kept nearly every day has nothing above its middle. The days without it do the telling.
+  const isMore = (x: number) => (above ? x > middle : x >= middle);
+  const more = ys.filter((_, i) => isMore(xs[i] ?? 0));
+  const less = ys.filter((_, i) => !isMore(xs[i] ?? 0));
+  if (!more.length || !less.length) return null;
+  return {
+    more: mean(more),
+    less: mean(less),
+    split: above ? ('above' as const) : ('below' as const),
+  };
+}
+export function compare(all: NormalizedTimeSeries[], days: Day[], asked = false): Findings {
+  const steps = comparing(all, days, asked);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
 
-/** Saved results, so the dashboard shows them for one read instead of asking every module again. */
+// ---- One question ----
+
+export interface Seen {
+  day: Day;
+  r: number;
+  low: number;
+  high: number;
+  n: number;
+}
+export type Verdict = 'seen' | 'unseen' | 'waiting';
+export interface Answer {
+  state: Verdict;
+  /** Days on which both were known. */
+  days: number;
+  link?: Link;
+  seen?: Omit<Seen, 'day'>;
+}
+/**
+ * Two measures and nothing else, so three comparisons are made instead of hundreds, and a much
+ * weaker link is enough. Whether it was seen is still only said when chance is unlikely.
+ */
+export function answer(a: NormalizedTimeSeries, b: NormalizedTimeSeries, days: Day[]): Answer {
+  const values = [daily(a, days), daily(b, days)] as const;
+  const { xs, ys } = pair(...values, 0);
+  const found = compare([a, b], days, true);
+  if (!found.compared) return { state: 'waiting', days: xs.length };
+  const [link] = found.links;
+  if (link)
+    return {
+      state: 'seen',
+      days: link.days,
+      link,
+      seen: { r: link.r, low: link.low, high: link.high, n: link.days },
+    };
+  const same = measure(xs, ys, at95(found.compared));
+  return {
+    state: 'unseen',
+    days: xs.length,
+    ...(same ? { seen: { ...same, n: xs.length } } : {}),
+  };
+}
+
+// ---- What is usual ----
+
+/** So many days, before the middle half of them is called usual. */
+export const enoughForUsual = 28;
+export function usualOf(series: NormalizedTimeSeries, days: Day[]): Usual | null {
+  const range = usual(daily(series, days).filter((v) => v !== null));
+  return range && range.n >= enoughForUsual ? range : null;
+}
+/** A week is worth a word only when most of its days lie outside the usual range, on one side. */
+export function shift(series: NormalizedTimeSeries, week: Day[], range: Usual | null) {
+  if (!range || week.length < 7) return null;
+  const known = daily(series, week).filter((v) => v !== null);
+  if (known.filter((v) => v > range.high).length >= 5) return 'above' as const;
+  if (known.filter((v) => v < range.low).length >= 5) return 'below' as const;
+  return null;
+}
+
+// ---- By weekday ----
+
+/** Eight weeks, before a weekday is said to have a pattern. */
+export const enoughWeekdays = 8;
+export interface Weekday {
+  /** 0 is Sunday, as calendars in code have it. */
+  weekday: number;
+  n: number;
+  low: number | null;
+  mid: number | null;
+  high: number | null;
+}
+export function byWeekday(series: NormalizedTimeSeries, days: Day[], weekStart?: WeekStart) {
+  const values = daily(series, days);
+  const first = weekStart === 'sunday' ? 0 : 1;
+  const rows: Weekday[] = Array.from({ length: 7 }, (_, i) => {
+    const weekday = (first + i) % 7;
+    const known = values
+      .filter((v, k): v is number => v !== null && dayOfWeek(days[k]) === weekday)
+      .sort((p, q) => p - q);
+    return {
+      weekday,
+      n: known.length,
+      low: at(known, 0.25),
+      mid: at(known, 0.5),
+      high: at(known, 0.75),
+    };
+  });
+  const ready = rows.every((r) => r.n >= enoughWeekdays);
+  const order = [...rows].sort((p, q) => (q.mid ?? 0) - (p.mid ?? 0));
+  const [top, last] = [order[0], order.at(-1)];
+  // The middle halves must not even touch, or the two days are alike.
+  const apart = ready && top && last && (top.low ?? 0) > (last.high ?? 0);
+  return { rows, ready, stands: apart ? { top, last } : null };
+}
+const dayOfWeek = (day?: Day) => (day ? new Date(`${day}T12:00:00Z`).getUTCDay() : -1);
+
+// ---- Life areas ----
+
+/** A day and the area something on it belongs to. */
+export interface Touch {
+  day: string;
+  area: string;
+}
+export const unassigned = 'unassigned';
+/**
+ * How many days touched each area. A day counts once for an area, however much happened on it.
+ * An area that no longer exists hands its days to "Not assigned".
+ */
+export function areaDays(touches: readonly Touch[], areas: readonly { id: string }[], days: Day[]) {
+  const within = new Set<string>(days);
+  const known = new Set(areas.map((a) => a.id));
+  const found = new Map<string, Set<string>>();
+  for (const { day, area } of touches) {
+    if (!within.has(day)) continue;
+    const id = known.has(area) ? area : unassigned;
+    const row = found.get(id) ?? new Set();
+    row.add(day);
+    found.set(id, row);
+  }
+  return new Map([...found].map(([id, set]) => [id, set.size]));
+}
+/** Attention from 1 to 5, as days in a week. Five is every day, and one is a single day. */
+export const intended = (level: number) => 1 + ((Math.max(1, Math.min(5, level)) - 1) * 6) / 4;
+export const perWeek = (count: number, days: number) => (days ? (count * 7) / days : 0);
+
+// ---- Weeks, months and years ----
+
+export interface Figure {
+  id: string;
+  value: number;
+  unit: string;
+  currency?: string;
+  /** How many digits of `value` are decimals. */
+  scale?: 1 | 2;
+  /** An average over `days`. Without it the value is a sum. */
+  avg?: boolean;
+  days: number;
+}
+/**
+ * What a measure came to. A room may count a half-kept habit in its line and only whole ones in its
+ * figure. The figure it names itself is the one people see in the room, so it is the one told here.
+ */
+export function came(series: NormalizedTimeSeries, numbers: readonly NormalizedKPI[]) {
+  const own = numbers.find((n) => n.id === series.seriesId);
+  return own && series.aggregation === 'sum' ? own.value : total(series);
+}
+export function figuresOf(
+  all: NormalizedTimeSeries[],
+  numbers: readonly NormalizedKPI[] = [],
+): Figure[] {
+  return all.flatMap((s) => {
+    if (!s.points.length) return [];
+    return [
+      {
+        id: s.seriesId,
+        value: Math.round(came(s, numbers) * 1e4) / 1e4,
+        unit: s.unit,
+        ...(s.currency ? { currency: s.currency } : {}),
+        ...(s.scale ? { scale: s.scale } : {}),
+        ...(s.aggregation === 'sum' ? {} : { avg: true }),
+        days: s.points.length,
+      },
+    ];
+  });
+}
+/**
+ * Several weeks as one. Sums are added, averages weighed by their days. Different currencies stay
+ * apart, because no rate is stored with a digest.
+ */
+export function rolled(weeks: readonly (readonly Figure[])[]): Figure[] {
+  const all = new Map<string, Figure>();
+  for (const f of weeks.flat()) {
+    const key = `${f.id} ${f.currency ?? ''} ${f.unit}`;
+    const old = all.get(key);
+    const days = (old?.days ?? 0) + f.days;
+    const value = !old
+      ? f.value
+      : f.avg
+        ? (old.value * old.days + f.value * f.days) / days
+        : old.value + f.value;
+    all.set(key, { ...f, value, days });
+  }
+  return [...all.values()];
+}
+/** A week belongs to the month and the year that hold its fourth day, so none counts twice. */
+export const periodOf = (week: Day, by: 'month' | 'year') =>
+  addDays(week, 3).slice(0, by === 'month' ? 7 : 4);
+
+/** A week in words. `final` is only true when it is over and every room answered. */
 export interface Snapshot {
   kind: 'numbers' | 'digest';
   title: string;
   day: Day;
   asOf: string;
-  /** A digest written before its week ended is written once more afterwards. */
   final: boolean;
   numbers: Pick<NormalizedKPI, 'id' | 'pluginId' | 'label' | 'formattedValue'>[];
   lines: DigestLine[];
   /** Modules that could not be counted, because their records had not arrived on this device. */
   missing?: string[];
+  figures?: Figure[];
+  /** A line of one's own. */
+  line?: string;
+  /** When someone last asked for it to be written again. */
+  refreshed?: string;
 }
-/** Sunday belongs to the week that is ending. From Monday the digest looks back at that same week. */
-export function digestWeek(today: Day) {
-  const start = monday(today);
-  const sunday = diff(start, today) === 6;
-  return { start: sunday ? start : addDays(start, -7), final: !sunday };
+/** The last day of a week belongs to it. From the day after, the digest looks back at that week. */
+export function digestWeek(today: Day, weekStart: WeekStart = 'monday') {
+  const start = weekOf(today, weekStart);
+  const last = diff(start, today) === 6;
+  return { start: last ? start : addDays(start, -7), final: !last };
 }
-export function digestText(lines: DigestLine[], start: Day, title: string) {
+/** Whether a week may be written again: until the next one appears, or while something is missing. */
+export const renewable = (s: Snapshot, latest: Day) =>
+  s.day >= latest || !s.figures || !!s.missing?.length;
+export function digestText({ lines, day: start, title, line }: Snapshot) {
   return [
     title,
     '',
+    ...(line ? [line, ''] : []),
     ...lines.flatMap((l) => [`${l.name}: ${l.headline}`, ...l.highlights.map((h) => `  ${h}`)]),
   ]
     .join('\n')

@@ -55,6 +55,8 @@ export interface View {
   settled: boolean;
   /** When the store last answered. Zero while the rows come from an earlier visit. */
   at: number;
+  /** The same, but an answer from an earlier visit counts as well. */
+  heard: number;
   version: number;
   ahead: Ahead[];
   watchers: Set<() => void>;
@@ -190,7 +192,7 @@ export class LocalDocuments implements Documents {
     ]);
     this.remembered = Promise.all([shelved, unsent])
       .then(([kept, found]) => {
-        for (const { key, rows } of kept) this.recall(key, rows);
+        for (const { key, rows, heard } of kept) this.recall(key, rows, heard);
         for (const list of this.shelf.lists.values()) this.known.set(list.path, list);
         this.unsent = found.map((one) => ({ one, post: this.hold(one.value) }));
       })
@@ -232,6 +234,7 @@ export class LocalDocuments implements Documents {
       order: query.order,
       settled: false,
       at: 0,
+      heard: 0,
       version: 0,
       ahead: [],
       watchers: new Set(),
@@ -313,6 +316,16 @@ export class LocalDocuments implements Documents {
       version: view?.version ?? 0,
     };
   }
+  /**
+   * When the server last answered a question, on this visit or an earlier one. Zero for never. For
+   * whoever may rest on what this device holds and has to know, or say, how old that is.
+   */
+  heard(query: Query) {
+    const view = this.views.get(this.keyOf(query));
+    if (view?.stop && view.settled) return Date.now();
+    if (view?.mirror) return view.mirror.heardAt;
+    return view?.heard ?? (query.whole ? (this.known.get(query.path)?.state.heardAt ?? 0) : 0);
+  }
   /** What a list held when it was last on screen. Never unpacks, asks or listens. */
   peek<T extends BaseDocument>(query: Query) {
     return this.views.get(this.keyOf(query))?.shown as T[] | undefined;
@@ -388,6 +401,11 @@ export class LocalDocuments implements Documents {
   private disconnect(view: View) {
     clearTimeout(view.rest);
     view.rest = undefined;
+    // It was listening until now, so nothing had changed before this moment.
+    if (view.settled) {
+      view.heard = Date.now();
+      if (view.mirror) view.mirror.heardAt = view.heard;
+    }
     view.stop?.();
     view.stop = undefined;
     // Still good to show while asking again, but no longer up to date by itself.
@@ -397,7 +415,7 @@ export class LocalDocuments implements Documents {
     // Firestore's own cache may hold only part of a list. It never replaces more with less.
     if (!settled && view.rows && view.rows.length >= rows.length) return;
     view.rows = rows;
-    if (settled) view.at = Date.now();
+    if (settled) view.at = view.heard = Date.now();
     const news = settled && !view.settled;
     view.settled ||= settled;
     this.catchUp(view);
@@ -440,7 +458,8 @@ export class LocalDocuments implements Documents {
         }));
         view.shelved = next;
       }
-    } else if (this.keeps(view)) this.shelf.keep(view.key, () => JSON.stringify(view.shown));
+    } else if (this.keeps(view))
+      this.shelf.keep(view.key, () => JSON.stringify(view.shown), view.heard);
     for (const tell of [...view.watchers]) tell();
   }
   /** Only someone's own records and the list of their circles stay behind, never a shared space. */
@@ -453,7 +472,7 @@ export class LocalDocuments implements Documents {
         view.filter.viewer === this.uid)
     );
   }
-  private recall(key: string, rows: string) {
+  private recall(key: string, rows: string, heard = 0) {
     try {
       const [path, filter, size, after, by] = JSON.parse(key) as [
         string,
@@ -465,6 +484,7 @@ export class LocalDocuments implements Documents {
       const view = this.view({ path, filter, size, after, order: by && { by } }, key);
       if (view.rows) return;
       view.rows = JSON.parse(rows) as BaseDocument[];
+      view.heard = heard;
       this.catchUp(view);
       this.render(view);
     } catch {
@@ -515,7 +535,7 @@ export class LocalDocuments implements Documents {
       .then(ask)
       .then((rows) => {
         view.rows = rows;
-        view.at = Date.now();
+        view.at = view.heard = Date.now();
         this.catchUp(view);
         this.render(view);
       })
@@ -852,7 +872,7 @@ export class LocalDocuments implements Documents {
   /** A queued change was refused after all. Answers built on it are asked for again. */
   doubt() {
     for (const view of this.views.values()) {
-      if (!view.stop) view.at = 0;
+      if (!view.stop) view.at = view.heard = 0;
       view.mirror?.doubt();
     }
   }
@@ -862,7 +882,7 @@ export class LocalDocuments implements Documents {
     this.shelf.dropLists();
     for (const [key, view] of this.views) {
       this.disconnect(view);
-      view.at = 0;
+      view.at = view.heard = 0;
       view.mirror?.reset();
       view.shelved = undefined;
       if (view.watchers.size) this.connect(view);

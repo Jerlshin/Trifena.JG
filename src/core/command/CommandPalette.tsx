@@ -120,13 +120,17 @@ export function CommandPalette({
     setQuickCaptureOpen(false);
   };
   const { survey } = session;
-  const writable = actions.map((m) => m.id).join();
+  // A module may understand a line without having anything to write, such as one that compares others.
+  const listening = enabledManifests.filter(
+    (m) => m.omnibox && (!m.quickCaptureAction || actions.includes(m)),
+  );
+  const writable = listening.map((m) => m.id).join();
   useEffect(() => {
     if (!quickCaptureOpen && !open) return;
     // Names of people, trips and habits help to understand a line, also in a shared space.
     survey();
     let live = true;
-    void loadReaders(actions).then((found) => {
+    void loadReaders(listening).then((found) => {
       if (live) setReaders(found);
     });
     return () => {
@@ -173,6 +177,7 @@ export function CommandPalette({
       // The words stay in the line, so nothing has to be typed again.
       if (!result.ok) return refuse(result.why);
       close();
+      if (result.open) return session.navigate(result.open);
       pushToast({
         message: `Saved to ${winning.pluginName}: ${result.label}`,
         tone: 'positive',
