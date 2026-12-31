@@ -227,6 +227,29 @@ it('answers about a tag, a record it follows or is linked with, and a day', asyn
   expect(await ask({ day: day('2026-06-17') })).toEqual([['Learn to swim', 'Reached']]);
   expect(await ask({ tag: 'nothing' })).toEqual([]);
 });
+it('says what a goal under way asks of each month, to whoever counts it', async () => {
+  const wanted = { plugin: 'library', id: 'library.books_finished' };
+  const goal = (more: object) =>
+    row('aim', {
+      ...{ title: 'Read 24 books', target: 24, unit: 'books', due: day('2026-12-31') },
+      ...{ metric: { ...wanted, label: 'Books finished' }, ...more },
+    });
+  const ask = async (more: object, measure = wanted) =>
+    ((await insights.aims?.(context({ records: { goals: [goal(more)] } }), measure)) ?? []).map(
+      (a) => a.perMonth,
+    );
+  // By hand: 24 books in the twelve months of a year.
+  expect(await ask({})).toEqual([2]);
+  expect(await ask({ due: day('2026-06-30') })).toEqual([4]);
+  // Shorter than a month: all of it at once.
+  expect(await ask({ start: day('2026-06-10'), due: day('2026-06-25'), target: 3 })).toEqual([3]);
+  for (const more of [
+    ...[{ state: 'Resting' }, { state: 'Reached' }, { due: null }, { due: day('2026-02-01') }],
+    ...[{ start: day('2026-12-01') }, { direction: 'down' }, { metric: null }],
+  ])
+    expect(await ask(more)).toEqual([]);
+  expect(await ask({}, { plugin: 'library', id: 'library.finished' })).toEqual([]);
+});
 it('writes two tables, with every amount as a plain number', async () => {
   const files = (await insights.exportCsv?.(context())) ?? [];
   expect(files.map((f) => f.filename)).toEqual(['trifena-goals.csv', 'trifena-goals-history.csv']);

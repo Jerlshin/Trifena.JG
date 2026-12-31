@@ -130,6 +130,18 @@ export interface Fact {
   uri?: string;
 }
 
+/** One of a module's own measures, as its `metrics` name it. */
+export interface MeasureName {
+  plugin: string;
+  id: string;
+}
+/** What someone wants to reach with a measure, evened out over the time they gave themselves. */
+export interface Aim {
+  id: string;
+  label: string;
+  perMonth: number;
+}
+
 export interface SpaceContext {
   repo?: import('@core/data/documents').Documents;
   index?: SearchableItem[];
@@ -425,7 +437,11 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   helps?: (payload: never, uid: string) => readonly string[];
   /** Draft fields its capture sheet can take over from another module. */
   accepts?: readonly (keyof HandoffDraft)[];
-  factsProvider?: { facts(context: SpaceContext, query: FactQuery): Promise<Fact[]> };
+  factsProvider?: {
+    facts(context: SpaceContext, query: FactQuery): Promise<Fact[]>;
+    /** Asked by a chart that may draw a line for it. Goals is the one that knows. */
+    aims?(context: SpaceContext, measure: MeasureName): Promise<Aim[]>;
+  };
   /** Projects dated events onto The River & Rhythm calendar without cross-plugin imports. */
   timelineProvider?: PluginTimelineProvider;
   /** The timeline only holds what was logged, so a page of plans does not ask and saves the reads. */
