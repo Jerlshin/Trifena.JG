@@ -813,6 +813,15 @@ describe('what other rooms ask', () => {
     expect(await value('project:kitchen')).toBe(1);
     expect(await value('nothing')).toBeNull();
   });
+  it('still finds what a goal follows when there are more tags than the list shows', async () => {
+    const tags = Array.from({ length: 40 }, (_, i) => `t${i + 10}`);
+    const first = rows[0] as Row;
+    const many = { ...first, payload: { ...first.payload, tags } };
+    const c = { ...ctx, records: { tasks: [many] } } as unknown as SpaceContext;
+    const ids = async (only?: string) => (await insights.metrics?.(c, only))?.map((m) => m.id);
+    expect(await ids()).not.toContain('tag:t49');
+    expect(await ids('tag:t49')).toContain('tag:t49');
+  });
   it('draws finished tasks and minutes of focus', async () => {
     const [done, focus] = await insights.series(ctx, december);
     expect(done?.points).toEqual([

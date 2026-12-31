@@ -112,7 +112,7 @@ const blocksFor = (rows: Row[], tag?: string) =>
 const minutesFor = (rows: Row[], from: Day, to: Day, zone: string) =>
   happeningsIn(rows, from, to, zone).reduce((n, h) => n + minutesIn(h, from, to), 0);
 
-export const metrics: Insights['metrics'] = async (c) => {
+export const metrics: Insights['metrics'] = async (c, only) => {
   const blocks = blocksFor(await rowsOf(c));
   if (!blocks.length) return [];
   const zone = zoneOf(c);
@@ -143,7 +143,8 @@ export const metrics: Insights['metrics'] = async (c) => {
   return [
     option('hours', 'Hours in time blocks', blocks),
     ...tags
-      .slice(0, 30)
+      // A list to choose from stays short. What a goal follows already is found however long it is.
+      .filter((tag, i) => i < 30 || only === `hours:${tag}`)
       .map((tag) => option(`hours:${tag}`, `Hours in #${tag}`, blocksFor(blocks, tag))),
   ];
 };
