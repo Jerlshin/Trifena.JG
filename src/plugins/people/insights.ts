@@ -8,16 +8,12 @@ import {
   within,
 } from '@core/plugins/live';
 import type { DateRange, SpaceContext } from '@core/plugins/types';
-import { toCsv } from '@shared/csv';
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import {
-  bornOf,
   byPerson,
   datesOf,
   dateTitle,
   fallsIn,
-  type How,
-  inLeapYear,
   madeOn,
   type Note,
   type Row,
@@ -157,39 +153,4 @@ export const timeline: Insights['timeline'] = async (c, r) => {
       ),
     ];
   });
-};
-
-const dayText = (p: Row['payload']) => {
-  const born = bornOf(p);
-  return born ? `${born.y ?? '-'}${inLeapYear(born).slice(4)}` : '';
-};
-export const exportCsv: Insights['exportCsv'] = async (c) => {
-  const people = await load(c, { startDate: '1900-01-01', endDate: '9999-12-31' }, true);
-  const kind = (how?: How) => how ?? '';
-  return [
-    {
-      filename: 'people.csv',
-      csvContent: toCsv(
-        ['Name', 'Relationship', 'Tags', 'Birthday', 'Rhythm in days', 'Last contact'],
-        people.map(({ item: { payload: p }, talks }) => [
-          p.title,
-          p.relationship,
-          p.tags.join(' '),
-          dayText(p),
-          p.noRhythm ? '' : p.cadenceDays,
-          talks[0]?.day ?? '',
-        ]),
-      ),
-    },
-    {
-      filename: 'contacts.csv',
-      csvContent: toCsv(
-        ['Day', 'Person', 'How', 'About'],
-        people
-          .flatMap(({ item, talks }) => talks.map((t) => ({ ...t, name: item.payload.title })))
-          .sort((a, b) => (a.day < b.day ? -1 : 1))
-          .map((t) => [t.day, t.name, kind(t.how), t.line ?? '']),
-      ),
-    },
-  ];
 };

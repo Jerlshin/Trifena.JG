@@ -8,7 +8,7 @@ import { createDefaultPluginRegistry } from '@core/plugins/catalog';
 import type { CaptureContext, SearchableItem, SpaceContext } from '@core/plugins/types';
 import { commit, match, whoIs } from '@plugins/people/capture';
 import { type Note, newPerson, type Person, type Row } from '@plugins/people/engine';
-import { digest, exportCsv, metrics, readMetric, series, timeline } from '@plugins/people/insights';
+import { digest, metrics, readMetric, series, timeline } from '@plugins/people/insights';
 import { noteContact } from '@plugins/people/store';
 import {
   addDaysLocalDate as add,
@@ -315,9 +315,6 @@ it('tells The River every contact, birthday and quiet day', async () => {
   ]);
   const off = context({ settings: { features: { remembrance: false } } });
   expect(await timeline?.(off, span(-1, 5))).toHaveLength(2);
-  const files = await exportCsv?.(context());
-  expect(files?.map((f) => f.filename)).toEqual(['people.csv', 'contacts.csv']);
-  expect(files?.[1]?.csvContent).toContain(`${today},Mum,call,The garden`);
 });
 it('puts the next hello first, whatever the list is sorted by otherwise', () => {
   const { soon, dashboardQuery } = manifest as unknown as {
