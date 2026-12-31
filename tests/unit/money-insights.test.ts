@@ -227,3 +227,22 @@ describe('what other rooms may ask money', () => {
     await local.close(false);
   });
 });
+describe('one measure, asked for by its name', () => {
+  const only = async (id: string) => (await insights.metrics(ctx(), id)).filter((m) => m.id === id);
+  it('is the same as in the full list, and reads no list', async () => {
+    await keep('house', wallet('House', { type: 'Liability' }));
+    const everything = await insights.metrics(ctx());
+    const page = vi.spyOn(repo, 'page');
+    for (const id of ['saved', 'wallet:bank', 'owed:house'])
+      expect(await only(id)).toEqual(everything.filter((m) => m.id === id));
+    expect(page).not.toHaveBeenCalled();
+  });
+  it('is gone with its wallet, also when that was only archived', async () => {
+    expect(await only('wallet:bank')).toHaveLength(1);
+    await keep('old', wallet('Closed', { archived: true }));
+    expect(await only('wallet:old')).toEqual([]);
+    expect(await only('wallet:nowhere')).toEqual([]);
+    // A budget is not a wallet, whatever a goal says.
+    expect(await only('owed:bank')).toEqual([]);
+  });
+});

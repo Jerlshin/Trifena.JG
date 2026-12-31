@@ -1,4 +1,5 @@
 import { type Session, useSpace } from '@core/connections/Spaces';
+import { useNoted } from '@core/data/useRows';
 import type { DateRange, TimelineEvent } from '@core/plugins/types';
 import { useEffect, useState } from 'react';
 
@@ -58,6 +59,7 @@ export async function gatherDays(
  */
 export function useDays({ startDate, endDate }: DateRange, plans = false): Days | undefined {
   const session = useSpace();
+  const noted = useNoted(session.repo);
   const key = keyOf(session.space.root, { startDate, endDate }, plans);
   const [found, set] = useState<{ key: string; days: Days }>();
   const on = session.configs.flatMap((c) => (c.enabled ? [c.pluginId] : [])).join();
@@ -69,8 +71,8 @@ export function useDays({ startDate, endDate }: DateRange, plans = false): Days 
     return () => {
       live = false;
     };
-    // `index` changes with every record on screen, so an edit made here shows here.
-  }, [key, on, session.index]);
+    // `index` changes with every record on screen, and `noted` with an expense or a call.
+  }, [key, on, session.index, noted]);
   return found?.key === key ? found.days : kept.get(key);
 }
 /** Forgets what was gathered, for when someone signs out. */

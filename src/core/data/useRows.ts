@@ -65,3 +65,11 @@ export function useListening(repo: LocalDocuments, queries: Query[]) {
     };
   }, [repo, wanted]);
 }
+/**
+ * Moves with every change made here beside the lists, such as an expense or a noted call. For pages
+ * that ask other modules for a sum, together with `index`, which moves with the records.
+ */
+export function useNoted(repo: LocalDocuments) {
+  const follow = useCallback((tell: () => void) => repo.onNote(tell), [repo]);
+  return useSyncExternalStore(follow, () => repo.noted);
+}

@@ -266,7 +266,7 @@ export async function measureOf(
   id: string,
 ): Promise<Measure | null> {
   const provider = manifest?.goalMetricProvider;
-  const option = (await provider?.listMetrics(c))?.find((o) => o.id === id);
+  const option = (await provider?.listMetrics(c, id))?.find((o) => o.id === id);
   return provider && option ? { option, read: (r) => provider.readMetric(c, id, r) } : null;
 }
 export async function activityPoints(c: SpaceContext, id: string, r: DateRange) {
@@ -290,7 +290,7 @@ export interface Insights {
     r: DateRange,
     series: NormalizedTimeSeries[],
   ): Promise<{ headline: string; highlights: string[] }>;
-  metrics?(c: SpaceContext): Promise<GoalMetricOption[]>;
+  metrics?(c: SpaceContext, only?: string): Promise<GoalMetricOption[]>;
   readMetric?(c: SpaceContext, id: string, r: DateRange): Promise<GoalMetricReading | null>;
   timeline?(c: SpaceContext, r: DateRange): Promise<import('./types').TimelineEvent[]>;
   facts?(c: SpaceContext, query: FactQuery): Promise<Fact[]>;
@@ -318,8 +318,8 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
   const { id } = spec;
   const { insights } = views;
   const goalMetricProvider: TrifenaPluginManifest['goalMetricProvider'] = insights && {
-    async listMetrics(c) {
-      return readable(c) ? ((await (await insights()).metrics?.(c)) ?? []) : [];
+    async listMetrics(c, only) {
+      return readable(c) ? ((await (await insights()).metrics?.(c, only)) ?? []) : [];
     },
     async readMetric(c, metric, r) {
       return readable(c) ? ((await (await insights()).readMetric?.(c, metric, r)) ?? null) : null;

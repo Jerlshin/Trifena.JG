@@ -124,9 +124,28 @@ export const digest: Insights['digest'] = async (c, r, rows) => {
 // ---- What a goal can follow ----
 
 const isLoan = ({ payload }: Item<Wallet>) => payload.type === 'Liability';
-export const metrics: Insights['metrics'] = async (c) => {
-  const wallets = (await kept<Wallet>(c, 'wallet')).filter((w) => !w.payload.archived);
+export const metrics: Insights['metrics'] = async (c, only) => {
   const currency = home(c);
+  const saved = {
+    id: 'saved',
+    label: 'Saved in this period',
+    unit: currency,
+    currency,
+    better: 'more' as const,
+  };
+  // It is always there, so nobody has to read the wallets to find it.
+  if (only === saved.id) return [saved];
+  const [what, which] = only?.split(':') ?? [];
+  // One balance needs one wallet. It may be archived or gone by now, so that one is looked at.
+  const one =
+    which && (what === 'wallet' || what === 'owed')
+      ? await readOnce<Item<Record_>>(c, `${rootOf(c)}/modules/money/items/${which}`)
+      : undefined;
+  const found =
+    one === undefined
+      ? await kept<Wallet>(c, 'wallet')
+      : (one && !one.deletedAt ? [one] : []).filter(isKind<Wallet>('wallet'));
+  const wallets = found.filter((w) => !w.payload.archived);
   const loans = wallets.filter(isLoan);
   return [
     ...wallets
@@ -138,13 +157,7 @@ export const metrics: Insights['metrics'] = async (c) => {
         currency: payload.currency,
         better: 'more' as const,
       })),
-    {
-      id: 'saved',
-      label: 'Saved in this period',
-      unit: currency,
-      currency,
-      better: 'more' as const,
-    },
+    saved,
     ...loans.map(({ id, payload }) => ({
       id: `owed:${id}`,
       label: `Left to pay on ${payload.title}`,
