@@ -11,9 +11,9 @@ type State = Awaited<ReturnType<BrowserContext['storageState']>>;
 /** A full account whose last visit left its usual traces. Set up once, then copied to every test. */
 const test = base.extend<object, { traces: State }>({
   traces: [
-    async ({ browser }, use) => {
+    async ({ browser }, use, info) => {
       const context = await browser.newContext({
-        baseURL: 'http://127.0.0.1:4173',
+        baseURL: info.project.use.baseURL,
         timezoneId: zone,
         locale: 'en-GB',
         serviceWorkers: 'block',
