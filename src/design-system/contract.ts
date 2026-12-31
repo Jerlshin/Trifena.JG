@@ -149,6 +149,7 @@ export const tokenNames = [
   'tick',
   'tight',
   'tile-gutter',
+  'tone',
   'touch',
   'unfold',
   'unit',
