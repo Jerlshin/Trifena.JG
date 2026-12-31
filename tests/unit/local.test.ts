@@ -196,6 +196,29 @@ describe('the copy on this device', () => {
   });
 });
 
+describe('a hint from what is already here', () => {
+  it('names what some screen has shown, in its newest copy, and never asks the store', async () => {
+    const server = new Server();
+    const [tea, milk] = [note('Tea'), note('Milk')];
+    await server.write([change(path, tea), change(path, milk)]);
+    const repo = device(Promise.resolve(server));
+    open.push(repo);
+    const page = vi.spyOn(server, 'page');
+    expect(repo.held(path)).toEqual([]);
+    await settled();
+    expect(server.opened).toBe(0);
+    expect(page).not.toHaveBeenCalled();
+
+    repo.follow({ path, filter: { id: tea.id }, size: 1 }, () => {});
+    await settled();
+    expect(repo.held<Note>(path).map((n) => n.payload.title)).toEqual(['Tea']);
+    repo.post([change(path, revise(tea, { payload: { title: 'Green tea', body: '' } }))]);
+    expect(repo.held<Note>(path).map((n) => n.payload.title)).toEqual(['Green tea']);
+    repo.follow({ path, whole: true }, () => {});
+    await settled();
+    expect(repo.held<Note>(path)).toHaveLength(2);
+  });
+});
 describe('opening a workspace', () => {
   const user: AuthUser = {
     uid: 'me',

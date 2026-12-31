@@ -16,7 +16,8 @@ test('two people editing one task keep both changes, and a real clash is never o
   const other = await context.newPage();
   await other.goto('/p/tasks');
   await button(other, 'Inbox').click();
-  const [here, there] = [page.getByRole('dialog'), other.getByRole('dialog')];
+  const pane = { name: 'Task details' };
+  const [here, there] = [page.getByRole('region', pane), other.getByRole('region', pane)];
   const title = (dialog: typeof here) => dialog.getByLabel('Title', { exact: true });
   const notes = (dialog: typeof here) => dialog.getByLabel(/^Notes/);
   const save = (dialog: typeof here) => dialog.getByRole('button', { name: 'Save task' });
