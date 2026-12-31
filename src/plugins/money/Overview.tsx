@@ -13,7 +13,7 @@ import { Ledger } from '../../design-system/Ledger';
 import { Action } from '../../design-system/Primitives';
 import { Runway } from '../../design-system/Runway';
 import { Sheet, Tabs } from '../../design-system/Surface';
-import { Entries } from './Entries';
+import { Entries, EntryMark } from './Entries';
 import { byCategory, byTag, flow, type Posted } from './engine';
 import { cash, covered, percent, short } from './figures';
 import { BudgetRow, DueRow } from './Plans';
@@ -203,18 +203,21 @@ function Statement({
               l.rows?.length ? (
                 <button
                   type="button"
+                  className={l.id in s.spent ? 'of-month' : ''}
                   onClick={() => show({ title: `${l.label}, ${name}`, rows: l.rows ?? [] })}
                 >
                   {l.label}
                 </button>
               ) : (
-                <span className={l.total ? 'sum' : ''}>{l.label}</span>
+                <span className={l.total ? 'sum' : l.id in s.spent ? 'of-month' : ''}>
+                  {l.label}
+                </span>
               ),
           },
           {
             label: 'Share of money in',
             cell: (l) =>
-              l.share === undefined || covered() ? null : (
+              !l.share || covered() ? null : (
                 <span className="share">
                   <i
                     data-kind={l.id === 'income' || l.id === 'saved' ? 'in' : 'out'}
@@ -398,8 +401,7 @@ function Cover({ model }: { model: Money }) {
   const kept = (settings as { cover?: unknown }).cover;
   const mark = typeof kept === 'number' && reach.includes(kept) ? kept : 0;
   return (
-    <section className="panel">
-      <h2>Months of cover</h2>
+    <div className="stack cover-gauge">
       <Gauge
         label="How long bank and cash would last"
         finding={
@@ -435,12 +437,17 @@ function Cover({ model }: { model: Money }) {
           </select>
         </label>
       )}
-    </section>
+    </div>
   );
 }
-function Worth({ model }: { model: Money }) {
+function Worth({
+  model,
+  worth: { ends, now },
+}: {
+  model: Money;
+  worth: ReturnType<typeof useWorth>;
+}) {
   const { home, month, full } = model;
-  const { ends, now } = useWorth(model);
   const [span, set] = useState<'A year' | 'All'>('A year');
   const all = [...ends, { month, ...now }];
   const shown = span === 'A year' ? all.slice(-13) : all;
@@ -451,11 +458,8 @@ function Worth({ model }: { model: Money }) {
     i === shown.length - 1 ? 'Now' : monthName(m.month, { month: 'short', year: '2-digit' }),
   );
   return (
-    <section className="panel">
-      <div className="line">
-        <h2 className="grow">Net worth</h2>
-        {all.length > 13 && <Tabs values={['A year', 'All'] as const} value={span} set={set} />}
-      </div>
+    <div className="stack">
+      {all.length > 13 && <Tabs values={['A year', 'All'] as const} value={span} set={set} />}
       <Trend
         label="Net worth at each month end"
         need={
@@ -511,8 +515,9 @@ function Worth({ model }: { model: Money }) {
         )}
         format={(v) => cash(v, home)}
         axis={(v) => short(v, home)}
+        height={220}
       />
-    </section>
+    </div>
   );
 }
 function Trips({ model, find }: { model: Money; find: (text: string) => void }) {
@@ -565,11 +570,8 @@ function InOut({ model }: { model: Money }) {
   const ended = flows.slice(0, -1);
   const kept = ended.filter((f) => f.earned > f.spent).length;
   return (
-    <section className="panel">
-      <div className="line">
-        <h2 className="grow">In and out</h2>
-        <Tabs values={['6 months', '12 months'] as const} value={span} set={set} />
-      </div>
+    <div className="stack">
+      <Tabs values={['6 months', '12 months'] as const} value={span} set={set} />
       <Columns
         label="Money in and out by month"
         finding={`More came in than went out in ${kept} of the last ${ended.length} whole months.`}
@@ -581,7 +583,35 @@ function InOut({ model }: { model: Money }) {
         ]}
         format={(v) => cash(v, home)}
         axis={(v) => short(v, home)}
+        height={220}
       />
+    </div>
+  );
+}
+const lenses = ['The next 90 days', 'Net worth', 'In and out', 'Months of cover'] as const;
+type Lens = (typeof lenses)[number];
+/** Four questions that reach past this month. One is answered at a time, over the whole width. */
+function Longer({ model }: { model: Money }) {
+  // Month ends are noted whenever Money is open, also while another question is in front.
+  const worth = useWorth(model);
+  const [wish, look] = useState<Lens>(lenses[0]);
+  const liquid = hasLiquid(model);
+  const offered = lenses.filter(
+    (l) =>
+      (l !== 'The next 90 days' || (model.feature('runway') && liquid)) &&
+      (l !== 'Months of cover' || (model.feature('cover') && liquid)),
+  );
+  const lens = offered.includes(wish) ? wish : (offered[0] ?? 'Net worth');
+  return (
+    <section className="panel" aria-label="The longer view">
+      <div className="longer-head">
+        <h2>The longer view</h2>
+        <Tabs values={offered} value={lens} set={look} />
+      </div>
+      {lens === 'The next 90 days' && <Ahead model={model} height={240} />}
+      {lens === 'Net worth' && <Worth model={model} worth={worth} />}
+      {lens === 'In and out' && <InOut model={model} />}
+      {lens === 'Months of cover' && <Cover model={model} />}
     </section>
   );
 }
@@ -609,7 +639,6 @@ export function Overview({
         .sort((a, b) => (a.payload.due < b.payload.due ? -1 : 1))
     : [];
   const plans = model.feature('budgets') ? budgets : [];
-  const ahead = model.feature('runway') && hasLiquid(model);
   return (
     <>
       <Lead model={model} />
@@ -638,11 +667,13 @@ export function Overview({
                 <ul className="entries">
                   {live.slice(0, 5).map((e) => (
                     <li className="entry" key={e.id}>
+                      <EntryMark model={model} entry={e} />
                       <button type="button" className="entry-name" onClick={() => openEntry(e)}>
                         <strong>{e.title}</strong>
                         <small>{format(e.day)}</small>
                       </button>
                       <strong>
+                        {e.amount > 0 && e.kind !== 'transfer' && e.kind !== 'opening' && '+'}
                         {cash(e.foreign?.amount ?? e.amount, e.foreign?.currency ?? e.currency)}
                       </strong>
                     </li>
@@ -657,7 +688,7 @@ export function Overview({
             )}
           </section>
           {plans.length > 0 && (
-            <section className="panel">
+            <section className="panel budget-list">
               <h2>Budgets</h2>
               {plans.slice(0, 5).map((b: Item<(typeof budgets)[number]['payload']>) => (
                 <button type="button" className="plan-row" key={b.id} onClick={() => open(b.id)}>
@@ -674,22 +705,16 @@ export function Overview({
         </aside>
         <div className="money-main">
           <Statement model={model} at={at} pick={pick} show={show} />
-          <div className="split">
-            <Pace model={model} at={at} />
+          <div className="split month-close">
+            <div className="stack">
+              <Pace model={model} at={at} />
+              {model.feature('envelopes') && <Trips model={model} find={find} />}
+            </div>
             <Where model={model} at={at} show={show} />
           </div>
-          {ahead && (
-            <section className="panel">
-              <h2>The next 90 days</h2>
-              <Ahead model={model} />
-            </section>
-          )}
-          <Worth model={model} />
-          <InOut model={model} />
-          {model.feature('cover') && hasLiquid(model) && <Cover model={model} />}
-          {model.feature('envelopes') && <Trips model={model} find={find} />}
         </div>
       </div>
+      <Longer model={model} />
       {behind && (
         <Sheet title={behind.title} close={() => show(undefined)}>
           <Entries

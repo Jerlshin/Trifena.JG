@@ -13,7 +13,7 @@ import { sameCurrency, snapshotRate } from '@shared/money/fx';
 import type { BaseDocument } from '@shared/schemas/base';
 import { rates } from '../life';
 import { screens, sound } from './look';
-import { offlineRates, settle, uid, zone } from './seed';
+import { company, offlineRates, settle, uid, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const root = `users/${uid}`;
@@ -397,8 +397,21 @@ for (const { width, height, theme } of screens)
       await button(page, tab).click();
       await look(tab);
     }
+    // One question at a time reaches past this month.
+    await button(page, 'Overview').click();
+    const longer = page.getByRole('region', { name: 'The longer view' });
+    for (const lens of ['Net worth', 'In and out', 'Months of cover']) {
+      await button(page, lens).click();
+      await expect(longer.getByRole('figure')).toHaveCount(1);
+      await look(`longer-${lens.replaceAll(' ', '-')}`);
+    }
+    await button(page, 'Wallets').click();
+    await button(page, 'Check now').click();
+    await expect(page.getByText(/add up|match/i).first()).toBeVisible();
+    await look('books');
     await button(page, 'New entry').click();
     await expect(page.getByRole('dialog', { name: 'New entry' })).toBeVisible();
+    await look('expense');
     await page.getByRole('dialog').getByRole('button', { name: 'Transfer' }).click();
     await look('entry');
     await page.keyboard.press('Escape');
@@ -408,4 +421,26 @@ for (const { width, height, theme } of screens)
       await look(`record-${id}`);
     }
     expect(errors).toEqual([]);
+  });
+
+for (const { width, height, theme } of screens)
+  test(`settling up is sound at ${width} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await offlineRates(page);
+    await settle(page, company(), theme);
+    await page.goto('/p/money');
+    await button(page, /Switch space/).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Garden/ })
+      .click();
+    await button(page, 'Splits').click();
+    await expect(button(page, /Mark paid/)).toHaveCount(2);
+    await sound(page);
+    if (process.env.SHOTS)
+      await page.screenshot({
+        path: `${process.env.SHOTS}/${width}-${theme}-Splits.png`,
+        fullPage: true,
+      });
   });

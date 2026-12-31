@@ -62,18 +62,36 @@ export function Areas() {
   return (
     <section className="chapter" aria-label="Life areas">
       <h2>Where your days went</h2>
-      <Radar
-        label="Life areas"
-        finding={
-          furthest?.now
-            ? `${furthest.label} was touched on ${perWeekWords(furthest.now)} in the last four weeks.`
-            : undefined
-        }
-        spokes={spokes}
-        max={7}
-        format={perWeekWords}
-        names={{ now: 'Last four weeks', usual: 'Your usual', intent: 'Your intention' }}
-      />
+      <div className="area-spread">
+        <Radar
+          label="Life areas"
+          finding={
+            furthest?.now
+              ? `${furthest.label} was touched on ${perWeekWords(furthest.now)} in the last four weeks.`
+              : undefined
+          }
+          spokes={spokes}
+          max={7}
+          format={perWeekWords}
+          names={{ now: 'Last four weeks', usual: 'Your usual', intent: 'Your intention' }}
+        />
+        <ul className="area-list" aria-label="Days a week, by life area">
+          {[...spokes]
+            .sort((a, b) => b.now - a.now)
+            .map((s) => (
+              <li key={s.id}>
+                <span>
+                  <strong>{s.label}</strong>
+                  <small>{s.now ? perWeekWords(s.now) : 'no day yet'}</small>
+                </span>
+                <div className="area-week" aria-hidden="true">
+                  <i style={{ width: `${(s.now / 7) * 100}%` }} />
+                  {s.usual !== null && <b style={{ left: `${(s.usual / 7) * 100}%` }} />}
+                </div>
+              </li>
+            ))}
+        </ul>
+      </div>
       {loose > 0 && (
         <p className="quiet">
           Not assigned: {loose} {loose === 1 ? 'day' : 'days'} in the last four weeks.

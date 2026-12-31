@@ -201,6 +201,38 @@ function Finder({
   );
 }
 
+/** The words a library is sorted by, most used first. One tap shows what carries them. */
+function Themes({
+  works,
+  chosen,
+  choose,
+}: {
+  works: readonly Shelved[];
+  chosen: string;
+  choose: (tag: string) => void;
+}) {
+  const uses = new Map<string, number>();
+  for (const { item } of works)
+    for (const tag of item.payload.tags) uses.set(tag, (uses.get(tag) ?? 0) + 1);
+  const tags = [...uses].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).slice(0, 8);
+  if (tags.length < 2) return null;
+  return (
+    <fieldset className="themes">
+      <legend className="sr-only">Themes</legend>
+      {tags.map(([tag, n]) => (
+        <button
+          key={tag}
+          type="button"
+          aria-pressed={tag === chosen}
+          onClick={() => choose(tag === chosen ? '' : tag)}
+        >
+          #{tag} <small>{n}</small>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 const onDesk = 3;
 export default function Library() {
   const model = useLibrary();
@@ -404,7 +436,14 @@ export default function Library() {
                   }}
                 />
                 {(status || searching) && works.length > 3 && (
-                  <Finder model={model} search={search} set={find} box={box} />
+                  <div className="stack tight">
+                    <Finder model={model} search={search} set={find} box={box} />
+                    <Themes
+                      works={works}
+                      chosen={search.tag}
+                      choose={(tag) => find({ ...search, tag })}
+                    />
+                  </div>
                 )}
                 {searching ? (
                   <>

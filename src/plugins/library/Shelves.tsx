@@ -6,6 +6,7 @@ import { Rating } from './Ending';
 import {
   count,
   formatOf,
+  formats,
   lengthWords,
   loanWords,
   placed,
@@ -49,7 +50,7 @@ export function FinishedShelf({
   const kinds = new Set(shown.map((s) => formatOf(s.item.payload)));
   const what = kinds.size === 1 && kinds.has('Book') ? 'book' : 'work';
   return (
-    <section className="stack" aria-label="Finished">
+    <section className="shelf-room" aria-label="Finished">
       {years.length > 1 && (
         <label className="field shelf-year">
           Year
@@ -80,6 +81,20 @@ export function FinishedShelf({
   );
 }
 
+/** A work seen from its spine: thickness by length, height and colour by format, as on the shelf. */
+function Mark({ work }: { work: Shelved['item']['payload'] }) {
+  const tone = (Math.max(0, formats.indexOf(formatOf(work))) % 4) + 1;
+  const thick = work.unit === 'pages' && work.total ? Math.min(1, work.total / 900) : 0.3;
+  return (
+    <i
+      className="mini-spine"
+      data-tone={tone}
+      style={{ width: `${(0.5 + thick * 0.75).toFixed(2)}rem` }}
+      aria-hidden="true"
+    />
+  );
+}
+
 /** One work in a list. */
 export function WorkRow({
   model,
@@ -102,6 +117,7 @@ export function WorkRow({
   const loan = model.on('borrowed') && now.status !== 'Finished' && loanWords(p, today);
   return (
     <>
+      <Mark work={p} />
       <button
         type="button"
         className="entry-name"
@@ -132,6 +148,14 @@ export function WorkRow({
           </small>
         )}
         {loan && <small>{loan}</small>}
+        {(p.tags.length > 0 || (model.on('moods') && p.mood)) && (
+          <span className="work-tags">
+            {model.on('moods') && p.mood && <span>{p.mood}</span>}
+            {p.tags.slice(0, 3).map((t) => (
+              <span key={t}>#{t}</span>
+            ))}
+          </span>
+        )}
       </button>
       {children}
     </>

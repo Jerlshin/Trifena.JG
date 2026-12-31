@@ -1,4 +1,5 @@
 import {
+  addDaysLocalDate as add,
   type LocalDateString as Day,
   diffDaysLocalDate as diff,
   formatLocalDate as format,
@@ -38,17 +39,21 @@ function Vital({
   value,
   note,
   actions,
+  figure,
   children,
 }: {
   name: string;
   value?: string;
   note?: string;
   actions?: ReactNode;
+  /** A small drawing beside the words. It only repeats what they say. */
+  figure?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <section className="vital" aria-label={name}>
-      <div className="line">
+      <div className="line vital-row">
+        {figure}
         <div className="grow">
           <h2 className="eyebrow">{name}</h2>
           {value && <strong className="vital-now">{value}</strong>}
@@ -58,6 +63,51 @@ function Vital({
       </div>
       {children}
     </section>
+  );
+}
+/** A glass that fills towards what is usual. Empty means that nothing was noted. */
+function Glass({ ml, usual }: { ml: number | null; usual: { low: number; high: number } | null }) {
+  const full = (usual?.high ?? 2000) * 1.15;
+  return (
+    <div className="tumbler" aria-hidden="true">
+      {usual && (
+        <i
+          className="tumbler-usual"
+          style={{
+            bottom: `${(usual.low / full) * 100}%`,
+            height: `max(1px, ${((usual.high - usual.low) / full) * 100}%)`,
+          }}
+        />
+      )}
+      <i
+        className="tumbler-water"
+        style={{ transform: `translateY(${100 - Math.min(1, (ml ?? 0) / full) * 100}%)` }}
+      />
+    </div>
+  );
+}
+/** The six days before and this one. A day without a note stays empty, and rest is a dot. */
+function Seven({ diary: { days, day, noted } }: { diary: Diary }) {
+  const week = Array.from({ length: 7 }, (_, i) => add(day, i - 6)).map((d) => {
+    const that = d === day ? noted : days.get(d);
+    return { d, mins: that?.moved ?? 0, rest: !!that?.rest };
+  });
+  const most = Math.max(30, ...week.map((w) => w.mins));
+  const active = week.filter((w) => w.mins).length;
+  if (!active) return null;
+  return (
+    <div className="seven" role="img" aria-label={`You moved on ${active} of the last 7 days`}>
+      {week.map(({ d, mins, rest }) => (
+        <span key={d} data-now={d === day}>
+          <i
+            data-rest={rest && !mins}
+            data-empty={!rest && !mins}
+            style={mins ? { height: `${Math.max(8, (mins / most) * 100)}%` } : undefined}
+          />
+          <small>{format(d, undefined, { weekday: 'narrow' })}</small>
+        </span>
+      ))}
+    </div>
   );
 }
 export function Water({ diary, prefs }: Part) {
@@ -71,6 +121,7 @@ export function Water({ diary, prefs }: Part) {
       name="Water"
       value={ml === null ? 'Not noted' : say(ml)}
       note={usual ? `Usually ${say(usual.low)} to ${say(usual.high)}` : undefined}
+      figure={<Glass ml={ml} usual={usual} />}
       actions={
         <>
           {ml !== null && (
@@ -88,13 +139,7 @@ export function Water({ diary, prefs }: Part) {
           </Action>
         </>
       }
-    >
-      {usual && (
-        <div className="water-level" aria-hidden="true">
-          <i style={{ transform: `scaleX(${Math.min(1, (ml ?? 0) / usual.high)})` }} />
-        </div>
-      )}
-    </Vital>
+    />
   );
 }
 export function Movement({ diary, add }: Part & { add: (move?: Move) => void }) {
@@ -105,6 +150,7 @@ export function Movement({ diary, add }: Part & { add: (move?: Move) => void }) 
   return (
     <Vital
       name="Movement"
+      figure={<Seven diary={diary} />}
       value={value || moves.map((m) => distance(m.metres ?? 0)).join(', ')}
       note={
         usual ? `Usually ${length(usual.low)} to ${length(usual.high)} on days you move` : undefined

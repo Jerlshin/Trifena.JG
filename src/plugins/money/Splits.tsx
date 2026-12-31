@@ -10,6 +10,12 @@ import { nets, type Payment, settlementId, simplify } from './engine';
 import { cash } from './figures';
 import { type Money, nameOf } from './useMoney';
 
+const Face = ({ name }: { name: string }) => (
+  <span className="owes-who">
+    <b>{[...name][0]?.toLocaleUpperCase()}</b>
+    {name}
+  </span>
+);
 /**
  * Who owes whom, over everything that was ever shared. An expense from two years ago still counts,
  * so nothing is offered for payment before the whole ledger is here.
@@ -119,21 +125,20 @@ export function Splits({ model }: { model: Money }) {
           <p className="quiet">
             The fewest payments that bring everyone back to even, over the full history.
           </p>
-          <ul className="entries">
+          <ul className="settling">
             {open.flatMap(({ currency, payments }) =>
               payments.map((p) => (
-                <li className="entry" key={`${currency}${p.from}${p.to}`}>
-                  <span className="entry-name">
-                    <span className="sr-only">{sentence(p, currency)}</span>
-                    <strong className="owes" aria-hidden="true">
-                      {person(p.from)}
-                      <ArrowRight size={16} />
-                      {person(p.to)}
-                    </strong>
+                <li className="settle" key={`${currency}${p.from}${p.to}`}>
+                  <span className="sr-only">{sentence(p, currency)}</span>
+                  <span className="owes" aria-hidden="true">
+                    <Face name={person(p.from)} />
+                    <span className="owes-way">
+                      <strong className="amount">{cash(p.amount, currency)}</strong>
+                      <i />
+                      <ArrowRight size={18} />
+                    </span>
+                    <Face name={person(p.to)} />
                   </span>
-                  <strong className="amount" aria-hidden="true">
-                    {cash(p.amount, currency)}
-                  </strong>
                   {model.canAdd && (
                     <Action
                       aria-label={`Mark paid: ${sentence(p, currency)}`}

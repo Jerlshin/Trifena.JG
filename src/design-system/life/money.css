@@ -11,7 +11,7 @@
   gap: var(--inset);
   min-width: 0;
 }
-.money :is(.money-side, .money-main) .amount {
+:where(.money) :is(.money-side, .money-main) .amount {
   white-space: nowrap;
 }
 .plan-row {
@@ -42,6 +42,138 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* A small seal in front of an entry or a wallet. */
+.entry-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--bg-surface-subtle);
+}
+.entry-mark[data-kind="income"] {
+  color: var(--status-positive);
+  background: var(--status-positive-bg);
+}
+.entry-mark:is([data-kind="transfer"], [data-kind="settlement"]) {
+  color: var(--status-shared);
+  background: var(--status-shared-bg);
+}
+.entry-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.entry-lead > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Entries under the day they happened. The day is said once, and what it came to beside it. */
+.by-day .ledger tbody tr {
+  border-bottom: 0;
+}
+.by-day .ledger tbody tr:has(.day-head):not(:first-child) {
+  border-top: var(--rule);
+}
+.by-day .ledger td button {
+  text-decoration-color: transparent;
+}
+.by-day .ledger td button:hover {
+  text-decoration-color: currentColor;
+}
+.by-day .ledger td:nth-child(3)::first-letter {
+  text-transform: uppercase;
+}
+.day-head {
+  display: grid;
+  gap: var(--micro);
+  color: var(--text-primary);
+  font-weight: 620;
+}
+.day-head small {
+  font-size: var(--label);
+  font-weight: 450;
+  color: var(--text-muted);
+}
+.by-day .ledger [data-role="figure"] {
+  white-space: nowrap;
+}
+.by-day [data-in="true"] {
+  color: var(--status-positive);
+}
+/* A share of the month is part of the line above it, so it stands in from it. */
+.month-statement .of-month {
+  padding-left: var(--space-3);
+}
+.month-close {
+  align-items: start;
+}
+/* One question that reaches past this month, over the whole width. */
+.longer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.cover-gauge {
+  max-width: 44rem;
+}
+.longer-head > .tabs {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+/* What is held, in one bar. Every part is named below it, in the same order. */
+.holdings {
+  display: grid;
+  gap: var(--space-3);
+}
+.holdings-bar {
+  display: flex;
+  gap: var(--micro);
+  height: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+.holdings-bar > i {
+  flex: 1 1 0;
+  min-width: var(--unit);
+}
+.holdings i[data-tone="1"] {
+  background: var(--series-1);
+}
+.holdings i[data-tone="2"] {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--series-2) 0 var(--unit),
+    color-mix(in srgb, var(--series-2) 55%, transparent) var(--unit) var(--space-2)
+  );
+}
+.holdings i[data-tone="3"] {
+  background: var(--series-3);
+}
+.holdings i[data-tone="4"] {
+  background: repeating-linear-gradient(
+    65deg,
+    var(--series-4) 0 var(--micro),
+    color-mix(in srgb, var(--series-4) 45%, transparent) var(--micro) var(--unit)
+  );
+}
+.holdings ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  font-size: var(--small);
+}
+.holdings li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 .share > i {
   height: var(--space-2);
   min-width: 1px;
@@ -59,11 +191,234 @@
   outline: 1px solid var(--series-2);
   outline-offset: -1px;
 }
-.owes {
+.holdings li > i {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--unit);
+}
+/* Wallets lie side by side like cards in a purse. */
+.purse,
+.envelopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-4);
+}
+.statement-body .purse > .wallet {
+  position: relative;
+  overflow: hidden;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(150deg, var(--accent-soft), var(--bg-surface) 62%);
+  box-shadow: var(--rim);
+}
+.statement-body .purse > .wallet[data-type="Savings"] {
+  background: linear-gradient(150deg, var(--status-positive-bg), var(--bg-surface) 62%);
+}
+.statement-body .purse > .wallet[data-type="Cash"] {
+  background: linear-gradient(150deg, var(--status-warning-bg), var(--bg-surface) 62%);
+}
+.statement-body .purse > .wallet[data-type="Investment"] {
+  background: linear-gradient(150deg, var(--status-shared-bg), var(--bg-surface) 62%);
+}
+.statement-body .purse > .wallet[data-type="Liability"] {
+  background: var(--bg-surface);
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.wallet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.wallet-head > .entry-mark {
+  background: var(--bg-surface);
+}
+.money .wallet-head h2 {
+  font-size: 1.1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.wallet-tools {
+  display: flex;
+  flex: none;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+}
+.plan-envelope > .action {
+  margin-top: auto;
+}
+.wallet-tools .action {
+  width: var(--touch);
+  padding: 0;
+  color: var(--text-muted);
+}
+.wallet-tools .action:is(:hover, :focus-visible) {
+  color: var(--text-primary);
+}
+.wallet-figure {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 4rem;
+}
+.wallet-figure .amount {
+  display: block;
+  font-size: clamp(1.7rem, 1.5rem + 0.6vw, 2.1rem);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.wallet-figure .under {
+  font-size: var(--small);
+}
+.wallet-figure .spark {
+  flex: 0 1 7rem;
+  min-width: 3.5rem;
+}
+.purse > .wallet > .line:last-child {
+  margin-top: auto;
+}
+/* A plan is an envelope. What is still inside is said first. */
+.statement-body .envelopes > .plan-envelope {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-5) var(--space-5);
+  overflow: hidden;
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.statement-body .envelopes > .plan-envelope[data-trip="true"] {
+  border: var(--micro) dashed var(--border-subtle);
+}
+/* The flap, folded back. */
+.plan-envelope::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.75rem;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(var(--accent-soft), transparent 140%);
+  pointer-events: none;
+}
+.envelope-left {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.envelope-left .amount {
+  font-size: var(--subtitle);
+}
+/* The day something is due, as a leaf torn from a calendar. */
+.money .entry > .action {
+  flex: none;
+  white-space: nowrap;
+}
+.due-leaf {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--rule);
+  border-radius: var(--radius-sm);
+  font-size: var(--label);
+  line-height: 1.1;
+  color: var(--text-secondary);
+}
+.due-leaf strong {
+  font-size: 1.1rem;
+  color: var(--text-primary);
+}
+.due-leaf[data-soon="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+/* A payment between two people: who, how much, to whom. */
+.settling {
+  display: grid;
+  gap: var(--space-3);
+}
+.settle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.owes {
+  display: grid;
+  grid-template-columns: auto minmax(6rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+.owes-who {
+  display: grid;
+  justify-items: center;
+  gap: var(--unit);
+  font-size: var(--small);
+  max-width: 7rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.owes-who > b {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--status-shared);
+  background: var(--status-shared-bg);
+}
+.owes-way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  color: var(--text-muted);
+}
+.owes-way > .amount {
+  grid-column: 1 / -1;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.owes .owes-way > i {
+  height: 1px;
+  margin-right: calc(-1 * var(--unit));
+  background: currentColor;
+}
+/* The books, read back line by line. */
+.books-report {
+  display: grid;
   gap: var(--space-2);
+}
+.books-word {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.books-report[data-ok="true"] svg {
+  flex: none;
+  color: var(--status-positive);
+}
+.books-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-top: var(--fine-rule);
+  font-size: var(--small);
 }
 /* The form that opens with the number pad. Saving stays in reach above it. */
 .amount-line {
@@ -84,6 +439,24 @@
   border-top: var(--rule);
 }
 @media (min-width: 768px) {
+  .month-statement .ledger td {
+    height: var(--touch);
+  }
+  .by-day .ledger th:first-child {
+    width: 17%;
+  }
+  .by-day .ledger td {
+    vertical-align: middle;
+  }
+  .by-day .ledger td:first-child {
+    vertical-align: top;
+    padding-top: var(--space-4);
+  }
+  .month-statement .ledger :is(td, th) {
+    padding-block: 0;
+  }
+}
+@media (min-width: 1024px) {
   .money-desk {
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
   }
@@ -95,11 +468,26 @@
     grid-column: 1;
     grid-row: 1;
   }
-  .month-statement .ledger :is(td, th) {
-    padding-block: var(--unit);
+}
+/* On a tablet the month comes first, and what surrounds it stands below in columns. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .money-main {
+    order: -1;
   }
-  .month-statement .ledger td {
-    height: 2.5rem;
+  .money-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .budget-list:nth-child(odd) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+  .budget-list > h2 {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 767px) {
@@ -109,5 +497,36 @@
   .month-statement .ledger td:nth-child(2) {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .by-day .ledger tbody tr {
+    gap: var(--micro) var(--space-3);
+    padding-block: var(--space-2);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .by-day .ledger tbody tr:has(.day-head) {
+    padding-top: var(--space-4);
+  }
+  .by-day .ledger td:first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .by-day .ledger td[data-role] {
+    grid-row: 2;
+  }
+  .by-day .ledger td:nth-child(3) {
+    padding-left: calc(var(--space-8) + var(--space-3));
+    text-align: left;
+  }
+  .by-day .ledger td:nth-child(4) {
+    text-align: right;
+  }
+  .by-day .ledger td:nth-child(n + 3):not([data-role]) {
+    grid-row: 3;
+    color: var(--text-muted);
+  }
+  .day-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
   }
 }

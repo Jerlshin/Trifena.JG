@@ -49,6 +49,22 @@ export function sentence({ a, b, lag, more, less, split, days: n }: Link) {
     detail: `${days(n)} compared. Not a cause.`,
   };
 }
+/**
+ * The two averages behind that sentence, each with the days it stands for. The first is the one the
+ * sentence begins with.
+ */
+export function proof({ a, b, lag, more, less, split }: Link) {
+  const yes = isShare(a);
+  const name = lower(a.label);
+  const after = lag ? 'The day after days' : 'Days';
+  const [above, under] = yes ? ['with', 'without'] : ['with more', 'with less'];
+  const told = (v: number) => (isShare(b) ? share(v) : say(b, v));
+  const rows = [
+    { id: 'more', label: `${after} ${above} ${name}`, value: more, words: told(more) },
+    { id: 'less', label: `${after} ${under} ${name}`, value: less, words: told(less) },
+  ];
+  return split === 'below' ? rows.reverse() : rows;
+}
 export function change(m: Measured, now: number, earlier: number) {
   if (now === earlier) return 'Same as the stretch before';
   if (!earlier) return 'Nothing in the stretch before';

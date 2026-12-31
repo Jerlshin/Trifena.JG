@@ -1,4 +1,5 @@
 import { download } from '@core/backup/download';
+import { useHandoff } from '@core/capture/handoff';
 import { entryId } from '@core/data/documents';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
@@ -114,6 +115,7 @@ function Line({
 }) {
   const [shown, show] = useState(false);
   const [editing, edit] = useState(false);
+  const hand = useHandoff('library');
   const p = item.payload;
   const all = quotesOf(p);
   if (!shown && isAhead(quote, p, now, model.uid))
@@ -155,6 +157,21 @@ function Line({
     quote.page && `Page ${quote.page}`,
     model.space.circle && quote.who && `kept by ${model.nameOf(quote.who)}`,
   ].filter(Boolean);
+  const source = [p.creator, p.title, quote.page && `page ${quote.page}`]
+    .filter(Boolean)
+    .join(', ');
+  // The note keeps the words, says where they are from, and links back to the work.
+  const note = hand(
+    'notes',
+    {
+      title: `A line from ${p.title}`,
+      body: [quote.text.replace(/^/gm, '> '), `> — ${source}`, quote.remark]
+        .filter(Boolean)
+        .join('\n\n'),
+      tags: p.tags,
+    },
+    item,
+  );
   return (
     <figure className="quote">
       <blockquote dir="auto">{quote.text}</blockquote>
@@ -172,6 +189,11 @@ function Line({
         {[open && p.creator, ...about].filter(Boolean).map((words) => (
           <span key={`${words}`}>{words}</span>
         ))}
+        {note && (
+          <Action tone="ghost" aria-label={`To a note: ${quote.text.slice(0, 40)}`} onClick={note}>
+            To a note
+          </Action>
+        )}
         {model.canEdit(item) && (
           <Action
             tone="ghost"
@@ -264,15 +286,19 @@ export function AllQuotes({
           onChange={(e) => setQuery(e.target.value)}
         />
       )}
-      {(all ? rows : rows.slice(0, first)).map(({ shelved, quote }) => (
-        <Line
-          key={`${shelved.item.id} ${quote.id}`}
-          model={model}
-          shelved={shelved}
-          quote={quote}
-          open={open}
-        />
-      ))}
+      {rows.length > 0 && (
+        <div className="quote-wall">
+          {(all ? rows : rows.slice(0, first)).map(({ shelved, quote }) => (
+            <Line
+              key={`${shelved.item.id} ${quote.id}`}
+              model={model}
+              shelved={shelved}
+              quote={quote}
+              open={open}
+            />
+          ))}
+        </div>
+      )}
       {rows.length > first && !all && (
         <Action className="start" onClick={() => showAll(true)}>
           All {rows.length}

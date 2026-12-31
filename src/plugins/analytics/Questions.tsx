@@ -8,7 +8,7 @@ import { lower } from '../../design-system/Figure';
 import { Scatter } from '../../design-system/Scatter';
 import { Sheet } from '../../design-system/Surface';
 import { type Answer, answer, daily, enoughDays, pairKey } from './engine';
-import { Together } from './Findings';
+import { Proof, Together } from './Findings';
 import type { Finder } from './find';
 import { providers } from './rooms';
 import type { Kept, Question } from './store';
@@ -116,6 +116,7 @@ export function Compare({ pair, finder }: { pair: Pair; finder: Finder }) {
       {told.link && (
         <>
           <p className="lead">{sentence(told.link).title}</p>
+          <Proof link={told.link} />
           <p className="quiet">{strength(told.link)}</p>
         </>
       )}

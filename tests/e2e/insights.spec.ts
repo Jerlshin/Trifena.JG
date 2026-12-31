@@ -163,6 +163,8 @@ for (const [device, width, height, theme] of [
   ['phone', 390, 844, 'light'],
   ['phone', 390, 844, 'dark'],
   ['tablet', 820, 1180, 'light'],
+  ['tablet', 820, 1180, 'dark'],
+  ['desktop', 1440, 900, 'light'],
   ['desktop', 1440, 900, 'dark'],
 ] as const)
   test(`every page is readable for everyone, ${device} ${theme}`, async ({ page }) => {
