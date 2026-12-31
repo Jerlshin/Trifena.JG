@@ -1,3 +1,4 @@
+import { createMoney, formatMinorToPlainDecimal } from '@shared/money/minorUnits';
 import type { BackupArchive } from '@shared/schemas/base';
 import lifeBookStyle from '../../design-system/life-book.css?raw';
 
@@ -92,56 +93,176 @@ function safeName(raw: string): string {
   );
 }
 
-/** Converts a full Trifena archive into an Obsidian-compatible Markdown Vault with preserved [[wikilinks]]. */
+type Content = Record<string, unknown>;
+type Rows = BackupArchive['data']['plugins'][string]['records'][string];
+const contentOf = (rec: Rows[number]) =>
+  (rec.payload?.payload as Content | undefined) ?? rec.payload;
+const isPlain = (v: unknown) => ['string', 'number', 'boolean'].includes(typeof v);
+const isEmpty = (v: unknown) =>
+  v === null ||
+  v === undefined ||
+  v === '' ||
+  (typeof v === 'object' && Object.keys(v as object).length === 0);
+/** Shown as the page itself, or only of use to the app. */
+const elsewhere = new Set([
+  'title',
+  'body',
+  'text',
+  'line',
+  'notes',
+  'tags',
+  'links',
+  'activity',
+  'soon',
+]);
+/** `reviewDate` reads as "Review date". */
+const words = (key: string) => {
+  const spaced = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+function inline(value: unknown): string {
+  if (isEmpty(value)) return '';
+  if (Array.isArray(value)) return value.map(inline).filter(Boolean).join(', ');
+  if (typeof value !== 'object') return String(value);
+  return Object.entries(value as Content)
+    .filter(([key, v]) => key !== 'id' && !isEmpty(v) && v !== false)
+    .map(([key, v]) => (v === true ? words(key).toLowerCase() : `${words(key)}: ${inline(v)}`))
+    .join(' · ');
+}
+/** A letter to later stays closed on paper too. The full backup keeps its text. */
+function writing(content: Content, now: number) {
+  const capsule = content.capsule as { unlockAt?: number; opened?: boolean } | undefined;
+  if (capsule?.unlockAt && !capsule.opened && capsule.unlockAt > now)
+    return `*Sealed until ${new Date(capsule.unlockAt).toISOString().slice(0, 10)}.*`;
+  const parts = [content.text, content.line, content.body, content.notes];
+  return parts.filter((v): v is string => typeof v === 'string' && !!v).join('\n\n');
+}
+/** One record as a page. Fields this version has never heard of are written out as well. */
+function page(pluginId: string, rec: Rows[number], now: number) {
+  const content = contentOf(rec);
+  const title = String(content.title ?? rec.id);
+  const tags = Array.isArray(content.tags) ? content.tags : [];
+  const links = (Array.isArray(content.links) ? content.links : []) as { label?: string }[];
+  const fields = Object.entries(content).filter(([k, v]) => !elsewhere.has(k) && !isEmpty(v));
+  const flat = fields.filter(([, v]) => isPlain(v) || (Array.isArray(v) && v.every(isPlain)));
+  const nested = fields.filter((f) => !flat.includes(f) && f[0] !== 'capsule');
+  return [
+    '---',
+    `id: ${rec.id}`,
+    `module: ${pluginId}`,
+    `created: ${rec.createdAt}`,
+    `updated: ${rec.updatedAt}`,
+    ...(tags.length ? [`tags: ${JSON.stringify(tags)}`] : []),
+    ...flat.map(([key, v]) => `${key}: ${JSON.stringify(v)}`),
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    writing(content, now),
+    ...nested.flatMap(([key, v]) => [
+      '',
+      `## ${words(key)}`,
+      '',
+      ...(Array.isArray(v) ? v : Object.entries(v as Content).map(([k, x]) => `${k}: ${inline(x)}`))
+        .map(inline)
+        .filter(Boolean)
+        .map((text) => `- ${text}`),
+    ]),
+    ...(links.length
+      ? ['', '## Linked', '', ...links.map((l) => `- [[${l.label ?? 'Untitled'}]]`)]
+      : []),
+    '',
+  ].join('\n');
+}
+const cell = (v: unknown) => inline(v).replaceAll('|', '\\|').replace(/\s+/g, ' ');
+const table = (head: string[], rows: unknown[][]) =>
+  [head, head.map(() => '---'), ...rows].map((row) => `| ${row.map(cell).join(' | ')} |`);
+/** Every posted entry, a page for each month. */
+function ledgerPages(rows: Rows) {
+  const months = new Map<string, Content[]>();
+  for (const { payload } of rows) {
+    const entry = payload.entry as Content | undefined;
+    const month = String(entry?.day ?? '').slice(0, 7);
+    if (entry && month) months.set(month, [...(months.get(month) ?? []), entry]);
+  }
+  const amount = (e: Content) => {
+    const { amount: minor, currency } = e as { amount: number; currency: string };
+    return formatMinorToPlainDecimal(createMoney(minor, currency));
+  };
+  return [...months].map(([month, entries]) => ({
+    path: `money/ledger/${month}.md`,
+    content: [
+      `# Money in ${month}`,
+      '',
+      ...table(
+        ['Day', 'What', 'Category', 'Amount', 'Currency', 'Kind', 'Note', 'Tags'],
+        entries
+          .sort((x, y) => String(x.day).localeCompare(String(y.day)))
+          .map((e) => [e.day, e.title, e.category, amount(e), e.currency, e.kind, e.note, e.tags]),
+      ),
+      '',
+    ].join('\n'),
+  }));
+}
+/** Logs and monthly rollups: one line for each mark. */
+function markPages(pluginId: string, kind: string, rows: Rows) {
+  return rows.flatMap((rec) => {
+    const marks = Object.entries((rec.payload.marks ?? {}) as Record<string, unknown>)
+      .filter(([, mark]) => !(mark as { gone?: boolean } | null)?.gone)
+      .sort(([x], [y]) => x.localeCompare(y));
+    if (!marks.length) return [];
+    return {
+      path: `${pluginId}/${kind}/${rec.id}.md`,
+      content: [
+        `# ${pluginId}, ${rec.id}`,
+        '',
+        ...marks.map(([key, mark]) => `- **${key}** ${inline(mark)}`),
+        '',
+      ].join('\n'),
+    };
+  });
+}
+/** The whole archive as Markdown files that open in Obsidian, with [[wikilinks]] kept. */
 export function buildMarkdownVaultFiles(
   archive: BackupArchive,
+  now = Date.now(),
 ): Array<{ path: string; content: string }> {
-  const files: Array<{ path: string; content: string }> = [
+  const { profile, plugins, customPlugins } = archive.data;
+  const files = [
     {
       path: 'README.md',
       content: [
-        `# ${archive.data.profile.displayName} — Trifena Sovereign Life Vault`,
+        `# ${profile.displayName} — Trifena Sovereign Life Vault`,
         '',
         `Exported: ${archive.exportedAt}`,
-        `Currency: ${archive.data.profile.displayCurrency} · Timezone: ${archive.data.profile.timezone}`,
+        `Currency: ${profile.displayCurrency} · Timezone: ${profile.timezone}`,
         '',
-        'Every folder holds plain Markdown files with YAML frontmatter and preserved `[[wikilinks]]`.',
+        'Every folder holds plain Markdown files. Fields are in the front matter of each page.',
+        'Amounts in front matter are in the smallest unit of their currency. Ledger tables are not.',
       ].join('\n'),
     },
   ];
-
-  const allPlugins = {
-    ...archive.data.plugins,
-    ...(archive.data.customPlugins ?? {}),
-  };
-
-  for (const [pluginId, bundle] of Object.entries(allPlugins)) {
-    const items = bundle.records.items ?? [];
-    for (const rec of items) {
-      if (rec.deletedAt) continue;
-      const inner = (rec.payload?.payload as Record<string, unknown> | undefined) ?? rec.payload;
-      const title = String(inner?.title ?? rec.id);
-      const body = String(inner?.body ?? inner?.text ?? inner?.line ?? '');
-      const tags = Array.isArray(inner?.tags) ? (inner.tags as string[]) : [];
-      const yaml = [
-        '---',
-        `id: ${rec.id}`,
-        `module: ${pluginId}`,
-        `updated: ${rec.updatedAt}`,
-        ...(tags.length ? [`tags: [${tags.map((t) => JSON.stringify(t)).join(', ')}]`] : []),
-        '---',
-        '',
-        `# ${title}`,
-        '',
-        body,
-      ].join('\n');
-      files.push({
-        path: `${pluginId}/${safeName(title)}-${rec.id.slice(0, 6)}.md`,
-        content: yaml,
-      });
+  for (const [pluginId, { records }] of Object.entries({ ...plugins, ...customPlugins })) {
+    for (const [kind, rows] of Object.entries(records)) {
+      const kept = rows.filter((r) => !r.deletedAt);
+      if (kind === 'items')
+        for (const rec of kept)
+          files.push({
+            path: `${pluginId}/${safeName(String(contentOf(rec).title ?? rec.id))}-${rec.id.slice(0, 6)}.md`,
+            content: page(pluginId, rec, now),
+          });
+      else if (kind === 'transactions') files.push(...ledgerPages(kept));
+      else files.push(...markPages(pluginId, kind, kept));
     }
   }
-  return files;
+  // Two records with one title and a similar id must not overwrite each other when unpacked.
+  const taken = new Map<string, number>();
+  return files.map((file) => {
+    const key = file.path.toLowerCase();
+    const n = taken.get(key) ?? 0;
+    taken.set(key, n + 1);
+    return n ? { ...file, path: file.path.replace(/\.md$/, `-${n + 1}.md`) } : file;
+  });
 }
 
 function escapeHtml(text: string): string {
@@ -153,7 +274,7 @@ function escapeHtml(text: string): string {
 }
 
 /** Generates a 2050-proof standalone printable HTML editorial Life Book (works with Browser Print → PDF). */
-export function buildPrintableLifeBookHtml(archive: BackupArchive): string {
+export function buildPrintableLifeBookHtml(archive: BackupArchive, now = Date.now()): string {
   const sections: string[] = [];
   const allPlugins = { ...archive.data.plugins, ...(archive.data.customPlugins ?? {}) };
 
@@ -161,14 +282,11 @@ export function buildPrintableLifeBookHtml(archive: BackupArchive): string {
     const items = (bundle.records.items ?? []).filter((r) => !r.deletedAt);
     if (!items.length) continue;
     const rows = items
-      .slice(0, 120)
       .map((rec) => {
-        const inner = (rec.payload?.payload as Record<string, unknown> | undefined) ?? rec.payload;
-        const title = escapeHtml(String(inner?.title ?? rec.id));
-        const body = escapeHtml(
-          String(inner?.body ?? inner?.text ?? inner?.line ?? '').slice(0, 1200),
-        );
-        const day = escapeHtml(String(inner?.day ?? rec.updatedAt.slice(0, 10)));
+        const inner = contentOf(rec);
+        const title = escapeHtml(String(inner.title ?? rec.id));
+        const body = escapeHtml(writing(inner, now));
+        const day = escapeHtml(String(inner.day ?? rec.updatedAt.slice(0, 10)));
         return `<article class="entry"><h3>${title}</h3><p class="meta">${day}</p>${body ? `<p class="body">${body.replaceAll('\n', '<br/>')}</p>` : ''}</article>`;
       })
       .join('');
