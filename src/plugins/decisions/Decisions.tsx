@@ -1,496 +1,379 @@
-import { type Item, makeItem, useItems } from '@core/data/items';
 import { useRoomVerbs } from '@core/layout/instruments';
-import { references } from '@core/links/graph';
-import type { Reference } from '@core/links/types';
-import { featureEnabled } from '@core/plugins/live';
-import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
-import { Prose } from '@core/ui/Prose';
-import { RecordFoot, useOpenRecord } from '@core/ui/Record';
-import { TagInput } from '@core/ui/TagInput';
-import {
-  addDaysLocalDate as addDays,
-  diffDaysLocalDate as diff,
-  formatLocalDate as format,
-  getTodayLocalDate,
-  isValidLocalDate,
-  type LocalDateString,
-} from '@shared/dates/localDate';
-import { useState } from 'react';
-import { Action, Heading } from '../../design-system/Primitives';
+import { useOpenRecord } from '@core/ui/Record';
+import { diffDaysLocalDate as diff, formatLocalDate as format } from '@shared/dates/localDate';
+import { useEffect, useRef, useState } from 'react';
+import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet, Tabs } from '../../design-system/Surface';
+import { Back } from './Back';
+import { Book, PrinciplePage } from './Book';
+import {
+  everything,
+  isDue,
+  levels,
+  phaseOf,
+  type Row,
+  reviewDay,
+  type Sieve,
+  sieved,
+  standing,
+  states,
+} from './engine';
+import { Question } from './Question';
+import { type Model, useDecisions } from './store';
 
-export interface DecisionEntry {
-  kind: 'decision' | 'principle';
+type Tab = 'Decisions' | 'Looking back' | 'Principles';
+const page = 40;
+
+const inDays = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+/** When this one wants to be seen again, in words that never blame. */
+function badge({ payload: p }: Row, { today, on }: Model) {
+  if (phaseOf(p) === 'weighing') {
+    if (!p.decideBy) return '';
+    const days = diff(today, p.decideBy);
+    return days < 0 ? `Since ${format(p.decideBy)}` : `Decide ${inDays(days)}`;
+  }
+  const day = on('reviews') ? reviewDay(p) : undefined;
+  if (!day) return '';
+  return day <= today ? 'To look back on' : `Look back ${inDays(diff(today, day))}`;
+}
+function Cards({
+  title,
+  rows,
+  model,
+  active,
+  open,
+}: {
   title: string;
-  context: string;
-  options: string[];
-  chosen: string;
-  assumptions: string;
-  emotionalState: string;
-  reviewDate?: LocalDateString;
-  outcome?: string;
-  lessons?: string;
-  status: 'Open' | 'Reviewed';
-  areaId?: string;
-  tags: string[];
-  links: Reference[];
-  activity: Record<string, number>;
-}
-
-const STATES = ['Calm & Clear', 'Curious', 'Cautious', 'Stretched', 'Excited', 'Unsure'];
-
-type Row = Item<DecisionEntry>;
-const lines = (text: string) =>
-  text
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-function useDecisions() {
-  const model = useItems<DecisionEntry>('decisions');
-  const { timezone } = model.profile;
-  const today = getTodayLocalDate(timezone);
-  const of = (kind: DecisionEntry['kind']) =>
-    model.items
-      .filter((i) => i.payload.kind === kind)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const decisions = of('decision');
-  const ready = ({ payload: p }: Row) =>
-    p.status === 'Open' && !!p.reviewDate && p.reviewDate <= today;
-  return {
-    ...model,
-    today,
-    decisions,
-    principles: of('principle'),
-    ready,
-    due: decisions.filter(ready),
-    madeOn: (item: Row) => getTodayLocalDate(timezone, new Date(item.createdAt)),
-  };
-}
-type Model = ReturnType<typeof useDecisions>;
-
-function Form({ model, item, done }: { model: Model; item?: Row; done: () => void }) {
-  const [opened] = useState(item);
-  const old = opened?.payload;
-  const [kind, setKind] = useState<DecisionEntry['kind']>(old?.kind ?? 'decision');
-  const [title, setTitle] = useState(old?.title ?? '');
-  const [context, setContext] = useState(old?.context ?? '');
-  const [options, setOptions] = useState('');
-  const [chosen, setChosen] = useState('');
-  const [assumptions, setAssumptions] = useState('');
-  const [emotionalState, setState] = useState('Calm & Clear');
-  const [reviewDate, setReview] = useState<string>(addDays(model.today, 90));
-  const [tags, setTags] = useState<string[]>(old?.tags ?? []);
-
+  rows: Row[];
+  model: Model;
+  active?: string;
+  open: (id: string) => void;
+}) {
+  const [most, more] = useState(page);
+  if (!rows.length) return null;
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!title.trim()) return;
-        const links = references(
-          `${context}\n${assumptions}`,
-          model.index,
-          old?.links ?? [],
-          model.space.root,
-        );
-        const facts = { title: title.trim(), context: context.trim(), tags, links };
-        if (opened && old) {
-          if (!model.edit(opened, { ...opened, payload: { ...old, ...facts } })) return;
-        } else
-          void model.save(
-            makeItem<DecisionEntry>(
-              model.uid,
-              {
-                ...facts,
-                kind,
-                options: lines(options),
-                chosen: chosen.trim(),
-                assumptions: assumptions.trim(),
-                emotionalState,
-                ...(kind === 'decision' && isValidLocalDate(reviewDate) ? { reviewDate } : {}),
-                status: 'Open',
-                activity: { [model.today]: 1 },
-              },
-              !model.mine,
-            ),
+    <section className="stack tight" aria-label={title}>
+      <h2 className="eyebrow">
+        {title} · {rows.length}
+      </h2>
+      <ul className="decision-list">
+        {rows.slice(0, most).map((row) => {
+          const when = badge(row, model);
+          return (
+            <li key={row.id}>
+              <button
+                type="button"
+                className="decision"
+                data-record={row.id}
+                aria-current={row.id === active || undefined}
+                onClick={() => open(row.id)}
+              >
+                <strong className="lead" dir="auto">
+                  {row.payload.title}
+                </strong>
+                <span className="quiet" dir="auto">
+                  {standing(row.payload)}
+                </span>
+                {when && (
+                  <span className={`pill ${isDue(row.payload, model.today) ? 'accent' : ''}`}>
+                    {when}
+                  </span>
+                )}
+              </button>
+            </li>
           );
-        done();
-      }}
-    >
-      {!item && (
-        <Tabs
-          values={['Decision', 'Principle'] as const}
-          value={kind === 'decision' ? 'Decision' : 'Principle'}
-          set={(v) => setKind(v === 'Decision' ? 'decision' : 'principle')}
-        />
+        })}
+      </ul>
+      {rows.length > most && (
+        <Action className="start" onClick={() => more(most + page)}>
+          Show more
+        </Action>
       )}
-      <label className="field">
-        {kind === 'decision' ? 'Decision title' : 'Principle'}
-        <input
-          required
-          maxLength={140}
-          placeholder={
-            kind === 'decision'
-              ? 'Move apartment closer to park, Take sabbatical…'
-              : 'Never commit to a 1-year contract while tired'
-          }
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        Context &amp; why it matters (supports [[links]])
-        <textarea maxLength={3000} value={context} onChange={(e) => setContext(e.target.value)} />
-      </label>
-      {kind === 'decision' && (
-        <>
+    </section>
+  );
+}
+function Filters({
+  model,
+  sieve,
+  sift,
+}: {
+  model: Model;
+  sieve: Sieve;
+  sift: (next: Sieve) => void;
+}) {
+  const areas = model.areas.filter((a) => model.decisions.some((r) => r.payload.areaId === a.id));
+  const sures = levels.filter((l) => model.decisions.some((r) => r.payload.sure === l));
+  const set = (patch: Partial<Sieve>) => sift({ ...sieve, ...patch });
+  const used = [sieve.state !== 'all', sieve.area, sieve.sure].filter(Boolean).length;
+  return (
+    <search className="stack tight">
+      <input
+        type="search"
+        className="input"
+        aria-label="Search everything in Decisions"
+        placeholder="Search questions, reasons, lessons"
+        value={sieve.query}
+        onChange={(e) => set({ query: e.target.value })}
+      />
+      <details className="disclosure">
+        <summary>Filter{used ? ` · ${used}` : ''}</summary>
+        <div className="controls">
           <label className="field">
-            Options considered (one per line)
-            <textarea
-              placeholder={'Stay put\nMove closer to the park'}
-              value={options}
-              onChange={(e) => setOptions(e.target.value)}
-            />
+            Show
+            <select
+              value={sieve.state}
+              onChange={(e) => set({ state: e.target.value as Sieve['state'] })}
+            >
+              {Object.entries(states)
+                .filter(([key]) => key !== 'review' || model.on('reviews'))
+                .map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
+            </select>
           </label>
-          <label className="field">
-            Chosen path
-            <input maxLength={160} value={chosen} onChange={(e) => setChosen(e.target.value)} />
-          </label>
-          <label className="field">
-            Key assumptions &amp; expected outcome
-            <textarea
-              maxLength={2000}
-              value={assumptions}
-              onChange={(e) => setAssumptions(e.target.value)}
-            />
-          </label>
-          <div className="controls">
+          {areas.length > 0 && (
             <label className="field">
-              Emotional state
-              <select value={emotionalState} onChange={(e) => setState(e.target.value)}>
-                {STATES.map((s) => (
-                  <option key={s}>{s}</option>
+              Area
+              <select value={sieve.area} onChange={(e) => set({ area: e.target.value })}>
+                <option value="">All</option>
+                {areas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
                 ))}
               </select>
             </label>
+          )}
+          {model.on('confidence') && sures.length > 0 && (
             <label className="field">
-              Review date
-              <input type="date" value={reviewDate} onChange={(e) => setReview(e.target.value)} />
+              How sure
+              <select value={sieve.sure} onChange={(e) => set({ sure: e.target.value })}>
+                <option value="">All</option>
+                {sures.map((l) => (
+                  <option key={l} value={l}>
+                    {l}%
+                  </option>
+                ))}
+              </select>
             </label>
-          </div>
-        </>
-      )}
-      <TagInput value={tags} onChange={setTags} />
-      <div className="sheet-actions">
-        <Action type="submit" tone="primary" disabled={!title.trim()}>
-          Save {kind}
-        </Action>
-      </div>
-    </form>
+          )}
+        </div>
+      </details>
+    </search>
   );
 }
-
-export function Capture({ onComplete }: { onComplete: () => void }) {
-  return <Form model={useDecisions()} done={onComplete} />;
-}
-
-export function Widget() {
-  const model = useDecisions();
-  const rows = (model.due.length ? model.due : model.decisions).slice(0, 3);
+function Shelf({
+  model,
+  sieve,
+  sift,
+  active,
+  open,
+  ask,
+}: {
+  model: Model;
+  sieve: Sieve;
+  sift: (next: Sieve) => void;
+  active?: string;
+  open: (id: string) => void;
+  ask: () => void;
+}) {
+  if (!model.decisions.length)
+    return model.ready ? (
+      <Empty motif="quill">
+        <h2>What are you weighing up?</h2>
+        <p>
+          Hold a question here until it is ready. Later the page shows what you thought, next to
+          what came of it.
+        </p>
+        {model.canAdd && (
+          <Action tone="tonal" onClick={ask}>
+            Hold a question
+          </Action>
+        )}
+      </Empty>
+    ) : (
+      <Skeleton label="Opening your decisions…" />
+    );
+  const rows = sieved(model.decisions, sieve);
+  const has = new Set(rows.map((r) => r.id));
+  const kept = (list: Row[]) => list.filter((r) => has.has(r.id));
+  const due = new Set(model.due.map((r) => r.id));
+  const list = { model, active, open };
   return (
-    <div className="widget stack">
-      <span className="eyebrow">Decisions</span>
-      <h2>{model.due.length ? 'Ready for Hindsight' : 'Life Ledger'}</h2>
-      {rows.length ? (
-        <div className="entries">
-          {rows.map((item) => (
-            <div key={item.id} className="entry">
-              <span className="entry-name">
-                <strong>{item.payload.title}</strong>
-                <small>{item.payload.chosen || item.payload.emotionalState}</small>
-              </span>
-            </div>
-          ))}
+    <div className="decision-shelf">
+      <Filters model={model} sieve={sieve} sift={sift} />
+      {!rows.length && (
+        <div className="stack" role="status">
+          <p className="quiet">Nothing here fits what you are looking for.</p>
+          <Action className="start" onClick={() => sift(everything)}>
+            Show everything
+          </Action>
         </div>
-      ) : (
-        <p className="quiet">Record important choices before hindsight rewrites your reasoning.</p>
       )}
-      <Action onClick={() => model.navigate('/p/decisions')}>Open decisions</Action>
+      <Cards {...list} title="Open questions" rows={kept(model.open)} />
+      <Cards {...list} title="To look back on" rows={kept(model.due)} />
+      <Cards
+        {...list}
+        title="Decided"
+        rows={rows.filter((r) => phaseOf(r.payload) === 'decided' && !due.has(r.id))}
+      />
+      <Cards {...list} title="Let go" rows={rows.filter((r) => phaseOf(r.payload) === 'let_go')} />
     </div>
   );
 }
-
-function Review({ model, item }: { model: Model; item: Row }) {
-  const p = item.payload;
-  const reviewed = p.status === 'Reviewed';
-  const [writing, write] = useState(!reviewed);
-  const [opened, hold] = useState(item);
-  const was = opened.payload;
-  const [outcome, setOutcome] = useState(p.outcome ?? '');
-  const [lessons, setLessons] = useState(p.lessons ?? '');
-  const editable = model.canEdit(item);
-  if (reviewed && !writing)
+function Principles({
+  model,
+  open,
+  write,
+}: {
+  model: Model;
+  open: (id: string) => void;
+  write: () => void;
+}) {
+  if (!model.principles.length)
     return (
-      <section className="leaf" aria-label="Outcome review">
-        <h3 className="eyebrow">With hindsight</h3>
-        <p className="record-text memory">{p.outcome || 'Reviewed without a note.'}</p>
-        {p.lessons && (
-          <>
-            <h3 className="eyebrow">What it taught</h3>
-            <p className="record-text">{p.lessons}</p>
-          </>
-        )}
-        {editable && (
-          <Action
-            onClick={() => {
-              hold(item);
-              setOutcome(p.outcome ?? '');
-              setLessons(p.lessons ?? '');
-              write(true);
-            }}
-          >
-            Edit review
+      <Empty motif="quill">
+        <h2>Keep the rules you earned.</h2>
+        <p>A lesson from a decision can become a sentence you read before the next one.</p>
+        {model.canAdd && (
+          <Action tone="tonal" onClick={write}>
+            Write a principle
           </Action>
         )}
-      </section>
-    );
-  if (!editable) return null;
-  return (
-    <form
-      className="leaf"
-      aria-label="Outcome review"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const facts = {
-          outcome: outcome.trim(),
-          lessons: lessons.trim(),
-          status: 'Reviewed' as const,
-          activity: { ...was.activity, [model.today]: (was.activity[model.today] ?? 0) + 1 },
-        };
-        if (!model.edit(opened, { ...opened, payload: { ...was, ...facts } })) return;
-        write(false);
-        useShellStore
-          .getState()
-          .pushToast({ message: 'Decision outcome review saved', tone: 'positive' });
-      }}
-    >
-      <h3 className="eyebrow">Outcome review</h3>
-      <label className="field">
-        What actually happened?
-        <textarea
-          maxLength={3000}
-          value={outcome}
-          onChange={(e) => setOutcome(e.target.value)}
-          placeholder="Compare expectations against reality…"
-        />
-      </label>
-      <label className="field">
-        Lessons learned
-        <textarea
-          maxLength={3000}
-          value={lessons}
-          onChange={(e) => setLessons(e.target.value)}
-          placeholder="What would you repeat or adjust next time?"
-        />
-      </label>
-      <Action type="submit" tone="primary">
-        Save review
-      </Action>
-    </form>
-  );
-}
-function Detail({ model, item }: { model: Model; item: Row }) {
-  const p = item.payload;
-  // A chosen path that was not on the list still belongs in it.
-  const options = p.chosen && !p.options.includes(p.chosen) ? [...p.options, p.chosen] : p.options;
-  if (p.kind === 'principle')
-    return p.context ? (
-      <Prose body={p.context} />
-    ) : (
-      <p className="quiet">No context was written.</p>
+      </Empty>
     );
   return (
-    <>
-      <p className="quiet">
-        Decided {format(model.madeOn(item), undefined, { dateStyle: 'long' })}, feeling{' '}
-        {p.emotionalState.toLowerCase()}.
-        {p.status === 'Open' &&
-          p.reviewDate &&
-          isValidLocalDate(p.reviewDate) &&
-          ` Look back on ${format(p.reviewDate, undefined, { dateStyle: 'long' })}.`}
-      </p>
-      {p.context && <Prose body={p.context} />}
-      {options.length > 0 && (
-        <section className="record-block" aria-label="Options considered">
-          <h3 className="eyebrow">Options considered</h3>
-          <ul className="paths">
-            {options.map((o) => (
-              <li key={o} data-chosen={o === p.chosen}>
-                <span>{o}</span>
-                {o === p.chosen && <span className="pill accent">Chosen</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {p.assumptions && (
-        <section className="record-block" aria-label="Assumptions">
-          <h3 className="eyebrow">What you assumed</h3>
-          <p className="record-text">{p.assumptions}</p>
-        </section>
-      )}
-      <Review key={item.id} model={model} item={item} />
-    </>
+    <ol className="principles">
+      {model.principles.map(({ id, payload }) => (
+        <li key={id}>
+          <button type="button" dir="auto" onClick={() => open(id)}>
+            {payload.title}
+          </button>
+          {payload.context && (
+            <p className="quiet" dir="auto">
+              {payload.context}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 
 export default function Decisions() {
   const model = useDecisions();
-  const { today, due } = model;
-  const { settings } = model.context('decisions');
-  const showReviews = featureEnabled(settings, 'reviews', true);
-  const showPrinciples = featureEnabled(settings, 'principles', true);
-  const [chosen, setTab] = useState<'Decisions' | 'Principles'>('Decisions');
-  const tab = showPrinciples ? chosen : 'Decisions';
-  const [adding, setAdding] = useState(false);
-  const [editing, edit] = useState(false);
-  const { active, open } = useOpenRecord(model, 'decisions');
-  const show = (id: string) => {
-    edit(false);
-    open(id);
-  };
-  function review(item: Row) {
-    const { status, reviewDate } = item.payload;
-    if (status === 'Reviewed') return 'Reviewed';
-    if (!reviewDate) return 'No review set';
-    return model.ready(item) ? 'Ready to review' : `Review in ${diff(today, reviewDate)} days`;
+  const { on, today } = model;
+  const [chosen, view] = useState<Tab>('Decisions');
+  const [sieve, sift] = useState<Sieve>(everything);
+  const [asking, ask] = useState<'question' | 'principle'>();
+  const { active, open, missing } = useOpenRecord(model, 'decisions');
+  const tabs: Tab[] = [
+    'Decisions',
+    'Looking back',
+    ...(on('principles') ? (['Principles'] as const) : []),
+  ];
+  const tab = tabs.includes(chosen) ? chosen : 'Decisions';
+  const book = active?.payload.kind === 'decision' ? active : undefined;
+  const principle = active?.payload.kind === 'principle' ? active : undefined;
+  const opened = active?.id;
+  const last = useRef('');
+  useEffect(() => {
+    if (!active) return;
+    // A link may lead to a decision or to a principle. Each has its own place.
+    if (active.payload.kind === 'decision') {
+      view('Decisions');
+      last.current = active.id;
+    } else if (on('principles')) view('Principles');
+  }, [opened]);
+  function close() {
+    open(undefined);
+    // Back in the list, the keyboard goes on where it left.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-record="${last.current}"]`)?.focus(),
+    );
   }
-
+  const show = (next: Tab) => {
+    open(undefined);
+    view(next);
+  };
   useRoomVerbs([
-    model.canAdd && ['New decision', () => setAdding(true)],
-    ['Decisions', () => setTab('Decisions')],
-    showPrinciples && ['Principles', () => setTab('Principles')],
+    model.canAdd && ['New question', () => ask('question')],
+    on('reviews') && [
+      'Reviews due',
+      () => {
+        show('Decisions');
+        sift(everything);
+        open(model.due[0]?.id);
+      },
+    ],
+    on('principles') && ['Principles', () => show('Principles')],
   ]);
   return (
     <div className="page broad showcase">
       <Heading title="Decisions" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="decisions" />
         {model.canAdd && (
-          <Action tone="primary" onClick={() => setAdding(true)}>
-            Log entry
+          <Action
+            tone="primary"
+            onClick={() => ask(tab === 'Principles' ? 'principle' : 'question')}
+          >
+            {tab === 'Principles' ? 'New principle' : 'New question'}
           </Action>
         )}
       </Heading>
       <div className="page-stock">
-        {showReviews && due.length > 0 && (
-          <section className="leaf hindsight-due" aria-label="Ready for hindsight">
-            <h2 className="eyebrow">Ready for honest hindsight</h2>
-            <div className="entries">
-              {due.map((item) => (
-                <div key={item.id} className="entry">
-                  <span className="entry-name">
-                    <strong>{item.payload.title}</strong>
-                    <small>{item.payload.chosen && `You chose: ${item.payload.chosen}`}</small>
-                  </span>
-                  <Action
-                    tone="primary"
-                    aria-label={`Write review: ${item.payload.title}`}
-                    onClick={() => show(item.id)}
-                  >
-                    Write review
-                  </Action>
-                </div>
-              ))}
-            </div>
-          </section>
+        <Tabs values={tabs} value={tab} set={show} />
+        {missing && (
+          <p className="quiet" role="status">
+            What this link led to is not here any more. It may be in Trash.
+          </p>
         )}
-        {showPrinciples && (
-          <Tabs values={['Decisions', 'Principles'] as const} value={tab} set={setTab} />
-        )}
-
-        {tab === 'Principles' ? (
-          model.principles.length ? (
-            <ol className="principles">
-              {model.principles.map((item) => (
-                <li key={item.id}>
-                  <button type="button" onClick={() => show(item.id)}>
-                    {item.payload.title}
-                  </button>
-                  {item.payload.context && <p className="quiet">{item.payload.context}</p>}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <Empty motif="quill">
-              <h2>Keep the rules you earned.</h2>
-              <p>Distill hard-won lessons into principles you can read in one breath.</p>
-              {model.canAdd && (
-                <Action tone="tonal" onClick={() => setAdding(true)}>
-                  Write a principle
-                </Action>
-              )}
-            </Empty>
-          )
-        ) : model.decisions.length ? (
-          <div className="decision-list">
-            {model.decisions.map((item) => (
-              <article key={item.id} className="decision">
-                <time dateTime={model.madeOn(item)}>
-                  {format(model.madeOn(item), undefined, { dateStyle: 'medium' })}
-                </time>
-                <div>
-                  <h2>
-                    <button type="button" className="lead" onClick={() => show(item.id)}>
-                      {item.payload.title}
-                    </button>
-                  </h2>
-                  <p>{item.payload.chosen || item.payload.emotionalState}</p>
-                </div>
-                <span className={`pill ${model.ready(item) ? 'accent' : ''}`}>{review(item)}</span>
-              </article>
-            ))}
+        {tab === 'Decisions' ? (
+          <div className="decision-desk" data-open={!!book}>
+            <Shelf
+              model={model}
+              sieve={sieve}
+              sift={sift}
+              active={book?.id}
+              open={open}
+              ask={() => ask('question')}
+            />
+            {book && <Book key={book.id} item={book} model={model} close={close} />}
           </div>
+        ) : tab === 'Looking back' ? (
+          <Back model={model} open={open} />
         ) : (
-          <Empty motif="quill">
-            <h2>Write your reasoning before hindsight edits it.</h2>
-            <p>
-              Capture a choice, what you assumed and how you felt. Then read it back calmly, months
-              later.
-            </p>
-            {model.canAdd && (
-              <Action tone="tonal" onClick={() => setAdding(true)}>
-                Record a decision
-              </Action>
-            )}
-          </Empty>
+          <Principles model={model} open={open} write={() => ask('principle')} />
         )}
       </div>
-
-      {adding && (
-        <Sheet stowable title="New decision or principle" close={() => setAdding(false)}>
-          <Form model={model} done={() => setAdding(false)} />
+      {asking && (
+        <Sheet
+          stowable
+          title={asking === 'principle' ? 'New principle' : 'New question'}
+          close={() => ask(undefined)}
+        >
+          <Question
+            model={model}
+            principle={asking === 'principle'}
+            done={(id) => {
+              ask(undefined);
+              open(id);
+            }}
+          />
         </Sheet>
       )}
-      {active && (
-        <Sheet stowable title={active.payload.title} close={() => open(undefined)}>
-          {editing ? (
-            <Form model={model} item={active} done={() => edit(false)} />
-          ) : (
-            <>
-              <Detail model={model} item={active} />
-              <RecordFoot
-                model={model}
-                item={active}
-                plugin="decisions"
-                sharing={false}
-                // A decision keeps the words it was made with. Hindsight goes in its review.
-                {...(active.payload.kind === 'principle' ? { edit: () => edit(true) } : {})}
-                close={() => open(undefined)}
-              />
-            </>
-          )}
+      {principle && on('principles') && (
+        <Sheet stowable title={principle.payload.title} close={() => open(undefined)}>
+          <PrinciplePage
+            key={principle.id}
+            item={principle}
+            model={model}
+            close={() => open(undefined)}
+            open={open}
+          />
         </Sheet>
       )}
     </div>
