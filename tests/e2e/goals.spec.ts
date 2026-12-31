@@ -438,6 +438,8 @@ test('a measure that is gone is said and never replaced', async ({ page }) => {
 test('from money to a count: it asks where it stands and mixes nothing', async ({ page }) => {
   await page.setViewportSize(desk);
   await enter(page, everything(), '/p/goals/item/lisbon');
+  // The key belongs to the goal, so it works once the goal is there.
+  await expect(page.getByRole('main').getByRole('button', { name: /^Edit/ }).first()).toBeVisible();
   await page.keyboard.press('e');
   const form = page.getByRole('dialog', { name: 'Edit goal' });
   await expect(form.getByLabel('Target in EUR')).toHaveValue('1200.00');

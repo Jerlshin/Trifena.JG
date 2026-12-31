@@ -627,6 +627,7 @@ export const starWords = (tenths: number) =>
   (tenths / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
 export interface Done {
   end: string;
+  book: boolean;
   pages: number;
 }
 /** Every time this person finished something, also a work they read twice. */
@@ -639,7 +640,11 @@ export function donesOf(
     const { unit, total } = item.payload;
     return timesOf(item, pastOf(item, log))
       .filter((t) => !t.by || t.by === uid)
-      .map(({ end = '' }) => ({ end, pages: unit === 'pages' ? total : 0 }));
+      .map(({ end = '' }) => ({
+        end,
+        book: formatOf(item.payload) === 'Book',
+        pages: unit === 'pages' ? total : 0,
+      }));
   });
 }
 /** One year by month. What has only a year is counted apart. */

@@ -4,6 +4,7 @@ import { addDaysLocalDate, assertLocalDate, shiftMonth } from '@shared/dates/loc
 import type { BackupPluginPayload, BaseDocument, PluginRecord } from '@shared/schemas/base';
 import { z } from 'zod';
 import type {
+  Aim,
   DashboardWidgetDefinition,
   DateRange,
   Fact,
@@ -11,6 +12,7 @@ import type {
   GoalMetricOption,
   GoalMetricReading,
   Measure,
+  MeasureName,
   NormalizedKPI,
   NormalizedTimeSeries,
   NormalizedTimeSeriesPoint,
@@ -298,6 +300,7 @@ export interface Insights {
     plans?: boolean,
   ): Promise<import('./types').TimelineEvent[]>;
   facts?(c: SpaceContext, query: FactQuery): Promise<Fact[]>;
+  aims?(c: SpaceContext, measure: MeasureName): Promise<Aim[]>;
   exportCsv?: PluginExportAdapter['exportCsv'];
 }
 type Loader<T> = () => Promise<T>;
@@ -362,6 +365,9 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
         // What someone keeps to themselves never answers in a shared space.
         if (!readable(c)) return [];
         return (await (await insights()).facts?.(c, query)) ?? [];
+      },
+      async aims(c, measure) {
+        return readable(c) ? ((await (await insights()).aims?.(c, measure)) ?? []) : [];
       },
     },
     timelineProvider: insights && {

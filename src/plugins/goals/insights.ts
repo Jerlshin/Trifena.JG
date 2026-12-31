@@ -7,11 +7,12 @@ import {
   rootOf,
   sum,
 } from '@core/plugins/live';
-import type { Fact, SpaceContext, TimelineEvent } from '@core/plugins/types';
+import type { Aim, Fact, SpaceContext, TimelineEvent } from '@core/plugins/types';
 import { toCsv } from '@shared/csv';
 import {
   assertLocalDate,
   type LocalDateString as Day,
+  diffDaysLocalDate as diff,
   getTodayLocalDate,
 } from '@shared/dates/localDate';
 import {
@@ -253,6 +254,22 @@ export const facts: Insights['facts'] = async (c, { about }) => {
       uri: uriOf(c, g.id),
     }),
   );
+};
+
+const month = 365.25 / 12;
+/** Goals under way that count upward with a measure, as what an even pace asks of each month. */
+export const aims: Insights['aims'] = async (c, { plugin, id }) => {
+  const today = todayOf(c);
+  return (await everyItem<Row>(c, 'goals')).flatMap(({ id: goal, payload: g }): Aim[] => {
+    const follows = g.metric?.plugin === plugin && g.metric.id === id;
+    if (!follows || g.state !== 'Active' || (g.direction ?? 'up') !== 'up') return [];
+    if (!g.due || g.due < today || g.start > today || g.due <= g.start) return [];
+    const whole = (aimOf(g) - (g.from ?? 0)) / 10 ** scaleOf(g);
+    const months = (diff(g.start, g.due) + 1) / month;
+    // A goal shorter than a month asks for all of it in that one.
+    const perMonth = Math.round((whole / Math.max(1, months)) * 10) / 10;
+    return perMonth > 0 ? [{ id: goal, label: g.title, perMonth }] : [];
+  });
 };
 
 /** Two tables: the goals as they stand, and everything noted on the way. */

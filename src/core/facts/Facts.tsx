@@ -1,7 +1,7 @@
 import { useSpace } from '@core/connections/Spaces';
 import { useNoted } from '@core/data/useRows';
 import { parseEntityUri } from '@core/links/types';
-import type { Fact, FactSubject } from '@core/plugins/types';
+import type { Aim, Fact, FactSubject } from '@core/plugins/types';
 import { PluginIcon } from '@core/ui/Icon';
 import { useEffect, useState } from 'react';
 
@@ -33,6 +33,24 @@ export function useFacts(about: FactSubject, except?: string, only?: string) {
     };
   }, [asked, on, except, index, noted]);
   return facts;
+}
+/** What this person wants to reach with one of the asking module's own measures. */
+export function useAims(plugin: string, id: string) {
+  const { configs, registry, context, index } = useSpace();
+  const [aims, set] = useState<Aim[]>([]);
+  const on = configs.flatMap((c) => (c.enabled ? [c.pluginId] : [])).join();
+  useEffect(() => {
+    let live = true;
+    const asked = on.split(',').map((name) => {
+      const answer = registry.getById(name)?.factsProvider?.aims?.(context(name), { plugin, id });
+      return (answer ?? Promise.resolve([])).catch(() => [] as Aim[]);
+    });
+    void Promise.all(asked).then((all) => live && set(all.flat()));
+    return () => {
+      live = false;
+    };
+  }, [on, plugin, id, index]);
+  return aims;
 }
 export function Facts({
   about,

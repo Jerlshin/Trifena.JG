@@ -1,4 +1,5 @@
 import { useLog } from '@core/data/logs';
+import { useAims } from '@core/facts/Facts';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -86,7 +87,9 @@ function PaceFigure({ model }: { model: Library }) {
 }
 
 function YearFigure({ model }: { model: Library }) {
-  const { today, works, uid, years } = model;
+  const { today, works, uid, years, mine } = model;
+  const all = useAims('library', 'library.finished');
+  const books = useAims('library', 'library.books_finished');
   // Only someone who read a work twice needs the older years as well.
   const twice = works.some(({ item }) => (item.payload.times ?? 0) > 1);
   const log = useLog<Entry>('library', twice ? 80 : years);
@@ -99,6 +102,10 @@ function YearFigure({ model }: { model: Library }) {
   const read = pages.reduce((n, v) => n + v, 0);
   // Months that lie ahead say nothing yet.
   const shown = year === today.slice(0, 4) ? Number(today.slice(5, 7)) : 12;
+  // A goal is about now, and about one's own reading. One for books fits a year that holds only books.
+  const now = mine && year === today.slice(0, 4);
+  const only = dones.every((d) => d.book || d.end.slice(0, 4) !== year);
+  const aim = now ? (all[0] ?? (only ? books[0] : undefined)) : undefined;
   const labels = byMonth.slice(0, shown).map((_, i) => monthName(i));
   const need = sum
     ? undefined
@@ -131,6 +138,7 @@ function YearFigure({ model }: { model: Library }) {
         by="Month"
         labels={labels}
         series={[{ id: 'works', label: 'Works', values: byMonth.slice(0, shown), slot: 1 }]}
+        target={aim && { value: aim.perMonth, label: `A month for “${aim.label}”` }}
         format={(n) => count(n, 'work')}
         axis={(n) => String(n)}
       />
