@@ -206,6 +206,13 @@ test('a lunch typed anywhere moves the budget, the pace and what a goal has save
   await main.getByRole('button', { name: 'Budgets', exact: true }).click();
   await expect(main).toContainText('€12.00 of €100.00');
   await expect(main).toContainText('€88.00 left this month');
+
+  // Insights was never told. It asks Money for its days, once a day is over.
+  await page.clock.setFixedTime(new Date('2026-05-15T07:40:00.000Z'));
+  await page.goto('/p/analytics');
+  await main.locator('.tabs').first().getByRole('button', { name: 'Measures' }).click();
+  await main.getByLabel('Show', { exact: true }).selectOption({ label: 'Spending' });
+  await expect(page.getByRole('figure', { name: 'Spending', exact: true })).toContainText('€12.00');
 });
 
 /** A question is held in one line, decided, and looked back on when its day has come. */

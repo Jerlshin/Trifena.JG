@@ -42,10 +42,10 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 | **Tasks & Focus** | Natural-language shorthand (`Call mom next fri 20m every month !high #family`), Today/Upcoming/Board/Logbook & built-in Focus Timer |
 | **Notes & Second Brain** | Live Write/Split/Read Markdown, inline dashboard Scratchpad, fuzzy `[[links]]`, conflict-copy protection & server-locked Time Capsules |
 | **Money & Splits** | Exact integer math in 32 currencies with frozen daily FX, Net Worth & 30-day Runway, `#trip` envelopes, bills & fewest-payment circle splits |
-| **Scripture & Reflections** | 73-book & 66-book canon navigation (zero bundled copyrighted text), Study Chains, 3-stage Cloze Verse Memory studio, Prayer List & reading plans |
+| **Scripture & Reflections** | 73-book & 66-book canon navigation (zero bundled copyrighted text), reading plans that wait, verses by heart & prayers with their story |
 | **Mood & Journal** | 10-second Emotion Compass check-in, clickable Year-in-Pixels, weekly reflection & blind-reveal circle questions |
 | **Goals & Milestones** | Quarterly/yearly milestones live-linked to habits, savings wallets, tasks, library & custom Forge modules |
-| **Insights** | Cross-module trends, dual-series correlation visual proof, Life-Area balance & 1-tap Sunday digest to Notes |
+| **Insights** | Questions about two measures, honest links between modules, your week on one page & areas of life |
 
 ### Expanded Life-OS Modules (Tier 2 — Opt-In)
 | Module | Highlights |
