@@ -1,10 +1,9 @@
 import { useSpace } from '@core/connections/Spaces';
 import { Action } from '../../design-system/Primitives';
 import { Shelf } from '../../design-system/Shelf';
-import { Far } from './Desk';
 import { byLastRead, count, endOf, glance, placeWords, type Shelved } from './engine';
-import { PlaceForm } from './Place';
-import { spineOf } from './Shelves';
+import { Far, PlaceForm } from './Place';
+import { spineOf } from './spine';
 import { noteProgress, type Shelves, tell, useLibrary, useShelves } from './store';
 
 function Open({ model, shelved, form }: { model: Shelves; shelved: Shelved; form: boolean }) {

@@ -1,40 +1,22 @@
 import { Movable, Sort } from '@core/ui/Sort';
-import { type LocalDateString as Day, isValidLocalDate } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
-import { Shelf, type Spine } from '../../design-system/Shelf';
+import { Shelf } from '../../design-system/Shelf';
 import { Rating } from './Ending';
 import {
   count,
-  dateWords,
-  endOf,
   formatOf,
   lengthWords,
   loanWords,
   placed,
   placeWords,
   type Shelved,
-  type Standing,
   shelfNames,
   yearOf,
 } from './engine';
+import { endWords, spineOf } from './spine';
 import { type Library, shelve, tell } from './store';
 
-const endWords = (now: Standing, today: Day) => {
-  const end = endOf(now);
-  if (end.length === 10 && isValidLocalDate(end)) return `finished ${dateWords(end, today)}`;
-  return end ? `finished in ${end}` : 'finished';
-};
-export const spineOf = ({ item: { id, payload: p }, now }: Shelved, today: Day): Spine => ({
-  id,
-  title: p.title,
-  by: p.creator || undefined,
-  format: formatOf(p),
-  ...(p.unit === 'pages' ? { length: p.total || null } : { size: lengthWords(p) }),
-  words: [endWords(now, today), now.rating && `${now.rating} of 5 stars`]
-    .filter(Boolean)
-    .join(', '),
-});
 const undated = 'Without a year';
 
 /** What was finished, a year at a time, as spines on a board. */

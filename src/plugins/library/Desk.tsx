@@ -1,6 +1,5 @@
 import { Square, Timer as Watch } from 'lucide-react';
 import { useState } from 'react';
-import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import { Stars } from './Ending';
 import {
@@ -13,13 +12,12 @@ import {
   loanWords,
   placeWords,
   type Row,
-  ratioOf,
   type Shelved,
   standingIn,
   timesOf,
   type Work,
 } from './engine';
-import { PlaceForm } from './Place';
+import { Far, PlaceForm } from './Place';
 import {
   finishWork,
   type Library,
@@ -31,13 +29,6 @@ import {
 } from './store';
 import type { Timer } from './timer';
 
-export function Far({ item, now }: Shelved) {
-  const p = item.payload;
-  const ratio = ratioOf(p, now.progress);
-  return ratio === undefined ? null : (
-    <Meter bare ratio={ratio} label={`${p.title}: ${placeWords({ ...p, ...now }, now.progress)}`} />
-  );
-}
 /** How long it still takes, once three days of reading say how fast someone reads. */
 export function TimeLeft({ model, item, now }: Shelved & { model: Library }) {
   const pace = model.paceFor(item);

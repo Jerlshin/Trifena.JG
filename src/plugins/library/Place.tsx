@@ -1,17 +1,29 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Meter } from '../../design-system/Figures';
 import { Action } from '../../design-system/Primitives';
 import {
   clampTo,
   formatOf,
   isPercent,
   lengthWords,
+  placeWords,
   type Row,
+  ratioOf,
+  type Shelved,
   type Standing,
   usualStep,
 } from './engine';
 import type { Reach } from './store';
 
+/** How far a work is read, as a bar with its place in words for those who hear it. */
+export function Far({ item, now }: Shelved) {
+  const p = item.payload;
+  const ratio = ratioOf(p, now.progress);
+  return ratio === undefined ? null : (
+    <Meter bare ratio={ratio} label={`${p.title}: ${placeWords({ ...p, ...now }, now.progress)}`} />
+  );
+}
 const names: Record<string, string> = {
   pages: 'Page',
   percent: 'Percent',

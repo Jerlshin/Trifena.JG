@@ -10,7 +10,7 @@ import {
 } from '@shared/dates/localDate';
 import { Fragment, type ReactNode, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
-import { Far, Reading, TimeLeft } from './Desk';
+import { Reading, TimeLeft } from './Desk';
 import { EndingForm, Rating } from './Ending';
 import {
   dateWords,
@@ -29,6 +29,7 @@ import {
   unitWords,
 } from './engine';
 import { WorkForm } from './Form';
+import { Far } from './Place';
 import { WorkQuotes } from './Quotes';
 import {
   dropRead,
