@@ -155,3 +155,54 @@ test('sleep and mood stand side by side in the Journal, and a circle hears of ne
   );
   expect(shared).not.toMatch(/sleepHours|"mood"/);
 });
+
+test('a lunch typed anywhere moves the budget, the pace and what a goal has saved', async ({
+  page,
+}) => {
+  // The middle of a month, so that a pace has days behind it and days ahead.
+  await page.clock.setFixedTime(new Date('2026-05-14T10:40:00.000Z'));
+  await offlineRates(page);
+  const saving = {
+    title: 'Save 500',
+    ...{ body: '', tags: [], links: [], activity: {} },
+    start: '2026-05-01',
+    due: '2026-07-31',
+    target: 50_000,
+    unit: 'EUR',
+    currency: 'EUR',
+    metric: { plugin: 'money', id: 'saved', label: 'Saved in this period' },
+    progress: { value: 0, asOf: '' },
+    milestones: [],
+    state: 'Active',
+  };
+  const eating = {
+    kind: 'budget',
+    title: 'Eating out',
+    category: 'Eating out',
+    currency: 'EUR',
+    limit: 10_000,
+    tags: [],
+    links: [],
+  };
+  await settle(page, [
+    wallet,
+    record('money', 'eating', eating),
+    record('goals', 'saving', saving),
+  ]);
+  const main = page.locator('main');
+  await page.goto('/p/tasks');
+  await line(page, 'got 300 salary', '300');
+  await page.goto('/p/goals');
+  await expect(main).toContainText(/€300(\.00)? of €500/);
+
+  await page.goto('/p/tasks');
+  await line(page, 'spent 12 lunch', 'Lunch€12.00');
+  await page.goto('/p/goals');
+  await expect(main).toContainText(/€288(\.00)? of €500/);
+  await page.goto('/p/money');
+  await expect(page.getByRole('heading', { name: 'Pace' })).toBeVisible();
+  await expect(main).toContainText('€12.00');
+  await main.getByRole('button', { name: 'Budgets', exact: true }).click();
+  await expect(main).toContainText('€12.00 of €100.00');
+  await expect(main).toContainText('€88.00 left this month');
+});
