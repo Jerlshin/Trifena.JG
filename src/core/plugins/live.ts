@@ -10,6 +10,7 @@ import type {
   FactQuery,
   GoalMetricOption,
   GoalMetricReading,
+  Measure,
   NormalizedKPI,
   NormalizedTimeSeries,
   NormalizedTimeSeriesPoint,
@@ -257,6 +258,16 @@ export function within(points: Map<string, number>, r: DateRange): NormalizedTim
     .filter(([date]) => date >= r.startDate && date <= r.endDate)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([date, value]) => ({ date, value }));
+}
+/** Finds a measure by its name. One that is not offered any more is not read, whatever it would say. */
+export async function measureOf(
+  manifest: TrifenaPluginManifest | undefined,
+  c: SpaceContext,
+  id: string,
+): Promise<Measure | null> {
+  const provider = manifest?.goalMetricProvider;
+  const option = (await provider?.listMetrics(c))?.find((o) => o.id === id);
+  return provider && option ? { option, read: (r) => provider.readMetric(c, id, r) } : null;
 }
 export async function activityPoints(c: SpaceContext, id: string, r: DateRange) {
   const totals = new Map<string, number>();

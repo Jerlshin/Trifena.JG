@@ -5,7 +5,7 @@ import {
 } from '@shared/dates/localDate';
 import { type PointerEvent, useState } from 'react';
 import { cut, Figure, type KeyEntry, Rows, type Told, useMarkId, useWidth, Weave } from './Figure';
-import { clamp, dateTicks, type Format, lowest, ticks } from './geometry';
+import { around, clamp, dateTicks, type Format, lowest, ticks } from './geometry';
 
 export interface Ahead {
   day: Day;
@@ -34,6 +34,7 @@ export function Runway({
   target,
   low = true,
   smooth = false,
+  from = 'zero',
   names = { value: 'Expected', range: 'Likely range', past: 'So far' },
   height = 220,
 }: Told & {
@@ -52,6 +53,8 @@ export function Runway({
   low?: boolean;
   /** Straight lines between days instead of steps, for a forecast that grows evenly. */
   smooth?: boolean;
+  /** `data` lets the scale begin near the values, as on `Trend`, where zero says nothing. */
+  from?: 'zero' | 'data';
   names?: { value: string; range: string; past: string };
   height?: number;
 }) {
@@ -68,12 +71,9 @@ export function Runway({
   const known = all.flatMap((p) => [p.value, p.low ?? p.value, p.high ?? p.value]);
   if (floor) known.push(floor.value);
   if (target) known.push(target.value);
-  const marks = ticks(
-    Math.min(0, ...known),
-    Math.max(0, ...known),
-    5,
-    known.every(Number.isInteger),
-  );
+  const [lower, upmost] =
+    from === 'data' ? around(known) : [Math.min(0, ...known), Math.max(0, ...known)];
+  const marks = ticks(lower, upmost, 5, known.every(Number.isInteger));
   const bottom = marks[0] ?? 0;
   const peak = marks.at(-1) ?? 1;
   const ticksWide = Math.max(...marks.map((m) => axis(m).length));
