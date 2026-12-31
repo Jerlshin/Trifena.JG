@@ -394,10 +394,11 @@ describe('words and settings', () => {
       ['2026-12-14', { ...at('23:20', 450), bed: '23:20', up: '06:50' }],
       ['2026-12-15', { ...at('00:30', 380), bed: '00:30', up: '06:50' }],
     ] as [Day, Noted][];
-    const usual = { bed: '23:20', up: '06:50' };
+    const usual = { bed: '23:20', up: '06:50', n: 12 };
     expect(nightsFinding(week, usual)).toBe('Usually 23:20 to 6:50. Tuesday began 1 h 10 later.');
     expect(nightsFinding(week.slice(0, 1), usual)).toBe('Usually 23:20 to 6:50.');
     expect(nightsFinding(week, null)).toBe('2 of 2 nights are noted.');
+    expect(nightsFinding(week, { ...usual, n: 6 })).toBe('2 of 2 nights are noted.');
   });
   it('says of private parts only that they exist, and nothing when they are off', () => {
     const d = read({

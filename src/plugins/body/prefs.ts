@@ -40,6 +40,8 @@ export interface Prefs {
   measures: Measure[];
   /** Seconds between two sets. */
   rest: number;
+  /** Minutes of sleep someone aims for. Nobody is given an aim they did not choose. */
+  aim?: number;
 }
 export const standard: Prefs = {
   cups: [250, 500],
@@ -78,6 +80,9 @@ export function prefsOf(settings: Record<string, unknown> | undefined): Prefs {
     factors: names(s.factors, standard.factors),
     symptoms: names(s.symptoms, standard.symptoms),
     measures: allMeasures.filter((m) => picked.includes(m)),
+    ...(Number.isInteger(s.aim) && Number(s.aim) >= 60 && Number(s.aim) <= 960
+      ? { aim: Number(s.aim) }
+      : {}),
     rest:
       Number.isInteger(s.rest) && Number(s.rest) >= 0
         ? Math.min(600, Number(s.rest))

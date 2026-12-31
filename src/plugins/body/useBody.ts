@@ -39,19 +39,25 @@ const monthsBetween = (from: Day, to: Day) => {
   for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = shiftMonth(m, 1)) months.push(m);
   return months;
 };
+/** The time on this person's clock, "HH:MM". */
+export const timeNow = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format();
+
 /** Water waits this long for the day to arrive, so a glass is added to what is there already. */
 const patience = 4000;
 
 /**
- * The days up to one of them. A page listens to the months they are in. A widget listens only to the
- * month it needs and uses the one before when this device still remembers it, so it costs no more.
+ * The days up to one of them. It listens to the months the last `need` days are in, and uses what
+ * this device remembers of the others. A widget asks only for the few days it draws.
  */
-export function useBody(day: Day, { span = reach, small = false } = {}) {
+export function useBody(
+  day: Day,
+  { span = reach, need = span }: { span?: number; need?: number } = {},
+) {
   const { repo, profile, mine } = useSpace();
   const { uid } = profile;
-  const from = add(day, -span);
-  const wanted = mine ? monthsBetween(from, day) : [];
-  const asked = small ? wanted.slice(-1) : wanted;
+  const wanted = mine ? monthsBetween(add(day, -span), day) : [];
+  const asked = mine ? monthsBetween(add(day, -need), day) : [];
   useListening(
     repo,
     asked.map((m) => monthQuery(uid, m)),
@@ -74,12 +80,12 @@ export function useBody(day: Day, { span = reach, small = false } = {}) {
     if (!mine) return;
     const back = undoing(raw(), patch);
     repo.post([dayChange(uid, day, patch, month())]);
-    if (say)
-      useShellStore.getState().pushToast({
-        message: say,
-        undoLabel: 'Undo',
-        onUndo: () => repo.post([dayChange(uid, day, back, month())]),
-      });
+    if (!say) return;
+    useShellStore.getState().pushToast({
+      message: say,
+      undoLabel: 'Undo',
+      onUndo: () => void repo.post([dayChange(uid, day, back, month())]),
+    });
   }
 
   /** Poured before the day was here. It shows at once and is added as soon as the rest is known. */
@@ -120,7 +126,7 @@ export function useBody(day: Day, { span = reach, small = false } = {}) {
     raw,
     ready,
     /** Every month that was asked for has answered. */
-    full: seen.every((s) => s.rows !== undefined),
+    full: seen.slice(-asked.length).every((s) => s.rows !== undefined),
     mine: !!mine,
     timezone: profile.timezone,
     save,

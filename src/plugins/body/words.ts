@@ -1,7 +1,7 @@
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import type { Usual } from '@shared/stats';
-import { type Dose, type Measures, type Move, minuteOf, type Noted, shift } from './engine';
+import { type Dose, enough, type Measures, type Move, minuteOf, type Noted, shift } from './engine';
 import type { Prefs } from './prefs';
 
 /** 450 → "7 h 30". */
@@ -61,10 +61,10 @@ export function nightWords({ slept, bed, up }: Pick<Noted, 'slept' | 'bed' | 'up
 /** "Usually 23:20 to 6:50. Tuesday began 1 h 10 later." */
 export function nightsFinding(
   nights: readonly (readonly [Day, Noted | undefined])[],
-  usual: { bed: string; up: string } | null,
+  usual: { bed: string; up: string; n: number } | null,
 ) {
   const known = nights.flatMap(([day, n]) => (n?.bed && n.up ? [{ day, bed: n.bed }] : []));
-  if (!usual) {
+  if (!usual || usual.n < enough) {
     const slept = nights.filter(([, n]) => n?.slept).length;
     return slept ? `${slept} of ${nights.length} nights are noted.` : '';
   }
