@@ -1,5 +1,10 @@
-import { useDays } from '@core/river/gather';
-import { addDaysLocalDate as add, formatLocalDate } from '@shared/dates/localDate';
+import { useSpace } from '@core/connections/Spaces';
+import type { TimelineEvent } from '@core/plugins/types';
+import {
+  addDaysLocalDate as add,
+  type LocalDateString as Day,
+  formatLocalDate,
+} from '@shared/dates/localDate';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Gauge } from '../../design-system/Gauge';
@@ -235,6 +240,34 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
   );
 }
 
+/**
+ * What stands in the calendar of a day, from the room for time. Only that one is asked, because all
+ * of them together would cost a visit here more than the tasks themselves. Undefined when it failed.
+ */
+function useCalendar(day: Day): TimelineEvent[] | undefined {
+  const { registry, configs, context, index } = useSpace();
+  const [events, set] = useState<TimelineEvent[] | undefined>([]);
+  const on = configs.some((c) => c.pluginId === 'rhythm' && c.enabled);
+  const ask = useRef(context);
+  ask.current = context;
+  useEffect(() => {
+    let live = true;
+    const provider = on ? registry.getById('rhythm')?.timelineProvider : undefined;
+    const answer = provider?.projectTimeline(ask.current('rhythm'), {
+      startDate: day,
+      endDate: day,
+    });
+    Promise.resolve(answer ?? []).then(
+      (found) => live && set(found),
+      () => live && set(undefined),
+    );
+    return () => {
+      live = false;
+    };
+    // `index` changes with every record on screen, so a block made meanwhile counts at once.
+  }, [day, on, registry, index]);
+  return events;
+}
 /** How full the day is: estimates below, timed events from other rooms on top of them. */
 export function Edge({
   tasks,
@@ -247,10 +280,9 @@ export function Edge({
   brief?: boolean;
 }) {
   const { today } = model;
-  const days = useDays({ startDate: today, endDate: today });
-  const events = days?.events.filter((e) => e.pluginId !== 'tasks') ?? [];
+  const busy = useCalendar(today);
   const free = freeTime(model.settings)[weekday(today)] ?? 0;
-  const day = capacity(tasks, events, free);
+  const day = capacity(tasks, busy ?? [], free);
   if (brief && !day.planned && !day.calendar)
     return (
       <p>
@@ -263,7 +295,7 @@ export function Edge({
     <Gauge
       vertical
       label="How full today is"
-      finding={capacityWords(day)}
+      finding={`${capacityWords(day)}${busy ? '' : '. The calendar could not be read just now'}`}
       value={day.planned}
       valueLabel="Planned"
       second={day.calendar ? { value: day.calendar, label: 'In the calendar' } : undefined}

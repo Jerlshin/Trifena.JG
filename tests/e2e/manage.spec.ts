@@ -58,7 +58,12 @@ test('nothing leaves Trash for good without a second, named step', async ({ page
   await page.getByLabel('New task', { exact: true }).fill('Old errand');
   await button(page, 'Add task').click();
   await button(page, 'Old errand').click();
-  await page.getByRole('dialog').getByRole('button', { name: /trash/i }).click();
+  await page
+    .getByRole('region', { name: 'Task details' })
+    .getByRole('button', { name: /trash/i })
+    .click();
+  // The page scrolled to that button, so the bar has moved out of the way. The top edge brings it back.
+  await page.mouse.move(640, 4);
   await button(page, 'Trifena Horizon menu').click();
   await button(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Trash' }).click();

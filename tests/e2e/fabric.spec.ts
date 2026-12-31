@@ -87,13 +87,15 @@ test('an address opens its own record, in its own circle, and says when it is go
   await offlineRates(page);
   await settle(page, fullLife());
   await page.goto('/p/tasks/item/call');
-  await expect(page.getByText('Call the dentist').first()).toBeVisible();
+  const title = page.getByLabel('Title', { exact: true });
+  await expect(title).toHaveValue('Call the dentist');
   // The same module, but the record lives with the circle. The address says so.
   await page.goto('/p/tasks/item/tasks-001?in=garden');
-  await expect(page.getByText(/^Shared lamp/).first()).toBeVisible();
+  await expect(title).toHaveValue(/^Shared lamp/);
   await page.goto('/p/tasks/item/never-was');
   await expect(page.getByText('This record is no longer here', { exact: false })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(title).toHaveCount(0);
 });
 
 test('a link is there before its target has arrived, and one tap looks through every module', async ({

@@ -82,7 +82,7 @@ test('the daily loop on a phone: say it, finish it, take it back, move it on', a
   await field.press('Enter');
   await expect(field).toHaveValue('');
   await expect(field).toBeFocused();
-  await expect(page.locator('.task-said')).toContainText('Added “call bank” for Tomorrow');
+  await expect(page.locator('.task-said')).toHaveText('Added for Tomorrow.');
   await field.fill('buy sun cream');
   await expect(chips).toHaveCount(0);
   await field.press('Enter');

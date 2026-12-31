@@ -71,10 +71,7 @@ export function Compose({
         const day = startOf(task);
         const where = onAdded?.(task);
         say(
-          [
-            `Added “${task.title}”${day ? ` for ${dayName(day, model.today)}` : ', without a day'}.`,
-            where,
-          ]
+          [`Added${day ? ` for ${dayName(day, model.today)}` : ' without a day'}.`, where]
             .filter(Boolean)
             .join(' '),
         );
