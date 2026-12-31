@@ -57,7 +57,7 @@ export async function commit(ctx: SpaceContext, parsed): Promise<CommitResult>;
 
 Return `null` unless the line really speaks to this module. A line nobody claims becomes a task when it names a day and a note otherwise. `match` runs on every key press, so it reads nothing.
 
-`CaptureContext` has `today`, `timezone`, `currency`, `spaceType`, `weekStart` and `index`, the titles of all records, for matching names. `commit` returns `{ ok: true, uri, label, undo }` or `{ ok: false, why }`. The notice repeats `label`, so it must say what was really stored. Use the readers in `shared/capture`. Use `keep(ctx, plugin, item)` from `@core/data/save` to store, so events and `soon` match those of a form.
+`CaptureContext` has `today`, `timezone`, `currency`, `spaceType`, `weekStart` and `index`, the titles of all records, for matching names. `commit` returns `{ ok: true, uri, label, undo }` or `{ ok: false, why }`. The notice repeats `label`, so it must say what was really stored. Use the readers in `shared/capture` (section 8). Use `keep(ctx, plugin, item)` from `@core/data/save` to store, so events and `soon` match those of a form.
 
 ## 4. Logs
 
@@ -88,7 +88,42 @@ A new collection is in the backup once it is listed in `extraCollections` in `sr
 
 Give each entry an `id`. Two people changing different entries at the same moment then both win (C-11). `entryId()` from `@core/data/documents` makes one.
 
-## 8. Where the build differs from 00
+## 8. Reading text: `shared/capture`, `shared/repeat`, `shared/calendar`, `shared/contacts`, `shared/stats`, `shared/csv`
+
+Each reader returns `{ value, start, end, text }` or `null`. `without(text, ...found)` gives the rest, which is the title. A repeat, a weekday or an amount means the same in every module because all of them read it here.
+
+- **Order matters.** Read the repeat before `findDay`: "monthly until 12 May" is not due on 12 May. Read Scripture before clocks: "John 3:16" is also 03:16. Read money before clocks after a word like "spent".
+- Remove the verb yourself ("spent", "slept"), or hand it to `without` as a found piece.
+- A bare weekday is never today. "next fri" is the Friday of the next calendar week. `findDay(text, today, { past: true })` for what already happened.
+- "every mon and thu" gives no day. Use `RepeatFound.first`.
+- `Repeat` does not hold the day of the month. Store `anchor` beside it for "the 31st" and pass it on.
+- `lateNext(rule, due, today, anchor)` moves once, to the first date of the rhythm after today. If one date was moved by hand, pass the original due date.
+- `!urgent` and `!1` are high, `!2` normal, `!3` low. "kr" counts only when the home currency uses it.
+- In a calendar `endDay` is the last day included. `parseCalendar` returns `unsupported` with a reason and, where possible, the single event to offer. `describe(rule)` is English only.
+- These files are heavy (capture 10.8 KB, calendar 8.8 KB gzip). Never import them from a manifest.
+
+## 9. Writing: `@core/writing/Writing`
+
+One surface for every long text. Props: `value`, `onChange`, `label` (required), `index`, `links`, `self`, `survey`, `onLinked(item, label)`, `onOpen({ id, pluginId })`, `onCreate(title)`, `modes`, `readOnly`, `max` = 40,000, `extra` for the `/` menu, `onLine(line, text)` for "make a task of this line", and a `ref` with `focus`, `jump`, `insert`.
+
+```tsx
+const { row, patch, current } = useDraft<Note>(item, path, {
+  place: 'Notes',
+  derive: (n) => ({ ...n, links: references(n.body, index, n.links, space.root) }),
+});
+<Writing key={item.id} label="Note body" self={item.id}
+  value={row.payload.body} onChange={(body) => patch({ body })}
+  index={index} links={row.payload.links} survey={survey} onOpen={jump}
+  onLinked={(to, label) => patch({ links: linked(current().payload.links, to, label, space.root) })} />
+```
+
+- Reading only: `Writing readOnly`, or `Prose` with `onWikiLink` and `leads`.
+- `Versions` from `@core/writing/History` lists earlier texts of this device. Call `dropVersions(uid, path, id)` when a text is sealed or deleted for good, or its earlier text stays readable here.
+- `Compare` from `@core/writing/Compare` puts two copies side by side. Flush the copy first, save the result into the original with `saveRevision`, then move the copy to Trash.
+- Renaming: save `renamed(body, old, new)` and pass `linked(links, target, newTitle, root)` as the earlier links. Otherwise the address can be lost.
+- Suggestions have the role `option`.
+
+## 10. Where the build differs from 00
 
 | 00 says | Built | Why |
 | --- | --- | --- |
