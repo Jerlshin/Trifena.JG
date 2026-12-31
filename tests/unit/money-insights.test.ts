@@ -156,6 +156,29 @@ describe('money in the River', () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
     expect(rows[1]?.routePath).toBe('/p/money/item/hall');
   });
+  it('tells a page of plans what is still to come, without asking for the ledger', async () => {
+    await keep('hall', bill);
+    await post('gift', entry('2026-12-23', -4000, { title: 'Gift' }));
+    const local = new LocalDocuments('me', Promise.resolve(repo), {
+      status: () => {},
+      refused: () => {},
+    });
+    const c = ctx({ repo: local });
+    const path = `${root}/ledgerMonths`;
+    const stop = local.follow({ path, whole: true }, () => {});
+    await vi.waitFor(() => expect(local.holds(path)).toBe(true));
+    stop();
+    const asked = [vi.spyOn(repo, 'read'), vi.spyOn(repo, 'page'), vi.spyOn(repo, 'watch')];
+    const plans = await insights.timeline(c, december, true);
+    expect(plans.map((e) => [e.date, e.title]).sort()).toEqual([
+      ['2026-12-21', 'Climbing hall'],
+      ['2026-12-23', '€40.00 spent'],
+      ['2026-12-28', 'Climbing hall'],
+    ]);
+    const paths = asked.flatMap((spy) => spy.mock.calls.map(([at]) => String(at)));
+    expect(paths.filter((at) => at.includes('ledger'))).toEqual([]);
+    await local.close(false);
+  });
   it('leaves bills out where they are turned off, paused or in the past', async () => {
     await keep('hall', bill);
     const off = ctx({ settings: { features: { bills: false } } });
@@ -225,5 +248,24 @@ describe('what other rooms may ask money', () => {
     ]);
     stop();
     await local.close(false);
+  });
+});
+describe('one measure, asked for by its name', () => {
+  const only = async (id: string) => (await insights.metrics(ctx(), id)).filter((m) => m.id === id);
+  it('is the same as in the full list, and reads no list', async () => {
+    await keep('house', wallet('House', { type: 'Liability' }));
+    const everything = await insights.metrics(ctx());
+    const page = vi.spyOn(repo, 'page');
+    for (const id of ['saved', 'wallet:bank', 'owed:house'])
+      expect(await only(id)).toEqual(everything.filter((m) => m.id === id));
+    expect(page).not.toHaveBeenCalled();
+  });
+  it('is gone with its wallet, also when that was only archived', async () => {
+    expect(await only('wallet:bank')).toHaveLength(1);
+    await keep('old', wallet('Closed', { archived: true }));
+    expect(await only('wallet:old')).toEqual([]);
+    expect(await only('wallet:nowhere')).toEqual([]);
+    // A budget is not a wallet, whatever a goal says.
+    expect(await only('owed:bank')).toEqual([]);
   });
 });

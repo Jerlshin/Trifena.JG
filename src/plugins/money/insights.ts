@@ -70,6 +70,18 @@ async function load(c: SpaceContext, r: DateRange): Promise<Posted[]> {
     (e) => e.day >= r.startDate && e.day <= r.endDate,
   );
 }
+/**
+ * Entries someone wrote down for a day still to come. They are rare, so a page of plans takes them
+ * from what this device holds and does not ask for the ledger.
+ */
+async function dated(c: SpaceContext, r: DateRange): Promise<Posted[]> {
+  const repo = repository(c);
+  if (!(repo instanceof LocalDocuments)) return [];
+  await repo.remembered;
+  return standing(entriesOf(repo.held<MonthDoc>(ledgerPath(c)))).filter(
+    (e) => e.day > today(c) && e.day >= r.startDate && e.day <= r.endDate,
+  );
+}
 /** Records of some kinds. A dashboard that does not hold the list asks only for these. */
 async function kept<T extends Record_>(c: SpaceContext, ...kinds: T['kind'][]) {
   try {
@@ -124,9 +136,28 @@ export const digest: Insights['digest'] = async (c, r, rows) => {
 // ---- What a goal can follow ----
 
 const isLoan = ({ payload }: Item<Wallet>) => payload.type === 'Liability';
-export const metrics: Insights['metrics'] = async (c) => {
-  const wallets = (await kept<Wallet>(c, 'wallet')).filter((w) => !w.payload.archived);
+export const metrics: Insights['metrics'] = async (c, only) => {
   const currency = home(c);
+  const saved = {
+    id: 'saved',
+    label: 'Saved in this period',
+    unit: currency,
+    currency,
+    better: 'more' as const,
+  };
+  // It is always there, so nobody has to read the wallets to find it.
+  if (only === saved.id) return [saved];
+  const [what, which] = only?.split(':') ?? [];
+  // One balance needs one wallet. It may be archived or gone by now, so that one is looked at.
+  const one =
+    which && (what === 'wallet' || what === 'owed')
+      ? await readOnce<Item<Record_>>(c, `${rootOf(c)}/modules/money/items/${which}`)
+      : undefined;
+  const found =
+    one === undefined
+      ? await kept<Wallet>(c, 'wallet')
+      : (one && !one.deletedAt ? [one] : []).filter(isKind<Wallet>('wallet'));
+  const wallets = found.filter((w) => !w.payload.archived);
   const loans = wallets.filter(isLoan);
   return [
     ...wallets
@@ -138,13 +169,7 @@ export const metrics: Insights['metrics'] = async (c) => {
         currency: payload.currency,
         better: 'more' as const,
       })),
-    {
-      id: 'saved',
-      label: 'Saved in this period',
-      unit: currency,
-      currency,
-      better: 'more' as const,
-    },
+    saved,
     ...loans.map(({ id, payload }) => ({
       id: `owed:${id}`,
       label: `Left to pay on ${payload.title}`,
@@ -222,8 +247,8 @@ async function coming(c: SpaceContext, r: DateRange): Promise<TimelineEvent[]> {
       }),
   );
 }
-export const timeline: Insights['timeline'] = async (c, r) => {
-  const [entries, ahead] = await Promise.all([load(c, r), coming(c, r)]);
+export const timeline: Insights['timeline'] = async (c, r, plans) => {
+  const [entries, ahead] = await Promise.all([plans ? dated(c, r) : load(c, r), coming(c, r)]);
   const currency = home(c);
   const spent = entries.filter((e) => e.kind === 'expense');
   const daily = spendingByDay(spent, currency, await table(c));

@@ -14,7 +14,10 @@ export interface Change {
    * mark that is null or missing in `data` is removed.
    */
   mergeKey?: string;
-  /** With `mergeKey`: send only the fields named in that mark and leave its others. Null removes one. */
+  /**
+   * With `mergeKey`: send only the fields named in that mark and leave its others. Null removes one.
+   * Maps inside the mark are merged the same way. Lists are replaced.
+   */
   patch?: boolean;
   /**
    * From a form. When someone else changed the same words meanwhile, theirs are kept and this person
@@ -100,6 +103,17 @@ const nested = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Arr
 export const marksOf = (doc?: BaseDocument | null) =>
   ((doc && Reflect.get(doc, 'marks')) ?? {}) as Fields;
 const fieldsOf = (value: unknown) => (nested(value) ? value : {});
+/** Changes the names given at every depth and leaves the others, as a merge in Firestore does. */
+function merged(old: unknown, next: Fields): Fields {
+  const result = { ...fieldsOf(old) };
+  for (const [name, value] of Object.entries(next))
+    if (value === null) delete result[name];
+    // An empty map says that nothing is left under this name.
+    else
+      result[name] =
+        nested(value) && Object.keys(value).length ? merged(result[name], value) : value;
+  return result;
+}
 /** The marks a document holds after a change. Every store follows these rules. */
 export function marked(old: BaseDocument | undefined, change: Change): Fields {
   const { data, mergeKey, patch, add } = change;
@@ -107,13 +121,7 @@ export function marked(old: BaseDocument | undefined, change: Change): Fields {
   if (mergeKey) {
     const next = marksOf(data)[mergeKey];
     if (next === null || next === undefined) delete marks[mergeKey];
-    else if (patch && nested(next)) {
-      const mark: Fields = { ...fieldsOf(marks[mergeKey]) };
-      for (const [name, value] of Object.entries(next))
-        if (value === null) delete mark[name];
-        else mark[name] = value;
-      marks[mergeKey] = mark;
-    } else marks[mergeKey] = next;
+    else marks[mergeKey] = patch && nested(next) ? merged(marks[mergeKey], next) : next;
   }
   for (const [key, value] of Object.entries(add ?? {}))
     marks[key] = Number(marks[key] ?? 0) + value;

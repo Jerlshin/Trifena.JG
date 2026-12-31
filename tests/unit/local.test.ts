@@ -1,6 +1,7 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
 import { InMemoryDataStore } from '@adapters/memory/memoryDataStore';
 import {
+  base,
   type Change,
   change,
   type Documents,
@@ -13,6 +14,7 @@ import { LocalDocuments } from '@core/data/local';
 import { undelivered } from '@core/data/outbox';
 import type { AuthUser } from '@core/data/types';
 import { applyPatch, loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
+import type { BaseDocument } from '@shared/schemas/base';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Note = Item<{ title: string; body: string }>;
@@ -375,4 +377,21 @@ describe('two people save the same record before either hears of the other', () 
     expect(await stored(server, first)).toMatchObject({ title: 'Night ferry', body: 'No bikes' });
     expect(report.clashed).not.toHaveBeenCalled();
   });
+});
+
+it('says so when something beside the lists changes, also when it is taken back', async () => {
+  const server = new Server();
+  const first = note('Tea');
+  const repo = await ready(server, first);
+  const told = vi.fn();
+  const stop = repo.onNote(told);
+  // A record reaches every page with its list, so nobody has to be told twice.
+  repo.post([change(path, revise(first, { payload: { title: 'Coffee', body: '' } }))]);
+  expect(told).not.toHaveBeenCalled();
+  server.refuse = true;
+  const month = { ...base('2026-12'), marks: { lunch: { amount: -1200 } } } as BaseDocument;
+  repo.post([{ ...change('users/me/ledgerMonths', month), mergeKey: 'lunch' }]);
+  expect(told).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(2));
+  stop();
 });

@@ -12,7 +12,7 @@ import {
   type Scopes,
 } from '@core/connections/model';
 import { audited } from '@core/data/audit';
-import { base, type Change, change, collect, revise } from '@core/data/documents';
+import { base, type Change, change, collect, type Documents, revise } from '@core/data/documents';
 import { makeItem } from '@core/data/items';
 import type { PermissionScope } from '@core/plugins/types';
 import {
@@ -493,6 +493,36 @@ it('measures the reads and writes of the busiest pages', async () => {
   expect(await journal.read(`${root}/journalRollups/2026-12`)).toMatchObject({
     marks: { [day]: { mood: 4, energy: 3 } },
   });
+});
+
+it('patches one field of a day, also inside its maps, and leaves the rest of the day alone', async () => {
+  const path = 'users/O/bodyRollups';
+  const send = (repo: Documents, mark: Record<string, unknown>) =>
+    repo.write([
+      {
+        ...change(path, { ...base('2026-11'), marks: { '2026-11-03': mark } } as BaseDocument),
+        mergeKey: '2026-11-03',
+        patch: true,
+      },
+    ]);
+  const seen = async () =>
+    (await owner.read<BaseDocument & { marks: Record<string, unknown> }>(`${path}/2026-11`))?.marks[
+      '2026-11-03'
+    ];
+  // A second device that has not heard of the first one yet.
+  const phone = client('O');
+  await send(owner, { sleepHours: 7.5, m: { kg100: 7140 }, sym: { sore: 2, tired: 1 } });
+  await Promise.all([send(phone, { ml: 250, water: 1 }), send(owner, { m: { pulse: 58 } })]);
+  expect(await seen()).toEqual({
+    sleepHours: 7.5,
+    ml: 250,
+    water: 1,
+    m: { kg100: 7140, pulse: 58 },
+    sym: { sore: 2, tired: 1 },
+  });
+  // Null takes away one field, at any depth, and is never kept as a value.
+  await send(phone, { sleepHours: null, sym: { sore: null }, m: { kg100: null } });
+  expect(await seen()).toEqual({ ml: 250, water: 1, m: { pulse: 58 }, sym: { tired: 1 } });
 });
 
 it('enforces v2 capability walls (body, personal decisions, custom_* Forge) and zero-cron Trash purge', async () => {

@@ -12,6 +12,7 @@ vi.mock('@core/connections/Spaces', () => {
     })),
     context: (id: string) => id,
     index: undefined,
+    repo: { noted: 0, onNote: () => () => {} },
     registry: {
       getById: (id: string) =>
         id

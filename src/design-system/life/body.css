@@ -1,15 +1,7 @@
-/* Body */
+/* A fine instrument: thin lines, small numerals, one hand. */
+/* The check-in of the Journal and its choices are drawn here too. */
 .check-in {
   gap: var(--space-6);
-}
-.body-page .day-strip {
-  border: 0;
-  background: var(--card-stock);
-  border-radius: var(--radius-lg);
-  padding: var(--space-2);
-}
-.body-page .check-in {
-  max-width: 44rem;
 }
 .choices legend {
   font-size: var(--small);
@@ -20,50 +12,219 @@
 .choices .action {
   text-transform: capitalize;
 }
-.hydration {
-  padding: var(--space-3) var(--space-4);
+.body-page .day-strip {
+  border: 0;
   background: var(--card-stock);
   border-radius: var(--radius-lg);
-  box-shadow: var(--rim);
+  padding: var(--space-2);
 }
-.hydration .grow {
-  display: grid;
-}
-.vitals {
-  gap: var(--space-5);
-  background: var(--grain), linear-gradient(165deg, var(--accent-soft) 15%, var(--card-stock));
-  border-radius: var(--deckle);
-  box-shadow: var(--rim);
-}
-.vital {
+/* Rows with a hairline between them. A part that is off leaves no line and no gap. */
+.vital-list {
   display: flex;
-  align-items: center;
-  gap: var(--space-5);
+  flex-direction: column;
+  min-width: 0;
 }
-.vital p {
+.vital-list > * {
+  border-top: var(--rule);
+  padding-block: var(--space-4);
+}
+.vital-list > :first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.vital,
+.night {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.vital .choices .action {
+  text-transform: none;
+}
+.vital > .line {
+  flex-wrap: wrap;
 }
 .vital-now {
-  font: 440 var(--subtitle) / 1.1 var(--font-display);
+  display: block;
+  font: 500 var(--subtitle) / 1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
-.routine-form {
-  background: var(--grain), var(--card-stock);
-  border-radius: var(--deckle);
-  border: 0;
-  box-shadow: var(--rim);
+.night-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+.water-level {
+  height: var(--unit);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-subtle);
+  overflow: hidden;
+}
+.water-level > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--water);
+  transform-origin: left;
+}
+/* Two wheels. The one line in the middle is the value, and the list stops only there. */
+.wheels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.wheel-field {
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+  min-width: 0;
+}
+.wheel {
+  height: calc(3 * var(--touch));
+  padding-block: var(--touch);
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    var(--card-stock) calc(var(--touch) - 1px),
+    var(--border-strong) calc(var(--touch) - 1px) var(--touch),
+    var(--bg-surface) var(--touch) calc(2 * var(--touch)),
+    var(--border-strong) calc(2 * var(--touch)) calc(2 * var(--touch) + 1px),
+    var(--card-stock) calc(2 * var(--touch) + 1px)
+  );
+  cursor: ns-resize;
+}
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+.wheel > span {
+  display: grid;
+  place-items: center;
+  height: var(--touch);
+  scroll-snap-align: center;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.wheel > span[data-on="true"] {
+  color: var(--text-primary);
+  font: 500 var(--subtitle) / 1 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.body-day,
+.look-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--inset);
+  align-items: start;
+}
+/* What to take and when */
+.care-item {
+  display: grid;
+  gap: var(--unit);
+}
+.entries > .care-item {
+  padding-block: var(--space-3);
+  border-bottom: var(--rule);
+}
+.entries > .care-item:last-child {
+  border-bottom: 0;
+}
+.doses {
+  display: grid;
+  gap: var(--unit);
+}
+.doses > li {
+  min-height: var(--touch);
+}
+/* Sets of one exercise */
+.exercise-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-2);
+}
+.set-row .input {
+  text-align: center;
+}
+.set-row[data-done="true"] .input {
+  background: var(--accent-soft);
+}
+.rest-timer {
+  position: sticky;
+  bottom: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.story-page.doctor {
+  max-width: 62rem;
+}
+.doctor .facts > div {
+  display: contents;
 }
 @media (max-width: 1023px) {
-  .vitals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  .body-day {
+    gap: 0;
   }
-  .vitals > h2 {
-    grid-column: 1 / -1;
+  .body-day > .vital-list + .vital-list > :first-child {
+    border-top: var(--rule);
+    padding-top: var(--space-4);
+  }
+}
+@media (min-width: 1024px) {
+  .body-day,
+  .look-more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--margin);
+  }
+  .wheels,
+  .night-form {
+    max-width: 26rem;
   }
 }
 @media (max-width: 767px) {
   .body-page .day-strip {
     padding: var(--unit);
+  }
+  .care-chart {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .water-level > i {
+    transition: transform var(--tap) var(--ease-calm);
+  }
+}
+/* Black on white, whatever the room looks like. */
+@media print {
+  :root:has(.doctor) {
+    --bg-canvas: var(--print-paper);
+  }
+  .desk:has(.body-page .doctor)::after,
+  .desk:has(.doctor) > .horizon,
+  .body-page > .chapter-head {
+    display: none;
+  }
+  .body-page .page-stock {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .story-page.doctor {
+    --text-primary: var(--print-ink);
+    --text-secondary: var(--print-ink);
+    --border-subtle: var(--print-rule);
+    color: var(--print-ink);
+    background: none;
+  }
+  .doctor tr {
+    break-inside: avoid;
   }
 }

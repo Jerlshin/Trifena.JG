@@ -44,7 +44,12 @@ export interface TimelineEvent {
 }
 
 export interface PluginTimelineProvider {
-  projectTimeline(context: SpaceContext, range: DateRange): Promise<TimelineEvent[]>;
+  /** With `plans`, only what is planned is wanted. Leaving out what was logged may save reads. */
+  projectTimeline(
+    context: SpaceContext,
+    range: DateRange,
+    plans?: boolean,
+  ): Promise<TimelineEvent[]>;
 }
 
 export interface CaptureCandidate {
@@ -277,7 +282,8 @@ export interface Measure {
 }
 /** Lets Goals follow another module's numbers without importing it. */
 export interface PluginGoalMetricProvider {
-  listMetrics(context: SpaceContext): Promise<GoalMetricOption[]>;
+  /** With `only`, one measure is wanted, and a module may leave out what would cost a read for it. */
+  listMetrics(context: SpaceContext, only?: string): Promise<GoalMetricOption[]>;
   readMetric(
     context: SpaceContext,
     metricId: string,
