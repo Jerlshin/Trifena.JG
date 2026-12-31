@@ -1,4 +1,4 @@
-import { type Change, change, type Documents, RevisionConflict, revise } from './documents';
+import { type Change, change, type Documents, RevisionConflict, rebase, revise } from './documents';
 import { type Item, makeItem } from './items';
 import { claimTab, openTabs, tabId } from './tab';
 
@@ -6,10 +6,33 @@ export type Text = { title: string; body: string; conflictOf?: string };
 /** Lets a module keep a small index in step with its text, whichever page saves the draft. */
 type Companion = (path: string, item: Item<Text>) => Change[];
 export const companions = new Map<string, () => Promise<Companion>>();
+/**
+ * Joins two versions of one text that did not know of each other. Undefined when they say different
+ * things in the same place, which only a person can decide. Both are kept then.
+ */
+type Reconcile = (mine: Text, theirs: Text) => Text | undefined;
+export const reconcilers = new Map<string, () => Promise<Reconcile>>();
+const pluginOf = (path: string) => path.split('/')[3] ?? '';
 async function changesFor<T extends Text>(path: string, item: Item<T>, guard?: number) {
-  const plugin = path.split('/')[3] ?? '';
-  const companion = await companions.get(plugin)?.();
+  const companion = await companions.get(pluginOf(path))?.();
   return [change(path, item, guard), ...(companion?.(path, item) ?? [])];
+}
+async function joined<T extends Text>(repo: Documents, path: string, draft: Item<T>) {
+  const reconcile = await reconcilers.get(pluginOf(path))?.();
+  if (!reconcile) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const newest = await repo.read<Item<T>>(`${path}/${draft.id}`, 0);
+    const payload =
+      newest && !newest.deletedAt ? reconcile(draft.payload, newest.payload) : undefined;
+    if (!newest || !payload) return;
+    const next = revise(newest, { payload: payload as T });
+    try {
+      await repo.write(await changesFor(path, next, newest.revision));
+      return next;
+    } catch (error) {
+      if (!(error instanceof RevisionConflict)) throw error;
+    }
+  }
 }
 export async function saveRevision<T extends Text>(
   repo: Documents,
@@ -23,13 +46,15 @@ export async function saveRevision<T extends Text>(
     return next;
   } catch (error) {
     if (!(error instanceof RevisionConflict)) throw error;
+    const one = await joined(repo, path, draft);
+    if (one) return one;
     const copy = makeItem(
       uid,
       { ...draft.payload, title: `${draft.payload.title} · Conflict copy`, conflictOf: draft.id },
       draft.shared,
       draft.cap,
     );
-    await repo.write([change(path, copy)]);
+    await repo.write(await changesFor(path, copy));
     return copy;
   }
 }
@@ -128,8 +153,10 @@ export async function flushDraft<T extends Text>(
     const saved = await job;
     const newer = recover<T>(key);
     if (newer && JSON.stringify(newer) !== JSON.stringify(draft)) {
+      // What another device added is in the saved page and not in these newer words.
+      const other = saved.id === draft.id && saved.revision !== draft.revision + 1;
       keepDraft(key, {
-        ...newer,
+        ...(other ? rebase(draft, newer, saved as Item<T>).next : newer),
         id: saved.id,
         revision: saved.revision,
         author: saved.author,
