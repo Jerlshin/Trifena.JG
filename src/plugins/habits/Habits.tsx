@@ -297,8 +297,8 @@ export default function Habits() {
   useRoomVerbs([
     canLog && asks.length > 0 && ['Log habit', () => ask({ what: 'choose' })],
     canLog && asks.length > 0 && ['Rest day', () => ask({ what: 'rest' })],
-    canAdd && ['New habit', () => ask({ what: 'new' })],
     canAdd && active.some(model.canEdit) && ['Take a break', () => ask({ what: 'break' })],
+    canAdd && ['New habit', () => ask({ what: 'new' })],
     ...(canLog ? turns<Tab>(tabs, turn) : []),
   ]);
   if (!model.ready && !model.items.length) return <Skeleton label="Opening habits…" />;
