@@ -204,40 +204,6 @@ const noted = async (page: Page, id: string) =>
     .filter(([key, mark]) => key.startsWith(`${id}_${today}_`) && !mark.gone)
     .map(([, { by: _, t: __, ...mark }]) => mark);
 
-if (process.env.SHOTS)
-  for (const [name, size] of Object.entries({ phone, tablet: { width: 820, height: 1180 }, desk }))
-    test(`pictures ${name}`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await page.setViewportSize(size);
-      await enter(page, everything());
-      const shoot = (what: string) =>
-        page.screenshot({ path: `${process.env.SHOTS}/${name}-${what}.png`, fullPage: true });
-      for (const { id } of [
-        { id: 'books' },
-        { id: 'pages' },
-        { id: 'weight' },
-        { id: 'runs' },
-        { id: 'lisbon' },
-        { id: 'gone' },
-        { id: 'cello' },
-        { id: 'swim' },
-      ]) {
-        await page.goto(`/p/goals/item/${id}`);
-        await expect(page.getByRole('article')).toBeVisible();
-        await page.waitForTimeout(400);
-        await shoot(id);
-      }
-      for (const view of ['Resting', 'Reached', 'Overview']) {
-        await tab(page, view).click();
-        await shoot(view);
-      }
-      await press(page, /^Review/).click();
-      await shoot('review');
-      await page.goto('/p/goals');
-      await press(page, 'New goal').click();
-      await shoot('form');
-    });
-
 const turnTo = (page: Page, title: string) =>
   expect(page.getByRole('article', { name: title })).toBeVisible();
 const swipe = (page: Page, from: number, to: number) =>

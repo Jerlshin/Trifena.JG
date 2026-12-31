@@ -371,9 +371,11 @@ describe('backup v5', () => {
       dryRunImportPersonalBackup(store, 'someone', JSON.stringify(archive), 'replace'),
     ).rejects.toThrow('this account');
   });
-  it('writes spreadsheets for money, habits and tasks', async () => {
+  it('writes spreadsheets for money, habits, tasks and goals', async () => {
     const files = await exportSpreadsheets(await filled(), registry, uid, 'EUR');
     expect(files.map((f) => f.filename).sort()).toEqual([
+      'trifena-goals-history.csv',
+      'trifena-goals.csv',
       'trifena-habits.csv',
       'trifena-money.csv',
       'trifena-tasks.csv',
