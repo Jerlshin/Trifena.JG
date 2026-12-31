@@ -243,6 +243,10 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
 }
 ```
 
+### Added with modules v3
+
+The listing above is the first contract. `src/core/plugins/types.ts` is the authority. A manifest can now also declare when a record wants to be seen (`soon`), when it is finished (`finished`, `happened`), what someone else may tick (`helps`), its measures for Goals and Insights, its facts about another record, its days for The River, and a reader for typed sentences (`omnibox`). All of these are optional. Modules still never import each other: they meet only through these contracts. [Build contracts](modules-v3/06-build-contracts.md) explains how to use each one.
+
 ---
 
 ## 3. Core Shell Responsibilities (Always Active)

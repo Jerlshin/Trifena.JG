@@ -470,6 +470,25 @@ Every change to `firestore.rules` must pass automated `@firebase/rules-unit-test
 | 8 | **Partner B (`editor` in Circle AB)** | Attempt to update `/memberships/AB_B` to escalate own role to `owner` or `admin` | **DENY** |
 | 9 | **Owner A or Editor B (`full_edit`)** | Attempt to `delete` or mutate `txMinorUnits` on a posted `/transactions/{txId}`, or mutate `/auditLogs/{id}` | **DENY** (Immutable ledger & audit trail preserved) |
 
+### 5.4 What the deployed rules hold today
+
+The blueprint above is where the rules started. `firebase/firestore.rules` is the authority. Modules v3 added the following, and `tests/rules/` checks each of them with people who should and should not get through.
+
+| Part | Rule |
+| --- | --- |
+| **Personal only** | Money, Journal, Insights, Body and personal Decisions can never be opened through a grant, whatever the grant says |
+| **Server stamp** | `syncedAt` is the server's own time or absent. A device cannot choose it, so nobody can hide a change from the others |
+| **Helping hands** | In a circle, "contribute" may tick a grocery, mark a chore as done, or finish a task assigned to that person. Only the named fields may change. Words, dates and permissions stay with those who may edit |
+| **Logs** (`/modules/{module}/logs/{year}`) | A year of contacts, services, meals or reviews in one document. In a circle each commit touches one entry, signed by its writer, and no entry is ever removed. A grant never opens a log, because it mixes shared and private records |
+| **Secret wishes** | Neither the person a wish is for nor its writer can claim it. The refusal is the same with and without a claim, so trying reveals nothing. The recipient of a wish cannot be changed |
+| **Ledger** | An entry, its month and its balances agree in one commit or none exist. An entry posted once is never changed. Undoing posts the exact opposite |
+| **Sealed notes and the appreciation jar** | Open by the server's clock |
+| **Trash** | Only the owner deletes for good, and only what is already in Trash |
+
+`doneBy`, `boughtBy` and `lastBy` say who helped. The rules do not check them, so they are a courtesy and not proof.
+
+**Order of a release.** Rules and indexes go first with `npm run deploy:rules`, then the app. An index takes a few minutes to build. Until then a short list arrives unordered instead of failing.
+
 ---
 
 ## 6. Sync & Offline Conflict Resolution Strategy

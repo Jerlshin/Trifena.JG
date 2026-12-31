@@ -48,6 +48,24 @@ Measured in headless Chromium at 1440 × 900 against the Firebase emulators, wit
 
 The real Firestore adapter was also driven through a browser against the deployed rules: a new account, ticks, tasks, a ledger entry, module switches, two devices at once, an offline change delivered later, a page closed in the same instant as a change, and signing out. The database was read directly after each step.
 
+## Whole lists
+
+Added with modules v3. A list used to hold its first fifty records, so a total could be wrong without saying so. Now each module's list is kept in full on the device (`src/core/data/mirror.ts`).
+
+- **The first time** it is read page by page. Each page is kept, so an interrupted read goes on where it stopped.
+- **After that** a listener asks only for what is new since the last answer. The question goes by `syncedAt`, a time set by the server, because clocks of devices disagree. Opening a list of thousands again costs one read plus whatever changed.
+- **Older apps** do not send a stamp. A quick look at recent edits once a day and a count of everything once a week find what they wrote. A list that disagrees with its count is read again.
+- **A total** says so when something is missing. `whole` on a list and `repo.all(path)` tell a view whether it may add up.
+- **A dashboard** never reads a whole list for one number. It reads the few records wanted soonest, ordered by `payload.soon`, and says what is still arriving.
+
+| Two years of records in all sixteen modules, sandbox | Before the limit on dashboards | Now |
+| --- | --- | --- |
+| First dashboard on a new device | 1,983 reads | 65 |
+| Dashboard again | 72 | 24 |
+| Most modules, second visit | 3 to 4 | 3 to 4 |
+
+`tests/e2e/quota.spec.ts` measures this and fails above the limits.
+
 ## Decisions worth knowing
 
 - **No single-tab fallback.** If Firestore’s storage hangs it starts again in memory. A single-tab cache opens the same storage and would hang as well. The outbox keeps changes safe meanwhile.
