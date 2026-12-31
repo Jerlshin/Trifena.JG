@@ -410,3 +410,43 @@ it('a dashboard never fetches a whole list for one number, and uses one that is 
   expect(sweep.mock.calls.length).toBe(asked);
   await repo.close(false);
 });
+it('a dashboard counts once and reads a list that turns out to be short', async () => {
+  const store = new MemoryDocuments();
+  const at = (plugin: string) => `users/me/modules/${plugin}/items`;
+  const add = (plugin: string, n: number) =>
+    store.write(
+      Array.from({ length: n }, (_, i) => ({
+        path: `${at(plugin)}/r${i}`,
+        data: { ...makeItem('me', { title: `R${i}`, activity: {} }), id: `r${i}` },
+      })),
+    );
+  await add('habits', 3);
+  await add('goals', 9);
+  const repo = new LocalDocuments('me', Promise.resolve(store), { status() {}, refused() {} });
+  const manifest = { dashboardQuery: () => ({ filter: {}, size: 4 }) } as never;
+  const ctx = {
+    repo,
+    manifest,
+    thrifty: true,
+    spaceType: 'personal',
+    spaceId: 'me',
+    viewerUid: 'me',
+    effectiveScope: 'full_edit',
+    readOnly: false,
+  } as const;
+  const count = vi.spyOn(store, 'count');
+  expect(await everyItem(ctx, 'habits')).toHaveLength(3);
+  // Nothing at all is an answer too.
+  expect(await everyItem(ctx, 'notes')).toEqual([]);
+  await expect(everyItem(ctx, 'goals')).rejects.toBeInstanceOf(NotHereYet);
+  await expect(everyItem(ctx, 'goals')).rejects.toBeInstanceOf(NotHereYet);
+  expect(count).toHaveBeenCalledTimes(3);
+  // The dashboard's own list came back full, so there is nothing to count.
+  const records = { money: Array.from({ length: 4 }, (_, i) => note(i)) };
+  await expect(everyItem({ ...ctx, records }, 'money')).rejects.toBeInstanceOf(NotHereYet);
+  expect(count).toHaveBeenCalledTimes(3);
+  // Someone else's list can only be asked for as shared, so it is never counted.
+  await expect(everyItem({ ...ctx, spaceId: 'you' }, 'habits')).rejects.toBeInstanceOf(NotHereYet);
+  expect(count).toHaveBeenCalledTimes(3);
+  await repo.close(false);
+});

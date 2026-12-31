@@ -1,0 +1,10 @@
+/* One file for each family of chart forms. What they share with older figures is in base.css. */
+@import "./charts/shared.css";
+@import "./charts/gauge.css";
+@import "./charts/freshness.css";
+@import "./charts/shelf.css";
+@import "./charts/spans.css";
+@import "./charts/week.css";
+@import "./charts/month.css";
+@import "./charts/places.css";
+@import "./charts/year.css";

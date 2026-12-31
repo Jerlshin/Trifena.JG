@@ -1,0 +1,131 @@
+/* What every form shares. A tone sets the ink, so one rule draws a bar in any series. */
+.finding {
+  font-size: var(--body);
+  line-height: 1.45;
+  text-wrap: pretty;
+  max-width: var(--measure);
+}
+.too-few {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text-secondary);
+  border-block: 1px dashed var(--border-strong);
+}
+.readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2.6rem;
+  line-height: 1.3rem;
+}
+.readout[data-open="true"] {
+  min-height: var(--touch);
+}
+.key-mark {
+  flex: none;
+}
+.tick.strong {
+  fill: var(--text-secondary);
+  font-weight: 600;
+}
+.tick.lifted {
+  paint-order: stroke;
+  stroke: var(--bg-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.figure
+  :is([data-tone="water"], [data-tone="1"], [data-tone="2"], [data-tone="3"], [data-tone="4"]) {
+  --tone: var(--water);
+}
+.figure [data-tone="1"] {
+  --tone: var(--series-1);
+}
+.figure [data-tone="2"] {
+  --tone: var(--series-2);
+}
+.figure [data-tone="3"] {
+  --tone: var(--series-3);
+}
+.figure [data-tone="4"] {
+  --tone: var(--series-4);
+}
+/* Bars and dots reveal themselves once a visit. Words and axes stand still from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  :not(.desk[data-glass="light"] *) > [data-first="true"] .drawn {
+    animation: sketch var(--draw) var(--ease-calm) backwards;
+  }
+}
+@keyframes sketch {
+  from {
+    opacity: 0;
+    transform: translateY(var(--unit));
+  }
+}
+
+/* Bars */
+.track b,
+.track u {
+  position: absolute;
+  top: calc(-1 * var(--micro));
+  bottom: calc(-1 * var(--micro));
+  width: 2px;
+  margin-left: calc(-1 * var(--hairline));
+  background: var(--text-primary);
+}
+.track u {
+  width: 0.55rem;
+  height: 0.55rem;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--text-secondary);
+  box-shadow: 0 0 0 1.5px var(--bg-surface);
+}
+.bar-open {
+  text-align: left;
+  min-height: var(--touch);
+}
+.bar-open:hover,
+.word:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--unit);
+}
+.radar-list .track i {
+  background: var(--water);
+}
+
+/* Radar */
+.radar-name {
+  position: absolute;
+  width: max-content;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.radar-tip {
+  left: 0;
+  white-space: normal;
+  max-width: 11rem;
+}
+
+/* Heat, beside the calendar tiles in modules.css */
+.heat-sheet {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+.heat-sheet [data-open="true"],
+.heat [data-open="true"] {
+  cursor: pointer;
+}
