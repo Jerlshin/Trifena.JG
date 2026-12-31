@@ -46,7 +46,7 @@ Modules with a yearly log are listed once, as `logged` in `src/core/connections/
 
 `live(spec, views)` takes the lazy parts: `route`, `widget`, `capture`, `omnibox` and `insights`. Nothing of a module but its manifest is in the first download, so keep manifests small. Parsing belongs in the file behind `omnibox`.
 
-`dashboardQuery` returns `{ filter: { deletedAt: null }, size: 8, order: { by: 'payload.soon' } }` for modules with `soon`.
+`dashboardQuery` returns `{ filter: { deletedAt: null }, size: 8, order: { by: 'payload.soon' } }` for modules with `soon`. While records of earlier versions have no such day, half as many of them fill up a list that came back short, in no order at all. `rest` names another number, and 0 leaves them out. When a widget asks a question of its own, use the same filter and size here, so that one list answers both.
 
 ## 3. Capture
 

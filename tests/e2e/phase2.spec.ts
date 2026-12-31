@@ -2,6 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 async function scan(page: Page) {
+  // Colours count once a page has faded in. Axe measures them halfway on a busy computer.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -70,7 +76,7 @@ for (const [width, height] of [
       await button('New note').click();
       await page.getByLabel('Note title').fill('Daily thoughts');
       await page.getByLabel('Note body').fill('Today [[');
-      await button('Walk').click();
+      await page.getByRole('option', { name: /^Walk\s*Habits/ }).click();
       await expect(page.getByLabel('Note body')).toHaveValue('Today [[Walk]]');
       await button('Pin note').click();
       await expect(page.getByText('Saved', { exact: true })).toBeVisible();

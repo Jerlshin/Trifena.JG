@@ -107,3 +107,15 @@ export function fillWhileIdle(repo: LocalDocuments, paths: string[]) {
     stop();
   };
 }
+
+/** Brings lists here that are known to be short, so they are not asked for in parts again. */
+export function keepShort(repo: LocalDocuments, paths: string[]) {
+  return whenIdle(() => {
+    for (const path of paths)
+      if (navigator.onLine && !repo.holds(path) && left(repo.uid, 'filled'))
+        void repo.all(path).then(
+          (rows) => spend(repo.uid, 'filled', Math.max(1, rows.length)),
+          () => {},
+        );
+  });
+}

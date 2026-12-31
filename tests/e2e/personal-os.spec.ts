@@ -21,7 +21,8 @@ async function ready(page: Page, theme = 'light') {
     theme,
   );
   await page.goto('/p/notes');
-  await expect(page.getByLabel('Note body')).toBeVisible();
+  // A phone opens Notes with its list, wider screens show a page beside it.
+  await expect(page.getByRole('region', { name: 'List of notes' })).toBeVisible();
 }
 for (const { width, height, theme } of screens) {
   test(`three zones · ${width} ${theme}`, async ({ page }) => {
@@ -86,7 +87,7 @@ for (const { width, height, theme } of screens) {
     await page.reload();
     await expect(page.locator('.desk')).toHaveAttribute('data-glass', 'light');
     await expect(page.locator('.woodcut')).toHaveCSS('opacity', '0.99');
-    await expect(page.getByLabel('Note body')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'List of notes' })).toBeVisible();
     await press(page, 'Room actions');
     await expect(first).toBeFocused();
     await picture('coastal-dial');
@@ -130,6 +131,8 @@ test('Quick capture parks without committing, and disabled rooms leave the shelf
   page,
 }) => {
   await ready(page);
+  // Inside a room, `n` begins something of that room. On the dashboard it opens the capture sheet.
+  await press(page, 'Home');
   await page.keyboard.press('n');
   await page.getByLabel('Universal quick capture').fill('Visit the orchard tomorrow');
   await press(page, 'Keep on Draft Shelf');

@@ -1,7 +1,7 @@
 import type { Documents, Filter } from '@core/data/documents';
 import type { Item } from '@core/data/item';
 import type { LocalDocuments, Query } from '@core/data/local';
-import { dateRecords, fillWhileIdle } from '@core/data/upkeep';
+import { dateRecords, fillWhileIdle, keepShort } from '@core/data/upkeep';
 import { useListening, useRows } from '@core/data/useRows';
 import { type IndexedEntity, localIndex } from '@core/index/localIndex';
 import { entityUri, type Reference } from '@core/links/graph';
@@ -205,7 +205,7 @@ function few(
   repo: LocalDocuments,
   plugin: string,
   path: string,
-  { size, order, ...options }: FeedQuery,
+  { size, order, rest = Math.ceil(size / 2), ...options }: FeedQuery,
   shared: Filter,
 ): Feed {
   const filter = { ...options.filter, ...shared };
@@ -214,7 +214,7 @@ function few(
   // A list that is not full has shown everything there is, unless it asked for some kinds only.
   const plain = Object.keys(filter).every((name) => name === 'deletedAt' || name === 'shared');
   // Records from before they carried a day are missing in that order. A few more fill the gap.
-  if (!order || !rows || (rows.length >= size && settled))
+  if (!order || !rest || !rows || (rows.length >= size && settled))
     return {
       plugin,
       queries: [first],
@@ -222,14 +222,14 @@ function few(
       settled,
       whole: plain && !order && settled && !!rows && rows.length < size,
     };
-  const second = { path, filter, size };
+  const second = { path, filter, size: rest };
   const more = repo.rows<Indexed>(second);
   return {
     plugin,
     queries: [first, second],
     rows: more.rows ? join(rows, more.rows) : rows.length ? rows : undefined,
     settled: settled && more.settled,
-    whole: plain && more.settled && !!more.rows && more.rows.length < size,
+    whole: plain && more.settled && !!more.rows && more.rows.length < rest,
   };
 }
 /** Keeps the same array while its members are the same, so memoised work below is not repeated. */
@@ -496,6 +496,15 @@ export function Spaces({
   useEffect(
     () => (rooms ? fillWhileIdle(repo, rooms.split(',').map(pathOf)) : undefined),
     [repo, rooms],
+  );
+  // A list that turned out to be short is kept right away. From then on it costs one read a visit.
+  const short = mine
+    ? feeds.filter((f) => f.whole && f.queries.length > 1).map((f) => f.plugin)
+    : [];
+  const shortest = short.join();
+  useEffect(
+    () => (shortest ? keepShort(repo, shortest.split(',').map(pathOf)) : undefined),
+    [repo, shortest],
   );
 
   const configMap = new Map(configs.map((c) => [c.pluginId, c]));

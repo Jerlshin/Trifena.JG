@@ -64,6 +64,13 @@ export interface CaptureContext {
   spaceType: 'personal' | 'circle';
   weekStart: 'monday' | 'sunday';
   index: readonly SearchableItem[];
+  /**
+   * What this device already holds of a collection in this space, such as `modules/money/items`. It
+   * may be a part or nothing, and it is never asked for, so use it for hints and not for totals.
+   */
+  held?: (collection: string) => readonly import('@shared/schemas/base').BaseDocument[];
+  /** Settings of the module that reads the line. A part that is switched off must not answer. */
+  settings?: Record<string, unknown>;
 }
 export type CommitResult =
   | {
@@ -358,6 +365,11 @@ export interface FeedQuery {
   filter: import('@core/data/documents').Filter;
   size: number;
   order?: import('@core/data/documents').Order;
+  /**
+   * With an order: how many records that have no place in it may fill up a list that came back short.
+   * They come in no order at all, so half of `size` is enough. 0 when only the ordered ones matter.
+   */
+  rest?: number;
 }
 
 export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {

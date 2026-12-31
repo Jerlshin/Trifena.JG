@@ -213,13 +213,21 @@ export class Shelf {
     await eraseShelf(this.uid);
   }
 }
-export function eraseShelf(uid: string) {
+/**
+ * Tables a module keeps for itself, by what their name begins with. They hold what may not be in the
+ * shared lists, such as the pages of a journal for its own search. Leaving the account deletes them.
+ */
+export const privateTables = new Set<string>();
+function erase(name: string) {
   return new Promise<void>((resolve) => {
     try {
-      const request = indexedDB.deleteDatabase(nameOf(uid));
+      const request = indexedDB.deleteDatabase(name);
       request.onsuccess = request.onerror = request.onblocked = () => resolve();
     } catch {
       resolve();
     }
   });
+}
+export async function eraseShelf(uid: string) {
+  await Promise.all([nameOf(uid), ...[...privateTables].map((name) => name + uid)].map(erase));
 }

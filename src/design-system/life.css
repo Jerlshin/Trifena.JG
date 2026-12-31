@@ -3,6 +3,7 @@
 @import "./life/tasks.css";
 @import "./life/time.css";
 @import "./life/body.css";
+@import "./life/money.css";
 @import "./life/house.css";
 @import "./life/people.css";
 @import "./life/travel.css";
@@ -10,5 +11,6 @@
 @import "./life/decisions.css";
 @import "./life/goals.css";
 @import "./life/insights.css";
+@import "./life/notes.css";
 @import "./life/journal.css";
 @import "./life/scripture.css";
