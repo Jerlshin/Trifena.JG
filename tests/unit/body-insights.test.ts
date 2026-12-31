@@ -1,8 +1,11 @@
 import { MemoryDocuments } from '@adapters/memory/documents';
+import type { Session } from '@core/connections/Spaces';
 import { change } from '@core/data/documents';
 import { makeItem } from '@core/data/item';
 import { LocalDocuments } from '@core/data/local';
+import { createDefaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
+import { gatherDays } from '@core/river/gather';
 import { type BodyMonth, type Care, type Mark, read } from '@plugins/body/engine';
 import {
   exportDays,
@@ -183,6 +186,26 @@ describe('days in the River', () => {
     expect(JSON.stringify(river)).not.toMatch(/7140|71\.4|secret/);
     const quiet = await insights.timeline(ctx(off('care')), december);
     expect(quiet.some((e) => /Refill/.test(e.title))).toBe(false);
+  });
+  it('brings the day of a refill to a page of plans', async () => {
+    await care('d', { refillAt: '2026-12-29' });
+    const read = vi.spyOn(repo, 'read');
+    const plans = await gatherDays(
+      {
+        configs: [{ pluginId: 'body', enabled: true }],
+        registry: createDefaultPluginRegistry(),
+        context: () => ctx(),
+        space: { root: 'users/me' },
+      } as unknown as Session,
+      december,
+      true,
+    );
+    expect(plans.missing).toEqual([]);
+    // The months of what was logged are not even read.
+    expect(read).not.toHaveBeenCalled();
+    expect(plans.events.map((e) => [e.date, e.title])).toEqual([
+      ['2026-12-29', 'Refill Vitamin D'],
+    ]);
   });
   it('finds a refill on a dashboard without fetching a long list', async () => {
     await care('d', { refillAt: '2026-12-29' });

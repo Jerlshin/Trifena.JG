@@ -251,7 +251,8 @@ async function refills(c: SpaceContext, r: DateRange): Promise<TimelineEvent[]> 
     ];
   });
 }
-export const timeline: Insights['timeline'] = async (c, r) => {
+export const timeline: Insights['timeline'] = async (c, r, plans) => {
+  if (plans) return refills(c, r);
   const [days, ahead] = await Promise.all([load(c, r), refills(c, r)]);
   const parts = {
     sleep: has(c.settings, 'sleep'),
