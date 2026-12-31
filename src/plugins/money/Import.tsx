@@ -141,7 +141,10 @@ function Columns({
  */
 export default function Import({ model, close }: { model: Money; close: () => void }) {
   const { open, entries, live, uid, today, home, table, profile, book } = model;
-  const [wallet, into] = useState(open[0]?.id ?? '');
+  // Statements come from banks, so the account in use is the first guess.
+  const banks = open.filter((w) => w.payload.type === 'Bank');
+  const used = live.find((e) => banks.some((w) => w.id === e.wallet))?.wallet;
+  const [wallet, into] = useState(used ?? banks[0]?.id ?? open[0]?.id ?? '');
   const [rows, read] = useState<string[][]>();
   const [layout, set] = useState<Layout>();
   const [picked, pick] = useState<Record<number, boolean>>({});

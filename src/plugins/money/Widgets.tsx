@@ -1,7 +1,6 @@
 import type { Item } from '@core/data/items';
 import { addDaysLocalDate as addDays } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
-import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { Trend } from '../../design-system/Charts';
 import { Action, Skeleton } from '../../design-system/Primitives';
@@ -14,14 +13,9 @@ import { type Money, useMoney } from './useMoney';
 import { monthName, paceWords } from './words';
 
 type Sized = { size?: WidgetSize };
-/** The name of the widget, with the way into the room at every size. */
-const Head = ({ model, title }: { model: Money; title: string }) => (
-  <div className="line">
-    <h2 className="grow">{title}</h2>
-    <Action tone="ghost" aria-label="Open Money" onClick={() => model.navigate('/p/money')}>
-      <ArrowRight size={16} aria-hidden="true" />
-    </Action>
-  </div>
+/** Stands last in every size, where all rooms have their way in. */
+const Open = ({ model }: { model: Money }) => (
+  <Action onClick={() => model.navigate('/p/money')}>Open money</Action>
 );
 function Left({ model }: { model: Money }) {
   const { left, words, unknown } = useLeft(model);
@@ -105,10 +99,7 @@ export function Cashflow({ size = '2x1' }: Sized) {
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
-      <Head
-        model={model}
-        title={space.circle ? 'Shared this month' : size[0] === '4' && known ? 'Ahead' : 'Now'}
-      />
+      <h2>{space.circle ? 'Shared this month' : size[0] === '4' && known ? 'Ahead' : 'Now'}</h2>
       {!wallets.length && !entries.length ? (
         <p className="quiet">Add a wallet to see what comes in and goes out.</p>
       ) : size === '1x1' ? (
@@ -124,6 +115,7 @@ export function Cashflow({ size = '2x1' }: Sized) {
       ) : (
         <Spent model={model} chart />
       )}
+      <Open model={model} />
     </div>
   );
 }
@@ -140,7 +132,7 @@ export function Plans({ size = '2x1' }: Sized) {
   return (
     <div className="widget stack">
       <span className="eyebrow">Money</span>
-      <Head model={model} title={budgets.length || !due.length ? 'Budgets and bills' : 'Bills'} />
+      <h2>{budgets.length || !due.length ? 'Budgets and bills' : 'Bills'}</h2>
       {due.length > 0 && (
         <ul className="entries">
           {due.slice(0, most).map((b) => (
@@ -154,6 +146,7 @@ export function Plans({ size = '2x1' }: Sized) {
       {!budgets.length && !due.length && (
         <p className="quiet">No budgets yet, and nothing due this week.</p>
       )}
+      <Open model={model} />
     </div>
   );
 }

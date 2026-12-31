@@ -363,7 +363,7 @@ test('amounts can be covered everywhere at once, also on the dashboard', async (
     ]);
   }
   await page.goto('/');
-  await expect(button(page, 'Open Money').first()).toBeVisible();
+  await expect(button(page, 'Open money').first()).toBeVisible();
   for (const tile of await page.locator('.widget').filter({ hasText: 'Money' }).all())
     expect(naked.exec(await tile.innerText())?.[0]).toBeUndefined();
 });
