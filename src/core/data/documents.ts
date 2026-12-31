@@ -19,9 +19,16 @@ export interface Change {
    * Maps inside the mark are merged the same way. Lists are replaced.
    */
   patch?: boolean;
+  /**
+   * From a form. When someone else changed the same words meanwhile, theirs are kept and this person
+   * is asked. Without it the later change wins, which is right for a tick.
+   */
+  careful?: boolean;
   /** Atomically add these integers to `marks`. Commutative, so it is safe to queue offline. */
   add?: Record<string, number>;
 }
+/** Handed over when a store stops waiting for the server. Settles once the server has decided. */
+export type Later = (decision: Promise<void>) => void;
 /** Told about writes the server refused after the interface had already moved on. */
 export const lateWrites = { failed: (_error: unknown) => {} };
 /** Identifiers after one and up to another, or everything written since a moment. */
@@ -70,7 +77,11 @@ export interface Documents {
   /** Most recently deleted records first. */
   trash<T extends BaseDocument>(path: string, size?: number): Promise<T[]>;
   /** Resolves once the server accepts, or once the change is queued on this device when offline. */
-  write(changes: Change[]): Promise<void>;
+  /**
+   * Resolves when the server has the changes, or when it cannot be reached and the store has queued
+   * them. Then `later` learns what the server decides in the end.
+   */
+  write(changes: Change[], later?: Later): Promise<void>;
   /**
    * Shows the change at once and sends it in the background. A refusal takes it back and says so.
    * Only the copy on this device can do that, so use `put` where a plain store may be handed in.
@@ -167,13 +178,19 @@ export const entryId = () => crypto.randomUUID().slice(0, 8);
  * Two versions of a list, entry by entry. Someone ticking one line and someone adding another both
  * win. An entry removed on one side stays removed, unless the other side changed it meanwhile.
  */
-function mergeEntries(before: Entry[], after: Entry[], latest: Entry[], clashes: string[]) {
+function mergeEntries(
+  before: Entry[],
+  after: Entry[],
+  latest: Entry[],
+  clashes: string[],
+  yields: boolean,
+) {
   const find = (list: Entry[], id: string) => list.find((e) => e.id === id);
   const kept = latest.flatMap((theirs) => {
     const was = find(before, theirs.id);
     const mine = find(after, theirs.id);
     if (!mine) return was && same(was, theirs) ? [] : [theirs];
-    return [was ? (merge(was, mine, theirs, clashes) as Entry) : theirs];
+    return [was ? (merge(was, mine, theirs, clashes, yields) as Entry) : theirs];
   });
   const news = after.filter((mine) => {
     if (find(latest, mine.id)) return false;
@@ -198,17 +215,25 @@ function mergeEntries(before: Entry[], after: Entry[], latest: Entry[], clashes:
   return next;
 }
 
-function merge(before: Fields, after: Fields, latest: Fields, clashes: string[]): Fields {
+function merge(
+  before: Fields,
+  after: Fields,
+  latest: Fields,
+  clashes: string[],
+  yields: boolean,
+): Fields {
   const next = { ...latest };
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     const [was, mine, theirs] = [before[key], after[key], latest[key]];
     if (same(mine, was)) continue;
     if (nested(was) && nested(mine) && nested(theirs))
-      next[key] = merge(was, mine, theirs, derived.includes(key) ? [] : clashes);
+      next[key] = merge(was, mine, theirs, derived.includes(key) ? [] : clashes, yields);
     else if (entries(was) && entries(mine) && entries(theirs))
-      next[key] = mergeEntries(was, mine, theirs, clashes);
+      next[key] = mergeEntries(was, mine, theirs, clashes, yields);
     else {
-      if (!same(theirs, was) && !same(theirs, mine) && !derived.includes(key)) clashes.push(key);
+      const both = !same(theirs, was) && !same(theirs, mine) && !derived.includes(key);
+      if (both) clashes.push(key);
+      if (both && yields) continue;
       if (mine === undefined) delete next[key];
       else next[key] = mine;
     }
@@ -218,12 +243,13 @@ function merge(before: Fields, after: Fields, latest: Fields, clashes: string[])
 /**
  * Carries an edit over to the newest copy. The rules take an item only when it is one revision ahead,
  * and a form may have been open while someone else saved, so only the fields this person changed move.
- * `clashes` names what both changed. There the newer copy would be lost, so a form should stop.
+ * `clashes` names what both changed. There the newer copy would be lost, so a form should stop. With
+ * `yields` the newer copy keeps those fields, and everything else moves.
  */
-export function rebase<T extends BaseDocument>(opened: T, draft: T, newest: T) {
+export function rebase<T extends BaseDocument>(opened: T, draft: T, newest: T, yields = false) {
   const clashes: string[] = [];
-  const merged = merge({ ...opened }, { ...draft }, { ...newest }, clashes) as unknown as T;
-  return { next: revise({ ...merged, revision: newest.revision }, {} as Partial<T>), clashes };
+  const merged = merge({ ...opened }, { ...draft }, { ...newest }, clashes, yields);
+  return { next: revise({ ...(merged as unknown as T), revision: newest.revision }, {}), clashes };
 }
 /** Firestore refuses undefined fields. Leaving them out here keeps every store in agreement. */
 export function tidy<T>(value: T): T {

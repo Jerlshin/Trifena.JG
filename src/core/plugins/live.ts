@@ -234,10 +234,16 @@ export async function everyItem<T extends BaseDocument>(c: SpaceContext, id: str
 export function readOnce<T extends BaseDocument>(c: SpaceContext, path: string) {
   return repository(c).read<T>(path, recent);
 }
-/** Calendar months touched by a range. Five years is the most any single question may read. */
+/**
+ * Calendar months touched by a range, up to the one it is now. They hold what happened, so a later
+ * one is empty and asking for it costs a read. Five years is the most any question may read.
+ */
 export function monthsIn(r: DateRange) {
   const months: string[] = [];
-  for (let m = r.startDate.slice(0, 7); m <= r.endDate.slice(0, 7); m = shiftMonth(m, 1)) {
+  // The day furthest ahead anywhere on Earth, so nobody's own today is ever left out.
+  const now = new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 7);
+  const end = r.endDate.slice(0, 7);
+  for (let m = r.startDate.slice(0, 7); m <= end && m <= now; m = shiftMonth(m, 1)) {
     if (months.length === 60) throw new RangeError('Choose a range of at most five years.');
     months.push(m);
   }

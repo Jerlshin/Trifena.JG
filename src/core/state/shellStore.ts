@@ -16,6 +16,8 @@ export interface ShellToast {
   tone?: 'neutral' | 'positive' | 'warning' | 'danger';
   undoLabel?: string;
   onUndo?: () => void;
+  /** Stays until it is answered or dismissed. For what would be lost otherwise. */
+  stay?: boolean;
 }
 
 export interface InspectorState {
@@ -129,8 +131,13 @@ export const useShellStore = create<ShellStoreState>((set) => ({
   pushToast: (toast) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     set((state) => ({
-      toasts: [...state.toasts.slice(-2), { ...toast, id }],
+      // Three at most, and what needs an answer never makes room for what does not.
+      toasts: [
+        ...state.toasts.filter((t, i, all) => t.stay || i >= all.length - 2),
+        { ...toast, id },
+      ],
     }));
+    if (toast.stay) return id;
     window.setTimeout(() => {
       set((state) => ({
         toasts: state.toasts.filter((t) => t.id !== id),

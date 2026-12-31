@@ -409,6 +409,8 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   factsProvider?: { facts(context: SpaceContext, query: FactQuery): Promise<Fact[]> };
   /** Projects dated events onto The River & Rhythm calendar without cross-plugin imports. */
   timelineProvider?: PluginTimelineProvider;
+  /** The timeline only holds what was logged, so a page of plans does not ask and saves the reads. */
+  onlyLogs?: boolean;
   /** Optional redacted slice for opt-in client BYOK reflection. */
   redactedContextProvider?: (
     context: SpaceContext,

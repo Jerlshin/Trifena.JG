@@ -35,13 +35,17 @@ test('two people editing one task keep both changes, and a real clash is never o
   await button(page, 'Book the night ferry').click();
   await expect(notes(here)).toHaveValue('Two bikes');
   await button(other, 'Book the night ferry').click();
+  // Both write before either saves. A form without words of its own would simply follow the other.
+  await notes(here).fill('No bikes');
   await notes(there).fill('Three bikes');
   await save(there).click();
   await expect(there).toHaveCount(0);
-  await notes(here).fill('No bikes');
   await save(here).click();
-  await expect(here.getByText('This task changed.')).toBeVisible();
-  await expect(notes(here)).toHaveValue('No bikes');
+  // The form stops when it has heard of the other one. When the news comes later, a notice says so.
+  const stopped = here.getByText('This task changed.');
+  const told = page.getByText('Someone else changed “Book the night ferry”', { exact: false });
+  await expect(stopped.or(told)).toBeVisible();
+  if (await stopped.isVisible()) await expect(notes(here)).toHaveValue('No bikes');
   await page.reload();
   await button(page, 'Inbox').click();
   await button(page, 'Book the night ferry').click();

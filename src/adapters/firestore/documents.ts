@@ -2,6 +2,7 @@ import {
   type Change,
   type Documents,
   type Filter,
+  type Later,
   lateWrites,
   marksOf,
   type Order,
@@ -41,11 +42,13 @@ import {
 } from 'firebase/firestore';
 
 /** Offline commits never settle, and a stalled network can take minutes. The queue is durable. */
-export function settle(commit: Promise<void>, patience = 8000) {
+export function settle(commit: Promise<void>, patience = 8000, later?: Later) {
   return new Promise<void>((resolve, reject) => {
     let waiting = true;
+    let decided = false;
     const release = () => {
       if (!waiting) return;
+      if (!decided) later?.(commit);
       waiting = false;
       clearTimeout(timer);
       globalThis.removeEventListener?.('offline', release);
@@ -53,9 +56,13 @@ export function settle(commit: Promise<void>, patience = 8000) {
     };
     const timer = setTimeout(release, navigator.onLine === false ? 0 : patience);
     globalThis.addEventListener?.('offline', release);
-    commit.then(release, (error) => {
+    const done = () => {
+      decided = true;
+      release();
+    };
+    commit.then(done, (error) => {
       if (!waiting) {
-        lateWrites.failed(error);
+        if (!later) lateWrites.failed(error);
         return;
       }
       waiting = false;
@@ -331,7 +338,7 @@ export class FirestoreDocuments implements Documents {
     this.operations.reads += Math.max(1, snap.size);
     return snap.docs.map((d) => plain<T>(d.data()));
   }
-  async write(changes: Change[]) {
+  async write(changes: Change[], later?: Later) {
     const db = this.database();
     if (changes.some((c) => c.baseRevision !== undefined)) {
       await runTransaction(db, async (tx) => {
@@ -352,7 +359,7 @@ export class FirestoreDocuments implements Documents {
         const { data, options } = shape(change);
         batch.set(doc(db, change.path), data, options);
       }
-      await settle(batch.commit());
+      await settle(batch.commit(), undefined, later);
     }
     this.operations.writes += changes.length;
   }
