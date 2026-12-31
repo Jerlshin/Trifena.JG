@@ -680,6 +680,29 @@ test('in a circle: someone who may only look finds nothing to press', async ({ p
   await expect(press(page, /^Review/)).toHaveCount(0);
 });
 
+test('a number that others left behind is put right by whoever may change it', async ({ page }) => {
+  await page.setViewportSize(desk);
+  // Eleven books are in the history. The goal itself still says nine.
+  const docs = everything().map(([path, doc]) =>
+    path.endsWith('/items/books')
+      ? [
+          path,
+          {
+            ...(doc as Item<Goal>),
+            payload: {
+              ...(doc as Item<Goal>).payload,
+              progress: { value: 9, asOf: '2026-05-01T10:00:00.000Z', base: 0 },
+            },
+          },
+        ]
+      : [path, doc],
+  ) as [string, unknown][];
+  await enter(page, docs);
+  await holds(page, 'Read 24 books', { progress: { value: 11, asOf: instant, base: 0 } });
+  // It adds no line of its own.
+  expect(await noted(page, 'books')).toEqual([]);
+});
+
 test('without a connection a step is there at once and still there later', async ({
   page,
   context,

@@ -12,6 +12,7 @@ import {
   entriesOf,
   type Finish,
   type Goal,
+  isCounted,
   isKept,
   laterDay,
   measuredIn,
@@ -26,7 +27,7 @@ import {
   type Verdict,
   wayOf,
 } from './engine';
-import { isNow, known, type Reading, type Row, stand } from './reading';
+import { isNow, isPast, known, type Reading, type Row, stand } from './reading';
 
 /** Goals of this space, and what its settings leave switched on. Reads nothing beyond the list. */
 export function useGoals() {
@@ -249,6 +250,21 @@ export function useKeeping(
     done.current.add(name);
     return true;
   };
+  /**
+   * Someone who may only add writes to the history alone, and two devices may add at once. The
+   * number on the goal, which dashboards read, then waits for the next person who may change it.
+   */
+  const isBehind = (row: Row, value: number) => {
+    const { payload: goal } = row;
+    return (
+      isCounted(goal) &&
+      !goal.metric &&
+      goal.progress.base !== undefined &&
+      goal.progress.value !== value &&
+      !isPast(model.c, goal, today) &&
+      model.canEdit(row)
+    );
+  };
   // The log and the list have to be complete first, or this would not know what is there already.
   const ready = history.open && history.settled && model.settled;
   useEffect(() => {
@@ -256,6 +272,16 @@ export function useKeeping(
     for (const row of rows) {
       const { payload: goal } = row;
       const reading = lookup(row);
+      if (reading?.how === 'counted' && goal.state === 'Active' && isBehind(row, reading.value)) {
+        const progress = {
+          ...goal.progress,
+          value: reading.value,
+          asOf: new Date().toISOString(),
+        };
+        if (once(`count ${row.id} ${reading.value}`))
+          model.commit(row, { ...goal, progress }, [], true);
+        continue;
+      }
       if (reading?.how !== 'live' || goal.state !== 'Active' || !model.canEdit(row)) continue;
       const { value, asOf } = goal.progress;
       if (asOf && (value === reading.value || stampedOn(goal, zone) === today)) continue;
