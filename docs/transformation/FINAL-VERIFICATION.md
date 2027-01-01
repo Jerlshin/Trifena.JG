@@ -441,4 +441,11 @@ The browser suites were run again on the build that was released. Contrast passe
 
 The first version of the repair failed in a few of these WebKit runs. The live release had counted an ordinary reload as missing code and used up its one automatic reload. The worker now moves an older page along whatever happened before. In 2 of 24 runs the live release itself showed “Couldn’t open” for a moment, before any update. The new release does not, and `release.spec.ts` checks that in both engines.
 
+Commit `d5819e5` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0 on 25 routes and 180 assets. All 211 files of the release before it still answer, and five releases travel along. Sixteen signed-out visits had no console, page or network error, and the page opened without a connection in both engines.
+
+| Live, signed out, no throttling, one connection | First visit, LCP | Repeat visits, LCP |
+| --- | --- | --- |
+| Chromium, desktop and phone | 572 and 836 ms | 140–156 and 56–68 ms |
+| WebKit, desktop and phone | 587 and 676 ms | 72–148 and 80–96 ms |
+
 Not verified: physical phones, real Google sign-in, and signed-in rooms in production.
