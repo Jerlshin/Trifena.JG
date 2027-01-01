@@ -517,6 +517,7 @@ export function StarterSheet({
       <div>
         {ideas.map((idea) => (
           <TickRow
+            choice
             key={idea.title}
             label={idea.title}
             note={`${idea.room} · ${rhythmWords(idea)}`}
@@ -640,6 +641,7 @@ export function PlanSheet({ model, close }: { model: Model; close: () => void })
       <div>
         {chores.slice(0, 40).map((c) => (
           <TickRow
+            choice
             key={c.item.id}
             label={c.item.payload.title}
             note={[

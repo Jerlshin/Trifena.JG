@@ -75,9 +75,11 @@
   background: none;
   color: var(--text-secondary);
 }
-.writing > .writing-bar > .action:is(button):hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .writing > .writing-bar > .action:is(button):hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
 }
 .writing > .writing-bar > .action[data-apart="true"] {
   margin-left: var(--space-2);
@@ -157,8 +159,10 @@
 .writing-menu small {
   color: var(--text-secondary);
 }
-.writing-menu button:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .writing-menu button:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .writing > .tabs button {
   padding-inline: var(--space-2);

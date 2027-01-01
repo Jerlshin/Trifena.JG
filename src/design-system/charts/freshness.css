@@ -68,9 +68,11 @@
 :is(button).fresh-name {
   min-height: var(--touch);
 }
-.fresh-name:is(button):hover {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .fresh-name:is(button):hover {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .fresh-ends {
   display: grid;

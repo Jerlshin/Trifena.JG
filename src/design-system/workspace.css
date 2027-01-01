@@ -36,8 +36,10 @@
   width: 1.2rem;
   flex: none;
 }
-.destination:hover {
-  background: var(--bg-surface-subtle);
+@media (hover: hover) {
+  .destination:hover {
+    background: var(--bg-surface-subtle);
+  }
 }
 .destination[aria-current],
 .space-row[aria-pressed="true"] {
@@ -127,13 +129,21 @@ body:has(> .veil) .notifications {
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--layer-dialog);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   width: min(94vw, 39rem);
   border-radius: var(--deckle);
   background-image: var(--grain);
   box-shadow: var(--lens-edge), var(--drop);
 }
+[cmdk-root] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 [cmdk-list] {
+  overscroll-behavior: contain;
   max-height: min(60dvh, 31rem);
   overflow-y: auto;
   padding: var(--space-2);
@@ -420,6 +430,11 @@ body:has(> .veil) .notifications {
 .sky-menu kbd {
   margin-left: auto;
 }
+@media (hover: none) {
+  .sky-menu kbd {
+    display: none;
+  }
+}
 /* Out of sight it leaves nothing behind but a ribbon, like the one in a book. */
 .horizon[data-tucked="true"]:not(:has(:focus-visible)) .island {
   transform: translateY(calc(-100% - var(--space-12) - env(safe-area-inset-top)));
@@ -548,6 +563,21 @@ body:has(> .veil) .notifications {
   border-radius: inherit;
   background: var(--scope);
   opacity: 0.72;
+}
+/* A finger needs more than a thread. The line stays as slim as it was, at the foot of its area. */
+@media (pointer: coarse) {
+  .whisper {
+    height: var(--touch);
+  }
+  .whisper::before {
+    top: auto;
+    height: calc(var(--whisper-height) - 2 * var(--tight));
+  }
+  .whisper::after {
+    top: auto;
+    bottom: calc(var(--whisper-height) / 2 - var(--micro));
+    height: calc(2 * var(--micro));
+  }
 }
 .dock[data-low="false"] .whisper {
   transform: scale(3.4, 2.6);

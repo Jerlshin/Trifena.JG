@@ -41,6 +41,7 @@ export function Pause({ model, h, close }: { model: Model; h?: Entry; close: () 
           <section aria-label="Habits">
             {rows.map((r) => (
               <TickRow
+                choice
                 key={r.id}
                 label={r.payload.title}
                 on={chosen.has(r.id)}

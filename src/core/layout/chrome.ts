@@ -1,6 +1,9 @@
 import { type RefObject, useEffect, useReducer, useRef } from 'react';
 
-/** What the bars know. `calm` is the top of Home, the one place where the dock stays by itself. */
+/**
+ * What the bars know. The dock stays by itself where it `stands`: on Home, and under a finger in
+ * every room, because a finger has no edge to rest on. `calm` is the top of such a page.
+ */
 export interface Stance {
   /** The Horizon Bar is in view. */
   sky: boolean;
@@ -15,19 +18,22 @@ export interface Stance {
 }
 export type Stir =
   /** Another page, or the top of this one. */
-  | { is: 'arrive'; home: boolean }
+  | { is: 'arrive'; stands: boolean }
   | { is: 'underBar' | 'down' }
-  | { is: 'up' }
-  | { is: 'top'; home: boolean }
+  /** With a finger the dock answers at once, the way every other bar on a phone does. */
+  | { is: 'up'; finger?: boolean }
+  | { is: 'top'; stands: boolean }
   /** The page stood still for a moment after a scroll. */
-  | { is: 'pause'; home: boolean }
+  | { is: 'pause'; stands: boolean }
+  /** A finger finished writing, and whatever it pressed to do so has had its click. */
+  | { is: 'rest' }
   | { is: 'near' | 'far' | 'write' | 'sky' | 'call' }
   /** Writing ended, or the attention went elsewhere. */
   | { is: 'lift' | 'leave'; calm: boolean };
 
-export const arrived = (home: boolean): Stance => ({
+export const arrived = (stands: boolean): Stance => ({
   sky: true,
-  dock: home,
+  dock: stands,
   underBar: false,
   near: false,
   writing: false,
@@ -46,20 +52,22 @@ export function stir(s: Stance, e: Stir): Stance {
 function move(s: Stance, e: Stir): Stance {
   switch (e.is) {
     case 'arrive':
-      return { ...arrived(e.home), near: s.near };
+      return { ...arrived(e.stands), near: s.near };
     case 'underBar':
       return { ...s, underBar: true };
     case 'down':
       return { ...s, sky: false, dock: false };
     case 'up':
-      return s.writing ? s : { ...s, sky: true };
+      return s.writing ? s : { ...s, sky: true, dock: s.dock || !!e.finger };
     case 'top':
       return s.writing
         ? { ...s, underBar: false }
-        : { ...s, underBar: false, sky: true, dock: s.dock || e.home };
+        : { ...s, underBar: false, sky: true, dock: s.dock || e.stands };
     case 'pause':
       // Only after a move upwards. Reading on should not bring the dock back over the words.
-      return s.writing || !s.sky || !e.home ? s : { ...s, dock: true };
+      return s.writing || !s.sky || !e.stands ? s : { ...s, dock: true };
+    case 'rest':
+      return s.writing ? s : { ...s, sky: true, dock: true };
     case 'near':
       return { ...s, near: true };
     case 'far':
@@ -79,30 +87,36 @@ function move(s: Stance, e: Stir): Stance {
 
 const edge = 90;
 const still = 700;
-const fields =
+/** Longer than a tap. A dock that came back sooner would catch the click meant for the page. */
+const after = 400;
+export const fields =
   'textarea,select,[contenteditable=true],input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=file])';
 
 /**
  * Listens to the page and says how much of the bars it wants to see. Only transforms and opacity
  * follow from this, never the layout, so a form does not move while someone writes in it.
  */
-export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
-  const [stance, turn] = useReducer(stir, home, arrived);
-  const at = useRef({ home });
-  at.current = { home };
+export function useChrome(home: boolean, finger: boolean, dock: RefObject<HTMLElement | null>) {
+  const stands = home || finger;
+  const [stance, turn] = useReducer(stir, stands, arrived);
+  const at = useRef({ home, finger, stands });
+  at.current = { home, finger, stands };
   useEffect(() => {
     let last = window.scrollY;
     let timer = 0;
     let near = false;
-    const calm = () => at.current.home && window.scrollY < edge;
+    let resting = 0;
+    /** The last press began in the bars, and its click has yet to come. */
+    let held = false;
+    const calm = () => at.current.stands && window.scrollY < edge;
     const scroll = () => {
       const y = Math.max(0, window.scrollY);
       const by = y - last;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => turn({ is: 'pause', home: at.current.home }), still);
+      timer = window.setTimeout(() => turn({ is: 'pause', stands: at.current.stands }), still);
       if (y < 8) {
         last = y;
-        turn({ is: 'top', home: at.current.home });
+        turn({ is: 'top', stands: at.current.stands });
         return;
       }
       if (at.current.home && last < 8) turn({ is: 'underBar' });
@@ -110,7 +124,7 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
       last = y;
       if (by > 0) {
         if (y > edge) turn({ is: 'down' });
-      } else turn({ is: 'up' });
+      } else turn({ is: 'up', finger: at.current.finger });
     };
     const approach = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
@@ -152,7 +166,10 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
       ) {
         e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
-      if (inPage(e.target)) turn({ is: 'write' });
+      if (inPage(e.target)) {
+        window.clearTimeout(resting);
+        turn({ is: 'write' });
+      }
       // Only the keyboard calls the dock by focus. A finger that lands on the thread focuses it too,
       // and the thread would be gone before the click that follows could reach it.
       else if (
@@ -163,21 +180,36 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
         turn({ is: 'call' });
     };
     const blur = (e: FocusEvent) => {
-      if (inPage(e.target) && !inPage(e.relatedTarget))
+      if (inPage(e.target) && !inPage(e.relatedTarget)) {
         turn({ is: 'lift', calm: window.scrollY < edge });
+        if (!at.current.finger) return;
+        window.clearTimeout(resting);
+        resting = window.setTimeout(() => turn({ is: 'rest' }), after);
+      }
+      // Safari never focuses a button that is pressed. It takes the focus away from the last one
+      // instead, between the press and its click. A dock that left now would not be there for it.
+      else if (held && !e.relatedTarget) return;
       else if (inBars(e.target) && !inBars(e.relatedTarget)) turn({ is: 'leave', calm: calm() });
     };
     const press = (e: PointerEvent) => {
-      if (!inBars(e.target)) turn({ is: 'leave', calm: calm() });
+      held = inBars(e.target);
+      // Under a finger the dock goes with the scroll. A tap on the page is not a reason to leave.
+      if (!held && !at.current.finger) turn({ is: 'leave', calm: calm() });
+    };
+    const key = () => {
+      held = false;
     };
     window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('pointermove', approach, { passive: true });
     window.addEventListener('pointerdown', press, { passive: true });
+    window.addEventListener('keydown', key, true);
     document.addEventListener('pointerout', out, { passive: true });
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', blur);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(resting);
+      window.removeEventListener('keydown', key, true);
       window.removeEventListener('scroll', scroll);
       window.removeEventListener('pointermove', approach);
       window.removeEventListener('pointerdown', press);

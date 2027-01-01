@@ -106,8 +106,10 @@
 .binder-place > .grow {
   min-width: 0;
 }
-.binder-place:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .binder-place:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .binder-place[aria-current="true"] {
   background: var(--accent-soft);
@@ -151,8 +153,10 @@
   color: var(--text-secondary);
   font-size: var(--small);
 }
-.note-row:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .note-row:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .note-row:focus-visible {
   outline-offset: calc(-1 * var(--unit));
@@ -223,11 +227,13 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
-:is(.book-index, .note-outline) button:hover,
-.kin:hover {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  :is(.book-index, .note-outline) button:hover,
+  .kin:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .book-index small {
   flex: none;

@@ -348,6 +348,10 @@ test('the room actions are out of reach while hidden, and one step away for ever
   await hand.clock.setFixedTime(new Date(instant));
   await offlineRates(hand);
   await hand.goto('/p/tasks');
+  // Under a finger the dock stands open in a room, and the button beside it is there with it.
+  await expect(nav(hand)).toHaveAttribute('data-low', 'false');
+  await expect(petal(hand)).not.toHaveAttribute('inert');
+  await hand.getByPlaceholder('Search tasks').tap();
   await expect(petal(hand)).toHaveAttribute('inert', '');
   await summon(hand);
   // It stays, and does not close again on the same tap.

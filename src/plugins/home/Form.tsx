@@ -388,6 +388,7 @@ function ChoreForm(props: Props) {
             <legend>In turn</legend>
             {people.map((p) => (
               <TickRow
+                choice
                 key={p.uid}
                 label={model.nameOf(p.uid)}
                 on={turns.includes(p.uid)}

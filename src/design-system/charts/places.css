@@ -66,8 +66,10 @@
 .place[data-free="true"][data-lead="true"] {
   border: 1px dashed var(--border-strong);
 }
-.place:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .place:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .place-free {
   color: var(--text-secondary);

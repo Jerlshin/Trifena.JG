@@ -40,7 +40,7 @@ import { Landscape } from '../../design-system/Landscape';
 import { Action } from '../../design-system/Primitives';
 import { Sheet } from '../../design-system/Surface';
 import { useMedia } from '../../design-system/useMedia';
-import { useChrome } from './chrome';
+import { fields, useChrome } from './chrome';
 import { Dial } from './Dial';
 import {
   type Daylight,
@@ -143,7 +143,8 @@ export function AppShell({
   const trigger = useRef<HTMLButtonElement>(null);
   const dock = useRef<HTMLElement>(null);
   const home = currentPath === '/' || currentPath.startsWith('/scene/');
-  const [chrome, stir] = useChrome(home, dock);
+  const finger = useMedia('(hover: none) and (pointer: coarse)');
+  const [chrome, stir] = useChrome(home, finger, dock);
   const pinned = preferences.horizonPinned ?? false;
   const steady = preferences.dock === 'expanded';
   const left = !!preferences.leftHand;
@@ -176,7 +177,7 @@ export function AppShell({
   useLayoutEffect(() => {
     if (!page || location.hash) return;
     show(undefined);
-    stir({ is: 'arrive', home });
+    stir({ is: 'arrive', stands: home || finger });
     if (shelf.current) shelf.restore();
     else {
       window.scrollTo(0, 0);
@@ -313,13 +314,25 @@ export function AppShell({
       if (e.pointerType === 'mouse' && e.clientY < 12) sanctuary(false);
     };
     const viewport = window.visualViewport;
+    // Some phones keep reporting the small viewport after the keyboard is gone. Without a field to
+    // type in there is no keyboard, and the dock must not stay away because of it.
     const resize = () =>
-      typing(!!viewport && viewport.height < window.innerHeight * 0.76 && viewport.scale === 1);
+      typing(
+        !!viewport &&
+          viewport.height < window.innerHeight * 0.76 &&
+          viewport.scale === 1 &&
+          !!document.activeElement?.matches(fields),
+      );
+    const left = () => window.setTimeout(resize);
     window.addEventListener('pointermove', approach, { passive: true });
     viewport?.addEventListener('resize', resize);
+    document.addEventListener('focusin', resize);
+    document.addEventListener('focusout', left);
     return () => {
       window.removeEventListener('pointermove', approach);
       viewport?.removeEventListener('resize', resize);
+      document.removeEventListener('focusin', resize);
+      document.removeEventListener('focusout', left);
     };
   }, []);
   useEffect(() => {

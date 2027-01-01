@@ -220,9 +220,11 @@ function BudgetForm({
         <input type="checkbox" checked={carry} onChange={(e) => keep(e.target.checked)} />
         <span className="grow">Carry over what is left to the next {per.toLowerCase()}</span>
       </label>
-      <button type="submit" className="action primary" disabled={!limit || limit.minorUnits <= 0}>
-        {item ? 'Save budget' : 'Add budget'}
-      </button>
+      <div className="form-end">
+        <button type="submit" className="action primary" disabled={!limit || limit.minorUnits <= 0}>
+          {item ? 'Save budget' : 'Add budget'}
+        </button>
+      </div>
     </form>
   );
 }
@@ -468,22 +470,24 @@ function BillForm({
           </label>
         )}
       </div>
-      <button
-        type="submit"
-        className="action primary"
-        disabled={
-          !title.trim() ||
-          !amount ||
-          amount.minorUnits <= 0 ||
-          !wallet ||
-          !isValidLocalDate(due) ||
-          !Number.isInteger(days) ||
-          days < 0 ||
-          days > 366
-        }
-      >
-        {item ? 'Save changes' : income ? 'Save income' : 'Save bill'}
-      </button>
+      <div className="form-end">
+        <button
+          type="submit"
+          className="action primary"
+          disabled={
+            !title.trim() ||
+            !amount ||
+            amount.minorUnits <= 0 ||
+            !wallet ||
+            !isValidLocalDate(due) ||
+            !Number.isInteger(days) ||
+            days < 0 ||
+            days > 366
+          }
+        >
+          {item ? 'Save changes' : income ? 'Save income' : 'Save bill'}
+        </button>
+      </div>
     </form>
   );
 }

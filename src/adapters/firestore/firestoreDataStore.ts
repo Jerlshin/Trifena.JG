@@ -1,12 +1,15 @@
+import { awaitReturn } from '@core/data/arrival';
 import { tidy } from '@core/data/documents';
-import type {
-  AuthAdapter,
-  AuthUser,
-  DataRuntime,
-  DataStore,
-  QueryPageOptions,
-  StoredWorkspace,
-  WorkspacePatch,
+import {
+  type AuthAdapter,
+  type AuthUser,
+  type DataRuntime,
+  type DataStore,
+  type QueryPageOptions,
+  type SignInStop,
+  SignInStopped,
+  type StoredWorkspace,
+  type WorkspacePatch,
 } from '@core/data/types';
 import type {
   ModuleConfig,
@@ -150,6 +153,17 @@ function mapFirebaseUser(user: FirebaseUser): AuthUser {
   };
 }
 
+const stops: Record<string, SignInStop> = {
+  'auth/popup-closed-by-user': 'closed',
+  'auth/cancelled-popup-request': 'closed',
+  'auth/user-cancelled': 'closed',
+  'auth/popup-blocked': 'blocked',
+  'auth/operation-not-supported-in-this-environment': 'blocked',
+  'auth/web-storage-unsupported': 'blocked',
+  'auth/network-request-failed': 'offline',
+};
+export const signInStop = (error: unknown): SignInStop => stops[getErrorCode(error)] ?? 'failed';
+
 class FirebaseGoogleAuthAdapter implements AuthAdapter {
   readonly mode = 'firebase' as const;
 
@@ -174,15 +188,15 @@ class FirebaseGoogleAuthAdapter implements AuthAdapter {
       const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
       return mapFirebaseUser(result.user);
     } catch (error: unknown) {
-      const code = getErrorCode(error);
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
-      ) {
+      const why = signInStop(error);
+      // Browsers keep the storage of two sites apart, so a full-page trip only brings the account
+      // back when the sign-in page lives on this very address. Anywhere else it would end on the
+      // signed-out page again. There a second tap works, because the window is ready by then.
+      if (why === 'blocked' && auth.config.authDomain === location.host) {
+        awaitReturn();
         await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
-        throw new Error('Redirecting to Google Sign-In…');
       }
-      throw error;
+      throw new SignInStopped(why);
     }
   }
 
@@ -301,8 +315,11 @@ class FirestoreDataStore implements DataStore {
   async getUserProfile(uid: string): Promise<UserProfile | null> {
     const { db } = getFirebaseServices();
     const snap = await getDoc(doc(db, 'users', uid));
-    if (!snap.exists()) return null;
-    return snap.data() as UserProfile;
+    if (snap.exists()) return snap.data() as UserProfile;
+    // Only the server knows that somebody is new. An old note on this device would send a person
+    // who has lived here for years through the introduction again.
+    if (snap.metadata.fromCache) throw new Error('Your space could not be reached.');
+    return null;
   }
 
   async saveUserProfile(profile: UserProfile): Promise<void> {

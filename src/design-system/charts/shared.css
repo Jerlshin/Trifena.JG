@@ -93,10 +93,12 @@
   text-align: left;
   min-height: var(--touch);
 }
-.bar-open:hover,
-.word:hover {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .bar-open:hover,
+  .word:hover {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .radar-list .track i {
   background: var(--water);

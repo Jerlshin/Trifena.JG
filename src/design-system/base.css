@@ -51,6 +51,16 @@
   box-shadow: var(--shadow-float);
 }
 
+:where(button, a, summary, label, input, select, textarea) {
+  /* A second tap means another tap, never a zoom, so the first one answers without waiting for it. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Safari lays a legend out as an ordinary child. It is the heading of its group and gets the row. */
+:where(:not(.choice) > legend) {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
 body {
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
@@ -164,6 +174,16 @@ select:where(:not([multiple])) {
   max-width: 100%;
   font-weight: 400;
 }
+/* Safari zooms into any field under 16 pixels and leaves the page there, also at a smaller text size. */
+@media (pointer: coarse) {
+  .field input:not([type="checkbox"]),
+  .input,
+  .prompt-input,
+  .field select,
+  .field textarea {
+    font-size: max(16px, 1rem);
+  }
+}
 select.input,
 .field select {
   padding-right: calc(var(--breath) + var(--space-4));
@@ -192,31 +212,39 @@ select.input,
   color: var(--text-primary);
   border: 1px solid transparent;
 }
-.action:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .action:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .action.tonal {
   background: var(--accent-soft);
   color: var(--accent);
 }
-.action.tonal:hover {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+@media (hover: hover) {
+  .action.tonal:hover {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
 }
 .action.ghost {
   background: transparent;
   color: var(--text-secondary);
 }
-.action.ghost:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .action.ghost:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
 }
 .action.danger {
   background: var(--status-danger-bg);
   color: var(--status-danger);
 }
-.action.danger:hover {
-  background: color-mix(in srgb, var(--status-danger-bg) 80%, var(--status-danger) 20%);
+@media (hover: hover) {
+  .action.danger:hover {
+    background: color-mix(in srgb, var(--status-danger-bg) 80%, var(--status-danger) 20%);
+  }
 }
 .action.primary {
   box-shadow: var(--shadow-tap);
@@ -228,10 +256,12 @@ select.input,
   background: var(--accent);
   color: var(--text-on-accent);
 }
-.action.primary:hover,
-.action[aria-pressed="true"]:hover {
-  background: var(--accent-hover);
-  color: var(--text-on-accent);
+@media (hover: hover) {
+  .action.primary:hover,
+  .action[aria-pressed="true"]:hover {
+    background: var(--accent-hover);
+    color: var(--text-on-accent);
+  }
 }
 button:disabled {
   cursor: default;
@@ -296,6 +326,7 @@ button:disabled {
 @media (max-width: 767px) {
   .sheet-frame {
     align-items: flex-end;
+    container: sheet / size;
   }
   .sheet {
     width: 100%;
@@ -312,6 +343,9 @@ button:disabled {
     place-items: center;
     touch-action: none;
     min-height: var(--touch);
+  }
+  .sheet-frame:not([data-almanac="true"]) .grip + .sheet-heading {
+    margin-top: calc(-1 * var(--space-5));
   }
   .grip::before {
     content: "";
@@ -623,8 +657,10 @@ label.line,
   cursor: pointer;
   border-radius: var(--radius-md);
 }
-.list-button:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .list-button:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .struck {
   text-decoration: line-through;
@@ -688,6 +724,9 @@ label.line,
   font-weight: 600;
   background: var(--bg-surface-subtle);
   color: var(--text-secondary);
+}
+.list-button > .pill {
+  flex: none;
 }
 .pill.accent {
   background: var(--accent-soft);

@@ -21,8 +21,10 @@
   text-align: left;
   border-radius: var(--radius-md);
 }
-.plan-row:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .plan-row:hover {
+    background: var(--accent-soft);
+  }
 }
 /* The month, line by line. A double rule closes a total. */
 .month-statement .ledger .sum {
@@ -81,8 +83,10 @@
 .by-day .ledger td button {
   text-decoration-color: transparent;
 }
-.by-day .ledger td button:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .by-day .ledger td button:hover {
+    text-decoration-color: currentColor;
+  }
 }
 .by-day .ledger td:nth-child(3)::first-letter {
   text-transform: uppercase;
@@ -439,6 +443,13 @@
   padding-block: var(--space-3);
   background: var(--bg-surface);
   border-top: var(--rule);
+}
+/* The same form on a page ends like any other form there. */
+.room-pages .form-end {
+  position: static;
+  padding-block: 0;
+  background: none;
+  border-top: 0;
 }
 @media (min-width: 768px) {
   .month-statement .ledger td {

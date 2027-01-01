@@ -20,7 +20,7 @@
     "check:deps": "depcruise src shared server --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test --project=app && npm run test:speed",
+    "test:e2e": "playwright test --project=app --project=phone && npm run test:speed",
     "test:speed": "playwright test --project=speed --workers=1",
     "verify": "npm run typecheck && npm run lint && npm run check:deps && npm run test && npm run build",
     "deploy:rules": "npx firebase-tools deploy --project trifena-life --only firestore",

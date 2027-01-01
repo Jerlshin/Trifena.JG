@@ -90,6 +90,7 @@ export function CheckIn({
           )}
           {p.mode === 'Binary' && (
             <TickRow
+              choice
               label="Kept"
               on={c.recorded && c.value > 0}
               set={(on) => change({ value: Number(on), recorded: on, skip: false })}

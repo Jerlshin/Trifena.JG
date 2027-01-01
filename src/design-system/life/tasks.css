@@ -213,8 +213,10 @@
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.task-filter:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .task-filter:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .task-filter[aria-pressed="true"] {
   background: var(--accent-soft);

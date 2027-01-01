@@ -47,8 +47,10 @@
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--card-stock);
 }
-.slot:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .slot:hover {
+    background: var(--accent-soft);
+  }
 }
 .slot[data-phase="now"]::before {
   background: var(--sun);
@@ -59,9 +61,11 @@
 .slot[data-phase="over"]::before {
   background: var(--text-muted);
 }
-.slot:where(:hover) strong {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .slot:where(:hover) strong {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .slot-time,
 .slot-name {
@@ -196,8 +200,10 @@
   grid-row: 1 / span 3;
   align-self: center;
 }
-.countdown:hover {
-  background: var(--bg-surface);
+@media (hover: hover) {
+  .countdown:hover {
+    background: var(--bg-surface);
+  }
 }
 .countdown > small {
   font-size: var(--small);
@@ -236,9 +242,11 @@
   color: var(--text-secondary);
   border-radius: var(--radius-md);
 }
-button.free:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+@media (hover: hover) {
+  button.free:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 .next-up {
   display: grid;
@@ -438,8 +446,10 @@ button.free:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.week-glance button:hover > span {
-  text-decoration: underline;
+@media (hover: hover) {
+  .week-glance button:hover > span {
+    text-decoration: underline;
+  }
 }
 .week-glance button > small {
   color: var(--text-secondary);

@@ -250,8 +250,10 @@
 .way-in:is(:hover, :focus-visible) > .way-name {
   opacity: 1;
 }
-.way-in:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .way-in:hover {
+    background: var(--accent-soft);
+  }
 }
 .widget-controls {
   position: relative;
@@ -382,8 +384,10 @@
   color: var(--text-primary);
   font-size: 0.8rem;
 }
-.seed:hover {
-  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+@media (hover: hover) {
+  .seed:hover {
+    background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+  }
 }
 
 /* What is written on the page itself stands in a pool of mist, so the picture never crosses a word. */
@@ -434,9 +438,11 @@
 .tracking-widget {
   font-variant-numeric: tabular-nums;
 }
-:where(.stone-name:hover) strong {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  :where(.stone-name:hover) strong {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 p.tide-line {
   font: italic 420 1.08rem / 1.3 var(--font-display);
@@ -536,6 +542,7 @@ p.tide-line {
   align-items: center;
   justify-content: center;
   gap: var(--unit);
+  position: relative;
   min-height: var(--space-10);
   padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
@@ -544,8 +551,15 @@ p.tide-line {
   font-size: 0.81rem;
   font-weight: 600;
 }
-.stone-grace:hover {
-  background: var(--card-stock);
+.stone-grace::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--unit)) 0;
+}
+@media (hover: hover) {
+  .stone-grace:hover {
+    background: var(--card-stock);
+  }
 }
 .stone-grace[aria-pressed="true"] {
   color: var(--warm-ink);
@@ -1566,11 +1580,13 @@ p.tide-line {
   .way-in > svg {
     transition: transform var(--reveal) var(--spring);
   }
-  .way-in:hover > svg {
-    transform: translate(var(--micro), calc(-1 * var(--micro)));
-  }
-  .seed:hover > svg {
-    transform: scale(1.22) rotate(-3deg);
+  @media (hover: hover) {
+    .way-in:hover > svg {
+      transform: translate(var(--micro), calc(-1 * var(--micro)));
+    }
+    .seed:hover > svg {
+      transform: scale(1.22) rotate(-3deg);
+    }
   }
   .stone-face,
   .stone-grace,

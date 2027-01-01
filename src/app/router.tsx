@@ -1,4 +1,5 @@
 import { SignInScreen } from '@core/auth/SignInScreen';
+import { arrivalAt, returned } from '@core/data/arrival';
 import { readBoot } from '@core/data/boot';
 import { account, followAccount, getDataRuntime, recordsOf } from '@core/data/runtime';
 import type { AuthUser } from '@core/data/types';
@@ -6,7 +7,7 @@ import { RecoveryNotice, RecoveryPage, Waiting } from '@core/recovery/Recovery';
 import { whenIdle } from '@core/ui/idle';
 import { loadable } from '@core/ui/loadable';
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ViewBoundary } from '../design-system/Primitives';
 
 const AuthenticatedWorkspace = loadable(async () => {
@@ -21,6 +22,8 @@ const AuthenticatedWorkspace = loadable(async () => {
   ]);
   return module;
 });
+/** This page is the way back from Google, so nobody has to see the welcome page on the way in. */
+const fromGoogle = returned();
 // Both start before React does. A returning person needs the workspace first and Firebase second.
 if (readBoot()) void AuthenticatedWorkspace.preload();
 void getDataRuntime().catch(() => {});
@@ -30,7 +33,19 @@ function RootShell() {
   const [user, setUser] = useState<AuthUser | null | undefined>(() => readBoot()?.user);
   const [failure, fail] = useState<unknown>();
 
+  /** Someone who saw the welcome page, or came from Google, arrives at Home and not where they left. */
+  const arriving = useRef(fromGoogle);
+  if (user === null) arriving.current = true;
+
   useEffect(() => followAccount(setUser, fail), []);
+  useLayoutEffect(() => {
+    if (!user || !arriving.current) return;
+    arriving.current = false;
+    const to = arrivalAt(location);
+    if (!to) return;
+    window.scrollTo(0, 0);
+    appRouter.history.replace(to);
+  }, [user]);
   useEffect(() => {
     if (user === null) return whenIdle(() => void AuthenticatedWorkspace.preload());
   }, [user]);
@@ -40,7 +55,7 @@ function RootShell() {
     return failure ? (
       <RecoveryNotice page error={failure} label="Trifena" />
     ) : (
-      <Waiting label="Preparing Trifena…" />
+      <Waiting label={fromGoogle ? 'Signing you in…' : 'Preparing Trifena…'} />
     );
   return (
     <ViewBoundary

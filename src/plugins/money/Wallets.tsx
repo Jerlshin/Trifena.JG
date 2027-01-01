@@ -265,9 +265,11 @@ export function WalletForm({ model, item, done }: Card & { done: () => void }) {
           <span className="quiet">This much is left out of “left until payday”.</span>
         </label>
       )}
-      <button type="submit" className="action primary" disabled={!title.trim() || !least}>
-        Save wallet
-      </button>
+      <div className="form-end">
+        <button type="submit" className="action primary" disabled={!title.trim() || !least}>
+          Save wallet
+        </button>
+      </div>
     </form>
   );
 }

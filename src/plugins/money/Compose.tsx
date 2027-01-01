@@ -162,9 +162,11 @@ export function NewWallet({ model, done }: { model: Money; done?: () => void }) 
           {error}
         </p>
       )}
-      <button type="submit" className="action primary" disabled={!title.trim() || !opening}>
-        Add wallet
-      </button>
+      <div className="form-end">
+        <button type="submit" className="action primary" disabled={!title.trim() || !opening}>
+          Add wallet
+        </button>
+      </div>
     </form>
   );
 }

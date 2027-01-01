@@ -22,6 +22,18 @@ Since 1 January 2027 the bars make room for the page. [`chrome.ts`](../../src/co
 | Pointer at the edge | Returns at the top edge | Opens at the lower edge |
 | Tap, swipe or keyboard | Corner button or **Alt+H** | Tap or pull the thread, Tab into it or press **Alt+L**. **Alt+A** opens the Almanac |
 
+A finger has no edge to rest on, so a touch screen has its own column:
+
+| Moment, with a finger | Living Dock |
+| --- | --- |
+| Arriving anywhere | Open, in every room |
+| Scrolling down | Becomes the thread |
+| The first move up | Open at once |
+| Writing in a field | Becomes the thread, and is back 400 ms after the writing ends |
+| A tap on the page | Stays |
+
+Safari never focuses a button that is pressed. It takes the focus from the last one instead, between the press and the click. The dock must not read that as someone leaving, or it is gone before the click arrives. `tests/e2e/phone.spec.ts` presses every dock button in WebKit for this reason.
+
 - **Pin** keeps the Horizon Bar in view. *Always open* in Atmosphere & Art Studio keeps the dock open. The default is adaptive.
 - Bars move with `transform` and `opacity`. The page never shifts under someone's hands, and its end keeps enough room for the dock, the dial and the safe area.
 - A hidden control is inert. Focus opens the dock, and Escape returns to where the person was.

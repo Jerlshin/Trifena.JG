@@ -22,6 +22,14 @@ export interface AuthUser {
   provider: 'google' | 'local-sandbox';
 }
 
+/** Why the Google window did not end in a signed-in account. */
+export type SignInStop = 'closed' | 'blocked' | 'offline' | 'failed';
+export class SignInStopped extends Error {
+  constructor(readonly why: SignInStop) {
+    super(`sign-in ${why}`);
+  }
+}
+
 export interface AuthAdapter {
   readonly mode: 'firebase' | 'local-sandbox';
   getCurrentUser(): AuthUser | null;

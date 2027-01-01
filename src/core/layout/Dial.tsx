@@ -85,6 +85,8 @@ export function Dial({
   const gesture = useRef<
     { x: number; y: number; timer: number; held: boolean; trace?: number } | undefined
   >(undefined);
+  /** A short press that has yet to become a click. */
+  const tapped = useRef(false);
   const [start, turn] = useState(0);
   const byPointer = useRef(false);
   useEffect(() => {
@@ -300,6 +302,7 @@ export function Dial({
         }}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
+          tapped.current = false;
           e.currentTarget.setPointerCapture(e.pointerId);
           const timer = window.setTimeout(() => {
             if (gesture.current) {
@@ -328,15 +331,16 @@ export function Dial({
             if (item) execute(item);
             return;
           }
-          if (expanded) close();
-          else search();
+          // Opening already now would let the click that follows land on the search window, which
+          // takes the cursor out of its line. Safari would not show the keyboard either.
+          tapped.current = true;
         }}
         onPointerCancel={stop}
         onClick={(e) => {
-          if (!e.detail) {
-            if (expanded) close();
-            else search();
-          }
+          if (e.detail && !tapped.current) return;
+          tapped.current = false;
+          if (expanded) close();
+          else search();
         }}
       >
         {expanded ? <X /> : <Search />}

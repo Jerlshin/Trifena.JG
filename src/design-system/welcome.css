@@ -28,9 +28,11 @@
   font-size: var(--lettering);
   font-weight: 600;
 }
-.welcome :is(a, .sealed-note):hover {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .welcome :is(a, .sealed-note):hover {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .welcome :focus-visible {
   outline-color: var(--ink-sky);
@@ -102,8 +104,10 @@
   background: var(--glassed);
   box-shadow: var(--lens-edge), var(--shadow-paper);
 }
-.mast .action:hover {
-  background: var(--card-stock);
+@media (hover: hover) {
+  .mast .action:hover {
+    background: var(--card-stock);
+  }
 }
 .art-pause.action {
   padding: 0;
@@ -159,10 +163,12 @@
   color: var(--paper-sky);
   box-shadow: var(--lens-edge), var(--drop);
 }
-.welcome .action.primary:hover {
-  background: var(--accent-hover);
-  color: var(--text-on-accent);
-  transform: translateY(var(--lift));
+@media (hover: hover) {
+  .welcome .action.primary:hover {
+    background: var(--accent-hover);
+    color: var(--text-on-accent);
+    transform: translateY(var(--lift));
+  }
 }
 .welcome .problem {
   max-width: 39ch;
@@ -192,8 +198,10 @@
   border-radius: 50%;
   border: var(--hairline) solid var(--halo);
 }
-.sealed-note:where(:hover) .wax {
-  transform: rotate(10deg) scale(1.06);
+@media (hover: hover) {
+  .sealed-note:where(:hover) .wax {
+    transform: rotate(10deg) scale(1.06);
+  }
 }
 .dedication {
   position: fixed;
@@ -938,9 +946,11 @@
   }
 }
 
-.welcome fieldset button:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+@media (hover: hover) {
+  .welcome fieldset button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 .welcome fieldset button[aria-pressed="true"] {
   background: var(--ink-sky);
