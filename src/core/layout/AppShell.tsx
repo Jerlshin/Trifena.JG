@@ -880,7 +880,7 @@ export function AppShell({
           </Sheet>
         )}
         {studio && (
-          <Sheet title="Atmosphere & Art Studio" close={() => showStudio(false)}>
+          <Sheet wide title="Atmosphere & Art Studio" close={() => showStudio(false)}>
             <SafeView label="Atmosphere & Art Studio">
               <Studio
                 waiting={<p role="status">Opening the studio…</p>}
@@ -889,9 +889,12 @@ export function AppShell({
                 save={(patch) => void session.savePreferences?.(patch)}
               />
             </SafeView>
-            <Action tone="primary" onClick={() => showStudio(false)}>
-              Done
-            </Action>
+            <footer className="sheet-foot">
+              <p className="quiet">Saved as you choose.</p>
+              <Action tone="primary" onClick={() => showStudio(false)}>
+                Done
+              </Action>
+            </footer>
           </Sheet>
         )}
         <Notifications />

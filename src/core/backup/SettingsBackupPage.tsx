@@ -6,7 +6,7 @@ import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
-import Studio, { Group, Options } from '@core/theme/Studio';
+import Studio from '@core/theme/Studio';
 import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { Meter } from '../../design-system/Figures';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Print } from '../../design-system/Print';
+import { Group, Options } from '../../design-system/Setting';
 import { useMedia } from '../../design-system/useMedia';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
@@ -56,92 +57,95 @@ function Appearance({
   const save = (patch: Partial<UserPreferences>) => void onSavePreferences(patch);
   const common: readonly string[] = PRIMARY_DEFAULT_CURRENCIES;
   return (
-    <div className="spread">
-      <div className="stack setting-groups">
-        <Studio preferences={preferences} zone={profile.timezone} save={save}>
-          <Options
-            title="Text size"
-            options={[
-              [95, '95%'],
-              [100, '100%'],
-              [108, '108%'],
-            ]}
-            value={preferences.fontScale ?? 100}
-            set={(fontScale) => save({ fontScale })}
-          />
-          <Options
-            title="Headings"
-            options={[
-              ['serif', 'Serif'],
-              ['sans', 'Sans'],
-            ]}
-            value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
-            set={(style) => save({ serifHeadings: style === 'serif' })}
-          />
-        </Studio>
-        <Group title="Place and time" note="Where your day begins, and what your money is called.">
-          <Options
-            title="Week starts on"
-            options={[
-              ['monday', 'Monday'],
-              ['sunday', 'Sunday'],
-            ]}
-            value={preferences.weekStart}
-            set={(weekStart) => save({ weekStart })}
-          />
-          <div className="choice">
-            <label htmlFor="settings-currency">Currency</label>
-            <select
-              id="settings-currency"
-              className="input"
-              value={profile.displayCurrency}
-              onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
-            >
-              {[true, false].map((usual) => (
-                <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
-                  {Object.values(ISO_4217_CURRENCIES)
-                    .filter((c) => common.includes(c.code) === usual)
-                    .map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} · {c.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <div className="choice">
-            <span>Timezone</span>
-            <div className="stack">
-              <p>
-                Your day follows <strong>{profile.timezone}</strong>
-              </p>
-              {here !== profile.timezone && (
-                <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
-                  Follow this device instead ({here})
-                </Action>
-              )}
+    <Studio
+      preferences={preferences}
+      zone={profile.timezone}
+      save={save}
+      sample={
+        <aside className="live-sample" aria-label="Sample">
+          <span className="sample-sky">
+            <Print motif="lovebirds" />
+          </span>
+          <div className="sample-words">
+            <p className="eyebrow">How it looks</p>
+            <h3>A slow start, then the light came in.</h3>
+            <p>
+              Changes apply straight away, on every device you sign in to. This is the text you will
+              read most.
+            </p>
+            <Meter label="Morning walk" ratio={0.6} detail="3 of 5" />
+            <div className="filters" aria-hidden="true">
+              <span className="action primary">Save</span>
+              <span className="action">Not now</span>
             </div>
           </div>
-        </Group>
-      </div>
-      <aside className="live-sample" aria-label="Sample">
-        <span className="sample-sky">
-          <Print motif="lovebirds" />
-        </span>
-        <p className="eyebrow">How it looks</p>
-        <h3>A slow start, then the light came in.</h3>
-        <p>
-          Changes apply everywhere straight away, on every device you sign in to. This is the text
-          you will read most.
-        </p>
-        <Meter label="Morning walk" ratio={0.6} detail="3 of 5" />
-        <div className="filters" aria-hidden="true">
-          <span className="action primary">Save</span>
-          <span className="action">Not now</span>
-        </div>
-      </aside>
-    </div>
+        </aside>
+      }
+    >
+      <Group title="Text & Headings" note="How large the words are, and how headings are drawn.">
+        <Options
+          title="Text size"
+          options={[
+            [95, '95%'],
+            [100, '100%'],
+            [108, '108%'],
+          ]}
+          value={preferences.fontScale ?? 100}
+          set={(fontScale) => save({ fontScale })}
+        />
+        <Options
+          title="Headings"
+          options={[
+            ['serif', 'Serif'],
+            ['sans', 'Sans'],
+          ]}
+          value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
+          set={(style) => save({ serifHeadings: style === 'serif' })}
+        />
+      </Group>
+      <Group title="Place & Time" note="Where your day begins, and what your money is called.">
+        <Options
+          title="Week starts on"
+          options={[
+            ['monday', 'Monday'],
+            ['sunday', 'Sunday'],
+          ]}
+          value={preferences.weekStart}
+          set={(weekStart) => save({ weekStart })}
+          note={
+            <>
+              Your day follows <strong>{profile.timezone}</strong>.
+            </>
+          }
+        >
+          {here !== profile.timezone && (
+            <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
+              Follow this device instead ({here})
+            </Action>
+          )}
+        </Options>
+        <label className="choice">
+          <span className="choice-head">Currency</span>
+          <select
+            className="input"
+            value={profile.displayCurrency}
+            onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
+          >
+            {[true, false].map((usual) => (
+              <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
+                {Object.values(ISO_4217_CURRENCIES)
+                  .filter((c) => common.includes(c.code) === usual)
+                  .map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} · {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </Group>
+    </Studio>
   );
 }
 
@@ -169,39 +173,41 @@ function Account({
     }
   }
   return (
-    <div className="stack settings-body">
-      <section className="chapter">
-        <h2>{user.displayName}</h2>
-        <dl className="facts">
-          <dt>Email</dt>
-          <dd>{user.email ?? 'Local Sandbox'}</dd>
-          <dt>Account ID</dt>
-          <dd>{user.uid}</dd>
-          <dt>Timezone</dt>
-          <dd>{profile.timezone}</dd>
-          <dt>Stored in</dt>
-          <dd>{store.backendName === 'firestore' ? 'Your synced account' : 'This browser only'}</dd>
-          <dt>Who can see it</dt>
-          <dd>Only you, until you share something</dd>
+    <div className="settings-body">
+      <Group
+        title={user.displayName}
+        note="Someone who invited you to a circle may ask for your account ID, to be sure it is you."
+      >
+        <dl className="particulars">
+          {[
+            ['Email', user.email ?? 'Local Sandbox'],
+            ['Account ID', user.uid],
+            ['Timezone', profile.timezone],
+            [
+              'Stored in',
+              store.backendName === 'firestore' ? 'Your synced account' : 'This browser only',
+            ],
+            ['Who can see it', 'Only you, until you share something'],
+          ].map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
         </dl>
-        <p className="quiet">
-          Someone who invited you to a circle may ask for your account ID, to be sure it is you.
-        </p>
-      </section>
-      <section className="chapter">
-        <LazyByokPanel waiting={<Skeleton label="Opening…" />} />
-      </section>
-      <section className="chapter caution-card">
-        <h2>This device</h2>
-        <p className="quiet">
-          Signing out flushes pending changes, clears cached local records on this browser, and
-          wipes any local AI key.
-        </p>
-        <Action tone="danger" className="start" onClick={() => void leave()}>
-          <LogOut size={16} aria-hidden="true" />
-          Sign out &amp; clear local cache
-        </Action>
-      </section>
+      </Group>
+      <LazyByokPanel waiting={<Skeleton label="Opening…" />} />
+      <Group
+        tone="caution"
+        title="This device"
+        note="Signing out flushes pending changes, clears cached local records on this browser, and wipes any local AI key."
+        aside={
+          <Action tone="danger" onClick={() => void leave()}>
+            <LogOut size={16} aria-hidden="true" />
+            Sign out &amp; clear local cache
+          </Action>
+        }
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { QuickAdd } from '../../design-system/Fields';
 import { Action } from '../../design-system/Primitives';
+import { Group } from '../../design-system/Setting';
 import { SwitchRow } from '../../design-system/Switch';
 
 type Event = AutomationRule['trigger']['event'];
@@ -126,13 +127,11 @@ export function AutomationsPanel({
     saveAreas([...areas, { id, label, tone: 'accent' }]);
   }
   return (
-    <div className="stack settings-body">
-      <section className="chapter">
-        <h2>Gentle suggestions</h2>
-        <p className="quiet">
-          Each one only offers something. It runs in this browser and nothing about it is sent
-          anywhere.
-        </p>
+    <div className="settings-body">
+      <Group
+        title="Gentle suggestions"
+        note="Each one only offers something. It runs in this browser and nothing about it is sent anywhere."
+      >
         <div className="suggestions">
           {rules.map((rule) => (
             <SwitchRow
@@ -173,36 +172,47 @@ export function AutomationsPanel({
             ))}
           </details>
         )}
-      </section>
-      <form className="chapter" onSubmit={add}>
-        <h2>Write your own</h2>
-        <p className="lead" aria-live="polite">
-          {modules.length
-            ? sentence(draft, nameOf)
-            : 'Turn on a module you can add to, and a rule can offer it.'}
-        </p>
-        <div className="controls">
-          <label className="field">
-            When
-            <select value={chosen} onChange={(e) => happen(e.target.value)}>
-              {offered.map((id) => (
-                <option key={id} value={id}>
-                  {happens[id]}
-                </option>
-              ))}
-              {Object.entries(finer)
-                .filter(([, { module }]) => on.has(module))
-                .map(([id, { says }]) => (
+      </Group>
+      <Group title="Write your own" note="Choose when it speaks, and what it offers.">
+        <form className="setting-form" onSubmit={add}>
+          <p className="lead" aria-live="polite">
+            {modules.length
+              ? sentence(draft, nameOf)
+              : 'Turn on a module you can add to, and a rule can offer it.'}
+          </p>
+          <div className="controls">
+            <label className="field">
+              When
+              <select value={chosen} onChange={(e) => happen(e.target.value)}>
+                {offered.map((id) => (
                   <option key={id} value={id}>
-                    {says}
+                    {happens[id]}
                   </option>
                 ))}
-            </select>
-          </label>
-          {!detail && !from[event] && (
+                {Object.entries(finer)
+                  .filter(([, { module }]) => on.has(module))
+                  .map(([id, { says }]) => (
+                    <option key={id} value={id}>
+                      {says}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {!detail && !from[event] && (
+              <label className="field">
+                In
+                <select value={pick(source)} onChange={(e) => watch(e.target.value)}>
+                  {modules.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="field">
-              In
-              <select value={pick(source)} onChange={(e) => watch(e.target.value)}>
+              Offer to add to
+              <select value={pick(target)} onChange={(e) => offer(e.target.value)}>
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.displayName}
@@ -210,50 +220,41 @@ export function AutomationsPanel({
                 ))}
               </select>
             </label>
-          )}
-          <label className="field">
-            Offer to add to
-            <select value={pick(target)} onChange={(e) => offer(e.target.value)}>
-              {modules.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label className="field">
-          Rule name
-          <input
-            maxLength={90}
-            placeholder="After the big task, a note"
-            value={title}
-            onChange={(e) => name(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          What it should say
-          <input
-            maxLength={160}
-            placeholder="Nicely done. Anything worth remembering?"
-            value={message}
-            onChange={(e) => say(e.target.value)}
-          />
-        </label>
-        <Action
-          type="submit"
-          tone="primary"
-          className="start"
-          disabled={!title.trim() || !message.trim() || !modules.length}
-        >
-          Add this rule
-        </Action>
-      </form>
-      <section className="chapter">
-        <h2>Life Areas</h2>
-        <p className="quiet">
-          The parts of life your modules, goals and The River can be grouped by. Keep at least two.
-        </p>
+          </div>
+          <div className="controls">
+            <label className="field">
+              Rule name
+              <input
+                maxLength={90}
+                placeholder="After the big task, a note"
+                value={title}
+                onChange={(e) => name(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              What it should say
+              <input
+                maxLength={160}
+                placeholder="Nicely done. Anything worth remembering?"
+                value={message}
+                onChange={(e) => say(e.target.value)}
+              />
+            </label>
+          </div>
+          <Action
+            type="submit"
+            tone="primary"
+            className="start"
+            disabled={!title.trim() || !message.trim() || !modules.length}
+          >
+            Add this rule
+          </Action>
+        </form>
+      </Group>
+      <Group
+        title="Life Areas"
+        note="The parts of life your modules, goals and The River can be grouped by. Keep at least two."
+      >
         <div className="filters">
           {areas.map((a) =>
             areas.length > 2 ? (
@@ -286,7 +287,7 @@ export function AutomationsPanel({
           maxLength={40}
           add={addArea}
         />
-      </section>
+      </Group>
     </div>
   );
 }

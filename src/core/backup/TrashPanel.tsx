@@ -5,6 +5,7 @@ import type { Item } from '@core/data/items';
 import { useShellStore } from '@core/state/shellStore';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, Problem, Skeleton } from '../../design-system/Primitives';
+import { Group } from '../../design-system/Setting';
 import { Empty, Sheet } from '../../design-system/Surface';
 
 interface Row {
@@ -118,13 +119,11 @@ export function TrashPanel() {
   const count = going?.rows.length ?? 0;
   const things = `${count} ${count === 1 ? 'item' : 'items'}`;
   return (
-    <div className="stack settings-body">
-      <section className="chapter">
-        <h2>Trash</h2>
-        <p className="quiet">
-          What you remove from {space.title} waits here for at least 30 days. Nothing is erased
-          unless you do it yourself.
-        </p>
+    <div className="settings-body">
+      <Group
+        title="Trash"
+        note={`What you remove from ${space.title} waits here for at least 30 days. Nothing is erased unless you do it yourself.`}
+      >
         {(rows?.length ?? 0) > 2 && (
           <div className="controls">
             <input
@@ -204,31 +203,32 @@ export function TrashPanel() {
             </Empty>
           )
         )}
-      </section>
+      </Group>
       {canPurge && !!rows?.length && (
-        <section className="chapter caution-card">
-          <h2>Remove for good</h2>
-          <p className="quiet">
-            This cannot be undone. Export a backup first if you may want something later.
-          </p>
-          <div className="filters">
-            {expired.length > 0 && (
-              <Action disabled={busy} onClick={() => confirm({ rows: expired })}>
-                Clear {expired.length} past 30 days
+        <Group
+          tone="caution"
+          title="Remove for good"
+          note="This cannot be undone. Export a backup first if you may want something later."
+          aside={
+            <div className="filters">
+              {expired.length > 0 && (
+                <Action disabled={busy} onClick={() => confirm({ rows: expired })}>
+                  Clear {expired.length} past 30 days
+                </Action>
+              )}
+              <Action
+                tone="danger"
+                disabled={busy}
+                onClick={() => {
+                  setTypedConfirm('');
+                  confirm({ rows, all: true });
+                }}
+              >
+                Empty Trash
               </Action>
-            )}
-            <Action
-              tone="danger"
-              disabled={busy}
-              onClick={() => {
-                setTypedConfirm('');
-                confirm({ rows, all: true });
-              }}
-            >
-              Empty Trash
-            </Action>
-          </div>
-        </section>
+            </div>
+          }
+        />
       )}
       {going && (
         <Sheet

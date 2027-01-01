@@ -350,3 +350,24 @@ After this change: 2,396 unit tests, the bundle at 156,442 bytes, the cover, des
 ### Live release
 
 Commit `b97702a` is on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 49 assets, 404 for a missing chunk, 403 on four anonymous Firestore requests, and no console, page, network, CSP or axe finding at 1440 × 900 and 390 × 844. All three worlds were then opened in all four hours on the live cover, in Chromium on desktop and phone and in WebKit on a phone. Each visit began in the Love letter, and none had a console error or failed request. The old addresses `/art/day.webp`, `/art/night.webp` and `/art/coast-day.webp` lead to the new prints. The signed-in rooms were checked locally, not in production.
+
+## Studio and Settings in order · 1 January 2027
+
+Presentation only. Preferences, saving, rules, routes and reads are unchanged.
+
+**What was wrong.** In Safari every list of answers stood in one narrow column at the far left, and *Golden hour* broke into an oval. Each question was a grid `fieldset` with a floated `legend`. Chromium gives that legend a cell, WebKit does not, so the answers fell into the column meant for the name. The studio was 2,304 px tall in WebKit and 1,386 px in Chromium. Reference images come from Chromium only, so nothing failed.
+
+- **Parts.** `Group`, `Choice` and `Options` in `src/design-system/Setting.tsx` carry the studio and every section of Settings. No legend takes part in a layout.
+- **Studio.** World & Light, Surface & Spacing, Motion & Navigation. With default settings it fits without scrolling at 1440 × 900 and 820 × 1180. A phone scrolls. *Done* stays at the foot on all three.
+- **Settings.** One pane, heading and control width throughout. The AI key panel is no longer folded away, and its switch is still off. Signing out and emptying Trash stand on panes of their own with the button opposite the words.
+- **Words.** *Steps back while you work* is now *Steps back* with a line below. The three ways to restore are *Add missing*, *Keep newer* and *Prefer file*, each with its explanation.
+
+| Release check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build | Passed. 252 tokens, 1,017 classes |
+| Vitest and Firestore rules | 2,396 passed, and the rules suite exited 0 |
+| Eager JavaScript | 156,440 gzip bytes against 160,000 |
+| Playwright with axe, desktop and phone projects | 507 of 509 on the final build. The studio at 390 light had been recorded on a busy machine with its title one pixel off. Recorded again alone, the six studio pictures passed 24 of 24 with the same threshold. *Daily workflows 1440 light* could not press the space switcher once. It passed in the run before and 4 of 4 repeats. Cause not found |
+| App against the emulators and speed | 12 of 12 and 9 of 9, before the last change to the size of the pictures in the studio |
+
+The parts of `verify:release` ran separately. 36 reference images changed, all of the studio or Settings. Both were looked at in Chromium and WebKit at three sizes, in Morning and Night, and the studio also in Golden hour and Evening. A new test in `phone.spec.ts` runs in both engines at five widths from 320 to 1440 px with enlarged text. It found *Golden hour* spilling at 320 px, which is fixed. Physical phones and real Google sign-in were not checked.

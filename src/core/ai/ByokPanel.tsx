@@ -2,6 +2,7 @@ import { useSpace } from '@core/connections/Spaces';
 import { addDaysLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
+import { Group } from '../../design-system/Setting';
 import { SwitchRow } from '../../design-system/Switch';
 import {
   type ByokConfig,
@@ -61,18 +62,20 @@ export default function ByokPanel() {
   }
 
   return (
-    <details className="disclosure reflection-setup">
-      <summary>Optional reflection with your own AI key</summary>
+    <Group
+      title="Reflection with your own AI key"
+      note="Optional. Your key stays in this browser, is never synced, and is wiped when you sign out."
+    >
       <SwitchRow
         title="Use it on this device"
-        note="Off unless you turn it on. Your key stays in this browser, is never synced, and is wiped when you sign out."
+        note="Off unless you turn it on."
         label="Reflection with your own key"
         checked={cfg.enabled}
         set={(enabled) => update({ enabled })}
       />
       {cfg.enabled && (
         <>
-          <div className="controls">
+          <div className="controls pairs">
             <label className="field">
               Provider
               <select
@@ -92,32 +95,32 @@ export default function ByokPanel() {
               Model
               <input value={cfg.model} onChange={(e) => update({ model: e.target.value })} />
             </label>
+            {cfg.provider === 'ollama' ? (
+              <label className="field">
+                Local address
+                <input
+                  value={cfg.endpoint ?? 'http://localhost:11434'}
+                  onChange={(e) => update({ endpoint: e.target.value })}
+                />
+              </label>
+            ) : (
+              <label className="field">
+                API key, kept in this browser
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder="Paste your key…"
+                  value={cfg.apiKey}
+                  onChange={(e) => update({ apiKey: e.target.value })}
+                />
+              </label>
+            )}
+            <label className="field">
+              What to ask
+              <input value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+            </label>
           </div>
-          {cfg.provider === 'ollama' ? (
-            <label className="field">
-              Local address
-              <input
-                value={cfg.endpoint ?? 'http://localhost:11434'}
-                onChange={(e) => update({ endpoint: e.target.value })}
-              />
-            </label>
-          ) : (
-            <label className="field">
-              API key, kept in this browser
-              <input
-                type="password"
-                autoComplete="off"
-                placeholder="Paste your key…"
-                value={cfg.apiKey}
-                onChange={(e) => update({ apiKey: e.target.value })}
-              />
-            </label>
-          )}
-          <label className="field">
-            What to ask
-            <input value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-          </label>
-          <p>
+          <p className="quiet">
             Look at exactly what would be sent before you send it. It holds counts and averages from
             the last 14 days, with no writing and no amounts of money.
           </p>
@@ -152,6 +155,6 @@ export default function ByokPanel() {
           {output && <p className="leaf record-text memory">{output}</p>}
         </>
       )}
-    </details>
+    </Group>
   );
 }

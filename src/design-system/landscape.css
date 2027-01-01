@@ -133,20 +133,9 @@
       linear-gradient(0deg, var(--shade), transparent 70%);
   }
 }
-.studio.stack {
-  gap: var(--inset);
-}
-.studio legend {
-  font-size: var(--small);
-  font-weight: 660;
-}
-.studio .action {
-  padding-inline: var(--space-3);
-}
 .prints {
-  margin-top: var(--space-2);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
   gap: var(--breath);
 }
 .prints button {

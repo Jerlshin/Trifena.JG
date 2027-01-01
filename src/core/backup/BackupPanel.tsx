@@ -8,6 +8,7 @@ import { BookOpen, FileText, type LucideIcon, Table2 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
 import { Print } from '../../design-system/Print';
+import { Group, Options } from '../../design-system/Setting';
 import { Sheet } from '../../design-system/Surface';
 import {
   type BackupDryRunSummary,
@@ -21,15 +22,15 @@ import { download } from './download';
 import { decryptBackup, encryptBackup, isEncrypted, minimumPassphrase } from './encryption';
 
 const modes: { id: ImportMode; label: string; detail: string }[] = [
-  { id: 'skip_existing', label: 'Add what is missing', detail: 'Everything here stays as it is.' },
+  { id: 'skip_existing', label: 'Add missing', detail: 'Everything here stays as it is.' },
   {
     id: 'merge_newer',
-    label: 'Keep the newer version',
+    label: 'Keep newer',
     detail: 'The latest edit of each record wins.',
   },
   {
     id: 'replace',
-    label: 'Prefer the file',
+    label: 'Prefer file',
     detail: 'Matching records take the version in the file.',
   },
 ];
@@ -220,14 +221,15 @@ export function BackupPanel({
     });
   const records = preview?.summary.pluginRecords;
   return (
-    <div className="stack settings-body">
-      <section className="chapter">
-        <h2>Take everything with you</h2>
-        <p className="quiet">
-          {preferences.lastBackupExportedAt
+    <div className="settings-body">
+      <Group
+        title="Take everything with you"
+        note={
+          preferences.lastBackupExportedAt
             ? `Last backup ${when(preferences.lastBackupExportedAt)}.`
-            : 'You have not made a backup yet.'}
-        </p>
+            : 'You have not made a backup yet.'
+        }
+      >
         <div className="export-ways">
           <Way
             name="A complete backup"
@@ -268,9 +270,10 @@ export function BackupPanel({
             </Action>
           </Way>
         </div>
-        <label className="field period">
-          Remind me to back up
+        <label className="setting-line">
+          <span>Remind me to back up</span>
           <select
+            className="input"
             value={preferences.backupReminderDays}
             onChange={(e) => void onSavePreferences({ backupReminderDays: Number(e.target.value) })}
           >
@@ -286,27 +289,21 @@ export function BackupPanel({
             ))}
           </select>
         </label>
-      </section>
-      <section className="chapter">
-        <h2>Bring a backup in</h2>
-        <fieldset className="stack">
-          <legend className="quiet spaced">When a record exists in both places</legend>
-          <div className="filters">
-            {modes.map((m) => (
-              <Action
-                key={m.id}
-                aria-pressed={mode === m.id}
-                onClick={() => {
-                  choose(m.id);
-                  if (text) void examine(text, m.id);
-                }}
-              >
-                {m.label}
-              </Action>
-            ))}
-          </div>
-          <p className="quiet">{modes.find((m) => m.id === mode)?.detail}</p>
-        </fieldset>
+      </Group>
+      <Group
+        title="Bring a backup in"
+        note="Checked in full before anything is saved. Posted money entries are only ever added."
+      >
+        <Options
+          title="When a record exists in both places"
+          options={modes.map((m) => [m.id, m.label] as const)}
+          value={mode}
+          set={(next) => {
+            choose(next);
+            if (text) void examine(text, next);
+          }}
+          note={modes.find((m) => m.id === mode)?.detail}
+        />
         <label className="field">
           Backup file
           <input
@@ -314,9 +311,6 @@ export function BackupPanel({
             accept=".json,.enc,.trifena.enc,application/json"
             onChange={(e) => void pick(e)}
           />
-          <small>
-            Checked in full before anything is saved. Posted money entries are only ever added.
-          </small>
         </label>
         {error && !locked && <Problem>{error}</Problem>}
         {preview && records && (
@@ -368,7 +362,7 @@ export function BackupPanel({
             </div>
           </div>
         )}
-      </section>
+      </Group>
       {protecting && (
         <Sheet title="Protect with a passphrase" close={() => protect(false)}>
           <form

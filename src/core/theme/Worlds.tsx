@@ -4,7 +4,7 @@ import { type World, worlds } from './useTheme';
 /** Small impressions of every place in the light of this hour. They travel as one sheet. */
 export function Worlds({ value, set }: { value: World; set: (world: World) => void }) {
   return (
-    <div className="stack">
+    <>
       <div className="prints">
         {worlds.map(([id, label]) => (
           <button
@@ -23,6 +23,6 @@ export function Worlds({ value, set }: { value: World; set: (world: World) => vo
         ))}
       </div>
       <p className="quiet">{worlds.find(([id]) => id === value)?.[2]}</p>
-    </div>
+    </>
   );
 }

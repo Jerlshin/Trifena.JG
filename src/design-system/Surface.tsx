@@ -10,12 +10,15 @@ export const Stow = createContext<(() => void) | undefined>(undefined);
 export function Sheet({
   stowable = false,
   almanac = false,
+  wide = false,
   title,
   close,
   children,
 }: {
   stowable?: boolean;
   almanac?: boolean;
+  /** Room for two columns, with a foot that stays in view. */
+  wide?: boolean;
   title: string;
   close: () => void;
   children: ReactNode;
@@ -61,6 +64,7 @@ export function Sheet({
         >
           <m.div
             className="surface-float sheet stack"
+            data-wide={wide || undefined}
             initial={
               reduced
                 ? false

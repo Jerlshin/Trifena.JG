@@ -408,3 +408,59 @@ test('a phone page and a long open sheet pass WCAG 2.1 AA', async ({ page }) => 
   await expect(button(sheet(page), 'Close new habit')).toBeInViewport({ ratio: 1 });
   await expect(sheet(page).locator('[type=submit]').last()).toBeInViewport({ ratio: 1 });
 });
+
+test('answers in Settings and the studio stand side by side, each on one line', async ({
+  page,
+}) => {
+  // Safari once gave the name of a question no column, and every answer fell into a narrow strip.
+  const crooked = (root: string) =>
+    page.locator(root).evaluate((area) => {
+      const found: string[] = [];
+      for (const track of area.querySelectorAll('.segments')) {
+        const pane = track.closest('.choice')?.getBoundingClientRect().width ?? 0;
+        const name = track.parentElement?.textContent?.slice(0, 30);
+        if (track.getBoundingClientRect().width < pane - 1) found.push(`narrow: ${name}`);
+        if (track.scrollWidth > track.clientWidth) found.push(`spills: ${name}`);
+        for (const word of track.querySelectorAll('button > span')) {
+          const line = Number.parseFloat(getComputedStyle(word).lineHeight);
+          const box = word.getBoundingClientRect();
+          const key = word.parentElement?.getBoundingClientRect();
+          if (box.height > line * 1.5) found.push(`broken: ${word.textContent}`);
+          if (key && box.width > key.width) found.push(`cut: ${word.textContent}`);
+        }
+        const rows = new Set(
+          [...track.children].map((b) => Math.round(b.getBoundingClientRect().top)),
+        );
+        // Every row holds at least two answers, apart from an odd one left over.
+        if (rows.size > Math.ceil(track.children.length / 2)) found.push(`stacked: ${name}`);
+      }
+      return found;
+    });
+  await visit(page, '/settings');
+  await button(page, '108%').tap();
+  for (const [width, height] of [
+    [1440, 900],
+    [1100, 800],
+    [820, 1180],
+    [390, 844],
+    [320, 700],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/settings', '/settings/backup']) {
+      await visit(page, path);
+      await expect(page.locator('.segments').first()).toBeVisible();
+      expect(await crooked('main'), `${path} ${width}`).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        `${path} ${width}`,
+      ).toBe(true);
+    }
+    await button(page, 'Art studio').tap();
+    await expect(sheet(page).locator('.segments').first()).toBeVisible();
+    expect(await crooked('.studio'), `studio ${width}`).toEqual([]);
+    // The way out is in view before anyone scrolls.
+    await expect(button(sheet(page), 'Done')).toBeInViewport({ ratio: 1 });
+    await button(sheet(page), 'Done').tap();
+    await expect(sheet(page)).toHaveCount(0);
+  }
+});

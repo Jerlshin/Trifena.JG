@@ -57,7 +57,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 /* Safari lays a legend out as an ordinary child. It is the heading of its group and gets the row. */
-:where(:not(.choice) > legend) {
+:where(legend) {
   grid-column: 1 / -1;
   flex-basis: 100%;
 }
@@ -320,6 +320,30 @@ button:disabled {
   border-radius: var(--deckle);
   background-image: var(--grain);
 }
+.sheet[data-wide="true"] {
+  width: min(66rem, 94vw);
+  max-height: 96%;
+  gap: var(--space-4);
+  scroll-padding-bottom: calc(var(--touch) + var(--space-8));
+}
+/* The way out of a long sheet stays in view at its foot. */
+.sheet-foot {
+  position: sticky;
+  bottom: calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
+  z-index: var(--layer-tip);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 calc(-1 * var(--inset)) calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
+  padding: var(--space-3) var(--inset) calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--bg-elevated);
+  border-top: var(--rule);
+}
+.sheet-foot > .action {
+  flex: none;
+  min-width: 8rem;
+}
 .grip {
   display: none;
 }
@@ -328,7 +352,8 @@ button:disabled {
     align-items: flex-end;
     container: sheet / size;
   }
-  .sheet {
+  .sheet,
+  .sheet[data-wide="true"] {
     width: 100%;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;

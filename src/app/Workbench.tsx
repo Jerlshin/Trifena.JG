@@ -23,6 +23,7 @@ import { Radar } from '../design-system/Radar';
 import { Ring } from '../design-system/Ring';
 import { Runway } from '../design-system/Runway';
 import { Scatter } from '../design-system/Scatter';
+import { Options } from '../design-system/Setting';
 import { Shelf } from '../design-system/Shelf';
 import { Spans } from '../design-system/Spans';
 import { Empty, Sheet, Stow, Tabs } from '../design-system/Surface';
@@ -925,6 +926,15 @@ export default function Workbench() {
               label="Share totals"
               checked={done}
               set={check}
+            />
+            <Options
+              title="Share with"
+              options={[
+                ['off', 'Nobody'],
+                ['on', 'The circle'],
+              ]}
+              value={done ? 'on' : 'off'}
+              set={(next) => check(next === 'on')}
             />
             <Dated day={assertLocalDate('2026-06-06')} today={assertLocalDate('2026-06-06')}>
               <div className="entry">
