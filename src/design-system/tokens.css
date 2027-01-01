@@ -392,98 +392,134 @@
 :root {
   --river: url("/art/natural/river-morning.webp");
   --river-bank: url("/art/natural/river-morning-bank.webp");
+  --river-path: url("/art/natural/river-morning-path.webp");
   --letter: url("/art/natural/letter-morning.webp");
   --letter-bank: url("/art/natural/letter-morning-bank.webp");
+  --letter-path: url("/art/natural/letter-morning-path.webp");
   --coast: url("/art/natural/coast-morning.webp");
   --coast-bank: url("/art/natural/coast-morning-bank.webp");
+  --coast-path: url("/art/natural/coast-morning-path.webp");
 }
 :root[data-light="golden"] {
   --river: url("/art/natural/river-golden.webp");
   --river-bank: url("/art/natural/river-golden-bank.webp");
+  --river-path: url("/art/natural/river-golden-path.webp");
   --letter: url("/art/natural/letter-golden.webp");
   --letter-bank: url("/art/natural/letter-golden-bank.webp");
+  --letter-path: url("/art/natural/letter-golden-path.webp");
   --coast: url("/art/natural/coast-golden.webp");
   --coast-bank: url("/art/natural/coast-golden-bank.webp");
+  --coast-path: url("/art/natural/coast-golden-path.webp");
 }
 :root[data-light="evening"] {
   --river: url("/art/natural/river-evening.webp");
   --river-bank: url("/art/natural/river-evening-bank.webp");
+  --river-path: url("/art/natural/river-evening-path.webp");
   --letter: url("/art/natural/letter-evening.webp");
   --letter-bank: url("/art/natural/letter-evening-bank.webp");
+  --letter-path: url("/art/natural/letter-evening-path.webp");
   --coast: url("/art/natural/coast-evening.webp");
   --coast-bank: url("/art/natural/coast-evening-bank.webp");
+  --coast-path: url("/art/natural/coast-evening-path.webp");
 }
 :root[data-light="night"] {
   --river: url("/art/natural/river-night.webp");
   --river-bank: url("/art/natural/river-night-bank.webp");
+  --river-path: url("/art/natural/river-night-path.webp");
   --letter: url("/art/natural/letter-night.webp");
   --letter-bank: url("/art/natural/letter-night-bank.webp");
+  --letter-path: url("/art/natural/letter-night-path.webp");
   --coast: url("/art/natural/coast-night.webp");
   --coast-bank: url("/art/natural/coast-night-bank.webp");
+  --coast-path: url("/art/natural/coast-night-path.webp");
 }
 :root[data-art="artistic"] {
   --river: url("/art/river-morning.webp?v=3");
   --river-bank: url("/art/river-morning-bank.webp?v=4");
+  --river-path: url("/art/river-morning-path.webp");
   --letter: url("/art/letter-morning.webp?v=3");
   --letter-bank: url("/art/letter-morning-bank.webp?v=4");
+  --letter-path: url("/art/letter-morning-path.webp");
   --coast: url("/art/coast-morning.webp?v=3");
   --coast-bank: url("/art/coast-morning-bank.webp?v=4");
+  --coast-path: url("/art/coast-morning-path.webp");
 }
 :root[data-art="artistic"][data-light="golden"] {
   --river: url("/art/river-golden.webp?v=3");
   --river-bank: url("/art/river-golden-bank.webp?v=4");
+  --river-path: url("/art/river-golden-path.webp");
   --letter: url("/art/letter-golden.webp?v=3");
   --letter-bank: url("/art/letter-golden-bank.webp?v=4");
+  --letter-path: url("/art/letter-golden-path.webp");
   --coast: url("/art/coast-golden.webp?v=3");
   --coast-bank: url("/art/coast-golden-bank.webp?v=4");
+  --coast-path: url("/art/coast-golden-path.webp");
 }
 :root[data-art="artistic"][data-light="evening"] {
   --river: url("/art/river-evening.webp?v=3");
   --river-bank: url("/art/river-evening-bank.webp?v=4");
+  --river-path: url("/art/river-evening-path.webp");
   --letter: url("/art/letter-evening.webp?v=3");
   --letter-bank: url("/art/letter-evening-bank.webp?v=4");
+  --letter-path: url("/art/letter-evening-path.webp");
   --coast: url("/art/coast-evening.webp?v=3");
   --coast-bank: url("/art/coast-evening-bank.webp?v=4");
+  --coast-path: url("/art/coast-evening-path.webp");
 }
 :root[data-art="artistic"][data-light="night"] {
   --river: url("/art/river-night.webp?v=3");
   --river-bank: url("/art/river-night-bank.webp?v=4");
+  --river-path: url("/art/river-night-path.webp");
   --letter: url("/art/letter-night.webp?v=3");
   --letter-bank: url("/art/letter-night-bank.webp?v=4");
+  --letter-path: url("/art/letter-night-path.webp");
   --coast: url("/art/coast-night.webp?v=3");
   --coast-bank: url("/art/coast-night-bank.webp?v=4");
+  --coast-path: url("/art/coast-night-path.webp");
 }
 :root[data-art="painting"] {
   --river: url("/art/painting/river-morning.webp");
   --river-bank: url("/art/painting/river-morning-bank.webp");
+  --river-path: url("/art/painting/river-morning-path.webp");
   --letter: url("/art/painting/letter-morning.webp");
   --letter-bank: url("/art/painting/letter-morning-bank.webp");
+  --letter-path: url("/art/painting/letter-morning-path.webp");
   --coast: url("/art/painting/coast-morning.webp");
   --coast-bank: url("/art/painting/coast-morning-bank.webp");
+  --coast-path: url("/art/painting/coast-morning-path.webp");
 }
 :root[data-art="painting"][data-light="golden"] {
   --river: url("/art/painting/river-golden.webp");
   --river-bank: url("/art/painting/river-golden-bank.webp");
+  --river-path: url("/art/painting/river-golden-path.webp");
   --letter: url("/art/painting/letter-golden.webp");
   --letter-bank: url("/art/painting/letter-golden-bank.webp");
+  --letter-path: url("/art/painting/letter-golden-path.webp");
   --coast: url("/art/painting/coast-golden.webp");
   --coast-bank: url("/art/painting/coast-golden-bank.webp");
+  --coast-path: url("/art/painting/coast-golden-path.webp");
 }
 :root[data-art="painting"][data-light="evening"] {
   --river: url("/art/painting/river-evening.webp");
   --river-bank: url("/art/painting/river-evening-bank.webp");
+  --river-path: url("/art/painting/river-evening-path.webp");
   --letter: url("/art/painting/letter-evening.webp");
   --letter-bank: url("/art/painting/letter-evening-bank.webp");
+  --letter-path: url("/art/painting/letter-evening-path.webp");
   --coast: url("/art/painting/coast-evening.webp");
   --coast-bank: url("/art/painting/coast-evening-bank.webp");
+  --coast-path: url("/art/painting/coast-evening-path.webp");
 }
 :root[data-art="painting"][data-light="night"] {
   --river: url("/art/painting/river-night.webp");
   --river-bank: url("/art/painting/river-night-bank.webp");
+  --river-path: url("/art/painting/river-night-path.webp");
   --letter: url("/art/painting/letter-night.webp");
   --letter-bank: url("/art/painting/letter-night-bank.webp");
+  --letter-path: url("/art/painting/letter-night-path.webp");
   --coast: url("/art/painting/coast-night.webp");
   --coast-bank: url("/art/painting/coast-night-bank.webp");
+  --coast-path: url("/art/painting/coast-night-path.webp");
 }
 @media (max-width: 767px) {
   :root {
@@ -550,6 +586,7 @@
 :root {
   --plate: var(--river);
   --continuation: var(--river-bank);
+  --midland: var(--river-path);
   --bank-focus: 58%;
   --margin-art: url("/art/margin-reeds.svg");
   --proofs-natural: url("/art/natural/proofs.webp");
@@ -576,11 +613,13 @@
 :root[data-world="letter"] {
   --plate: var(--letter);
   --continuation: var(--letter-bank);
+  --midland: var(--letter-path);
   --margin-art: url("/art/margin-wisteria.svg");
 }
 :root[data-world="coast"] {
   --plate: var(--coast);
   --continuation: var(--coast-bank);
+  --midland: var(--coast-path);
   --margin-art: url("/art/margin-surf.svg");
 }
 
@@ -920,6 +959,7 @@
 :root[data-richness="paper"] {
   --plate: none;
   --continuation: none;
+  --midland: none;
   --print-opacity: 0;
   --shade: var(--bg-canvas);
   --paper-sky: var(--bg-canvas);
@@ -1146,11 +1186,18 @@
 :root:not([data-art="natural"])[data-world="coast"] {
   --sun-x: 60%;
 }
+:root {
+  /* How clearly the land shows between the sky and the shore. */
+  --midland-depth: 0.55;
+}
 /* Slower weather, and a page that ends without its shore. */
 :root[data-pace="slow"] {
   --voyage: 340s;
   --tide: 30s;
   --fall: 52s;
+}
+:root[data-hide~="middle"] {
+  --midland: none;
 }
 :root[data-hide~="shore"] {
   --bank-clearance: var(--safe-dock);

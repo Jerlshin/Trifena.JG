@@ -462,7 +462,12 @@
   background: var(--fog);
   opacity: 0.93;
   mask:
-    linear-gradient(90deg, transparent, black 15% 85%, transparent),
+    linear-gradient(
+      90deg,
+      transparent,
+      black min(15%, 4.5rem) calc(100% - min(15%, 4.5rem)),
+      transparent
+    ),
     linear-gradient(transparent, black 26% 74%, transparent);
   mask-composite: intersect;
   pointer-events: none;

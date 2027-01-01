@@ -20,7 +20,7 @@ for (const style of styles)
         test(`words stay readable on the picture, ${style}, ${world}, ${light}, ${size}`, async ({
           page,
         }) => {
-          test.setTimeout(60_000);
+          test.setTimeout(90_000);
           await page.setViewportSize({ width, height });
           await page.clock.setFixedTime(new Date('2026-06-18T10:30:00+02:00'));
           await offlineRates(page);
@@ -46,6 +46,15 @@ for (const style of styles)
             await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(250);
             expect.soft(await faint(page), room).toEqual([]);
+            // Home goes on from the sky to the shore, with the land behind everything in between.
+            if (room === '/')
+              for (const part of [0.25, 0.5, 0.75, 1]) {
+                await page.evaluate((y) => {
+                  scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * y);
+                }, part);
+                await page.waitForTimeout(80);
+                expect.soft(await faint(page), `Home at ${part}`).toEqual([]);
+              }
           }
         });
 
@@ -60,7 +69,7 @@ for (const style of styles)
       [320, 640],
     ] as const)
       test(`the cover stays readable in ${world}, ${style}, at ${width}px`, async ({ page }) => {
-        test.setTimeout(60_000);
+        test.setTimeout(90_000);
         await page.setViewportSize({ width, height });
         await page.goto('/');
         await page.getByRole('button', { name: world, exact: true }).click();
@@ -78,7 +87,7 @@ for (const style of styles)
           await page.waitForTimeout(250);
           expect.soft(await faint(page), light).toEqual([]);
           if ([1440, 820, 390].includes(width)) {
-            for (const fraction of [0.5, 1]) {
+            for (const fraction of [0.25, 0.5, 0.75, 1]) {
               await page.evaluate((part) => {
                 scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
               }, fraction);

@@ -187,3 +187,49 @@ Each style had its own:
 > STYLE: match the attached picture exactly, as if the same artist made it: bold contemporary FOLK ART. Flat saturated colour, rhythmic ornamental patterns, curling gold contour lines, decorative symmetric stylisation like a lacquer panel or silk scarf. No realistic shading, no perspective.
 
 > STYLE: match the attached painting exactly, as if the same artist painted it: a lush, romantic GOUACHE AND OIL painting. Visible confident brushstrokes, layered impasto highlights, luminous light on water, rich blossom, warm and cool colour side by side. Not flat, not line art, not photographic.
+
+## The middle landscapes
+
+Codex painted these nine on the same day and in the same way, with the same words for each style.
+
+**`art/natural/river-path.webp`**
+
+> A pale celadon stream winds down a wide misty valley between low rounded hills, terraced fields and sandbanks. Small groves of pines, reed beds, a few stepping stones, one tiny wooden footbridge, two tiny egrets in flight, long thin bands of mist.
+
+**`art/natural/letter-path.webp`**
+
+> A still lilac lake with long soft ripples and bands of mist winds between small islets with irises and young willows. Scattered lily pads, drifting wisteria petals, a few small folded paper boats following the current, two tiny swallows.
+
+**`art/natural/coast-path.webp`**
+
+> The edge of a calm tide winds down a wide pale beach: lace foam lines, clear shallow turquoise water on one side, wet sand with carved ripple marks on the other. Small flat rocks, tufts of dune grass, a few shells, a trail of bird footprints, three tiny gulls in flight.
+
+**`art/river-path.webp`**
+
+> On a light cream ground a river of curling gold-lined ribbons in soft sage, jade and pale gold winds downward. Around it stylised low hills with fine patterns, maple sprigs, magnolia branches and small ornamental pines in softened colour, two tiny cranes in flight.
+
+**`art/letter-path.webp`**
+
+> On a light blush ground a long curling ribbon of gold-lined lines in soft rose, mauve and plum winds downward like a river. Around it patterned wisteria clusters, lotus flowers, leaves and a few small sealed envelopes carried by two tiny birds, all in softened colour.
+
+**`art/coast-path.webp`**
+
+> On a light sand-coloured ground a current of scalloped gold-lined waves in soft turquoise, powder blue and pale gold winds downward. Around it patterned sea fans, coral sprigs, fan shells, starfish and a small shoal of ornamental fish, all in softened colour.
+
+**`art/painting/river-path.webp`**
+
+> A clear shallow brook winds through a pale spring meadow in morning haze. Soft drifts of white and lilac wildflowers, mossy stones, young magnolia branches, ferns, glints of light on the water, a few white butterflies. High key, tender colours.
+
+**`art/painting/letter-path.webp`**
+
+> A garden pond in pale rose and lavender light winds between soft banks of peonies and jasmine. Water lilies, floating petals, blurred reflections of hanging wisteria, a few small dragonflies. High key, tender colours.
+
+**`art/painting/coast-path.webp`**
+
+> Crystal clear pale turquoise shallows wind past light sandbanks, with a soft net of sunlight on the sand below the water. Thin lace of foam, smooth stones, pink sea thrift and white daisies on low rocks, a few small silver fish. High key, tender colours.
+
+They shared these instructions:
+
+> Tall portrait format, 2:3 (1024x1536). This is the quiet MIDDLE of one very long vertical scroll, between a landscape at the top and a shore at the bottom. It is a BACKGROUND: cards with text lie on top of it, so it must be calm, airy and pale, with a light overall tone, gentle contrast and no single hero subject. Full bleed to all four edges: no frame, border, margin, text, letters, signature or seal.
+>
+> COMPOSITION, strict: seen from high above, looking down. One clear flowing shape winds from the top edge to the bottom edge through the whole height, entering and leaving near the middle of the width. Interesting but soft details are spread evenly over the full height, most of them in the left third and the right third. There is something gentle to see everywhere and no large empty area. The top edge and the bottom edge have the same tone, so the picture can repeat below itself. Even soft daylight, no sun, moon, sky or horizon, no people.

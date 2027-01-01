@@ -317,6 +317,25 @@
   inset: 0 0 auto;
   height: var(--land);
 }
+/* The way down: one view from above that runs on behind everything between the sky and the shore. It
+   joins its own beginning, so a page can be as long as it likes. */
+.midland {
+  position: absolute;
+  inset: 24svh 0 0;
+  background: var(--midland) 50% 30% / cover no-repeat;
+  opacity: calc(var(--print-opacity) * var(--midland-depth));
+  mask-image: linear-gradient(transparent, black 30%, black 58%, transparent 92%);
+}
+.landscape[data-scroll] .midland {
+  inset: calc(var(--land) * 0.52) 0 calc(var(--bank-clearance) * 0.62);
+  background: var(--midland) 50% 0 / max(100%, 46rem) auto repeat-y;
+  mask-image: linear-gradient(
+    transparent,
+    black var(--near-bank),
+    black calc(100% - var(--near-bank)),
+    transparent
+  );
+}
 /* The fine borders are confined to the outer margins of the reading area.
    This follows the same edge and maximum width as #workspace. */
 .lagoon {
@@ -552,7 +571,7 @@
     width: 400%;
   }
 }
-[data-richness="paper"] .landscape[data-scroll] > :is(.fogbanks, .petals, .flock, .lagoon) {
+[data-richness="paper"] .landscape > :is(.fogbanks, .petals, .flock, .lagoon, .midland) {
   display: none;
 }
 

@@ -24,6 +24,16 @@ Every page ends close to the water. No two of these nine closing scenes share a 
 | **Love letter** | An empty boat with an open letter | Two koi that make a heart | Two swans and a paper lantern |
 | **Open coast** | Three sandpipers at the edge of a wave | Two seahorses with linked tails | A sea turtle in a clear cove |
 
+Between the sky and the closing scene lies the land in the middle, seen from above:
+
+| | Natural | Artistic | Painting |
+| --- | --- | --- | --- |
+| **River valley** | A stream between terraces and pines | A ribbon river, maple and magnolia | A brook through a spring meadow |
+| **Love letter** | A lilac lake with islets and paper boats | A flowered ribbon, lotus and wisteria | A pond between peonies |
+| **Open coast** | The edge of the tide on a pale beach | Scalloped waves, coral and shells | Clear shallows between sandbanks |
+
+It is one element, `.midland`, in every room and on Home, and `.welcome::before` on the front page. `--midland-depth` says how clearly it shows. The foot of each picture runs on into its head, so a page can have any length. Words on the open page stand in their own pool of mist above it. People can switch it off as *Middle landscape* under Scenery.
+
 ## The feel of a style
 
 A style reaches further than its pictures. [The tokens](../../src/design-system/tokens.css) carry three parts, and each can be taken from another style:
@@ -50,7 +60,7 @@ python3 scripts/worlds/print.py painting river   # one world of one style
 
 **Artistic and Painting** share one composition. [canvas.py](../../scripts/worlds/canvas.py) takes a daylight and a moonlit study, lights their edges for Golden hour and adds a band of sunset light for Evening. 
 
-The same file prints the closing scene of every style. Natural gets a deep night ink, Artistic keeps its gold, and the lantern and the fireflies of the paintings are lit.
+The same file prints the closing scene and the middle landscape (`-path`) of every style. After dark the cream ground of the folk prints turns to lacquer and their ornaments light up. Natural gets a deep night ink, Artistic keeps its gold, and the lantern and the fireflies of the paintings are lit.
 
 **Natural** has a recipe for each hour in [river.py](../../scripts/worlds/river.py), [coast.py](../../scripts/worlds/coast.py) and [letter.py](../../scripts/worlds/letter.py):
 

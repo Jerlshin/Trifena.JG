@@ -54,6 +54,7 @@ const layers: readonly (readonly [ArtLayer, string, string])[] = [
   ['birds', 'Birds', 'A small flock that crosses the sky on a larger screen.'],
   ['petals', 'Petals & fireflies', 'Petals fall by day. Small lights wake after dark.'],
   ['ripples', 'Ripples', 'Fine lines where the water moves.'],
+  ['middle', 'Middle landscape', 'The land behind your widgets, from the sky down to the water.'],
   ['shore', 'Closing scene', 'The close view of the water at the foot of a page.'],
   ['borders', 'Plants in the margins', 'Reeds, wisteria or surf beside your widgets.'],
   ['ornaments', 'Drawings between widgets', 'They fill gaps on a tablet or desktop.'],

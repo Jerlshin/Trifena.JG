@@ -4,7 +4,7 @@ import { useMedia } from './useMedia';
 /** What drifts over Home: petals by day, small lights after dark. The stylesheet decides which. */
 const drifting = Array.from({ length: 9 }, (_, i) => <i key={i} />);
 
-/** The water continues below the horizon and the page ends on the near bank. */
+/** The land continues below the horizon and the page ends on the near bank. */
 function Scroll() {
   return (
     <>
@@ -124,6 +124,7 @@ export function Landscape({
         <div ref={plane} className="woodcut" />
         <div className="day-glow" style={{ opacity: warmth }} />
       </div>
+      <div className="midland" />
       {scroll && <Scroll />}
       <div ref={glow} className="lamplight" />
       <div className="pollen" />
