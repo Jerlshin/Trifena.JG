@@ -442,3 +442,30 @@ writeFileSync(
   'public/art/stream.svg',
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 46" preserveAspectRatio="none"><path opacity=".62" d="M0 27C50 15 90 14 150 22S250 33 300 24 410 11 460 21 560 32 600 20V30C560 42 510 38 460 32S350 24 300 34 200 41 150 33 50 27 0 35Z"/><path d="M0 18C60 8 110 8 160 15S260 24 320 15 440 5 490 13 570 20 600 13V14.400C570 21.500 540 21 490 14.500S380 8 320 16.500 210 23 160 16.500 60 10 0 19.500ZM20 42C80 36 130 40 190 42.500S300 42 350 39 470 36 580 40V41C470 37.500 400 38 350 40.500S250 45 190 44 80 38 20 43Z"/></svg>\n',
 );
+
+/** Narrow borders for the margins of Home. The two edges meet the same curve. */
+const borders = {
+  wisteria:
+    line('M8 0C8 56 42 36 31 96S3 150 15 204Q34 260 18 304T8 400', 1.5) +
+    ink(bloom(24, 50, 16) + bloom(20, 215, 14, 7) + bloom(34, 237, 8) +
+      leaf(32, 80, 212, 26) + leaf(26, 113, 234, 24) + leaf(13, 175, -53, 35) +
+      leaf(24, 281, -56, 31) + leaf(11, 332, -45, 30) + leaf(9, 377, -33, 18)) +
+    dot(39, 124, 2.5) + dot(31, 143, 1.8) + dot(32, 356, 3.2),
+  reeds:
+    line('M6 0C6 100 64 78 20 164S20 281 24 323T6 400M3 228Q6 184 30 157M16 365Q26 346 31 306', 1.6) +
+    ink(leaf(20, 68, -78, 32) + leaf(31, 111, -132, 42) + leaf(25, 151, -119, 36) +
+      leaf(8, 208, -35, 37) + leaf(10, 257, -64, 40) + leaf(20, 297, -73, 42) +
+      leaf(23, 328, -102, 47) + leaf(19, 364, -108, 33) + bloom(33, 23, 9)) +
+    dot(36, 63, 2) + dot(31, 231, 3) + dot(32, 375, 2),
+  surf:
+    line('M9 0C9 46 48 53 30 107S4 171 13 219C24 273 53 244 25 334Q9 369 9 400M10 34Q39 71 22 104T6 178M7 226Q30 287 20 321T4 368', 1.4) +
+    ink(put(gull, { x: 15, y: 192, turn: -18, size: 1.45 }) +
+      put(gull, { x: 22, y: 206, turn: -9 }) + bloom(31, 36, 10, 5, -70, 0.27) +
+      bloom(30, 358, 12, 5, -70, 0.28)) +
+    dot(27, 138, 4) + dot(20, 155, 2.5) + dot(17, 166, 1.6) + dot(6, 310, 3),
+};
+for (const [id, art] of Object.entries(borders))
+  writeFileSync(
+    `public/art/margin-${id}.svg`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 400" fill="none" stroke="currentColor" stroke-linecap="round">${art}</svg>\n`,
+  );

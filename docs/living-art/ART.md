@@ -4,9 +4,9 @@ Three places, four hours, two shapes. The 24 horizon prints sit in `public/art`,
 
 | World | What is in it | What changes with the hour |
 | --- | --- | --- |
-| **Love letter** · the first place everyone sees | A kiss under flowering wisteria. A letter lies on the landing by a lit lantern. The water leads past lilies to a paper boat and two swans. | Rose dawn, honey light, violet afterglow and a starry night. The fireflies and the village lights come out with the moon. |
-| **River valley** | Pines above a slow river, a footbridge, a flat boat, two deer, and one house with its lamp lit. | Mist between the hills, smoke from the chimney, long evening cloud, the first star, the Milky Way and fireflies. |
-| **Open coast** | Long waves, a white lighthouse on the headland, fennel and daisies on the cliff, two sails far out. | Glitter under the sun, clouds lit from below, the beam of the lamp through the dusk, lights on the boats and moonlight on the pines. |
+| **Love letter** · the first place everyone sees | Two figures share a lantern under wisteria. Her hair unwinds into birds. A paper boat and two swans close the page. | Rose and honey give way to violet and indigo. The lantern beside the swans stays gold. |
+| **River valley** | Two deer, a footbridge and a house beneath the pines. Two mandarin ducks swim among irises and maple leaves. | Jade water turns deep teal. Stars, windows and dragonflies catch the light. |
+| **Open coast** | Sails and poppies beneath a lighthouse. Two starfish, shells and curls of foam fill the tide pool. | Cobalt, ochre and vermilion change to midnight blue with gold outlines on the waves. |
 
 ## How a print is made
 
@@ -17,17 +17,9 @@ python3 scripts/worlds/print.py            # all worlds and the proof sheet
 python3 scripts/worlds/print.py letter     # one world and the proof sheet
 ```
 
-[canvas.py](../../scripts/worlds/canvas.py) takes a daylight and a moonlit study, lights their edges for Golden hour and adds a band of sunset light for Evening. It also prints one upright water study per hour as `world-hour-bank.webp`. The near and far details share that one file. The public page and Home place the far details under the content and let the near ones come into full view below the last actions. The world and hour select the background in CSS. The worker caches requested prints at runtime. Change the edition query in both tokens and `plateOf` when replacing an existing print to avoid stale CacheFirst responses.
+[canvas.py](../../scripts/worlds/canvas.py) takes a daylight and a moonlit study, lights their edges for Golden hour and adds a band of sunset light for Evening. It also prints one upright water study per hour as `world-hour-bank.webp`. The public page uses the upper part around the chapters and the lower part to close the page. Home reserves the painting for the space after the last widget. [Home](HOME.md) explains how the intervening spaces work. CSS selects only the current place and light. The worker caches requested prints at runtime. Change the edition query in tokens and `plateOf` together when replacing an existing print.
 
-Only Love letter has a water study in this release. River and Coast still use their earlier recipes. The printer needs Python 3.11, NumPy, SciPy, Pillow, OpenCV, Matplotlib and `cwebp`. Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB.
-
-**Open coast, day**
-
-> Wide cinematic 16:9, full bleed original Japanese shin-hanga woodblock print of a small white lighthouse on a distant green headland above a tranquil ocean. Poetic and restrained, exquisitely carved shapes, visible flecks of washi grain and soft ink gradients, atmospheric perspective, a jewel-like vintage travel print. Strictly asymmetric composition for a website wallpaper. A single bright disc at 75 percent across and 27 percent down, a few tiny gliding gulls, the small lighthouse at 85 percent across and 39 percent down. Leave the left half almost completely open with clean luminous sky extending down to a low horizon. Layered coastal bluffs recede in sea mist on the right. Gracefully engraved breaking waves, long glittering reflection of the disc. Silhouette of fennel fronds and wildflowers in the bottom right corner. No words, no signature, no text, no border. Morning, ivory sky into pale blue, deep lapis and turquoise water, vermilion sun and hints of marigold.
-
-**Open coast, night**
-
-> Wide cinematic 16:9, full bleed original Japanese shin-hanga woodblock print of a small white lighthouse on a distant green headland above a tranquil ocean. Poetic and restrained, exquisitely carved shapes, visible flecks of washi grain and soft ink gradients, atmospheric perspective, a jewel-like vintage travel print. Strictly asymmetric composition for a website wallpaper. A single bright disc at 75 percent across and 27 percent down, a few tiny gliding gulls, the small lighthouse at 85 percent across and 39 percent down. Leave the left half almost completely open with clean luminous sky extending down to a low horizon. Layered coastal bluffs recede in sea mist on the right. Gracefully engraved breaking waves, long glittering reflection of the disc. Silhouette of fennel fronds and wildflowers in the bottom right corner. No words, no signature, no text, no border. Night, very dark indigo sky with scattered stars, navy water with silver blue foam, glowing full ivory moon and a single warm golden lamp at the lighthouse.
+The printer needs Python 3.11, NumPy, SciPy, Pillow and `cwebp`. Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB. The two welcome illustrations, `pair` and `book`, keep their transparency. The preview sheet is 840 × 476 px. All 36 world prints stay out of the precache.
 
 ## A new world or hour
 

@@ -678,11 +678,6 @@
   padding-top: var(--space-4);
   border-top: var(--fine-rule);
 }
-@container studio (max-width: 39.99rem) {
-  .plan > .live-sample {
-    order: 1;
-  }
-}
 @container studio (min-width: 40rem) {
   .plan {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -707,6 +702,9 @@
     grid-column: span 3;
   }
   .page .plan > [data-place="lead"] {
+    grid-column: 1 / -1;
+  }
+  .page .plan > [data-place="lead"]:where(:first-child) {
     grid-column: span 4;
   }
   .page .plan > .live-sample {
@@ -812,7 +810,7 @@
   font: 450 1.45rem / 1.2 var(--font-display);
   letter-spacing: -0.03em;
 }
-/* The chosen land at the chosen hour, with two who look at it. */
+/* An uncropped focal point above the shortcuts. */
 .sample-sky {
   position: relative;
   display: grid;
@@ -828,14 +826,92 @@
   position: absolute;
   z-index: var(--layer-art);
   inset: 0;
-  background: var(--plate) 62% 40% / cover;
+  background: var(--plate) 76% 50% / cover;
   opacity: var(--print-opacity);
-  mask: linear-gradient(black 62%, transparent);
+  mask: linear-gradient(black 88%, transparent);
 }
-.sample-sky > .cut {
-  justify-self: start;
-  width: 6.4rem;
-  color: inherit;
+.sample-words nav {
+  display: grid;
+  gap: var(--micro);
+  margin-top: var(--space-2);
+}
+.setting-group[id] {
+  scroll-margin-top: calc(var(--sky-clearance) + var(--space-5));
+  outline-offset: var(--unit);
+}
+.personal-desk,
+.personal-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--inset);
+}
+.personal-links {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  border-top: var(--fine-rule);
+  padding-top: var(--space-4);
+}
+.personal-links > .action {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@container studio (max-width: 53.99rem) {
+  .personal-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container studio (max-width: 26rem) {
+  .personal-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.desk-options {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.desk-options > .option:where(:last-child) {
+  border-bottom: 0;
+}
+.settings .studio .setting-group > header h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.settings .studio .setting-group > header h2::before {
+  content: "";
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--gold-leaf);
+  border-radius: var(--micro);
+  transform: rotate(45deg);
+}
+.settings .studio .choice-head {
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .settings .section-index {
+    display: grid;
+    gap: var(--unit);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .settings .section-index > button {
+    grid-column: span 2;
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--space-2) var(--unit);
+    border-radius: var(--radius-md);
+    gap: var(--unit);
+    font-size: var(--small);
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .settings .section-index > button:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
 }
 
 /* What is known about an account: pairs in two columns, each under a rule. */
@@ -1014,7 +1090,7 @@
 }
 @media (min-width: 1024px) {
   .settings {
-    grid-template-columns: 13.5rem minmax(0, 1fr);
+    grid-template-columns: 14.5rem minmax(0, 1fr);
   }
   .section-index {
     flex-direction: column;
@@ -1024,6 +1100,10 @@
     position: sticky;
     top: calc(var(--sky-clearance) + var(--space-5));
     align-self: start;
+    padding: var(--space-4) var(--space-2);
+    background: var(--card-stock);
+    box-shadow: var(--rim);
+    border-radius: var(--pane-round);
   }
   .section-index > button {
     min-height: 3.4rem;
@@ -1046,7 +1126,7 @@
   .section-index > button[data-state="active"] {
     background: var(--accent-soft);
     box-shadow: var(--rim);
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 }
 @media (max-width: 767px) {
@@ -1166,4 +1246,25 @@
   .river-days .dated h2 {
     background: var(--paper-wash);
   }
+}
+.settings .sample-words nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: var(--fine-rule);
+  min-height: var(--touch);
+  color: var(--accent-ink);
+  font-size: var(--small);
+  font-weight: 600;
+  text-align: start;
+}
+.settings .sample-words nav button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.settings .sample-words nav button svg {
+  flex: none;
+}
+.settings .sample-words nav button svg:last-child {
+  margin-left: auto;
 }

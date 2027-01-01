@@ -48,29 +48,11 @@
 /* The foreground runs past the fold. Only the painted layers fade into the next spread. */
 .cover .landscape {
   bottom: calc(-1 * var(--chapter-gap));
-  mask-image: linear-gradient(black 83%, transparent);
-}
-.cover .woodcut {
-  --print-position: 75% 60%;
 }
 .cover .landscape::after {
   position: absolute;
   content: "";
   inset: 0;
-  background:
-    linear-gradient(
-      to top,
-      var(--shore),
-      color-mix(in srgb, var(--shore) 81%, transparent) var(--low-tide),
-      transparent var(--high-tide)
-    ),
-    radial-gradient(
-      ellipse var(--clearing) 75% at 10% 30%,
-      var(--paper-sky) 12%,
-      color-mix(in srgb, var(--paper-sky) 92%, transparent) 44%,
-      transparent 85%
-    ),
-    linear-gradient(var(--paper-sky), transparent 22%);
 }
 .mast,
 .cover-foot {
@@ -256,6 +238,9 @@
   color: var(--foam);
 }
 .wander {
+  background: color-mix(in srgb, var(--shore) 78%, transparent);
+  padding-right: var(--space-4);
+  border-radius: var(--radius-pill);
   flex: none;
   white-space: nowrap;
 }
@@ -338,9 +323,6 @@
   width: var(--frond);
   aspect-ratio: 1.5;
   pointer-events: none;
-}
-.blossoms img {
-  transform-origin: 100% 10%;
 }
 .blossoms i {
   position: absolute;
@@ -467,6 +449,7 @@
   isolation: isolate;
 }
 .sanctuary {
+  background: radial-gradient(ellipse 50% 60% at 26% 53%, var(--vellum) 40%, transparent);
   padding-block: calc(1.4 * var(--chapter-gap)) var(--chapter-gap);
 }
 .sanctuary::before,
@@ -476,21 +459,6 @@
   content: "";
   inset: 0;
   z-index: var(--layer-art);
-  background: var(--plate) center 75% / cover;
-  mask-image: linear-gradient(transparent, black 45%, transparent 100%);
-  opacity: 0.14;
-}
-.sanctuary::after {
-  content: "";
-  position: absolute;
-  right: -6%;
-  width: var(--frond);
-  top: 7%;
-  aspect-ratio: 1.5;
-  z-index: var(--layer-art);
-  background: url("/art/bough.webp") center / contain no-repeat;
-  transform: rotate(13deg);
-  mask-image: linear-gradient(transparent, black 30%);
 }
 .chapter-copy .engraving::before,
 .devotion .engraving::after {
@@ -505,7 +473,7 @@
 }
 .chapter-copy em,
 .rituals-book h3 em {
-  color: color-mix(in srgb, var(--ink-sky) 22%, var(--water));
+  color: color-mix(in srgb, var(--ink-sky) 46%, var(--water));
 }
 .moments {
   display: grid;
@@ -651,11 +619,6 @@
 .devotion {
   padding-block: var(--space-10) var(--chapter-gap);
 }
-.devotion::before {
-  background-position: 75% bottom;
-  opacity: 0.13;
-  transform: scaleX(-1);
-}
 .devotion h2 em,
 .rituals-book h3 em {
   margin-inline-start: var(--unit);
@@ -792,21 +755,13 @@
 }
 .last-print {
   padding-top: var(--chapter);
-}
-.last-print::before {
-  opacity: 1;
-  background:
-    linear-gradient(0deg, var(--shore), transparent 19%),
-    linear-gradient(to right, transparent, var(--vellum) 66%),
-    var(--plate) 68% 76% / cover;
-  mask-image: linear-gradient(transparent, black 53%);
+  background: radial-gradient(ellipse 64% 36% at 62% 23%, var(--vellum) 36%, transparent);
 }
 .last-print .waterlight {
   right: 50%;
   bottom: 12%;
 }
 .last-print .chapter-pair {
-  padding-bottom: var(--chapter-gap);
   grid-template-columns: 1fr 1fr;
 }
 .bookplate {
@@ -995,9 +950,6 @@
   .welcome[data-still="false"] .water-thread {
     animation: current-light var(--drift) ease-in-out infinite alternate;
   }
-  .welcome[data-still="false"] .blossoms img {
-    animation: sway var(--drift) ease-in-out infinite alternate;
-  }
   .welcome[data-still="false"] .blossoms i {
     animation: drifting var(--drift) linear infinite;
   }
@@ -1035,11 +987,6 @@
   from {
     transform: translateY(var(--space-5));
     opacity: 0;
-  }
-}
-@keyframes sway {
-  to {
-    transform: rotate(-2deg);
   }
 }
 @keyframes drifting {
@@ -1097,18 +1044,6 @@
   .cover .landscape {
     top: auto;
     height: min(76svh, 98vw);
-    mask-image: linear-gradient(transparent, black 19%, black 78%, transparent);
-  }
-  .cover .woodcut {
-    --print-position: 84% bottom;
-  }
-  .cover .landscape::after {
-    background: linear-gradient(
-      var(--paper-sky),
-      transparent 35%,
-      transparent 54%,
-      var(--shore) 85%
-    );
   }
   .blossoms {
     top: 6%;
@@ -1178,10 +1113,6 @@
   .moments {
     margin-inline: auto;
   }
-  .sanctuary::after {
-    top: 36%;
-    right: -12%;
-  }
   .pond img {
     width: 90%;
     margin: auto;
@@ -1196,15 +1127,6 @@
   }
   .bookplate {
     max-width: min(18rem, 60vw);
-  }
-  .last-print::before {
-    background:
-      linear-gradient(0deg, var(--shore), transparent 18%),
-      linear-gradient(transparent, var(--vellum) 45%, var(--lagoon) 79%, transparent 99%),
-      var(--plate) 76% bottom / cover;
-  }
-  .last-print .chapter-pair {
-    padding-bottom: calc(2 * var(--chapter-gap));
   }
 }
 @media (max-width: 720px) {
@@ -1272,19 +1194,6 @@
   }
   .cover .landscape {
     height: min(clamp(33rem, 61svh, 94vw), 63%);
-    mask-image: linear-gradient(transparent, black 11%, black 85%, transparent);
-  }
-  /* Higher up, so the whole moon clears the mist. */
-  :root[data-world="river"] .cover .woodcut {
-    --print-position: 84% 45%;
-  }
-  .cover .landscape::after {
-    background: linear-gradient(
-      var(--paper-sky),
-      transparent 13%,
-      transparent 56%,
-      var(--shore) 83%
-    );
   }
   .cover-foot {
     flex-direction: column-reverse;
@@ -1415,77 +1324,71 @@
   }
 }
 
-/* The jetty opens onto the garden. Keep the view clear down to the waterline. */
-[data-world="letter"] .cover .landscape {
+/* One continuous background from the cover through the closing scene. */
+.cover .landscape {
   mask-image: linear-gradient(black 82%, transparent);
 }
-[data-world="letter"] .cover .landscape::after {
+.cover .landscape::after {
   background:
     linear-gradient(to top, color-mix(in srgb, var(--shore) 36%, transparent), transparent 28%),
     radial-gradient(
-      ellipse 61% 79% at 6% 35%,
+      ellipse var(--clearing) 79% at 6% 35%,
       var(--paper-sky) 14%,
       color-mix(in srgb, var(--paper-sky) 87%, transparent) 48%,
       transparent 88%
     ),
     linear-gradient(var(--paper-sky), transparent 18%);
 }
-[data-world="letter"] .cover .woodcut {
+.cover .woodcut {
   --print-position: 72% 56%;
 }
 
 /* The top half of the water study fills the long chapters. Restore the full colour at
    their outer edges, keeping the paper dry under the words and controls. */
-[data-world="letter"] .welcome::before {
+.welcome::before {
   content: "";
   position: absolute;
   z-index: var(--layer-art);
   inset: var(--cover-depth) 0 var(--bank-clearance);
   background: var(--continuation) center top / auto 195% no-repeat;
-  opacity: 0.29;
-  mask-image: linear-gradient(transparent, black var(--chapter-gap), black 88%, transparent);
+  opacity: 0.14;
+  mask-image: linear-gradient(transparent, black var(--chapter-gap), black 58%, transparent 91%);
 }
-[data-world="letter"] .sanctuary::before,
-[data-world="letter"] .devotion::before {
+.sanctuary::before,
+.devotion::before {
   background: var(--continuation) right top / max(100%, 68rem) auto no-repeat;
   mask-image: linear-gradient(transparent, black 24%, black 65%, transparent);
-  opacity: 0.65;
+  opacity: 0.43;
 }
-[data-world="letter"] .sanctuary::after {
-  display: none;
-}
-[data-world="letter"] .devotion::before {
+.devotion::before {
   background-position: left 30%;
   transform: none;
 }
-[data-world="letter"] .sanctuary {
-  background: radial-gradient(ellipse 50% 60% at 26% 53%, var(--vellum) 40%, transparent);
-}
-[data-world="letter"] .sanctuary::before {
+.sanctuary::before {
   background-image:
     linear-gradient(to right, var(--vellum) 20%, transparent 83%), var(--continuation);
 }
-[data-world="letter"] .devotion::before {
+.devotion::before {
   background-image:
     radial-gradient(ellipse 62% 54% at 61% 30%, var(--vellum) 42%, transparent),
     linear-gradient(to left, var(--vellum) 28%, transparent 76%), var(--continuation);
 }
-[data-world="letter"] .last-print::before {
+.last-print::before {
   background:
     linear-gradient(to top, var(--shore) 8%, transparent 37%),
-    var(--continuation) 56% 74% / max(100%, 29rem) auto no-repeat;
+    var(--continuation) 56% var(--bank-focus) / max(100%, 29rem) auto no-repeat;
   mask-image: linear-gradient(transparent, black 31%);
   top: auto;
   height: var(--bank-depth);
 }
-[data-world="letter"] .last-print .chapter-pair {
+.last-print .chapter-pair {
   padding-bottom: var(--bank-clearance);
 }
 @media (max-aspect-ratio: 5 / 4), (max-width: 880px) {
-  [data-world="letter"] .cover .landscape {
+  .cover .landscape {
     mask-image: linear-gradient(transparent, black 25%, black 83%, transparent);
   }
-  [data-world="letter"] .cover .landscape::after {
+  .cover .landscape::after {
     background: linear-gradient(
       var(--paper-sky),
       transparent 32%,
@@ -1493,13 +1396,13 @@
       color-mix(in srgb, var(--shore) 45%, transparent)
     );
   }
-  [data-world="letter"] .cover .woodcut {
+  .cover .woodcut {
     --print-position: 81% center;
   }
 }
 @media (max-width: 900px) {
-  [data-world="letter"] .sanctuary::before,
-  [data-world="letter"] .devotion::before {
+  .sanctuary::before,
+  .devotion::before {
     background-image:
       radial-gradient(ellipse 60% 100% at center, var(--vellum) 42%, transparent),
       var(--continuation);
@@ -1510,17 +1413,17 @@
       center,
       right top;
   }
-  [data-world="letter"] .devotion::before {
+  .devotion::before {
     background-position:
       center,
       left 8%;
   }
 }
 @media (max-width: 767px) {
-  [data-world="letter"] .cover .woodcut {
+  .cover .woodcut {
     --print-position: 50% 55%;
   }
-  [data-world="letter"] .cover .landscape::after {
+  .cover .landscape::after {
     background: linear-gradient(
       var(--paper-sky),
       transparent 18%,
@@ -1528,10 +1431,4 @@
       color-mix(in srgb, var(--shore) 46%, transparent)
     );
   }
-}
-
-[data-world="letter"] .wander {
-  background: color-mix(in srgb, var(--shore) 78%, transparent);
-  padding-right: var(--space-4);
-  border-radius: var(--radius-pill);
 }

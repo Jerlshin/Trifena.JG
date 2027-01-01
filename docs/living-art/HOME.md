@@ -6,7 +6,9 @@ The signed-in Home is a single picture that a person walks down. It opens in the
 
 ## The picture
 
-[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. Love letter continues into a second painting of the water, with room below the widgets for the paper boat and swans. River and Coast still use a reflected horizon. Mist, ripples, birds and petals are separate layers. In the Love letter the print stands a little higher, so the two on the landing sit above the first cards, and beside the verse on a phone (`--print-position` in `landscape.css`). `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
+[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. The horizon fades to paper above the first widgets. Each world ends with a different painting below the last widget. The height of that painting and the space reserved for it share `--bank-clearance`. Mist, ripples, birds and petals are separate layers. Reduced motion stops them.
+
+[Ornaments](../../src/design-system/Ornaments.tsx) measures the rows when their boxes change size. It uses the distance from a shorter widget to the bottom of the tallest widget in that row. A gap of at least 72 CSS pixels can hold an ink drawing. The layer ignores pointer events and assistive technology. It adds no scroll listener and changes no grid dimensions. It leaves during arrangement and on a single column. The borders are three vertical masks from `scripts/prints.mjs`. These stay in the outer margins even on phones. Paper and Sanctuary hide the artwork.
 
 Movement uses `transform` and `opacity` only. Scroll-linked depth uses CSS scroll timelines where the browser has them and stands still elsewhere. Reduced motion, Low-Battery Mode and Quiet richness stop all of it.
 

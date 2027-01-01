@@ -4,12 +4,11 @@ import { useMedia } from './useMedia';
 /** What drifts over Home: petals by day, small lights after dark. The stylesheet decides which. */
 const drifting = Array.from({ length: 9 }, (_, i) => <i key={i} />);
 
-/** Below the print the water holds it upside down, and the page ends on the near bank. */
+/** The water continues below the horizon and the page ends on the near bank. */
 function Scroll() {
   return (
     <>
       <div className="lagoon">
-        <i className="mirror" />
         <i className="ripple" />
         <i className="ripple" />
       </div>

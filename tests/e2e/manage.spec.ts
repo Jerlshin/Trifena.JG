@@ -74,3 +74,49 @@ test('nothing leaves Trash for good without a second, named step', async ({ page
   await sheet.getByRole('button', { name: 'Permanently delete 1 item' }).click();
   await expect(page.getByText('Trash is empty.')).toBeVisible();
 });
+
+test('Settings previews art, remembers pins and opens the dashboard editors', async ({ page }) => {
+  await offlineRates(page);
+  await settle(page, []);
+  await page.goto('/settings');
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'River valley' }).click();
+  await button(page, 'Evening').click();
+  await expect(page.getByLabel('Live preview')).toContainText('River valley · Evening');
+  await button(page, 'Dashboard & shortcuts').click();
+  await expect(page.getByRole('region', { name: 'Dashboard & Shortcuts' })).toBeFocused();
+  const horizon = page.getByRole('switch', { name: 'Pin Horizon Bar' });
+  const low = page.getByRole('switch', { name: 'Low-Battery Mode' });
+  await horizon.check();
+  await low.check();
+  await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
+  await low.uncheck();
+  const pin = page.getByLabel('Dock pin 1');
+  await pin.selectOption('journal');
+  await page.reload();
+  await expect(pin).toHaveValue('journal');
+  await expect(horizon).toBeChecked();
+  await button(page, 'Arrange widgets').click();
+  await expect(button(page, 'Add widget')).toBeVisible();
+  await page.goto('/settings');
+  await main.getByRole('button', { name: 'Scenes', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Scenes' })).toBeVisible();
+});
+
+test('the Settings preview scrolls clear of the controls and Forge keeps its own preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await onboard(page);
+  await page.goto('/settings');
+  const sample = page.getByLabel('Live preview');
+  await expect(sample).toHaveCSS('position', 'static');
+  await button(page, 'Dashboard & shortcuts').click();
+  await expect(page.locator('#personal-dashboard')).toBeFocused();
+  const box = await sample.boundingBox();
+  const controls = await page.locator('#personal-dashboard').boundingBox();
+  if (!box || !controls) throw Error('Missing dashboard controls or preview');
+  expect(box.y + box.height).toBeLessThanOrEqual(controls.y);
+  await button(page, 'Trifena Forge').click();
+  await expect(page.getByLabel('Live sample')).toHaveCSS('position', 'sticky');
+});

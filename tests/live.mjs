@@ -25,12 +25,13 @@ const files = [
   ...scripts,
   ...['letter', 'river', 'coast'].flatMap((world) =>
     ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
-      (world === 'letter' ? ['', '-phone', '-bank'] : ['', '-phone']).map(
-        (shape) => `/art/${world}-${hour}${shape}.webp`,
-      ),
+      ['', '-phone', '-bank'].map((shape) => `/art/${world}-${hour}${shape}.webp`),
     ),
   ),
   '/art/proofs.webp',
+  '/art/margin-wisteria.svg',
+  '/art/margin-reeds.svg',
+  '/art/margin-surf.svg',
   '/art/bough.webp',
   '/art/pair.webp',
   '/art/book.webp',

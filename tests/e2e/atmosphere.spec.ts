@@ -278,3 +278,42 @@ test('all elevated surfaces inherit art worlds, phone scripture opens cleanly, a
   await expect(page.locator('.manuscript')).toBeVisible();
   await sound(page);
 });
+
+test('Home reserves its ink ornaments for the gaps between widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await offlineRates(page);
+  await settle(page, life());
+  await page.goto('/');
+  await expect(page.locator('.tiles .ornaments')).toBeAttached();
+  for (const width of [1440, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() =>
+        page.locator('.tiles').evaluate((grid) => {
+          const rooms = Array.from(grid.querySelectorAll('.tile'), (t) =>
+            t.getBoundingClientRect(),
+          );
+          const cuts = Array.from(grid.querySelectorAll('.ornaments .cut'), (t) =>
+            t.getBoundingClientRect(),
+          );
+          return (
+            cuts.length > 0 &&
+            cuts.every(
+              (a) =>
+                a.width > 0 &&
+                rooms.every(
+                  (b) =>
+                    a.bottom <= b.top ||
+                    a.top >= b.bottom ||
+                    a.right <= b.left ||
+                    a.left >= b.right,
+                ),
+            )
+          );
+        }),
+      )
+      .toBeTruthy();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.tiles .ornaments')).toHaveCount(0);
+});

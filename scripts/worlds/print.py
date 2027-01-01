@@ -2,7 +2,7 @@
 
     python3 scripts/worlds/print.py [letter] [river] [coast]
 
-Needs Python 3.11, NumPy, SciPy, Pillow, OpenCV, Matplotlib and `cwebp`. No model, no network.
+Needs Python 3.11, NumPy, SciPy, Pillow and `cwebp`. No model, no network.
 The masters in `art/` are never changed.
 """
 
@@ -13,10 +13,8 @@ import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import coast
 import canvas
-import river
-from press import Image
+from press import Image, MASTERS
 
 OUT = Path(__file__).resolve().parents[2] / "public" / "art"
 HOURS = ["morning", "golden", "evening", "night"]
@@ -52,10 +50,6 @@ def encode(image, out, limit):
     return f"{out.name} {image.size} q{quality} {out.stat().st_size}"
 
 
-def finish(plate, grain=0.011, edge=None):
-    return (plate.washi(grain).crisp() if edge is None else plate.washi(grain).crisp(edge)).image()
-
-
 def upright(image, centre):
     """Phones get the right-hand part of a wide print, two to three."""
     width = round(image.height * 2 / 3)
@@ -65,27 +59,20 @@ def upright(image, centre):
 
 def pull(job):
     world, hour = job
-    if world == "letter":
-        wide = canvas.horizon(world, hour)
-        phone = upright(wide, .739)
-        water = canvas.bank(world, hour)
-    else:
-        wide = finish(getattr({"river": river, "coast": coast}[world], hour)())
-        phone = upright(wide, {"river": 0.765, "coast": 0.80}[world])
-    files = [
+    wide = canvas.horizon(world, hour)
+    phone = upright(wide, {"letter": .739, "river": .708, "coast": .708}[world])
+    return [
         encode(wide, OUT / f"{world}-{hour}.webp", WIDE),
         encode(phone, OUT / f"{world}-{hour}-phone.webp", PHONE),
+        encode(canvas.bank(world, hour), OUT / f"{world}-{hour}-bank.webp", 180_000),
     ]
-    if world == "letter":
-        files.append(encode(water, OUT / f"{world}-{hour}-bank.webp", 180_000))
-    return files
 
 
 def proofs():
     """Three places across, four hours down. The pickers show these and never load the large prints."""
-    w, h = 420, 179
+    w, h = 280, 119
     sheet = Image.new("RGB", (w * 3, h * 4))
-    views = {"letter": (0.73, 0.50, 0.64), "river": (0.74, 0.50, 0.80), "coast": (0.76, 0.47, 0.80)}
+    views = {"letter": (0.73, 0.50, 0.64), "river": (0.68, 0.48, 0.68), "coast": (0.68, 0.46, 0.71)}
     for column, (world, (x, y, share)) in enumerate(views.items()):
         for row, hour in enumerate(HOURS):
             im = Image.open(OUT / f"{world}-{hour}.webp").convert("RGB")
@@ -104,3 +91,7 @@ if __name__ == "__main__":
         for lines in press.map(pull, [(world, hour) for world in wanted for hour in HOURS]):
             print("\n".join(lines))
     print(proofs())
+    for name, width, budget in [("pair", 840, 125_000), ("book", 576, 94_000)]:
+        spot = Image.open(MASTERS / f"{name}.webp")
+        spot.thumbnail((width, width), Image.LANCZOS)
+        print(encode(spot, OUT / f"{name}.webp", budget))
