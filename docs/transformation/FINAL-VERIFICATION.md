@@ -295,3 +295,7 @@ Contrast was measured on the painted pixels in 400 page views: 25 pages, both wo
 | Speed | 9 of 9 passed |
 
 The parts of `verify:release` ran separately to keep them from slowing each other. 280 reference images were regenerated. Contact sheets of the Home, phone night, tablet day and desktop day sets were looked at, not every image at full size. Real Google sign-in, physical phones and screen readers were not checked.
+
+### Live release
+
+Merge `c7f2282` is on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 28 assets, 404 for a missing chunk, 403 on four anonymous Firestore requests. The signed-out page at 1440 × 900 and 390 × 844 had no console errors, warnings, failed requests, CSP or axe violations and no overflow. The signed-in rooms were checked locally, not in production.
