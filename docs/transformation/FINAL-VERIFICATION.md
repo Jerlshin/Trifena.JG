@@ -315,3 +315,28 @@ Presentation only. The bands across the window behind the Horizon Bar and the do
 The parts of `verify:release` ran separately. Home was looked at in four lights on desktop and three on a phone, at the top, midway and at the end. A pixel comparison of the regenerated reference images found changes at the bars, and a few rows at the corners of note cards. Physical phones were not checked.
 
 Commit `c235484` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 28 assets, and no console, page, network, CSP or axe finding on the signed-out page at 1440 × 900 and 390 × 844. The signed-in rooms were checked locally, not in production.
+
+## Three worlds and a love letter · 1 January 2027
+
+Presentation only. Routes, adapters, rules and indexes are unchanged and no new reads were added. The one schema change lets `artWorld` also hold `letter`.
+
+- **Love letter.** A third world, and the first one for signed-out visitors and new accounts. An account that saved River or Coast keeps it.
+- **A print for every hour.** River and Coast had a day and a night print under a film of colour. Each world now has four prints in two shapes, 24 files, made in code from the masters in `art/`.
+- **Palettes.** Sky, glass, ink and water are set for each world and hour from its print. First setup suggests plum, sage or slate to suit the place.
+- **Loading.** No full print is precached. The next one is decoded before the page turns, for at most 700 ms. The worker keeps the four hours of the chosen world.
+
+Found and fixed on the way: the night surfaces of the new world would have printed the page for the doctor on dark blue, words on the cover lost their mist at some widths, *Grace* and the initial in Settings were too weak in plum and slate, and the switcher on the cover was up to 15 px wider than its glass at 320, 390 and 768 px.
+
+| Release check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build | Passed. 252 tokens, 1,012 classes, 515 modules and 3,588 dependencies |
+| Vitest, Firestore rules, emulated app | 2,396, 60 and 12 passed |
+| Eager JavaScript | 156,447 gzip bytes against 160,000 |
+| Playwright with axe, desktop and phone projects | 505 of 506. The studio picture at 390 light had been recorded on a busy machine with its title one pixel off. Recorded again alone, it passed 6 of 6 with the same threshold |
+| Contrast on painted pixels | 39 of 39, in three worlds and four hours, over rooms and the cover at 1440, 1100, 820, 390 and 320 px |
+| The switcher on the cover | No overflow, overlap or button under 44 px at 31 widths from 320 to 1024 px in each world |
+| Speed | 9 of 9 |
+
+The parts of `verify:release` ran separately. No threshold changed. 342 reference images were recorded again and 12 added. Contact sheets were looked at, not every image at full size. The comparison forgives small differences of colour, so pictures of dark pages had stayed green after the app turned violet. All were therefore recorded again with `--update-snapshots=all`.
+
+Known: the folder rename test in `notes.spec.ts` can miss its Undo message when the machine is busy, because saving 133 notes then takes longer than the message stays. It passed alone and in the full run. Physical phones and real Google sign-in were not checked.

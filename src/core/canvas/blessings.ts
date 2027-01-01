@@ -1,6 +1,5 @@
-import type { daylight } from '@core/theme/useTheme';
+import type { Light } from '@core/theme/useTheme';
 
-export type Light = ReturnType<typeof daylight>;
 export const lightNames: Record<Light, string> = {
   morning: 'Morning',
   golden: 'Golden hour',

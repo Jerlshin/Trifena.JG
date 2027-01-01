@@ -1,7 +1,8 @@
-import { blessingFor, type Light, lightNames } from '@core/canvas/blessings';
+import { blessingFor, lightNames } from '@core/canvas/blessings';
 import { homeOrder } from '@core/canvas/order';
 import { type Known, standingOf } from '@core/canvas/quiet';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
+import type { Light } from '@core/theme/useTheme';
 import type { BaseDocument } from '@shared/schemas/base';
 import { describe, expect, it } from 'vitest';
 

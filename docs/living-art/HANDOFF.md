@@ -1,5 +1,7 @@
 # Living art handoff for Claude Code Opus 5.6 xhigh
 
+> Since 1 January 2027 there are three worlds and a print for every hour. The film of colour over the prints (`--weather`) is gone. [ART.md](ART.md) shows how they are made, [ENGINE.md](ENGINE.md) how they are loaded.
+
 Work from the verified tip of `feat/living-art-elevation`, based on Trifena `main` at `adfe7f3`. This is a local design milestone. Preserve the branch, leave `.env.local` alone and keep production unchanged unless separately authorised.
 
 Read the repo instructions, [design brief](README.md), [engine](ENGINE.md), [art sources](ART.md), [IA](../transformation/01-ia-audit-and-architecture.md), [design system](../transformation/02-visual-identity-and-design-system.md), [verification](../transformation/FINAL-VERIFICATION.md#living-art-branch) and [local-first contract](../11-local-first-and-performance.md). Consult docs 00 through 07 before any schema, plugin, route, dependency or deployment change. The next work can stay entirely in the current product model.

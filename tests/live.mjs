@@ -23,10 +23,12 @@ const files = [
   '/releases.json',
   ...icons,
   ...scripts,
-  '/art/day.webp',
-  '/art/night.webp',
-  '/art/coast-day.webp',
-  '/art/coast-night.webp',
+  ...['letter', 'river', 'coast'].flatMap((world) =>
+    ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
+      ['', '-phone'].map((shape) => `/art/${world}-${hour}${shape}.webp`),
+    ),
+  ),
+  '/art/proofs.webp',
   '/art/bough.webp',
   '/art/pair.webp',
   '/art/book.webp',

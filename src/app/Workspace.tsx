@@ -27,7 +27,8 @@ import {
   resolveActiveLayouts,
 } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
-import { useThemeSync } from '@core/theme/useTheme';
+import { useKeptPrints } from '@core/theme/plates';
+import { firstWorld, useThemeSync } from '@core/theme/useTheme';
 import { whenIdle } from '@core/ui/idle';
 import { type Loadable, loadable } from '@core/ui/loadable';
 import { Missing, Unreadable } from '@core/ui/Unreadable';
@@ -282,6 +283,7 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
     workspace.data?.profile.timezone,
     !!workspace.data?.profile.onboardingCompleted,
   );
+  useKeptPrints(prefs && (prefs.artWorld ?? firstWorld));
 
   if (workspace.failed)
     return (

@@ -1,6 +1,7 @@
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { STARTER_PRESETS } from '@core/plugins/registry';
-import { lights, preview, useThemeSync } from '@core/theme/useTheme';
+import { firstWorld, lights, pigments, preview, useThemeSync } from '@core/theme/useTheme';
+import { Worlds } from '@core/theme/Worlds';
 import { PluginIcon } from '@core/ui/Icon';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
@@ -32,10 +33,12 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
   const [themeMode, setThemeMode] = useState<UserPreferences['themeMode']>(
     preview.themeMode ?? preferences.themeMode,
   );
-  const [artWorld, setArtWorld] = useState<UserPreferences['artWorld']>(
-    preview.artWorld ?? preferences.artWorld ?? 'river',
+  const [artWorld, setArtWorld] = useState(preview.artWorld ?? preferences.artWorld ?? firstWorld);
+  // Until a pigment is picked, it follows the place. Sage is what every new account starts with.
+  const [picked, setAccent] = useState<UserPreferences['accent'] | undefined>(
+    preferences.accent === 'sage' ? undefined : preferences.accent,
   );
-  const [accent, setAccent] = useState<UserPreferences['accent']>(preferences.accent);
+  const accent = picked ?? pigments[artWorld];
   const [presetId, setPresetId] = useState<string>('daily');
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>(['habits', 'tasks', 'notes']);
   const [submitting, setSubmitting] = useState(false);
@@ -52,14 +55,6 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
     { artWorld },
     profile.timezone,
   );
-  const handleThemeChange = (
-    nextMode: UserPreferences['themeMode'],
-    nextAccent: UserPreferences['accent'],
-  ) => {
-    setThemeMode(nextMode);
-    setAccent(nextAccent);
-  };
-
   const handlePresetPick = (id: string) => {
     setPresetId(id);
     const preset = STARTER_PRESETS.find((p) => p.id === id);
@@ -152,22 +147,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
             </fieldset>
             <fieldset>
               <legend className="field">Art world</legend>
-              <div className="line">
-                {(
-                  [
-                    ['river', 'River valley'],
-                    ['coast', 'Open coast'],
-                  ] as const
-                ).map(([world, label]) => (
-                  <Action
-                    key={world}
-                    aria-pressed={artWorld === world}
-                    onClick={() => setArtWorld(world)}
-                  >
-                    {label}
-                  </Action>
-                ))}
-              </div>
+              <Worlds value={artWorld} set={setArtWorld} />
             </fieldset>
             <fieldset>
               <legend className="field">Appearance</legend>
@@ -176,7 +156,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                   <Action
                     key={mode}
                     aria-pressed={themeMode === mode}
-                    onClick={() => handleThemeChange(mode, accent)}
+                    onClick={() => setThemeMode(mode)}
                   >
                     {label}
                   </Action>
@@ -194,7 +174,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                     aria-label={id}
                     title={id}
                     aria-pressed={accent === id}
-                    onClick={() => handleThemeChange(themeMode, id)}
+                    onClick={() => setAccent(id)}
                     style={{ backgroundColor: token(`swatch-${id}`) }}
                   >
                     {accent === id && <Check size={18} />}

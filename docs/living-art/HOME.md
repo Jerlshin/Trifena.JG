@@ -6,7 +6,7 @@ The signed-in Home is a single picture that a person walks down. It opens in the
 
 ## The picture
 
-[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. One print serves twice: upright as the land, and mirrored below the shoreline as its reflection. Mist, ripples, birds and petals are separate layers. `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
+[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. One print serves twice: upright as the land, and mirrored below the shoreline as its reflection. Mist, ripples, birds and petals are separate layers. In the Love letter the print stands a little higher, so the two on the landing sit above the first cards, and beside the verse on a phone (`--print-position` in `landscape.css`). `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
 
 Movement uses `transform` and `opacity` only. Scroll-linked depth uses CSS scroll timelines where the browser has them and stands still elsewhere. Reduced motion, Low-Battery Mode and Quiet richness stop all of it.
 
@@ -55,7 +55,7 @@ An enabled room without records takes no space on the page. [`standingOf`](../..
 
 ## Rules for the next change
 
-- Put text on the open page only within its pool of mist. Measure contrast on the painted pixels in all four lights and both worlds. Axe cannot read a picture.
+- Put text on the open page only within its pool of mist. Measure contrast on the painted pixels in all four lights and all three worlds. Axe cannot read a picture.
 - Keep the first screen free of anything that waits.
 - Give a new room its own material in `home.css`, and an `instrument` flag only if it is useful with nothing in it.
 - Check a widget at 1×1, 2×1, 2×2, 4×1 and 4×2, full and empty, on all three target sizes.

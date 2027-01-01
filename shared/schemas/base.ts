@@ -180,7 +180,7 @@ export type UserProfile = z.infer<typeof UserProfileSchema>;
 export const UserPreferencesSchema = BaseDocumentSchema.extend({
   uid: z.string().min(1),
   themeMode: ThemeModeSchema.default('system'),
-  artWorld: z.enum(['river', 'coast']).optional(),
+  artWorld: z.enum(['letter', 'river', 'coast']).optional(),
   immersion: z.number().int().min(0).max(100).optional(),
   glass: z.enum(['auto', 'light', 'full']).optional(),
   leftHand: z.boolean().optional(),

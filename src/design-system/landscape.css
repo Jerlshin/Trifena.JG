@@ -9,9 +9,7 @@
 .woodcut {
   position: absolute;
   inset: var(--overhang);
-  background:
-    var(--weather),
-    var(--plate) var(--print-position) / var(--print-size) no-repeat;
+  background: var(--plate) var(--print-position) / var(--print-size) no-repeat;
   opacity: var(--print-opacity);
   transition: transform var(--unfold) var(--ease-calm);
 }
@@ -31,7 +29,7 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 27% 22% at 74% 41%, var(--sunlit), transparent),
+    radial-gradient(ellipse 27% 22% at var(--sun-x) var(--sun-y), var(--sunlit), transparent),
     radial-gradient(ellipse 7% 23% at 71% 61%, var(--halo), transparent);
   transition: opacity var(--unfold) var(--ease-calm);
 }
@@ -148,7 +146,7 @@
 .prints {
   margin-top: var(--space-2);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--breath);
 }
 .prints button {
@@ -169,13 +167,26 @@
 }
 .proof-print {
   display: block;
+  position: relative;
   aspect-ratio: 2.35;
-  background:
-    var(--weather),
-    var(--river) 72% 38% / cover;
+  /* One sheet: the places side by side, their hours one below the other. */
+  background: var(--proofs) 0 var(--proof-row) / 300% 400%;
+}
+.proof-print[data-print="river"] {
+  background-position-x: 50%;
 }
 .proof-print[data-print="coast"] {
-  background-image: var(--weather), var(--coast);
+  background-position-x: 100%;
+}
+.proof-print > svg {
+  position: absolute;
+  right: var(--tight);
+  top: var(--tight);
+  box-sizing: content-box;
+  padding: var(--unit);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--text-on-accent);
 }
 @media print {
   .landscape {
@@ -215,6 +226,17 @@
 .landscape[data-scroll] .woodcut {
   background-position: var(--print-position);
 }
+/* The two on the landing sit low in their print. On Home they come up above the first cards, and on
+   a phone beside the verse. */
+:root[data-world="letter"] .desk > .landscape[data-scroll] {
+  --print-position: 75% calc(var(--land) * -0.1);
+}
+@media (max-width: 767px) {
+  :root[data-world="letter"] .desk > .landscape[data-scroll] {
+    --print-position: 62% calc(var(--land) * -0.32);
+    --print-size: auto 127%;
+  }
+}
 /* The words of the day stand in the open part of the sky. */
 .landscape[data-scroll] .plane::after {
   content: "";
@@ -250,9 +272,7 @@
 .mirror {
   position: absolute;
   inset: 0;
-  background:
-    var(--weather),
-    var(--plate) 60% 40% / cover;
+  background: var(--plate) 60% 40% / cover;
   transform: scaleY(-1);
   opacity: 0.2;
 }
@@ -274,9 +294,7 @@
   position: absolute;
   inset: auto 0 0;
   height: var(--near-bank);
-  background:
-    var(--weather),
-    var(--plate) 50% 100% / cover;
+  background: var(--plate) 50% 100% / cover;
   mask-image: linear-gradient(transparent, black 78%);
   opacity: calc(var(--print-opacity) * 0.86);
 }
@@ -457,13 +475,13 @@
   }
 }
 @media (max-width: 767px) {
-  /* Here the greeting reaches over the flight of birds in the print. */
+  /* Here the greeting reaches over the flight of birds in the River and Coast prints. */
   .desk > .landscape[data-scroll] {
     --print-position: 64% 25%;
   }
   .landscape[data-scroll] .plane::after {
     background:
-      radial-gradient(ellipse 27% 14% at 58% 25%, var(--paper-sky) 58%, transparent),
+      radial-gradient(ellipse 27% 14% at 58% 25%, var(--hush) 58%, transparent),
       linear-gradient(
         96deg,
         color-mix(in srgb, var(--paper-sky) 90%, transparent) 4%,

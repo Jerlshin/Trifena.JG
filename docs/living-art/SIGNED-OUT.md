@@ -1,6 +1,6 @@
 # Your life, gently held
 
-The signed-out page opens on the same River and Coast prints as the workspace. The branch, swans and Life Book are layers of a single scroll. The darker edge of the water grounds the controls before the landscape fades into the paper. The second impression of the print behind the rooms and its reflection behind the swans follow the same world and hour.
+The signed-out page opens on the Love letter, and the switcher leads to the River and the Coast. They are the same prints as in the workspace. The apple branch over the River and the Coast, the swans and the Life Book are layers of a single scroll. The Love letter has its own wisteria and goes without the branch. The darker edge of the water grounds the controls before the landscape fades into the paper. The second impression of the print behind the rooms and its reflection behind the swans follow the same world and hour.
 
 ## What stays on this page
 

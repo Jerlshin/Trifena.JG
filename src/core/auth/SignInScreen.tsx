@@ -1,12 +1,21 @@
 import { type AuthAdapter, type SignInStop, SignInStopped } from '@core/data/types';
 import { SafeView } from '@core/recovery/Recovery';
-import { preview as sample, useThemeSync } from '@core/theme/useTheme';
+import { unroll, useKeptPrints } from '@core/theme/plates';
+import {
+  daylight,
+  firstWorld,
+  preview as sample,
+  useThemeSync,
+  type World,
+  worlds,
+} from '@core/theme/useTheme';
 import { loadable } from '@core/ui/loadable';
 import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  Feather,
   Flower2,
   Moon,
   MoonStar,
@@ -32,6 +41,11 @@ const hours = [
   ['dark', 'Night', MoonStar],
 ] as const;
 type Hour = (typeof hours)[number][0];
+const places = [
+  ['letter', 'Letter', Feather],
+  ['river', 'River', Mountain],
+  ['coast', 'Coast', Waves],
+] as const;
 const reasons: Record<SignInStop, string> = {
   closed: 'The Google window closed before you were signed in. Open it again whenever you like.',
   blocked:
@@ -139,7 +153,8 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   const [light, change] = useState<Hour>(() =>
     matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light',
   );
-  const [world, visit] = useState<'river' | 'coast'>('river');
+  const [world, visit] = useState<World>(firstWorld);
+  const wish = useRef({ world, light });
   const [paused, pause] = useState(false);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const phone = useMedia('(max-width: 767px)');
@@ -149,7 +164,22 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   const still = paused || reduced || lowPower;
   useReflection(matte || still);
   useThemeSync(light, 'sage', 'linen', 'balanced', 100, true, { artWorld: world });
-  function turn(next: () => void) {
+  useKeptPrints(world, daylight(light, false));
+  // A hand coming near is reason enough to fetch a print, except where data is counted.
+  function look(choice: { world?: World; light?: Hour }) {
+    const { world, light } = { ...wish.current, ...choice };
+    if (!lowPower) void unroll(world, daylight(light, false));
+  }
+  // The next print is unrolled before the page turns to it, so nobody looks at an empty sky.
+  async function turn(choice: { world?: World; light?: Hour }) {
+    const now = { ...wish.current, ...choice };
+    wish.current = now;
+    await unroll(now.world, daylight(now.light, false));
+    if (wish.current !== now) return;
+    const next = () => {
+      visit(now.world);
+      change(now.light);
+    };
     if (still) next();
     else startTransition(next);
   }
@@ -175,8 +205,9 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     wait(true);
     fail(undefined);
     try {
-      sample.artWorld = world;
-      sample.themeMode = light;
+      // What was asked for last, even if its print is still on the way.
+      sample.artWorld = wish.current.world;
+      sample.themeMode = wish.current.light;
       await auth.signInWithGoogle();
     } catch (error) {
       fail(error instanceof SignInStopped ? error.why : navigator.onLine ? 'failed' : 'offline');
@@ -210,7 +241,9 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
           <Landscape quiet={matte || still} warmth={0.45} />
         </ViewTransition>
         <div className="blossoms" aria-hidden="true">
-          <img src="/art/bough.webp" alt="" width="960" height="640" fetchPriority="high" />
+          {world !== 'letter' && (
+            <img src="/art/bough.webp" alt="" width="960" height="640" fetchPriority="high" />
+          )}
           <i />
           <i />
           <i />
@@ -245,7 +278,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
               <path d="M1 17Q29 18 61 6Q37 17 1 18M26 15Q20 15 15 6Q23 7 26 15M37 13Q26 4 27 2Q36 5 37 13M48 10Q45 6 51 1Q52 8 48 10M33 15Q28 22 20 21Q25 16 33 15M46 11Q43 20 34 20Q39 13 46 11M51 10Q58 9 63 15Q56 16 51 10" />
               <circle cx="60" cy="5" r="3" />
             </svg>
-            {world === 'river' ? 'The river valley' : 'The open coast'}
+            The {worlds.find(([id]) => id === world)?.[1].toLowerCase()}
           </div>
           <h1>
             Your life,
@@ -270,20 +303,18 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
           <div className="cover-studio waterglass">
             <span className="gleam" aria-hidden="true" />
             <fieldset aria-label="Art world">
-              {(
-                [
-                  ['river', 'River', Mountain],
-                  ['coast', 'Coast', Waves],
-                ] as const
-              ).map(([key, name, Icon]) => (
+              {places.map(([key, name, Icon]) => (
                 <button
                   key={key}
                   type="button"
+                  aria-label={name}
+                  title={name}
                   aria-pressed={world === key}
-                  onClick={() => turn(() => visit(key))}
+                  onPointerEnter={() => look({ world: key })}
+                  onClick={() => void turn({ world: key })}
                 >
                   <Icon size={18} />
-                  {name}
+                  <span>{name}</span>
                 </button>
               ))}
             </fieldset>
@@ -295,7 +326,8 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
                   aria-label={name}
                   title={name}
                   aria-pressed={light === key}
-                  onClick={() => turn(() => change(key))}
+                  onPointerEnter={() => look({ light: key })}
+                  onClick={() => void turn({ light: key })}
                 >
                   <Icon size={18} />
                   <span>{name}</span>

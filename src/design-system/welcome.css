@@ -48,7 +48,7 @@
 /* The foreground runs past the fold. Only the painted layers fade into the next spread. */
 .cover .landscape {
   bottom: calc(-1 * var(--chapter-gap));
-  mask-image: linear-gradient(currentColor 83%, transparent);
+  mask-image: linear-gradient(black 83%, transparent);
 }
 .cover .woodcut {
   --print-position: 75% 60%;
@@ -61,11 +61,11 @@
     linear-gradient(
       to top,
       var(--shore),
-      color-mix(in srgb, var(--shore) 81%, transparent) 19%,
-      transparent 29%
+      color-mix(in srgb, var(--shore) 81%, transparent) var(--low-tide),
+      transparent var(--high-tide)
     ),
     radial-gradient(
-      ellipse 66% 75% at 10% 30%,
+      ellipse var(--clearing) 75% at 10% 30%,
       var(--paper-sky) 12%,
       color-mix(in srgb, var(--paper-sky) 92%, transparent) 44%,
       transparent 85%
@@ -255,6 +255,10 @@
 .last-print .mast {
   color: var(--foam);
 }
+.wander {
+  flex: none;
+  white-space: nowrap;
+}
 .wander svg {
   box-sizing: content-box;
   padding: var(--space-3);
@@ -323,6 +327,7 @@
   font-size: var(--small);
   font-weight: 600;
   min-height: var(--touch);
+  min-width: var(--touch);
   padding-inline: var(--space-4);
 }
 /* The dispersed light sits on the water, well behind the ink and controls. */
@@ -331,6 +336,7 @@
   top: -6%;
   right: -3%;
   width: var(--frond);
+  aspect-ratio: 1.5;
   pointer-events: none;
 }
 .blossoms img {
@@ -381,7 +387,7 @@
   top: 60%;
 }
 .waterlight i:nth-child(3) {
-  left: 71%;
+  left: var(--third-light);
   top: 80%;
 }
 .waterlight i:nth-child(4) {
@@ -470,10 +476,8 @@
   content: "";
   inset: 0;
   z-index: var(--layer-art);
-  background:
-    var(--weather),
-    var(--plate) center 75% / cover;
-  mask-image: linear-gradient(transparent, currentColor 45%, transparent 100%);
+  background: var(--plate) center 75% / cover;
+  mask-image: linear-gradient(transparent, black 45%, transparent 100%);
   opacity: 0.14;
 }
 .sanctuary::after {
@@ -486,7 +490,7 @@
   z-index: var(--layer-art);
   background: url("/art/bough.webp") center / contain no-repeat;
   transform: rotate(13deg);
-  mask-image: linear-gradient(transparent, currentColor 30%);
+  mask-image: linear-gradient(transparent, black 30%);
 }
 .chapter-copy .engraving::before,
 .devotion .engraving::after {
@@ -539,7 +543,6 @@
       color-mix(in srgb, var(--paper-sky) 92%, transparent) 32%,
       transparent 77%
     ),
-    var(--weather),
     var(--plate) 73% 54% / cover;
   min-height: 9.5rem;
   display: flex;
@@ -795,9 +798,8 @@
   background:
     linear-gradient(0deg, var(--shore), transparent 19%),
     linear-gradient(to right, transparent, var(--vellum) 66%),
-    var(--weather),
     var(--plate) 68% 76% / cover;
-  mask-image: linear-gradient(transparent, currentColor 53%);
+  mask-image: linear-gradient(transparent, black 53%);
 }
 .last-print .waterlight {
   right: 50%;
@@ -853,9 +855,7 @@
   align-items: center;
 }
 .setup-art {
-  background:
-    var(--weather),
-    var(--plate) right center / cover;
+  background: var(--plate) right center / cover;
   position: sticky;
   top: 0;
   align-self: start;
@@ -1080,7 +1080,7 @@
   .cover .landscape {
     top: auto;
     height: min(76svh, 98vw);
-    mask-image: linear-gradient(transparent, currentColor 19%, currentColor 78%, transparent);
+    mask-image: linear-gradient(transparent, black 19%, black 78%, transparent);
   }
   .cover .woodcut {
     --print-position: 84% bottom;
@@ -1115,6 +1115,12 @@
     padding-inline: var(--space-3);
   }
   .cover-studio fieldset:last-child button[aria-pressed="false"] span {
+    display: none;
+  }
+}
+/* A narrow tablet keeps the names and the full width of a finger, and lets the marks go. */
+@media (min-width: 721px) and (max-width: 800px) {
+  .cover-studio fieldset:first-of-type svg {
     display: none;
   }
 }
@@ -1178,7 +1184,6 @@
     background:
       linear-gradient(0deg, var(--shore), transparent 18%),
       linear-gradient(transparent, var(--vellum) 45%, var(--lagoon) 79%, transparent 99%),
-      var(--weather),
       var(--plate) 76% bottom / cover;
   }
   .last-print .chapter-pair {
@@ -1249,15 +1254,19 @@
     left: 58%;
   }
   .cover .landscape {
-    height: min(clamp(29rem, 61svh, 94vw), 56%);
-    mask-image: linear-gradient(transparent, currentColor 18%, currentColor 85%, transparent);
+    height: min(clamp(33rem, 61svh, 94vw), 63%);
+    mask-image: linear-gradient(transparent, black 11%, black 85%, transparent);
+  }
+  /* Higher up, so the whole moon clears the mist. */
+  :root[data-world="river"] .cover .woodcut {
+    --print-position: 84% 45%;
   }
   .cover .landscape::after {
     background: linear-gradient(
       var(--paper-sky),
-      transparent 20%,
-      transparent 47%,
-      var(--shore) 82%
+      transparent 13%,
+      transparent 56%,
+      var(--shore) 83%
     );
   }
   .cover-foot {
@@ -1271,14 +1280,14 @@
     justify-content: center;
     border-radius: var(--deckle);
     padding: var(--unit);
-    gap: var(--unit);
+    gap: 0;
   }
   .cover-studio button {
     padding-inline: var(--tight);
-    min-width: var(--touch);
-    gap: var(--tight);
+    gap: var(--unit);
   }
   :where(.cover-studio fieldset:last-child) button span,
+  .cover-studio :where(fieldset:first-of-type button[aria-pressed="false"]) span,
   .cover-studio fieldset + fieldset::before {
     display: none;
   }
@@ -1357,15 +1366,7 @@
     font-size: 0.8rem;
   }
   .cover-studio {
-    gap: 0;
     max-width: calc(100% + var(--space-6));
-  }
-  .cover-studio fieldset:first-of-type button svg {
-    display: none;
-  }
-
-  .cover-studio :where(fieldset:first-of-type) button {
-    padding-inline: var(--unit);
   }
   .moments button,
   .extras button {
@@ -1379,5 +1380,20 @@
   }
   .sample-count {
     top: var(--space-4);
+  }
+}
+/* The name of the place needs the width of its mark. */
+@media (max-width: 389px) {
+  .cover-studio :where(fieldset:first-of-type button[aria-pressed="true"]) svg {
+    display: none;
+  }
+}
+/* Seven keys of a full finger's width no longer fit in one row. */
+@media (max-width: 359px) {
+  .cover-studio {
+    flex-wrap: wrap;
+  }
+  .cover-studio fieldset + fieldset {
+    border-left: 0;
   }
 }

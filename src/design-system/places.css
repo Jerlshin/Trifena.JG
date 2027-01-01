@@ -384,7 +384,7 @@
   border-radius: 48% 52% 50% 50% / 53% 49% 51% 47%;
   background: var(--stone-face);
   box-shadow: var(--stone-rest);
-  color: var(--accent);
+  color: var(--accent-ink);
   font: italic 460 1.5rem var(--font-display);
 }
 .settings-kept {
@@ -585,9 +585,7 @@
   position: absolute;
   z-index: var(--layer-art);
   inset: 0;
-  background:
-    var(--weather),
-    var(--plate) 62% 40% / cover;
+  background: var(--plate) 62% 40% / cover;
   opacity: var(--print-opacity);
   mask: linear-gradient(black 62%, transparent);
 }

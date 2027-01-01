@@ -12,6 +12,22 @@ export const lights = [
   ['system', 'Device'],
 ] as const;
 
+/** The places behind every page. Everyone starts in the first, and a choice once made is kept. */
+export const worlds = [
+  ['letter', 'Love letter', 'An old wisteria over still water, and two people in no hurry.'],
+  ['river', 'River valley', 'Pines above a slow river, and one house with its lamp lit.'],
+  ['coast', 'Open coast', 'Long waves, a white lighthouse and fennel on the cliff.'],
+] as const;
+export type World = (typeof worlds)[number][0];
+export const firstWorld: World = 'letter';
+/** The pigment that suits each place. It is only a suggestion until someone picks their own. */
+export const pigments: Record<World, UserPreferences['accent']> = {
+  letter: 'plum',
+  river: 'sage',
+  coast: 'slate',
+};
+
+export type Light = ReturnType<typeof daylight>;
 export type Art = Pick<UserPreferences, 'artWorld' | 'richness' | 'immersion'>;
 
 // A preview is carried into first-time setup only. Never write through to a returning account.
@@ -41,7 +57,7 @@ export function applyThemeTokens(
   density: UserPreferences['density'] = 'balanced',
   fontScale = 100,
   serifHeadings = true,
-  { artWorld = 'river', richness = 'full', immersion }: Art = {},
+  { artWorld = firstWorld, richness = 'full', immersion }: Art = {},
   zone?: string,
 ): void {
   if (typeof document === 'undefined') return;

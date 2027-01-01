@@ -9,7 +9,7 @@ for (const [width, height] of [
   [820, 1180],
   [390, 844],
 ] as const) {
-  for (const world of ['River', 'Coast']) {
+  for (const world of ['Letter', 'River', 'Coast']) {
     test(`signed-out print · ${world} · ${width}`, async ({ page }) => {
       test.setTimeout(90000);
       await page.setViewportSize({ width, height });
@@ -142,7 +142,7 @@ test('art can be paused, responds to motion changes and takes the light path on 
   await button(page, 'Play artwork').click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(main).toHaveAttribute('data-still', 'true');
-  await expect(page.locator('.blossoms img')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.blossoms i').first()).toHaveCSS('animation-name', 'none');
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(main).toHaveAttribute('data-matte', 'true');
   expect(

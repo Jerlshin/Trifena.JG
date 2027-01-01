@@ -769,7 +769,6 @@ body:has(> .veil) .notifications {
   height: 9rem;
   background:
     linear-gradient(90deg, var(--shade) 10%, transparent 76%),
-    var(--weather),
     var(--plate) 66% 38% / cover;
   mask-image: linear-gradient(black, transparent);
   opacity: calc(var(--print-opacity) * 0.8);

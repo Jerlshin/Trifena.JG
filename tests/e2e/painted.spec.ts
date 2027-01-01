@@ -9,7 +9,7 @@ test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const rooms = ['/', '/p/habits', '/p/notes', '/p/scripture', '/p/money', '/river', '/settings'];
 const lights = ['Morning', 'Golden hour', 'Evening', 'Night'] as const;
 
-for (const world of ['River valley', 'Open coast'])
+for (const world of ['Love letter', 'River valley', 'Open coast'])
   for (const light of lights)
     for (const [size, width, height] of [
       ['desktop', 1440, 900],
@@ -36,3 +36,30 @@ for (const world of ['River valley', 'Open coast'])
           expect.soft(await faint(page), room).toEqual([]);
         }
       });
+
+// Nobody has signed in yet, and the words stand straight on the print.
+for (const world of ['Letter', 'River', 'Coast'])
+  for (const [width, height] of [
+    [1440, 900],
+    [1100, 800],
+    [820, 1180],
+    [390, 844],
+    [320, 640],
+  ] as const)
+    test(`the cover stays readable in ${world} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('button', { name: world, exact: true }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-world', world.toLowerCase());
+      for (const light of lights) {
+        await page.getByRole('button', { name: light, exact: true }).click();
+        await expect(page.locator('.cover-studio button[aria-pressed="true"]')).toHaveCount(2);
+        await page.evaluate(() => {
+          scrollTo(0, 0);
+          return document.fonts.ready;
+        });
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(250);
+        expect.soft(await faint(page), light).toEqual([]);
+      }
+    });

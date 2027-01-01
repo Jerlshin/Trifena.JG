@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { worlds } from '../../src/core/theme/useTheme';
 import { accents } from '../../src/design-system/tokens';
 
 const source = readFileSync('src/design-system/tokens.css', 'utf8');
@@ -14,13 +15,19 @@ function luminance(hex: string) {
 
 describe('Semantic palette contrast', () => {
   for (const mode of ['light', 'dark']) {
-    for (const surface of ['linen', 'studio']) {
-      for (const accent of accents) {
-        it(`${mode} · ${surface} · ${accent}`, () => {
+    for (const [world] of worlds) {
+      for (const [surface, accent] of ['linen', 'studio'].flatMap((s) =>
+        accents.map((a) => [s, a] as const),
+      )) {
+        it(`${mode} · ${world} · ${surface} · ${accent}`, () => {
           const colors = new Map<string, number>();
-          for (const block of source.matchAll(/:root((?:\[data-[^\]]+\])*)\s*\{([^}]+)\}/g)) {
+          for (const block of source.matchAll(
+            /:root((?:\[data-[^\]]+\]|:where\(\[data-[^\]]+\]\))*)\s*\{([^}]+)\}/g,
+          )) {
             const selector = block[1] ?? '';
             if (selector && !selector.includes(`[data-theme="${mode}"]`)) continue;
+            if (selector.includes('data-world') && !selector.includes(`[data-world="${world}"]`))
+              continue;
             if (selector.includes('data-accent') && !selector.includes(`[data-accent="${accent}"]`))
               continue;
             if (

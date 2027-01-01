@@ -10,8 +10,7 @@ const html = readFileSync(`${root}/index.html`, 'utf8');
 const worker = readFileSync(`${root}/sw.js`, 'utf8');
 assert(!html.includes('fonts.googleapis.com'), 'Type must be self-hosted');
 for (const file of [
-  'art/day.webp',
-  'art/night.webp',
+  'art/proofs.webp',
   'art/prints.svg',
   'fonts/dm-sans.woff2',
   'fonts/fraunces.woff2',
@@ -19,10 +18,18 @@ for (const file of [
 ]) {
   assert(worker.includes(file), `Missing offline asset ${file}`);
 }
-for (const file of ['art/coast-day.webp', 'art/coast-night.webp']) {
-  assert(!worker.includes(file), `Optional print in precache: ${file}`);
-  assert(readFileSync(`${root}/${file}`).length < 210_000, `Print exceeds 210 KB: ${file}`);
-}
+// Three places, four hours, two shapes. A device asks for the ones it shows and no others.
+for (const world of ['letter', 'river', 'coast'])
+  for (const hour of ['morning', 'golden', 'evening', 'night'])
+    for (const [shape, limit] of [
+      ['', 300_000],
+      ['-phone', 200_000],
+    ]) {
+      const file = `art/${world}-${hour}${shape}.webp`;
+      assert(!worker.includes(file), `Optional print in precache: ${file}`);
+      const size = readFileSync(`${root}/${file}`).length;
+      assert(size < limit, `${file} weighs ${size} B, more than ${limit}`);
+    }
 const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
 assert(initial.has('registerSW.js'));
 const files = [

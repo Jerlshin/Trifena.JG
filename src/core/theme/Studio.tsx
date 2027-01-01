@@ -5,7 +5,8 @@ import { token } from '../../design-system/contract';
 import { Action } from '../../design-system/Primitives';
 import { SwitchRow } from '../../design-system/Switch';
 
-import { lights } from './useTheme';
+import { firstWorld, lights } from './useTheme';
+import { Worlds } from './Worlds';
 
 const accents = [
   ['sage', 'Forest Sage'],
@@ -118,32 +119,7 @@ export default function Studio({
       <Group title="The view" note="The land behind every page, and the hour it is there.">
         <fieldset className="stack">
           <legend>Art world</legend>
-          <div className="prints">
-            {(
-              [
-                ['river', 'River valley'],
-                ['coast', 'Open coast'],
-              ] as const
-            ).map(([id, label]) => {
-              const chosen = (p.artWorld ?? 'river') === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={chosen}
-                  onClick={() => {
-                    if (!chosen) save({ artWorld: id });
-                  }}
-                >
-                  <span className="proof-print" data-print={id} />
-                  <span className="line">
-                    {label}
-                    {chosen && <Check size={16} aria-hidden="true" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <Worlds value={p.artWorld ?? firstWorld} set={(artWorld) => save({ artWorld })} />
         </fieldset>
         <Options
           title="Light"

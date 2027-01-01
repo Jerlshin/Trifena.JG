@@ -16,11 +16,11 @@
 | Radial Dial | Tap the orb or use **Cmd/Ctrl+K** to search and capture. Hold, flick, tap the compass, or press **Alt+V** for room actions. Trace or scroll the arc, use the previous and next controls, or press the arrow keys and Enter. |
 | Sanctuary | Press **Alt+S** or tap the focus icon. Use **Esc**, the leaf, or the top edge to bring the instruments back. |
 
-Open **Atmosphere & Art Studio** to choose River valley or Open coast, set the light by local time, adjust the amount of paint, or mirror the dial. Lighter glass switches off pointer effects. Low-Battery Mode also leaves the sky still.
+Open **Atmosphere & Art Studio** to choose Love letter, River valley or Open coast, set the light by local time, adjust the amount of paint, or mirror the dial. Lighter glass switches off pointer effects. Low-Battery Mode also leaves the sky still.
 
 ## One visual system
 
-Organic Liquid Glass carries the artwork from the cover into each room. The design uses self-hosted Fraunces and DM Sans, two worlds, four times of day and six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
+Organic Liquid Glass carries the artwork from the cover into each room. The design uses self-hosted Fraunces and DM Sans, three worlds, four times of day and six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
 
 | Command | What it proves |
 |---|---|

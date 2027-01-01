@@ -1,4 +1,5 @@
-import { daylight } from '@core/theme/useTheme';
+import { existsSync, readFileSync } from 'node:fs';
+import { applyThemeTokens, daylight, firstWorld, pigments, worlds } from '@core/theme/useTheme';
 import { ThemeModeSchema, UserPreferencesSchema } from '@shared/schemas/base';
 import { expect, it } from 'vitest';
 
@@ -40,4 +41,31 @@ it('accepts previous preferences and only known prints and levels', () => {
   expect(schema.parse(prefs)).toEqual(prefs);
   expect(schema.safeParse({ ...prefs, artWorld: 'url(example)' }).success).toBe(false);
   expect(schema.safeParse({ ...prefs, richness: 2 }).success).toBe(false);
+});
+it('opens every place in every light with a print of its own, lying and upright', () => {
+  const palette = readFileSync('src/design-system/tokens.css', 'utf8');
+  for (const [world] of worlds)
+    for (const hour of ['morning', 'golden', 'evening', 'night'])
+      for (const shape of ['', '-phone']) {
+        const print = `/art/${world}-${hour}${shape}.webp`;
+        expect(palette).toContain(`--${world}: url("${print}")`);
+        expect(existsSync(`public${print}`), print).toBe(true);
+      }
+});
+it('starts in the love letter and leaves a place someone chose alone', () => {
+  const world = () => document.documentElement.dataset.world;
+  applyThemeTokens('light', 'sage');
+  expect(firstWorld).toBe('letter');
+  expect(world()).toBe('letter');
+  for (const [artWorld] of worlds) {
+    applyThemeTokens('light', 'sage', 'linen', 'balanced', 100, true, { artWorld });
+    expect(world()).toBe(artWorld);
+  }
+});
+
+it('every place suggests a pigment of its own', () => {
+  const suggested = worlds.map(([id]) => pigments[id]);
+  expect(new Set(suggested).size).toBe(worlds.length);
+  for (const accent of suggested)
+    expect(UserPreferencesSchema.shape.accent.safeParse(accent).success).toBe(true);
 });

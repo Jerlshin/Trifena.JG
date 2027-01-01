@@ -445,7 +445,6 @@
   max-width: 20rem;
   border-radius: var(--radius-lg);
   background:
-    var(--weather),
     var(--plate) 74% 45% / cover,
     var(--accent-soft);
   box-shadow: var(--binding);

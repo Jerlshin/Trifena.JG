@@ -133,7 +133,7 @@
 :root[data-theme="dark"][data-accent="plum"] {
   --accent: #c89ac0;
   --accent-hover: #d7b0d0;
-  --accent-soft: #2b1f2a;
+  --accent-soft: #35233f;
   --accent-ring: rgba(200, 154, 192, 0.4);
 }
 
@@ -163,6 +163,41 @@
   --accent-hover: #82cacd;
   --accent-soft: #16292a;
   --accent-ring: rgba(106, 185, 188, 0.4);
+}
+
+/* The letter is written on warmer paper, and by lamplight the glass turns to dusk violet. Each tone is
+   as light or dark as the one it replaces, so what is measured against it still holds. They weigh no
+   more than the plain surfaces, so paper in the printer stays white. */
+:root[data-theme="light"]:where([data-world="letter"]) {
+  --bg-canvas: #faf6f2;
+  --bg-surface: #fffdfa;
+  --bg-surface-subtle: #f3ecea;
+  --bg-surface-hover: #ebe1e4;
+  --bg-elevated: #fffdfa;
+  --border-subtle: #e6dad9;
+  --border-strong: #8b7f88;
+}
+
+:root[data-theme="dark"]:where([data-world="letter"]) {
+  --bg-canvas: #17172b;
+  --bg-surface: #23233f;
+  --bg-surface-subtle: #2d2d4b;
+  --bg-surface-hover: #3b3b60;
+  --bg-elevated: #292947;
+  --text-secondary: #d3cfdd;
+  --text-muted: #b6b2c8;
+  --border-subtle: #40405f;
+  --border-strong: #938fae;
+}
+
+:root[data-theme="dark"]:where([data-world="coast"]) {
+  --bg-canvas: #0e1b30;
+  --bg-surface: #162743;
+  --bg-surface-subtle: #203251;
+  --bg-surface-hover: #2c4265;
+  --bg-elevated: #1b2f4d;
+  --border-subtle: #324665;
+  --border-strong: #8394ad;
 }
 
 /* Smooth surface */
@@ -271,10 +306,6 @@
   --sun: #e86929;
   --moon: #fff2cd;
   --night: #021d2a;
-  --ink-sky: var(--spruce);
-  --paper-sky: var(--sky);
-  --plate: var(--river);
-  --evening: url("/art/night.webp");
   --partner: #754b69;
   --partner-bg: #f7e9f2;
   --scope: var(--accent);
@@ -293,8 +324,6 @@
 :root[data-theme="dark"] {
   --veil: rgb(2 9 10 / 0.6);
 
-  --ink-sky: var(--moon);
-  --paper-sky: var(--night);
   --partner: #efb9dc;
   --partner-bg: #382439;
   --sun: #ffac65;
@@ -337,13 +366,8 @@
 
 /* The sky and the paper respond independently. Ink and scope colours stay measurable. */
 :root {
-  --river: url("/art/day.webp");
-  --coast: url("/art/coast-day.webp");
-  --water: #286959;
   --glint: #ffeeb9;
-  --weather: linear-gradient(transparent, transparent);
   --print-opacity: 1;
-  --shade: #f8f2e3;
   --fibre: color-mix(in srgb, var(--text-primary) 0.85%, transparent);
   --deckle: 1.7rem;
   --arch: 50% 50% var(--radius-lg) var(--radius-lg);
@@ -359,45 +383,148 @@
   --grain: repeating-linear-gradient(113deg, transparent 0 3px, var(--fibre) 3px 4px);
 }
 :root[data-theme="dark"] {
-  --river: var(--evening);
-  --coast: url("/art/coast-night.webp");
-  --water: #a0d4cd;
   --glint: #ffdc9a;
-  --shade: #0e2530;
   --binding: inset 0 0 0 1px rgb(255 248 210 / 0.09), 0 14px 44px -16px rgb(0 10 19 / 0.55);
+}
+
+/* Three places, each printed anew for four hours. A phone gets the upright print. Nothing is asked
+   for until a surface shows it. theme/plates.ts spells the same names. */
+:root {
+  --letter: url("/art/letter-morning.webp");
+  --river: url("/art/river-morning.webp");
+  --coast: url("/art/coast-morning.webp");
+}
+:root[data-light="golden"] {
+  --letter: url("/art/letter-golden.webp");
+  --river: url("/art/river-golden.webp");
+  --coast: url("/art/coast-golden.webp");
+}
+:root[data-light="evening"] {
+  --letter: url("/art/letter-evening.webp");
+  --river: url("/art/river-evening.webp");
+  --coast: url("/art/coast-evening.webp");
+}
+:root[data-light="night"] {
+  --letter: url("/art/letter-night.webp");
+  --river: url("/art/river-night.webp");
+  --coast: url("/art/coast-night.webp");
+}
+@media (max-width: 767px) {
+  :root {
+    --letter: url("/art/letter-morning-phone.webp");
+    --river: url("/art/river-morning-phone.webp");
+    --coast: url("/art/coast-morning-phone.webp");
+  }
+  :root[data-light="golden"] {
+    --letter: url("/art/letter-golden-phone.webp");
+    --river: url("/art/river-golden-phone.webp");
+    --coast: url("/art/coast-golden-phone.webp");
+  }
+  :root[data-light="evening"] {
+    --letter: url("/art/letter-evening-phone.webp");
+    --river: url("/art/river-evening-phone.webp");
+    --coast: url("/art/coast-evening-phone.webp");
+  }
+  :root[data-light="night"] {
+    --letter: url("/art/letter-night-phone.webp");
+    --river: url("/art/river-night-phone.webp");
+    --coast: url("/art/coast-night-phone.webp");
+  }
+}
+:root {
+  --plate: var(--letter);
+  --proofs: url("/art/proofs.webp");
+  --proof-row: 0%;
+}
+:root[data-light="golden"] {
+  --proof-row: 33.334%;
+}
+:root[data-light="evening"] {
+  --proof-row: 66.667%;
+}
+:root[data-light="night"] {
+  --proof-row: 100%;
+}
+:root[data-world="river"] {
+  --plate: var(--river);
 }
 :root[data-world="coast"] {
   --plate: var(--coast);
+}
+
+/* The pigments of each place and hour, taken from its print. Glass, ink and water are mixed from
+   these four. `:where` leaves the last word to the quieter settings below. */
+:root {
+  --paper-sky: #ecdcd1;
+  --shade: #f5eeeb;
+  --ink-sky: #35213a;
+  --water: #62568c;
+}
+:root[data-light="golden"] {
+  --paper-sky: #fdcb9c;
+  --shade: #fce9d8;
+  --ink-sky: #3b1f33;
+  --water: #6d4a7c;
+}
+:root[data-light="evening"] {
+  --paper-sky: #35284f;
+  --shade: #2a2342;
+  --ink-sky: #fdebdc;
+  --water: #cdb8e8;
+}
+:root[data-light="night"] {
+  --paper-sky: #111631;
+  --shade: #171c38;
+  --ink-sky: #f7ecdf;
+  --water: #b7bdec;
+}
+:root[data-world="river"] {
+  --paper-sky: #fde8c8;
+  --shade: #f8f2e3;
+  --ink-sky: #0c3228;
+  --water: #286959;
+}
+:root[data-world="river"]:where([data-light="golden"]) {
+  --paper-sky: #fbcfac;
+  --shade: #fdeada;
+  --ink-sky: #33261f;
+  --water: #3f5f58;
+}
+:root[data-world="river"]:where([data-light="evening"]) {
+  --paper-sky: #2b2540;
+  --shade: #252238;
+  --ink-sky: #fff0da;
+  --water: #a9c0e0;
+}
+:root[data-world="river"]:where([data-light="night"]) {
+  --paper-sky: #041d2a;
+  --shade: #0e2530;
+  --ink-sky: #fff2cd;
+  --water: #a0d4cd;
+}
+:root[data-world="coast"] {
+  --paper-sky: #ece9db;
   --shade: #e7eff2;
-  --paper-sky: #f8e7ce;
   --ink-sky: #132f49;
   --water: #285781;
 }
-:root[data-world="coast"][data-theme="dark"] {
-  --shade: #122339;
-  --paper-sky: #0c2039;
+:root[data-world="coast"]:where([data-light="golden"]) {
+  --paper-sky: #f8ccaa;
+  --shade: #fdeadb;
+  --ink-sky: #2a2744;
+  --water: #3c5288;
+}
+:root[data-world="coast"]:where([data-light="evening"]) {
+  --paper-sky: #2b284c;
+  --shade: #262543;
+  --ink-sky: #ffeedd;
+  --water: #b9bdf0;
+}
+:root[data-world="coast"]:where([data-light="night"]) {
+  --paper-sky: #0c1936;
+  --shade: #122040;
   --ink-sky: #fff0d6;
   --water: #a5ccef;
-}
-:root[data-light="golden"] {
-  --weather: linear-gradient(
-    155deg,
-    rgb(250 125 42 / 0.36),
-    rgb(251 121 38 / 0.13) 57%,
-    rgb(255 208 64 / 0.07)
-  );
-  --shade: #ffe8cd;
-  --paper-sky: #ffdbac;
-}
-:root[data-light="evening"] {
-  --weather: linear-gradient(
-    170deg,
-    rgb(123 76 132 / 0.27) 12%,
-    rgb(248 114 74 / 0.33) 53%,
-    transparent 79%
-  );
-  --shade: #262331;
-  --paper-sky: #251d37;
 }
 :root[data-richness="wash"] {
   --print-opacity: 0.42;
@@ -415,6 +542,8 @@
 }
 :root {
   --print-size: cover;
+  /* Small words in the chosen pigment, where glass or a stone shows through behind them. */
+  --accent-ink: color-mix(in srgb, var(--accent) 60%, var(--text-primary));
   --print-position: 75% bottom;
   --paper-wash: color-mix(in srgb, var(--bg-canvas) 92%, var(--shade));
   --sheet-stock: color-mix(in srgb, var(--bg-surface) 86%, var(--shade));
@@ -496,6 +625,7 @@
   --land: clamp(38rem, 50vw, 62rem);
   --shoreline: calc(var(--land) * 0.8);
   --near-bank: clamp(17rem, 27vw, 32rem);
+  --hush: var(--paper-sky);
   --sun-x: 74.8%;
   --sun-y: 36%;
   --voyage: 170s;
@@ -610,6 +740,12 @@
   --letter-sheet: color-mix(in srgb, var(--bg-elevated) 97%, var(--moon));
   --letter-fall: 0 1px 2px rgb(0 8 15 / 0.4), 0 22px 36px -20px rgb(0 8 15 / 0.75);
 }
+:root[data-world="letter"] {
+  --sun-x: 61.7%;
+  --sun-y: 26%;
+  --hush: transparent;
+  --drift-ink: #b9a0d6;
+}
 :root[data-world="coast"] {
   --sun-x: 73.6%;
   --sun-y: 28%;
@@ -712,6 +848,10 @@
   --letter-edge: clamp(1.5rem, 5vw, 3.5rem);
   --cover-depth: max(46rem, 100svh);
   --frond: clamp(14rem, 34vw, 42rem);
+  --clearing: 66%;
+  --low-tide: 21%;
+  --high-tide: 29%;
+  --third-light: 71%;
 }
 [data-theme="dark"] .welcome {
   --gilt: #fccc89;
@@ -720,4 +860,13 @@
 }
 [data-world="coast"] .welcome {
   --shore: #071f36;
+}
+[data-world="letter"] .welcome {
+  --shore: #241a33;
+  --blush: #d9c2ea;
+  --sun-x: 55%;
+  --sun-y: 41%;
+  --clearing: 56%;
+  --high-tide: 28%;
+  --third-light: 30%;
 }

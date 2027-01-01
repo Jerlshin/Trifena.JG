@@ -85,7 +85,7 @@ export default defineConfig({
         navigationPreload: true,
         globPatterns: ['**/*.{js,css,html,svg,woff2,webp}'],
         // A module someone has switched off never reaches their device, not even ahead of time.
-        globIgnores: ['assets/plugin-*.js', 'art/coast-*.webp'],
+        globIgnores: ['assets/plugin-*.js', 'art/{letter,river,coast}-*.webp'],
         // Both would answer a visit from the kept page without asking for a newer one first.
         navigateFallback: null,
         directoryIndex: null,
@@ -95,12 +95,12 @@ export default defineConfig({
             handler: receiveShare,
             method: 'POST',
           },
-          // Optional worlds travel only after the visitor chooses or previews them.
+          // Twelve prints in two shapes. A device keeps the ones it has shown, never the whole folder.
           {
             urlPattern: ({ sameOrigin, url }) =>
-              sameOrigin && /^\/art\/coast-(day|night)\.webp$/.test(url.pathname),
+              sameOrigin && /^\/art\/(letter|river|coast)-[a-z-]+\.webp$/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'coast-v1', expiration: { maxEntries: 2 } },
+            options: { cacheName: 'prints-v1', expiration: { maxEntries: 12 } },
           },
           {
             urlPattern: ({ request, sameOrigin, url }) =>

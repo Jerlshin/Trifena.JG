@@ -155,10 +155,10 @@ test('art stays decorative, the Horizon can be pinned and the timeline works by 
   await expect(page.locator('.woodcut')).toHaveCSS('transform', 'none');
 });
 
-test('both worlds and all four lights keep the dashboard readable', async ({ page }) => {
+test('all three worlds and all four lights keep the dashboard readable', async ({ page }) => {
   test.setTimeout(60000);
   await onboard(page);
-  for (const world of ['River valley', 'Open coast'])
+  for (const world of ['Love letter', 'River valley', 'Open coast'])
     for (const light of ['Morning', 'Golden hour', 'Evening', 'Night']) {
       await button(page, 'Art studio').click();
       await button(page, world).click();

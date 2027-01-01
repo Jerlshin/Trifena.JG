@@ -12,6 +12,11 @@
         "destination": "/index.html"
       }
     ],
+    "redirects": [
+      { "source": "/art/day.webp", "destination": "/art/river-morning.webp", "type": 302 },
+      { "source": "/art/night.webp", "destination": "/art/river-night.webp", "type": 302 },
+      { "source": "/art/coast-day.webp", "destination": "/art/coast-morning.webp", "type": 302 }
+    ],
     "headers": [
       {
         "source": "**",
