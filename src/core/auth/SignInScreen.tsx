@@ -158,7 +158,14 @@ function useReflection(still: boolean) {
   }, [still]);
 }
 
-export function SignInScreen({ auth }: { auth: AuthAdapter }) {
+export function SignInScreen({
+  auth,
+  ready = true,
+}: {
+  auth: AuthAdapter;
+  /** The Google window has to open in the same moment as the press, or a phone holds it back. */
+  ready?: boolean;
+}) {
   const [busy, wait] = useState(false);
   const [failed, fail] = useState<SignInStop>();
   const [light, change] = useState<Hour>(() =>
@@ -180,6 +187,12 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     artStyle: style,
   });
   useKeptPrints(style, world, daylight(light, false));
+  // What is further down comes once the cover is there, so it never slows the cover or the button.
+  const [covered, cover] = useState(false);
+  useEffect(() => {
+    const { world, light, style } = wish.current;
+    void unroll(style, world, daylight(light, false), 3_000).then(() => cover(true));
+  }, []);
   // A hand coming near is reason enough to fetch a print, except where data is counted.
   function look(choice: Choice) {
     const { world, light, style } = { ...wish.current, ...choice };
@@ -233,7 +246,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     }
   }
   const threshold = (last = false) => (
-    <Action disabled={busy} onClick={signIn} tone="primary">
+    <Action disabled={busy || !ready} onClick={signIn} tone="primary">
       {auth.mode === 'firebase' ? (
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" fill="currentColor">
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32 6.54 6.54 0 0 1-3.72 1.05A6.64 6.64 0 1 1 12 5.37a5.96 5.96 0 0 1 4.2 1.64l3.13-3.14A10.5 10.5 0 0 0 12 1a11 11 0 1 0 0 22c6.32 0 10.56-4.44 10.56-10.75z" />
@@ -250,16 +263,26 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
             : 'Continue locally'}
     </Action>
   );
+  const waiting = (
+    <p className="chapter-wait" role="status">
+      Opening the rooms…
+    </p>
+  );
   const error = failed && <Problem>{reasons[failed]}</Problem>;
   return (
-    <main className="welcome" data-matte={matte} data-still={still}>
+    <main
+      className="welcome"
+      data-early={covered ? undefined : ''}
+      data-matte={matte}
+      data-still={still}
+    >
       <section className="cover" aria-label="Trifena" id="beginning">
         <ViewTransition key={style + world + light} name="landscape">
           <Landscape quiet={matte || still} warmth={0.45} />
         </ViewTransition>
         <div className="blossoms" aria-hidden="true">
           {style === 'natural' && world !== 'letter' && (
-            <img src={paint(style, 'bough')} alt="" width="960" height="640" />
+            <img src={paint(style, 'bough')} alt="" fetchPriority="low" width="960" height="640" />
           )}
           <i />
           <i />
@@ -371,20 +394,19 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
         </div>
       </section>
       <SafeView label="The rooms and rituals">
-        <Chapters
-          style={style}
-          waiting={
-            <p className="chapter-wait" role="status">
-              Opening the rooms…
-            </p>
-          }
-        />
+        {covered ? <Chapters style={style} waiting={waiting} /> : waiting}
       </SafeView>
       <section className="last-print" id="ownership" aria-labelledby="keepsake-heading">
         <Waterlight />
         <div className="chapter-pair">
           <div className="bookplate" aria-hidden="true">
-            <img src={paint(style, 'book')} alt="" loading="lazy" width="672" height="672" />
+            <img
+              src={covered ? paint(style, 'book') : undefined}
+              alt=""
+              loading="lazy"
+              width="672"
+              height="672"
+            />
           </div>
           <div className="chapter-copy">
             <p className="engraving eyebrow">Keepsakes</p>

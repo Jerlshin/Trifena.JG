@@ -11,18 +11,6 @@ import {
   indexedDBLocalPersistence,
   initializeAuth,
 } from 'firebase/auth';
-import {
-  connectFirestoreEmulator,
-  doc,
-  type Firestore,
-  getDocFromCache,
-  getFirestore,
-  initializeFirestore,
-  memoryLocalCache,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  terminate,
-} from 'firebase/firestore';
 
 export function readBuildTimeFirebaseConfig(): PublicFirebaseConfig | null {
   return extractPublicFirebaseConfig({
@@ -40,35 +28,12 @@ export function readBuildTimeFirebaseConfig(): PublicFirebaseConfig | null {
 
 let activeConfig: PublicFirebaseConfig | null = null;
 let returning = false;
-let durable = true;
-let cachedServices: { app: FirebaseApp; auth: Auth; db: Firestore } | null = null;
+let cachedAccount: { app: FirebaseApp; auth: Auth; config: PublicFirebaseConfig } | null = null;
 let authEmulatorConnected = false;
 
 export function configureFirebaseWebConfig(config: PublicFirebaseConfig, known = false): void {
   activeConfig = config;
   returning = known;
-}
-/** Whether an accepted change survives closing the page. */
-export function keepsQueue() {
-  return durable;
-}
-
-export function resetFirebaseServicesCache(): void {
-  cachedServices = null;
-  durable = true;
-}
-
-function createOrGetFirestore(app: FirebaseApp): Firestore {
-  try {
-    return initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
-    });
-  } catch {
-    // Fallback if Firestore was already initialized on this FirebaseApp instance
-    return getFirestore(app);
-  }
 }
 /**
  * `getAuth` also prepares the sign-in window, which loads a Google frame before it says who is here.
@@ -84,67 +49,31 @@ function createOrGetAuth(app: FirebaseApp): Auth {
     return getAuth(app);
   }
 }
-function useFirestoreEmulator(db: Firestore, config: PublicFirebaseConfig) {
-  if (!config.useEmulators) return;
-  const [host, port] = (config.firestoreEmulatorHost || '127.0.0.1:8080').split(':');
-  try {
-    connectFirestoreEmulator(db, host || '127.0.0.1', Number(port) || 8080);
-  } catch {
-    // Ignore if emulator was already bound to this Firestore instance
-  }
-}
-/**
- * Local storage can hang without an error: another tab mid-upgrade, a full disk, a browser bug. One
- * read from the cache tells. If it stays silent Firestore starts again in memory, and the outbox
- * keeps every change until the server has it. A single-tab cache would open the same storage, so it
- * could not help here.
- */
-export async function ensureFirestoreAnswers(patience = 3000): Promise<void> {
-  const services = getFirebaseServices();
-  if (!durable) return;
-  const probe = getDocFromCache(doc(services.db, 'users/probe')).then(
-    () => true,
-    () => true,
-  );
-  const silent = new Promise<false>((resolve) => setTimeout(resolve, patience, false));
-  if (await Promise.race([probe, silent])) return;
-  durable = false;
-  // The hanging instance may never finish closing, so nothing waits for it.
-  void terminate(services.db).catch(() => {});
-  const db = initializeFirestore(services.app, { localCache: memoryLocalCache() });
-  if (activeConfig) useFirestoreEmulator(db, activeConfig);
-  cachedServices = { ...services, db };
-}
-
-export function getFirebaseServices(overrideConfig?: PublicFirebaseConfig): {
-  app: FirebaseApp;
-  auth: Auth;
-  db: Firestore;
-} {
-  if (overrideConfig) {
-    activeConfig = overrideConfig;
-  }
-  if (cachedServices) return cachedServices;
+/** The account alone. The database is four times as large, and the welcome page never asks it. */
+export function getFirebaseAccount() {
+  if (cachedAccount) return cachedAccount;
 
   const config = activeConfig ?? readBuildTimeFirebaseConfig();
   if (!config) {
     throw new Error('Firebase web configuration is missing or uses placeholder values.');
   }
 
-  const existing = getApps()[0];
-  const app = existing ?? initializeApp(config);
+  const app = getApps()[0] ?? initializeApp(config);
   const auth = createOrGetAuth(app);
-  const db = createOrGetFirestore(app);
-
-  if (config.useEmulators) {
-    const authEmulatorHost = config.authEmulatorHost || 'http://127.0.0.1:9099';
-    if (!authEmulatorConnected) {
-      connectAuthEmulator(auth, authEmulatorHost, { disableWarnings: true });
-      authEmulatorConnected = true;
-    }
-    useFirestoreEmulator(db, config);
+  if (config.useEmulators && !authEmulatorConnected) {
+    connectAuthEmulator(auth, config.authEmulatorHost || 'http://127.0.0.1:9099', {
+      disableWarnings: true,
+    });
+    authEmulatorConnected = true;
   }
 
-  cachedServices = { app, auth, db };
-  return cachedServices;
+  cachedAccount = { app, auth, config };
+  return cachedAccount;
+}
+
+export function getErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String(error.code);
+  }
+  return error instanceof Error ? error.message : 'unknown';
 }

@@ -3,7 +3,7 @@ import { InMemoryDataStore } from '@adapters/memory/memoryDataStore';
 import { arrivalAt, awaitReturn, returned } from '@core/data/arrival';
 import { loadOrBootstrapWorkspace } from '@core/data/useWorkspace';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { signInStop } from '../../src/adapters/firestore/firestoreDataStore';
+import { signInStop } from '../../src/adapters/firestore/firestoreRuntime';
 
 const user = {
   uid: 'ada',

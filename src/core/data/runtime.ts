@@ -8,7 +8,7 @@ import {
   RuntimePublicConfigResponseSchema,
 } from '@shared/schemas/runtimeConfig';
 import { arrivalAt } from './arrival';
-import { forgetBoot, readBoot } from './boot';
+import { forgetBoot, noteNobody, readBoot } from './boot';
 import { type Documents, lateWrites } from './documents';
 import { LocalDocuments, type Report } from './local';
 import { undelivered } from './outbox';
@@ -133,7 +133,7 @@ export function getDataRuntime(): Promise<DataRuntime> {
   cachedRuntimePromise = (async () => {
     const firebaseConfig = await resolvePublicFirebaseConfig();
     if (firebaseConfig) {
-      const mod = await fetchCode(() => import('@adapters/firestore/firestoreDataStore'));
+      const mod = await fetchCode(() => import('@adapters/firestore/firestoreRuntime'));
       return mod.createFirestoreRuntime(firebaseConfig, { returning: !!readBoot() });
     }
     return distant({
@@ -191,8 +191,13 @@ function connected(uid: string) {
         });
         if (done) stop();
       });
-      await runtime.ready?.().catch(() => {});
-      return runtime;
+      for (let attempt = 0; ; attempt++)
+        try {
+          await runtime.ready?.();
+          return runtime;
+        } catch {
+          await nextChance(attempt);
+        }
     });
     sessions.set(uid, session);
   }
@@ -209,7 +214,8 @@ export function storeFor(uid: string): DataStore {
       if (name === 'then') return undefined;
       // Backups and restores read and write the server directly, past the copy on this device.
       if (name === 'documents') return documentsOf(uid);
-      if (name === 'backendName') return opened?.store.backendName ?? 'firestore';
+      if (name === 'backendName')
+        return opened?.auth.mode === 'local-sandbox' ? 'memory' : 'firestore';
       return async (...args: unknown[]) => {
         const { store } = await connected(uid);
         const method = Reflect.get(store, name) as (...args: unknown[]) => unknown;
@@ -297,6 +303,7 @@ export function followAccount(
   void eventualRuntime().then((runtime) => {
     if (!live) return;
     stop = runtime.auth.subscribe((user) => {
+      noteNobody(!user);
       const gone = last && last !== user?.uid ? last : undefined;
       last = user?.uid;
       const left = gone && leave(gone);

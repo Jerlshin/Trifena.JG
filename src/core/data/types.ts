@@ -105,7 +105,13 @@ export interface DataStore {
 
 export interface DataRuntime {
   auth: AuthAdapter;
-  store: DataStore;
-  /** Resolves when local storage has answered or a fallback is in place. */
+  /** Available once `ready` has resolved. */
+  readonly store: DataStore;
+  /**
+   * Resolves when the store can be used: its code is here, and local storage has answered or a
+   * fallback is in place. Rejects when the code did not arrive, and can be asked again.
+   */
   ready?(): Promise<void>;
+  /** Fetches the code of the store for someone who is about to sign in. */
+  warm?(): Promise<void>;
 }

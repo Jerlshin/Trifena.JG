@@ -1,6 +1,6 @@
 import { SignInScreen } from '@core/auth/SignInScreen';
 import { arrivalAt, returned } from '@core/data/arrival';
-import { readBoot } from '@core/data/boot';
+import { nobodyHere, readBoot } from '@core/data/boot';
 import { account, followAccount, getDataRuntime, recordsOf } from '@core/data/runtime';
 import type { AuthUser } from '@core/data/types';
 import { RecoveryNotice, RecoveryPage, Waiting } from '@core/recovery/Recovery';
@@ -24,20 +24,32 @@ const AuthenticatedWorkspace = loadable(async () => {
 });
 /** This page is the way back from Google, so nobody has to see the welcome page on the way in. */
 const fromGoogle = returned();
+const nobody = !fromGoogle && !readBoot() && nobodyHere();
 // Both start before React does. A returning person needs the workspace first and Firebase second.
 if (readBoot()) void AuthenticatedWorkspace.preload();
 void getDataRuntime().catch(() => {});
 
 function RootShell() {
   /** Undefined until this device or Firebase says who is here. Null means nobody. */
-  const [user, setUser] = useState<AuthUser | null | undefined>(() => readBoot()?.user);
+  const [user, setUser] = useState<AuthUser | null | undefined>(
+    () => readBoot()?.user ?? (nobody ? null : undefined),
+  );
+  /** Firebase has answered, so the Google window can open at the very first press. */
+  const [answered, answer] = useState(false);
   const [failure, fail] = useState<unknown>();
 
   /** Someone who saw the welcome page, or came from Google, arrives at Home and not where they left. */
   const arriving = useRef(fromGoogle);
   if (user === null) arriving.current = true;
 
-  useEffect(() => followAccount(setUser, fail), []);
+  useEffect(
+    () =>
+      followAccount((who) => {
+        answer(true);
+        setUser(who);
+      }, fail),
+    [],
+  );
   useLayoutEffect(() => {
     if (!user || !arriving.current) return;
     arriving.current = false;
@@ -47,10 +59,24 @@ function RootShell() {
     appRouter.history.replace(to);
   }, [user]);
   useEffect(() => {
-    if (user === null) return whenIdle(() => void AuthenticatedWorkspace.preload());
-  }, [user]);
+    if (user !== null || !answered) return;
+    let stop = () => {};
+    // The pictures of the welcome page come first. Nobody is through the Google window this soon.
+    const timer = setTimeout(() => {
+      stop = whenIdle(() => {
+        void AuthenticatedWorkspace.preload();
+        void getDataRuntime()
+          .then((runtime) => runtime.warm?.())
+          .catch(() => {});
+      });
+    }, 2_000);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [user, answered]);
 
-  if (user === null) return <SignInScreen auth={account} />;
+  if (user === null) return <SignInScreen auth={account} ready={answered || !!failure} />;
   if (!user)
     return failure ? (
       <RecoveryNotice page error={failure} label="Trifena" />

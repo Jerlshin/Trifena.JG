@@ -48,3 +48,25 @@ export function forgetBoot() {
     // Without storage there was nothing to forget.
   }
 }
+
+const empty = 'trifena.nobody';
+/**
+ * Whether the welcome page can open before Firebase has loaded: it said last time that nobody is
+ * signed in, or this browser has never seen Trifena. Anyone else waits for the answer, so that no
+ * one is greeted as a stranger for a moment.
+ */
+export function nobodyHere() {
+  try {
+    return localStorage.getItem(empty) === '1' || localStorage.length === 0;
+  } catch {
+    return false;
+  }
+}
+export function noteNobody(nobody: boolean) {
+  try {
+    if (nobody) localStorage.setItem(empty, '1');
+    else localStorage.removeItem(empty);
+  } catch {
+    // Then the next visit waits for Firebase, as it always did.
+  }
+}

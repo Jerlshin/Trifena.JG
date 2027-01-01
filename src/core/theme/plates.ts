@@ -19,10 +19,10 @@ export function paint(style: ArtStyle, name: string) {
 }
 
 /** Resolves once the print can be painted. A slow line never holds the picture back for long. */
-export function unroll(style: ArtStyle, world: World, light: Light) {
+export function unroll(style: ArtStyle, world: World, light: Light, patience = 700) {
   const print = new Image();
   print.src = plateOf(style, world, light);
-  const limit = new Promise<void>((resolve) => setTimeout(resolve, 700));
+  const limit = new Promise<void>((resolve) => setTimeout(resolve, patience));
   return Promise.race([print.decode().catch(() => {}), limit]);
 }
 

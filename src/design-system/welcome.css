@@ -1389,6 +1389,11 @@
   top: auto;
   height: var(--bank-depth);
 }
+/* The cover comes first. What lies under the fold waits for it. */
+.welcome[data-early]::before,
+.welcome[data-early] .last-print::before {
+  background-image: none;
+}
 .last-print .chapter-pair {
   padding-bottom: var(--bank-clearance);
 }

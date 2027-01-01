@@ -1,15 +1,9 @@
-import { awaitReturn } from '@core/data/arrival';
 import { tidy } from '@core/data/documents';
-import {
-  type AuthAdapter,
-  type AuthUser,
-  type DataRuntime,
-  type DataStore,
-  type QueryPageOptions,
-  type SignInStop,
-  SignInStopped,
-  type StoredWorkspace,
-  type WorkspacePatch,
+import type {
+  DataStore,
+  QueryPageOptions,
+  StoredWorkspace,
+  WorkspacePatch,
 } from '@core/data/types';
 import type {
   ModuleConfig,
@@ -17,16 +11,6 @@ import type {
   UserPreferences,
   UserProfile,
 } from '@shared/schemas/base';
-import type { PublicFirebaseConfig } from '@shared/schemas/runtimeConfig';
-import {
-  browserPopupRedirectResolver,
-  type User as FirebaseUser,
-  signOut as firebaseSignOut,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-} from 'firebase/auth';
 import {
   clearIndexedDbPersistence,
   collection,
@@ -49,13 +33,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { FirestoreDocuments, settle } from './documents';
-import {
-  configureFirebaseWebConfig,
-  ensureFirestoreAnswers,
-  getFirebaseServices,
-  keepsQueue,
-  resetFirebaseServicesCache,
-} from './firebaseClient';
+import { getErrorCode } from './firebaseClient';
+import { getDatabase, keepsQueue, resetDatabase } from './firestoreClient';
+
+export { ensureFirestoreAnswers } from './firestoreClient';
 
 export interface PersistenceCleanupResult {
   terminated: boolean;
@@ -68,13 +49,6 @@ export interface PersistenceCleanupDeps<TDb> {
   clearPersistenceFn: (db: TDb) => Promise<void>;
   onResetCache?: () => void;
   timeoutMs?: number;
-}
-
-function getErrorCode(error: unknown): string {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    return String(error.code);
-  }
-  return error instanceof Error ? error.message : 'unknown';
 }
 
 function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -143,81 +117,24 @@ export async function cleanupFirestorePersistence<TDb>(
   }
 }
 
-function mapFirebaseUser(user: FirebaseUser): AuthUser {
-  return {
-    uid: user.uid,
-    displayName: user.displayName || user.email?.split('@')[0] || 'Trifena User',
-    email: user.email,
-    photoUrl: user.photoURL,
-    provider: 'google',
-  };
-}
-
-const stops: Record<string, SignInStop> = {
-  'auth/popup-closed-by-user': 'closed',
-  'auth/cancelled-popup-request': 'closed',
-  'auth/user-cancelled': 'closed',
-  'auth/popup-blocked': 'blocked',
-  'auth/operation-not-supported-in-this-environment': 'blocked',
-  'auth/web-storage-unsupported': 'blocked',
-  'auth/network-request-failed': 'offline',
-};
-export const signInStop = (error: unknown): SignInStop => stops[getErrorCode(error)] ?? 'failed';
-
-class FirebaseGoogleAuthAdapter implements AuthAdapter {
-  readonly mode = 'firebase' as const;
-
-  getCurrentUser(): AuthUser | null {
-    const { auth } = getFirebaseServices();
-    return auth.currentUser ? mapFirebaseUser(auth.currentUser) : null;
-  }
-
-  subscribe(listener: (user: AuthUser | null) => void): () => void {
-    const { auth } = getFirebaseServices();
-    return onAuthStateChanged(auth, (fbUser) => {
-      listener(fbUser ? mapFirebaseUser(fbUser) : null);
-    });
-  }
-
-  async signInWithGoogle(): Promise<AuthUser> {
-    const { auth } = getFirebaseServices();
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-
-    try {
-      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
-      return mapFirebaseUser(result.user);
-    } catch (error: unknown) {
-      const why = signInStop(error);
-      // Browsers keep the storage of two sites apart, so a full-page trip only brings the account
-      // back when the sign-in page lives on this very address. Anywhere else it would end on the
-      // signed-out page again. There a second tap works, because the window is ready by then.
-      if (why === 'blocked' && auth.config.authDomain === location.host) {
-        awaitReturn();
-        await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
-      }
-      throw new SignInStopped(why);
-    }
-  }
-
-  async signOut(): Promise<void> {
-    const { auth, db } = getFirebaseServices();
-    await deliverPendingWrites(waitForPendingWrites(db));
-    if (auth.currentUser) localStorage.removeItem(configsSlot(auth.currentUser.uid));
-    await firebaseSignOut(auth);
-    // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
-    // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.
-    const { cleared } = await cleanupFirestorePersistence<Firestore>(db, {
-      terminateFn: terminate,
-      clearPersistenceFn: clearIndexedDbPersistence,
-      onResetCache: resetFirebaseServicesCache,
-      timeoutMs: 3000,
-    });
-    // Tabs coordinate through these notes. They hold no records, but nobody is left to read them.
-    if (cleared)
-      for (const key of Object.keys(localStorage))
-        if (key.startsWith('firestore_')) localStorage.removeItem(key);
-  }
+/** Everything written here is delivered and then erased. The account itself ends in between. */
+export async function closeDatabase(uid: string | undefined, leave: () => Promise<void>) {
+  const db = getDatabase();
+  await deliverPendingWrites(waitForPendingWrites(db));
+  if (uid) localStorage.removeItem(configsSlot(uid));
+  await leave();
+  // AGENTS.md §3: Terminate Firestore client before clearing IndexedDB persistence;
+  // gracefully handle failed-precondition (e.g. multiple open tabs) without throwing/hanging.
+  const { cleared } = await cleanupFirestorePersistence<Firestore>(db, {
+    terminateFn: terminate,
+    clearPersistenceFn: clearIndexedDbPersistence,
+    onResetCache: resetDatabase,
+    timeoutMs: 3000,
+  });
+  // Tabs coordinate through these notes. They hold no records, but nobody is left to read them.
+  if (cleared)
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('firestore_')) localStorage.removeItem(key);
 }
 
 const configsSlot = (uid: string) => `trifena.configs.${uid}`;
@@ -239,12 +156,12 @@ function rememberConfigs(uid: string, count: number) {
   }
 }
 
-class FirestoreDataStore implements DataStore {
-  readonly documents = new FirestoreDocuments(() => getFirebaseServices().db, keepsQueue);
+export class FirestoreDataStore implements DataStore {
+  readonly documents = new FirestoreDocuments(() => getDatabase(), keepsQueue);
   readonly backendName = 'firestore' as const;
 
   private async configs(uid: string) {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const all = collection(db, 'users', uid, 'moduleConfigs');
     const news = await this.newConfigs(uid).catch(() => undefined);
     if (news) return news;
@@ -271,7 +188,7 @@ class FirestoreDataStore implements DataStore {
   private async newConfigs(uid: string) {
     const last = configsToday(uid);
     if (!last) return;
-    const all = collection(getFirebaseServices().db, 'users', uid, 'moduleConfigs');
+    const all = collection(getDatabase(), 'users', uid, 'moduleConfigs');
     // Fifty is as many as the rules hand out at once. Nobody has more modules than that by far.
     const kept = await getDocsFromCache(query(all, limit(50)));
     // The browser may have thrown some away.
@@ -298,7 +215,7 @@ class FirestoreDataStore implements DataStore {
   }
 
   async patchWorkspace(uid: string, patch: WorkspacePatch): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const batch = writeBatch(db);
     const send = (path: string[], fields: object) => {
       const data = { ...tidy(fields), updatedAt: patch.at, revision: increment(1) };
@@ -313,7 +230,7 @@ class FirestoreDataStore implements DataStore {
   }
 
   async getUserProfile(uid: string): Promise<UserProfile | null> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const snap = await getDoc(doc(db, 'users', uid));
     if (snap.exists()) return snap.data() as UserProfile;
     // Only the server knows that somebody is new. An old note on this device would send a person
@@ -323,19 +240,19 @@ class FirestoreDataStore implements DataStore {
   }
 
   async saveUserProfile(profile: UserProfile): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     await settle(setDoc(doc(db, 'users', profile.uid), tidy(profile), { merge: true }));
   }
 
   async getUserPreferences(uid: string): Promise<UserPreferences | null> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const snap = await getDoc(doc(db, 'users', uid, 'meta', 'preferences'));
     if (!snap.exists()) return null;
     return snap.data() as UserPreferences;
   }
 
   async saveUserPreferences(prefs: UserPreferences): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     await settle(
       setDoc(doc(db, 'users', prefs.uid, 'meta', 'preferences'), tidy(prefs), { merge: true }),
     );
@@ -345,7 +262,7 @@ class FirestoreDataStore implements DataStore {
     return (await this.configs(uid)).rows;
   }
   async saveModuleConfig(uid: string, config: ModuleConfig): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     await settle(
       setDoc(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
         merge: true,
@@ -354,7 +271,7 @@ class FirestoreDataStore implements DataStore {
   }
 
   async saveModuleConfigsBatch(uid: string, configs: ModuleConfig[]): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const batch = writeBatch(db);
     for (const config of configs) {
       batch.set(doc(db, 'users', uid, 'moduleConfigs', config.pluginId), tidy(config), {
@@ -369,7 +286,7 @@ class FirestoreDataStore implements DataStore {
     pluginId: string,
     options: QueryPageOptions,
   ): Promise<PluginRecord[]> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const baseRef = collection(db, 'users', uid, 'entries');
     const rows: PluginRecord[] = [];
     let after: string | undefined;
@@ -392,12 +309,12 @@ class FirestoreDataStore implements DataStore {
     return rows;
   }
   async savePluginRecord(uid: string, record: PluginRecord): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     await setDoc(doc(db, 'users', uid, 'entries', record.id), record, { merge: true });
   }
 
   async softDeletePluginRecord(uid: string, _pluginId: string, recordId: string): Promise<void> {
-    const { db } = getFirebaseServices();
+    const db = getDatabase();
     const now = new Date();
     const purgeAfter = new Date(now.getTime() + 30 * 86_400_000);
     await updateDoc(doc(db, 'users', uid, 'entries', recordId), {
@@ -407,18 +324,4 @@ class FirestoreDataStore implements DataStore {
       updatedAt: now.toISOString(),
     });
   }
-}
-
-export function createFirestoreRuntime(
-  config?: PublicFirebaseConfig,
-  { returning = false } = {},
-): DataRuntime {
-  if (config) {
-    configureFirebaseWebConfig(config, returning);
-  }
-  return {
-    auth: new FirebaseGoogleAuthAdapter(),
-    store: new FirestoreDataStore(),
-    ready: () => ensureFirestoreAnswers(),
-  };
 }
