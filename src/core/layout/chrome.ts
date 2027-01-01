@@ -9,8 +9,6 @@ export interface Stance {
   sky: boolean;
   /** The dock is open. Otherwise only its whisper is left. */
   dock: boolean;
-  /** The page has reached the space reserved for the Horizon Bar. */
-  underBar: boolean;
   /** A mouse rests where the dock lives. */
   near: boolean;
   /** Someone is writing in the page. */
@@ -19,7 +17,7 @@ export interface Stance {
 export type Stir =
   /** Another page, or the top of this one. */
   | { is: 'arrive'; stands: boolean }
-  | { is: 'underBar' | 'down' }
+  | { is: 'down' }
   /** With a finger the dock answers at once, the way every other bar on a phone does. */
   | { is: 'up'; finger?: boolean }
   | { is: 'top'; stands: boolean }
@@ -34,7 +32,6 @@ export type Stir =
 export const arrived = (stands: boolean): Stance => ({
   sky: true,
   dock: stands,
-  underBar: false,
   near: false,
   writing: false,
 });
@@ -43,7 +40,6 @@ export function stir(s: Stance, e: Stir): Stance {
   // The same object when nothing changed, so a scroll does not draw the shell again.
   return next.sky === s.sky &&
     next.dock === s.dock &&
-    next.underBar === s.underBar &&
     next.near === s.near &&
     next.writing === s.writing
     ? s
@@ -53,16 +49,12 @@ function move(s: Stance, e: Stir): Stance {
   switch (e.is) {
     case 'arrive':
       return { ...arrived(e.stands), near: s.near };
-    case 'underBar':
-      return { ...s, underBar: true };
     case 'down':
       return { ...s, sky: false, dock: false };
     case 'up':
       return s.writing ? s : { ...s, sky: true, dock: s.dock || !!e.finger };
     case 'top':
-      return s.writing
-        ? { ...s, underBar: false }
-        : { ...s, underBar: false, sky: true, dock: s.dock || e.stands };
+      return s.writing ? s : { ...s, sky: true, dock: s.dock || e.stands };
     case 'pause':
       // Only after a move upwards. Reading on should not bring the dock back over the words.
       return s.writing || !s.sky || !e.stands ? s : { ...s, dock: true };
@@ -119,7 +111,6 @@ export function useChrome(home: boolean, finger: boolean, dock: RefObject<HTMLEl
         turn({ is: 'top', stands: at.current.stands });
         return;
       }
-      if (at.current.home && last < 8) turn({ is: 'underBar' });
       if (Math.abs(by) < 12) return;
       last = y;
       if (by > 0) {

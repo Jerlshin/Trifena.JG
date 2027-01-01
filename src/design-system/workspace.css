@@ -232,8 +232,8 @@ body:has(> .veil) .notifications {
   position: relative;
   padding: var(--unit);
   gap: var(--unit);
-  background: var(--brook);
-  box-shadow: var(--brook-edge);
+  background: var(--bar-glass);
+  box-shadow: var(--bar-edge);
 }
 .island {
   min-width: 0;
@@ -564,22 +564,6 @@ body:has(> .veil) .notifications {
   width: fit-content;
   max-width: calc(100vw - var(--orb) * 2 - var(--space-12));
   touch-action: none;
-}
-/* While the dock is open the page dissolves under it. */
-.dock::before {
-  content: "";
-  position: absolute;
-  z-index: var(--layer-art);
-  left: calc(50% - 50vw);
-  bottom: calc(-1 * var(--mooring));
-  width: 100vw;
-  height: calc(var(--mooring) + 6.5rem);
-  background: linear-gradient(transparent, var(--fog) 82%);
-  opacity: 0.94;
-  pointer-events: none;
-}
-.dock[data-low="true"]::before {
-  opacity: 0;
 }
 .berth {
   transform-origin: 50% 100%;
@@ -1056,7 +1040,6 @@ body:has(> .veil) .notifications {
       transform var(--reveal) var(--spring),
       opacity var(--reveal) var(--ease-calm);
   }
-  .dock::before,
   .berth,
   .whisper {
     transition:
@@ -1184,35 +1167,8 @@ body:has(> .veil) .notifications {
   min-height: 60dvh;
 }
 
-/* Home keeps the painted sky at the start. On the way back, give the bar a clear
-   margin before any type reaches the glass. A fixed edge never moves the document. */
-.horizon[data-under]:not([data-tucked="true"])::before {
-  content: "";
-  position: absolute;
-  z-index: var(--layer-art);
-  inset: calc(-1 * (env(safe-area-inset-top) + var(--space-4))) calc(-1 * var(--ledge))
-    calc(-1 * var(--unit));
-  background: linear-gradient(var(--paper-sky), var(--fog));
-  box-shadow: var(--sky-edge);
-  pointer-events: auto;
-}
-/* The dock, its thread and the dial get an opaque, hit-tested margin. Keep the
-   edge outside the dock so a scroll that begins here never starts a dock gesture. */
-.desk[data-home] .dock::before {
-  content: none;
-}
-.desk[data-home][data-quiet="false"][data-keyboard="false"] .workspace::after {
-  content: "";
-  position: fixed;
-  inset: auto 0 0;
-  z-index: var(--layer-edge);
-  height: calc(var(--mooring) + var(--orb) + var(--touch));
-  background: linear-gradient(var(--fog), var(--lagoon-tint));
-  box-shadow: var(--water-edge);
-}
-.desk[data-home][data-quiet="false"][data-keyboard="false"][data-dock="low"] .workspace::after {
-  height: calc(var(--mooring) + var(--orb) - var(--space-3));
-}
+/* Nothing lies over the page but the bars themselves. Each one carries its own contrast in its
+   fill, rim and close shadow, and the page keeps room at its end to scroll clear of them. */
 .desk[data-home] #workspace {
   padding-bottom: calc(var(--mooring) + var(--orb) + var(--touch) + var(--space-8));
 }

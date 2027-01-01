@@ -299,3 +299,17 @@ The parts of `verify:release` ran separately to keep them from slowing each othe
 ### Live release
 
 Merge `c7f2282` is on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 28 assets, 404 for a missing chunk, 403 on four anonymous Firestore requests. The signed-out page at 1440 × 900 and 390 × 844 had no console errors, warnings, failed requests, CSP or axe violations and no overflow. The signed-in rooms were checked locally, not in production.
+
+## Edges without curtains · 1 January 2027
+
+Presentation only. The bands across the window behind the Horizon Bar and the dock are gone, on Home and in every room, and so is the fade under the quick thought in Notes on a phone. The bars carry their own contrast: glass at about 99 %, a hairline rim and a close shadow (`--bar-glass`, `--bar-edge`). The room at the end of each page and the scroll padding for the keyboard are unchanged. `tests/e2e/sanctuary.spec.ts` now fails on any painted band across the window and on any live blur.
+
+| Release check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build, bundle budget | Passed |
+| Vitest and Firestore rules | 2,345 and 60 passed |
+| App against the emulators | 11 of 12, then 12 of 12. Once the rules refused an automatic Goals write at revision 3. The test passed 6 of 6 repeats. Cause not found, data code unchanged |
+| Playwright with axe, desktop and phone projects | 480 of 480 |
+| Speed | 9 of 9 |
+
+The parts of `verify:release` ran separately. Home was looked at in four lights on desktop and three on a phone, at the top, midway and at the end. A pixel comparison of the regenerated reference images found changes at the bars, and a few rows at the corners of note cards. Physical phones were not checked.

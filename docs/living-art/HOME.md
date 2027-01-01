@@ -20,7 +20,7 @@ The greeting, the hour and one verse stand in the open sky without a box. The ho
 
 Widgets share column edges, row starts and a top-right entrance. The rings in a habit row sit level even when names wrap, and each available rest action says Grace. Partial totals in Insights open to explain what is missing and how to count it.
 
-On Home the Horizon Bar gains a solid margin when it returns over the page. The dock, its thread and the dial have a matching margin below. Keyboard focus scrolls clear of both edges. Neither bar changes the positions of the widgets as it comes and goes.
+No band, blur or fade lies over the page at either edge. The Horizon Bar, the dock and the dial carry their own contrast through a dense fill, a hairline rim and a close shadow, so the picture and the widgets stay sharp around them. The end of the page scrolls clear of the dock, and keyboard focus scrolls clear of both bars. Neither bar changes the positions of the widgets as it comes and goes.
 
 ## One hand, many materials
 

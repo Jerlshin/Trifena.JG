@@ -676,15 +676,6 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-float);
   }
-  /* The list fades out under the field, so no half line shows between it and the dock. */
-  .binder-add::after {
-    content: "";
-    position: absolute;
-    inset: 100% calc(-1 * var(--space-3)) auto;
-    height: calc(var(--safe-dock) + var(--space-5));
-    background: linear-gradient(var(--paper-wash) 55%, transparent);
-    pointer-events: none;
-  }
   .notes .manuscript {
     padding: var(--space-2) var(--space-3) var(--space-8);
   }

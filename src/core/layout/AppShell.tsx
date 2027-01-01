@@ -582,7 +582,6 @@ export function AppShell({
           className="horizon"
           aria-label="Horizon Bar"
           data-tucked={tucked}
-          data-under={(home && chrome.underBar) || undefined}
           onFocus={() => stir({ is: 'sky' })}
           inert={quiet}
           aria-hidden={quiet}

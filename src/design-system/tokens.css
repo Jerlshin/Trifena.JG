@@ -249,7 +249,6 @@
 
   --layer-art: -1;
   --layer-tip: 2;
-  --layer-edge: 25;
   --layer-nav: 30;
   --layer-dialog: 60;
   --layer-toast: 70;
@@ -541,8 +540,6 @@
     50% 50% var(--radius-md) var(--radius-md) / 1.6rem 1.6rem var(--radius-md) var(--radius-md);
   --ticket-stub: 7.4rem;
   --ruled: 2rem;
-  --sky-edge: 0 0 14px 9px var(--fog);
-  --water-edge: 0 0 22px 14px var(--fog);
   --leaf-inset: var(--space-6);
   --linen:
     repeating-linear-gradient(
@@ -577,6 +574,18 @@
     inset 0 1px 0 color-mix(in srgb, var(--pearl) 82%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--pearl) 26%, transparent),
     0 16px 38px -22px rgb(14 40 34 / 0.5);
+  /* The floating bars have no backdrop to lean on. Their glass is dense enough that large type
+     passing under it leaves no ghost, and their rim and shadow are close and firm. */
+  --bar-glass: linear-gradient(
+    176deg,
+    color-mix(in srgb, var(--bg-elevated) 99%, transparent),
+    color-mix(in srgb, var(--shade) 98.5%, transparent)
+  );
+  --bar-edge:
+    inset 0 1px 0 color-mix(in srgb, var(--pearl) 82%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--pearl) 26%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--ink-sky) 16%, transparent),
+    0 2px 5px -1px rgb(14 40 34 / 0.2), 0 9px 18px -8px rgb(14 40 34 / 0.42);
   --whisper-height: 1.5rem;
 }
 :root[data-theme="dark"] {
@@ -592,6 +601,11 @@
     color-mix(in srgb, var(--water) 6%, var(--shade)),
     color-mix(in srgb, var(--water) 19%, var(--shade))
   );
+  --bar-edge:
+    inset 0 1px 0 color-mix(in srgb, var(--pearl) 82%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--pearl) 26%, transparent),
+    0 0 0 1px rgb(0 8 15 / 0.5), 0 2px 6px -1px rgb(0 8 15 / 0.5),
+    0 10px 20px -8px rgb(0 8 15 / 0.75);
   --pool-edge: inset 0 1px 0 rgb(214 236 255 / 0.2), inset 0 18px 40px -30px rgb(214 236 255 / 0.5);
   --letter-sheet: color-mix(in srgb, var(--bg-elevated) 97%, var(--moon));
   --letter-fall: 0 1px 2px rgb(0 8 15 / 0.4), 0 22px 36px -20px rgb(0 8 15 / 0.75);

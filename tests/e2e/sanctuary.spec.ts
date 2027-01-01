@@ -232,23 +232,27 @@ for (const [width, height] of viewports)
       expect(grid[0]?.[1]).toBe(grid[2]?.[1]);
       expect(grid[1]?.[1]).toBe(grid[3]?.[1]);
     }
-    const clear = () =>
-      page.evaluate(() => {
-        const space = document.querySelector('.workspace');
-        const bar = document.querySelector('.horizon');
-        if (!space || !bar) throw Error('Missing workspace or Horizon Bar');
-        const floor = innerHeight - Number.parseFloat(getComputedStyle(space, '::after').height);
-        const controls = document.querySelectorAll(
-          '.orb, .petal:not([inert]), .dock[data-low="true"] .whisper, .dock[data-low="false"] .berth',
-        );
-        return {
-          floor: [...controls].every((e) => floor <= e.getBoundingClientRect().top),
-          ceiling:
-            scrollY === 0 ||
-            bar.getAttribute('data-tucked') === 'true' ||
-            getComputedStyle(bar, '::before').content !== 'none',
-        };
-      });
+    // Nothing but the bars themselves lies over the page: no band, fade or blur from side to side.
+    const curtains = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.desk, .desk *')].flatMap((e) =>
+          ['', '::before', '::after'].flatMap((part) => {
+            const s = getComputedStyle(e, part || null);
+            if (part && s.content === 'none') return [];
+            const name = `${e.getAttribute('class')}${part}`;
+            if (s.backdropFilter !== 'none') return [`blur: ${name}`];
+            const over = part
+              ? !!e.closest('.horizon, .dock, .dial') || s.position === 'fixed'
+              : s.position === 'fixed' && !e.closest('.landscape');
+            const painted =
+              s.backgroundImage !== 'none' ||
+              s.boxShadow !== 'none' ||
+              !/^rgba\(.*, 0\)$/.test(s.backgroundColor);
+            const wide = Number.parseFloat(s.width) > innerWidth * 0.9;
+            return over && painted && wide ? [name] : [];
+          }),
+        ),
+      );
     const grace = page.locator('.stone-grace').last();
     await expect(grace).toBeInViewport({ ratio: 1 });
     expect(
@@ -257,13 +261,13 @@ for (const [width, height] of viewports)
         return e.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 1));
       }),
     ).toBe(true);
-    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    expect(await curtains()).toEqual([]);
     await roll(page, 650);
     await expect(nav(page)).toHaveAttribute('data-low', 'true');
-    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    expect(await curtains()).toEqual([]);
     await roll(page, 480);
     await expect(nav(page)).toHaveAttribute('data-low', 'false');
-    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    expect(await curtains()).toEqual([]);
     await page.locator('.stone-face').first().focus();
     await page.keyboard.press('Tab');
     const focused = page.locator('.stone-name:focus');

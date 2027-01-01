@@ -7,14 +7,8 @@ const room = arrived(false);
 
 describe('the bars', () => {
   it('stand open at the top of Home, and leave the dock as a thread inside a room', () => {
-    expect(home).toEqual({ sky: true, dock: true, underBar: false, near: false, writing: false });
-    expect(room).toEqual({ sky: true, dock: false, underBar: false, near: false, writing: false });
-  });
-  it('clears the returning bar only while Home is scrolled', () => {
-    const scrolled = after(home, { is: 'underBar' }, { is: 'down' }, { is: 'sky' });
-    expect(scrolled.underBar).toBe(true);
-    expect(after(scrolled, { is: 'top', stands: true })).toEqual(home);
-    expect(after(scrolled, { is: 'arrive', stands: false })).toEqual(room);
+    expect(home).toEqual({ sky: true, dock: true, near: false, writing: false });
+    expect(room).toEqual({ sky: true, dock: false, near: false, writing: false });
   });
   it('both go when someone reads on, and only the sky answers a move upwards', () => {
     expect(after(home, { is: 'down' })).toMatchObject({ sky: false, dock: false });
