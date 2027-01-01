@@ -39,13 +39,9 @@ for (const style of ['', 'natural/', 'painting/'])
         assert(size < limit, `${file} weighs ${size} B, more than ${limit}`);
       }
 const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
-assert(initial.has('registerSW.js'));
-const files = [
-  'registerSW.js',
-  ...readdirSync(`${root}/assets`)
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => `assets/${f}`),
-];
+const files = readdirSync(`${root}/assets`)
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => `assets/${f}`);
 const groups = {};
 let eager = 0;
 for (const file of files) {
@@ -57,10 +53,8 @@ for (const file of files) {
   const size = gzipSync(source).length;
   const plugin = file.match(/assets\/plugin-(\w+)-/);
   if (plugin) {
-    assert(
-      !worker.includes(file) && !initial.has(file),
-      `Disabled code in shell or precache: ${file}`,
-    );
+    // The worker knows these names, and `isRoom` keeps them out of what it fetches ahead of time.
+    assert(!initial.has(file), `Disabled code in shell: ${file}`);
     groups[plugin[1]] = (groups[plugin[1]] ?? 0) + size;
   }
   if (initial.has(file)) eager += size;
@@ -78,5 +72,30 @@ assert(
   ),
   'Missing Firebase project',
 );
+/** What a file is renamed with: everything it mentions, and everything those mention. */
+const mentions = new Map(
+  files.map((file) => [
+    file,
+    [
+      ...readFileSync(`${root}/${file}`, 'utf8').matchAll(
+        /(?:\.\/|assets\/)([\w.-]+-[\w-]{8}\.js)/g,
+      ),
+    ].map((m) => `assets/${m[1]}`),
+  ]),
+);
+function renamedWith(file) {
+  const seen = new Set([file]);
+  for (const f of seen) for (const next of mentions.get(f) ?? []) seen.add(next);
+  return seen;
+}
+// A release that changes one page must leave the others on people's devices. See `vite.parts.ts`.
+const entry = files.find((f) => initial.has(f) && /\/index-/.test(f));
+const workspace = mentions.get(entry)?.find((f) => f.startsWith('assets/Workspace-'));
+assert(workspace, 'The entry no longer names the workspace');
+const lists = [entry, workspace];
+const tied = files.filter(
+  (f) => f.startsWith('assets/plugin-') && lists.some((list) => renamedWith(f).has(list)),
+);
+assert.deepEqual(tied, [], 'Pages that are renamed with every release');
 assert(eager < 160000, `Eager shell (${eager} B) exceeds 160 KB gzip budget`);
 console.log('gzip bytes', JSON.stringify({ eager, ...groups }));

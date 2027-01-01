@@ -46,6 +46,17 @@ export interface ServerAppOptions {
   env?: Record<string, string | undefined>;
 }
 
+/**
+ * How long a browser may keep a file without asking. The same as in `firebase.json`. Names in
+ * `assets` change with their contents. A print that is painted anew gets a new number behind it, and
+ * a typeface hardly ever changes.
+ */
+export const CACHE_RULES: readonly (readonly [folder: string, rule: string])[] = [
+  ['assets', 'public, max-age=31536000, immutable'],
+  ['art', 'public, max-age=604800, stale-while-revalidate=2592000'],
+  ['fonts', 'public, max-age=2592000, stale-while-revalidate=31536000'],
+];
+
 const LOCAL_SANDBOX_META_TAG = '<meta name="trifena-force-local-sandbox" content="true" />';
 
 function injectLocalSandboxMeta(html: string): string {
@@ -125,10 +136,9 @@ export function createServerApp(options?: ServerAppOptions) {
       const body = await fs.readFile(filePath);
       const ext = path.extname(filePath).toLowerCase();
       const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
-      const isHashedAsset = filePath.includes(`${path.sep}assets${path.sep}`);
-      const cacheControl = isHashedAsset
-        ? 'public, max-age=31536000, immutable'
-        : 'no-cache, must-revalidate';
+      const folder = path.relative(clientDistDir, filePath).split(path.sep)[0];
+      const cacheControl =
+        CACHE_RULES.find(([name]) => name === folder)?.[1] ?? 'no-cache, must-revalidate';
       const responseBody =
         forceLocalSandbox && path.basename(filePath).toLowerCase() === 'index.html'
           ? Buffer.from(injectLocalSandboxMeta(body.toString('utf-8')), 'utf-8')

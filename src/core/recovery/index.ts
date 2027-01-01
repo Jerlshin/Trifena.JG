@@ -1,4 +1,5 @@
 import { forgetBoot } from '@core/data/boot';
+import { slot } from '../../worker/keep';
 
 /**
  * Code is loaded in parts. After a release an open tab can ask for a part that no longer exists, and
@@ -10,9 +11,6 @@ export function isCodeError(error: unknown) {
   return error instanceof Error && missing.test(`${error.name} ${error.message}`);
 }
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const slot = 'trifena.recovered';
-/** The hashed address of this very file names the release it came from. */
-const build = import.meta.url;
 
 /** Lets go of downloaded code only. Records, drafts and unsent changes are kept elsewhere. */
 export async function dropCode() {
@@ -28,20 +26,49 @@ export async function dropCode() {
   // Storage that hangs must not keep someone on an error page.
   await Promise.race([Promise.allSettled(jobs), pause(1_500)]);
 }
+/** A page on its way out drops what it was loading. That is no reason to recover from anything. */
+let leaving = false;
+addEventListener('pagehide', () => {
+  leaving = true;
+});
+addEventListener('pageshow', () => {
+  leaving = false;
+});
+/** The first script of the page. Its hashed name says which release this is. */
+const entry = () =>
+  document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? '';
 /**
- * One automatic reload onto fresh code. A release that is itself broken, or a network that keeps
- * failing, would otherwise reload forever, so the same release gets one chance in ten minutes.
+ * Whether the host answers right now. Nothing on this device may be dropped before that is known: a
+ * page that reloads over a dead line has no code left to start from. The worker never answers for
+ * this address itself.
+ */
+async function reachable() {
+  if (!navigator.onLine) return false;
+  try {
+    const limit = AbortSignal.timeout(5_000);
+    return (await fetch('/sw.js', { method: 'HEAD', cache: 'no-store', signal: limit })).ok;
+  } catch {
+    return false;
+  }
+}
+/**
+ * One automatic reload onto fresh code. A release that is itself broken would otherwise reload
+ * forever, so the same release gets one chance in ten minutes.
  */
 export async function recover() {
-  if (!navigator.onLine) return false;
+  if (leaving) return true;
+  if (!(await reachable())) return false;
+  const build = entry();
   try {
     const last = JSON.parse(sessionStorage.getItem(slot) ?? 'null') as {
       build: string;
       at: number;
+      /** The release the worker moved this tab to. */
+      to?: string;
     } | null;
     const since = last ? Date.now() - last.at : Number.POSITIVE_INFINITY;
     if (last && since < (last.build === build ? 600_000 : 10_000)) return false;
-    sessionStorage.setItem(slot, JSON.stringify({ build, at: Date.now() }));
+    sessionStorage.setItem(slot, JSON.stringify({ build, at: Date.now(), to: last?.to }));
   } catch {
     // Without this note there is nothing to stop a loop.
     return false;
@@ -51,6 +78,7 @@ export async function recover() {
   return true;
 }
 const handled = new WeakSet<Error>();
+const pauses = [350, 1_200];
 /** Loads code, tries a dropped connection again, and moves to the current release if a part is gone. */
 export async function fetchCode<T>(load: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++)
@@ -59,8 +87,9 @@ export async function fetchCode<T>(load: () => Promise<T>): Promise<T> {
     } catch (error) {
       if (!isCodeError(error)) throw error;
       handled.add(error as Error);
-      if (attempt === 0 && navigator.onLine) {
-        await pause(350);
+      // A phone between two cells is back within a second or two.
+      if (attempt < pauses.length && navigator.onLine) {
+        await pause(pauses[attempt] ?? 0);
         continue;
       }
       // The page is on its way out. Showing an error for its last moment would only alarm.

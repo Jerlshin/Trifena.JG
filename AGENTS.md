@@ -130,6 +130,8 @@ Read [how it works and why](docs/11-local-first-and-performance.md) before chang
 - A change on screen must survive closing the page in the same instant. The outbox does this, so do not go around it.
 - Save an open form with `edit` and a small change on the spot with `update`. `edit` never replaces words someone else wrote in the same field, also when that is only found out later. Do not go around it with `put`.
 - Never read a month that lies ahead (`monthsIn` stops at this one), or a whole list for one measure (`listMetrics(context, only)`). A page that adds up another room's numbers listens to `index` and to `useNoted(repo)`.
-- Animate only `transform` and `opacity`. No `backdrop-filter`.
+- Animate only `transform` and `opacity`. No `backdrop-filter`. Never put something that moves inside a mask as tall as the page, and put what stands still before it in the document.
 - Deploy with `npm run deploy:firebase`, which carries earlier files along. Never let the host answer a missing `/assets/` file with a page.
+- Read [Releases](docs/11-local-first-and-performance.md#releases) before changing `src/worker`, `src/core/recovery` or `vite.parts.ts`. A page must not import from the entry or the workspace, or every release renames it. A page may reload by itself once, and never over an open sheet, a draft or unsaved words.
+- Only `firestoreRuntime.ts` and `firebaseClient.ts` load for someone who is signed out. Keep `firebase/firestore` out of both.
 - `npm run test:speed` must stay green. Do not raise its limits to pass a change.

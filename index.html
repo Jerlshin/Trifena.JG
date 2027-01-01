@@ -22,9 +22,30 @@
     <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
     <title>Trifena — Modular Life-OS</title>
+    <style>
+      /* Only seen when the app never starts. It needs no script, because then there is none. */
+      .never {
+        visibility: hidden;
+        padding: 30vh 2rem;
+        text-align: center;
+        font: 1.1rem / 1.6 system-ui, sans-serif;
+        /* A delay and not a movement, so it also runs where movement is switched off. */
+        animation: never 0s 12s forwards !important;
+      }
+      @keyframes never {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="never">
+        <p>Trifena is taking longer than usual to open. Your records and drafts are safe.</p>
+        <p><a href="/?fresh">Load it again</a></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

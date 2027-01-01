@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CSP_HEADER, createServerApp } from '../../server/app';
+import { CACHE_RULES, CSP_HEADER, createServerApp } from '../../server/app';
 
 describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', () => {
   let tmpDir = '';
@@ -213,9 +213,9 @@ describe('Cloud Run Hono server (security headers, COOP/CSP & runtime config)', 
     expect(globalHeaders?.['Content-Security-Policy']).not.toContain('google-analytics');
     expect(globalHeaders?.['Content-Security-Policy']).not.toContain('googletagmanager');
 
-    expect(headersBySource.get('/assets/**')?.['Cache-Control']).toBe(
-      'public, max-age=31536000, immutable',
-    );
+    for (const [folder, rule] of CACHE_RULES)
+      expect(headersBySource.get(`/${folder}/**`)?.['Cache-Control'], folder).toBe(rule);
+    expect(CACHE_RULES[0]).toEqual(['assets', 'public, max-age=31536000, immutable']);
     expect(headersBySource.get('/sw.js')?.['Cache-Control']).toContain('no-cache');
     expect(headersBySource.get('/manifest.webmanifest')?.['Cache-Control']).toContain('no-cache');
     expect(headersBySource.get('/index.html')?.['Cache-Control']).toContain('no-cache');

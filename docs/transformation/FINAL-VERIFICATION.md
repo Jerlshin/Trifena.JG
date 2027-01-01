@@ -427,3 +427,18 @@ Between the sky and the closing scene every page was a flat tone. Nine [middle l
 *Wander inside* could not be pressed on a phone, because the mist behind the next section lay over it. It lets presses through now, the test passes, and every link and button on the front page was reached at five sizes. *Places: folders with levels* failed in two full runs and passed in every run with fewer tests beside it. The notice with Undo leaves after six seconds, and the test first waits for 133 saves. That test was not changed.
 
 The browser suites were run again on the build that was released. Contrast passed 117 of 117 and speed 9 of 9. The other browser tests passed 478 of 481, *Places* among them. The three that failed were two timeouts in `habits.spec.ts` and 279 pixels of text smoothing in the studio at 390, with eight browsers running at once. Each then passed twice in about five seconds, with no reference image changed.
+
+## Releases, lighter layers and a quicker first page · 2 January 2027
+
+“Importing a module script failed” is repaired at its causes, pages open from the device without asking the network first, and the scenery needs a third of the memory on a phone. [How it works now](../11-local-first-and-performance.md#releases) lists the causes and the measurements.
+
+| Check | Observed |
+| --- | --- |
+| `npm run verify:release` | Exit 0 in one run on Node 26.3, Java 25, en_IN.UTF-8 and four browser workers. 2,410 unit, 60 rules, 12 emulator, 610 browser and 9 speed tests passed. 155,164 gzip bytes of eager JavaScript |
+| Added after that run | One test for pages from before 31 December, in `release.spec.ts`. That file passed 28 of 28, each test twice in Chromium and WebKit |
+| From the live release to this one, its files gone | Chromium and WebKit, an open tab and the next visit. The open tab was repeated 44 times in WebKit and moved on by itself each time |
+| Reference images | None changed |
+
+The first version of the repair failed in a few of these WebKit runs. The live release had counted an ordinary reload as missing code and used up its one automatic reload. The worker now moves an older page along whatever happened before. In 2 of 24 runs the live release itself showed “Couldn’t open” for a moment, before any update. The new release does not, and `release.spec.ts` checks that in both engines.
+
+Not verified: physical phones, real Google sign-in, and signed-in rooms in production.

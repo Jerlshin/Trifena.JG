@@ -18,7 +18,6 @@ const scripts = [...html.toString().matchAll(/(?:href|src)="(\/assets\/[^"]+\.(?
 const icons = JSON.parse(local('/manifest.webmanifest')).icons.map((icon) => icon.src);
 const files = [
   '/manifest.webmanifest',
-  '/registerSW.js',
   '/sw.js',
   '/releases.json',
   ...icons,
@@ -87,7 +86,7 @@ async function hosting(path) {
     assert.equal(response.get(key.toLowerCase()), value, `${path} ${key}`);
   }
   if (path.startsWith('/assets/')) assert.match(response.get('cache-control'), /immutable/);
-  if (routes.includes(path) || ['/sw.js', '/manifest.webmanifest', '/registerSW.js'].includes(path))
+  if (routes.includes(path) || ['/sw.js', '/manifest.webmanifest'].includes(path))
     assert.match(response.get('cache-control'), /no-cache/);
   assert(
     body.equals(routes.includes(path) ? html : local(path)),

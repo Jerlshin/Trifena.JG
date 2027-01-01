@@ -11,7 +11,7 @@
 | **Language** | TypeScript 5.x (`strict: true`, `noUncheckedIndexedAccess: true`) | End-to-end safety across plugins, integer money types, and schemas |
 | **Frontend Framework** | React 19 + Vite 6 | Fast HMR, mature lazy-splitting (`React.lazy`), massive a11y ecosystem |
 | **Routing** | TanStack Router | 100% type-safe routes, dynamic plugin route mounting, zero SSR offline friction |
-| **PWA & Offline Shell** | `vite-plugin-pwa` (Workbox) + Web App Manifest | Precached app shell, offline start, safe-area standalone installability |
+| **PWA & Offline Shell** | `vite-plugin-pwa` with our own worker in `src/worker` (Workbox modules) + Web App Manifest | Precached app shell, offline start, safe-area standalone installability |
 | **Cloud Run Server Runtime** | **Hono** + `@hono/node-server` on **Node.js 22/24 LTS** | < 150ms cold start, pure JS, binds `0.0.0.0:${PORT:-8080}`, portable anywhere |
 | **Primary Database & Auth** | Cloud Firestore + Firebase Auth (via Repository Adapter) | Permanent $0 Spark/Starter tier, native IndexedDB cache, real-time sync, declarative rules |
 | **State & Server Cache** | TanStack Query v5 + Zustand | Clean split between cached persisted data and lightweight shell UI state |

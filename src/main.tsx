@@ -1,6 +1,6 @@
 import { watchForMissingCode } from '@core/recovery';
+import { keepCurrent } from '@core/recovery/renewal';
 import { applyRememberedTheme } from '@core/theme/boot';
-import { whenIdle } from '@core/ui/idle';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
@@ -12,10 +12,9 @@ if (!rootEl) {
 }
 
 watchForMissingCode();
-if ('caches' in window) {
-  // Earlier releases could keep an error page under the name of a script. Nothing in it is needed.
-  whenIdle(() => void caches.delete('enabled-code').catch(() => {}));
-}
+keepCurrent();
+// The way back from the note in `index.html`. The address should not keep it.
+if (location.search === '?fresh') history.replaceState(history.state, '', location.pathname);
 applyRememberedTheme();
 
 const Entry =

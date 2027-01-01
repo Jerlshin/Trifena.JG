@@ -33,6 +33,8 @@
     "playwright.emulated.config.ts",
     "vitest.rules.ts",
     "vite.config.ts",
+    "vite.parts.ts",
     "vitest.config.ts"
-  ]
+  ],
+  "exclude": ["src/worker/sw.ts"]
 }

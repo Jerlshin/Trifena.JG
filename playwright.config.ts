@@ -13,8 +13,8 @@ export default defineConfig({
   workers: Number(process.env.E2E_WORKERS ?? 6),
   projects: [
     { name: 'app', testIgnore: /speed\.spec/ },
-    // The engine of an iPhone takes focus, taps and sheets differently. `npx playwright install webkit`.
-    { name: 'phone', testMatch: /phone\.spec/, use: { browserName: 'webkit' } },
+    // The engine of an iPhone takes focus, taps, sheets and releases differently. `npx playwright install webkit`.
+    { name: 'phone', testMatch: /(?:phone|release)\.spec/, use: { browserName: 'webkit' } },
     // Timings mean nothing next to five other browsers. `npm run test:e2e` runs these by themselves.
     { name: 'speed', testMatch: /speed\.spec/, fullyParallel: false },
   ],
