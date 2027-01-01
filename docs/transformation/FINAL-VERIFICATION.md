@@ -346,3 +346,7 @@ Known: the folder rename test in `notes.spec.ts` can miss its Undo message when 
 Looking at the first live release showed that the words, the sign-in button and the switcher vanished for about 0.8 s at every change of world or hour. The release before had the same fault. `welcome.spec.ts` runs with reduced motion, so no test could see it. They now have layers of their own while the landscape turns, and a test with motion switched on checks it. Ten changes were filmed at the top of the page and halfway down: no blank frame, words and controls in every one.
 
 After this change: 2,396 unit tests, the bundle at 156,442 bytes, the cover, design, sanctuary, phone, atmosphere and contrast suites, 12 emulator tests and 9 speed tests passed. Only the cover's stylesheet changed, so the module suites and the rules were not run again.
+
+### Live release
+
+Commit `b97702a` is on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 49 assets, 404 for a missing chunk, 403 on four anonymous Firestore requests, and no console, page, network, CSP or axe finding at 1440 × 900 and 390 × 844. All three worlds were then opened in all four hours on the live cover, in Chromium on desktop and phone and in WebKit on a phone. Each visit began in the Love letter, and none had a console error or failed request. The old addresses `/art/day.webp`, `/art/night.webp` and `/art/coast-day.webp` lead to the new prints. The signed-in rooms were checked locally, not in production.
