@@ -397,8 +397,12 @@ export function createCustomRoute(def: CustomModuleDefinition) {
       </div>
     );
     return (
-      <div className="page broad showcase">
-        <Heading title={def.displayName} kicker={`${model.space.title} · Made in the Forge`}>
+      <div className="page broad custom-page showcase">
+        <Heading
+          room="forge"
+          title={def.displayName}
+          kicker={`${model.space.title} · Made in the Forge`}
+        >
           {model.mine && (
             <Action tone="ghost" onClick={() => model.navigate('/forge')}>
               Forge
@@ -432,7 +436,7 @@ export function createCustomRoute(def: CustomModuleDefinition) {
               <Measure def={def} items={items} today={today} />
             </div>
           ) : (
-            <Empty motif="sprig">
+            <Empty motif="sprouts">
               <h2>Ready for your first entry.</h2>
               <p>
                 Log the first one. Entries also appear in The River, Insights, Goals and your

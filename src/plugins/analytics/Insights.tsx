@@ -70,12 +70,12 @@ export default function Insights() {
   ]);
   return (
     <div className="page broad showcase insights">
-      <Heading title="Insights" kicker={`${space.title} · ${format(today)}`}>
+      <Heading room="analytics" title="Insights" kicker={`${space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="analytics" />
       </Heading>
       <div className="page-stock">
         {!rooms.length ? (
-          <Empty motif="boat">
+          <Empty motif="sprouts">
             <h2>Nothing to compare yet.</h2>
             <p>Insights reads the modules you turn on, quietly on this device.</p>
             <Action tone="primary" onClick={() => navigate('/plugins')}>

@@ -1,5 +1,6 @@
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import type { WidgetSize } from '@shared/schemas/base';
+import { Check, Leaf } from 'lucide-react';
 import { useRef } from 'react';
 import { Crest } from '../../design-system/Crest';
 import { Ring } from '../../design-system/Ring';
@@ -8,6 +9,7 @@ import { anchorOf, days, type Entry, groups, tally, upNext } from './engine';
 import { Lead } from './Lead';
 import { Stone } from './Stone';
 import { Cheers, Pulse } from './Together';
+import { beadsOf, Tray } from './Tray';
 import { type Model, useDay, useHabits } from './useHabits';
 
 /**
@@ -60,7 +62,8 @@ export default function Widget({
 
   function body() {
     if (!model.canLog) return <Pulse model={model} root={space.root} title={space.title} />;
-    if (!rows.length) return <Empty>Give one small ritual a place in your day.</Empty>;
+    if (!rows.length)
+      return <Empty motif="sprouts">Give one small ritual a place in your day.</Empty>;
     if (size === '1x1')
       return (
         <Lead
@@ -95,41 +98,65 @@ export default function Widget({
         </>
       );
     }
-    const next = upNext(asks, today, marks, frame, now);
-    const stones = (some: Entry[]) => (
-      <ul className="stones">
-        {some.map((h) => (
-          <Stone key={h.id} h={h} model={model} open={open} />
-        ))}
-      </ul>
+    /** A stretch of the river with its stones. The light in the water has come as far as the day. */
+    const stretch = (some: Entry[]) => (
+      <div className="tide">
+        <span className="current-bed" aria-hidden="true">
+          <i style={{ transform: `scaleX(${tally(some, today, marks, frame).ratio ?? 0})` }} />
+        </span>
+        <ul className="stones">
+          {some.map((h) => (
+            <Stone key={h.id} h={h} model={model} open={open} />
+          ))}
+        </ul>
+      </div>
     );
-    return (
-      <>
-        {next && size === '2x2' && <p className="tide-line">Next, {next.payload.title}.</p>}
-        {size === '2x2' && model.on('anchors')
-          ? groups(shown, now).map((g) => (
-              <section key={g.anchor} aria-label={g.anchor}>
-                <h3 className="eyebrow">{g.anchor}</h3>
-                {stones(g.rows)}
-              </section>
-            ))
-          : shown.length > 0 && stones(shown)}
-      </>
-    );
+    return size === '2x2' && model.on('anchors')
+      ? groups(shown, now).map((g) => (
+          <section key={g.anchor} aria-label={g.anchor}>
+            <h3 className="eyebrow">{g.anchor}</h3>
+            {stretch(g.rows)}
+          </section>
+        ))
+      : shown.length > 0 && stretch(shown);
   }
+  const whole = day.total > 0 && day.kept === day.total;
+  const next = upNext(asks, today, marks, frame, now);
+  const daily = model.canLog && rows.length > 0 && !wide && size !== '1x1';
   return (
-    <div className="widget stack tracking-widget">
+    <div className="widget stack tracking-widget" data-whole={whole}>
       <Crest
         title={title}
         kicker={
-          model.canLog &&
-          rows.length > 0 &&
-          !wide &&
-          size !== '1x1' && (
+          daily && (
             <span className="tide-line">
               {day.total ? `${day.kept} of ${day.total} kept` : 'Nothing planned'}
               {day.resting > 0 && ` · ${day.resting} resting`}
             </span>
+          )
+        }
+        mark={
+          daily && (
+            <span className="day-ring" aria-hidden="true">
+              <Tray
+                beads={beadsOf({ ...model, active: rows })}
+                next={next?.id}
+                ratio={day.ratio ?? 0}
+                size={56}
+              />
+              {whole ? <Check size={20} /> : <Leaf size={17} />}
+            </span>
+          )
+        }
+        line={
+          daily && (
+            <p className="tide-next">
+              {whole
+                ? 'All of it is kept. The day is yours.'
+                : next
+                  ? `Next, ${next.payload.title}.`
+                  : 'Nothing asks for you now.'}
+            </p>
           )
         }
         door="Open habits"

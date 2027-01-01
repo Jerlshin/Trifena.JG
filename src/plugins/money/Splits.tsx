@@ -163,7 +163,7 @@ export function Splits({ model }: { model: Money }) {
           )}
         </section>
       ) : (
-        <Empty>All settled. Nobody owes anybody.</Empty>
+        <Empty motif="acorn">All settled. Nobody owes anybody.</Empty>
       )}
     </div>
   );

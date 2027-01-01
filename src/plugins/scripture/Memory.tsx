@@ -298,7 +298,7 @@ export function Memory({ model, practise }: { model: Model; practise: (only?: st
   if (!practice.length)
     return (
       <>
-        <Empty motif="quill">
+        <Empty motif="book">
           <h2>
             {free.length ? 'Choose a verse to carry with you.' : 'Bring a passage to practise.'}
           </h2>

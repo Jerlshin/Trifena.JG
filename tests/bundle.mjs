@@ -12,6 +12,7 @@ assert(!html.includes('fonts.googleapis.com'), 'Type must be self-hosted');
 for (const file of [
   'art/day.webp',
   'art/night.webp',
+  'art/prints.svg',
   'fonts/dm-sans.woff2',
   'fonts/fraunces.woff2',
   'fonts/fraunces-i.woff2',

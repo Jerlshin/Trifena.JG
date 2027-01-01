@@ -53,7 +53,11 @@ export default function Hearth() {
   if (!model.ready) return <Skeleton label="Setting the table…" />;
   return (
     <div className="page broad showcase">
-      <Heading title="Hearth" kicker={`${model.space.title} · ${format(model.today)}`}>
+      <Heading
+        room="hearth"
+        title="Hearth"
+        kicker={`${model.space.title} · ${format(model.today)}`}
+      >
         <ModuleMenu pluginId="hearth" />
         {model.canAdd && tab && (
           <Action tone="primary" onClick={() => add(starts[tab])}>
@@ -176,7 +180,7 @@ function Room({ model, meals, tabs, tab, setTab, add }: RoomProps) {
         )}
         {tab === 'Wishlists' && <Wishes model={model} claims={claims} open={show} />}
         {!tab && (
-          <Empty motif="sprig">
+          <Empty motif="wheat">
             <p>Every part of this module is hidden. Your records are safe.</p>
           </Empty>
         )}

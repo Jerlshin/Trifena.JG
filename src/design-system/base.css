@@ -813,11 +813,13 @@ label.line,
   }
 }
 .cut {
+  --card-stock: var(--sheet-stock);
   width: 7rem;
   color: var(--water);
   flex: none;
 }
-[data-richness="paper"] .cut {
+[data-richness="paper"] :is(.cut, .page-stock::after),
+[data-quiet="true"] :is(.cut, .page-stock::after) {
   display: none;
 }
 .empty .cut {

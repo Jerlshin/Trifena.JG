@@ -1,24 +1,43 @@
 import { Check, Leaf, Plus } from 'lucide-react';
 import { useState } from 'react';
-import type { Entry } from './engine';
-import { status, tapOf } from './Row';
+import { days, type Entry } from './engine';
+import { status, tapOf, useHold } from './Row';
 import type { Model } from './useHabits';
 
-const round = 2 * Math.PI * 46;
+/** The seven days before this one, as the stones someone already stepped on. */
+function Trail({ h, model }: { h: Entry; model: Model }) {
+  const past = days(model.date, 8)
+    .slice(0, 7)
+    .map((d) => model.pointOf(h, d));
+  const asked = past.filter((p) => ['kept', 'part', 'open'].includes(p.state));
+  const kept = asked.filter((p) => p.state === 'kept').length;
+  if (!asked.length) return <span />;
+  return (
+    <span className="stone-trail">
+      <span className="sr-only">
+        Kept on {kept} of {asked.length} days last week
+      </span>
+      {past.map((p) => (
+        <i key={p.day} data-was={p.state} />
+      ))}
+    </span>
+  );
+}
 /**
- * A habit as a stone in shallow water. One press keeps it and the water answers. The Grace button
- * gives the day off, which counts neither for nor against.
+ * A habit as a stone in the current. One press keeps it: water rises inside and a ring runs out from
+ * it. Grace gives the day off, which counts neither for nor against. Holding the stone does the same.
  */
 export function Stone({ h, model, open }: { h: Entry; model: Model; open: (h: Entry) => void }) {
   const { date } = model;
   const [presses, press] = useState(0);
+  const hold = useHold(() => model.rest(h, date));
   const { title, mode } = h.payload;
   const { state, credit } = model.pointOf(h, date);
   const mark = model.checkOf(h, date);
   const { label, adds } = tapOf(h, date);
   const over = mode === 'Limit' && mark.recorded && credit === 0;
   const resting = state === 'rest';
-  const value = mark.recorded || !adds ? (credit ?? 0) : 0;
+  const value = mark.recorded || !adds ? Math.min(1, credit ?? 0) : 0;
   const Mark = resting ? Leaf : value >= 1 ? Check : adds ? Plus : null;
   const asks = !['none', 'break'].includes(state);
   return (
@@ -29,27 +48,22 @@ export function Stone({ h, model, open }: { h: Entry; model: Model; open: (h: En
           className="stone-face"
           aria-label={label}
           aria-pressed={adds ? undefined : credit === 1}
+          {...hold}
           onClick={() => {
             press((n) => n + 1);
             model.press(h, date);
           }}
         >
           {presses > 0 && <i key={presses} className="stone-wake" />}
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="46" />
-            {value > 0 && (
-              <circle
-                className="stone-kept"
-                cx="50"
-                cy="50"
-                r="46"
-                strokeDasharray={`${Math.min(1, value) * round} ${round}`}
-              />
-            )}
-          </svg>
-          <span aria-hidden="true">{Mark ? <Mark size={26} strokeWidth={1.8} /> : <b />}</span>
+          <span className="stone-water">
+            <i data-full={value >= 1} style={{ transform: `translateY(${(1 - value) * 104}%)` }} />
+          </span>
+          <span className="stone-mark" aria-hidden="true">
+            {Mark ? <Mark size={25} strokeWidth={1.9} /> : <b />}
+          </span>
         </button>
       )}
+      <Trail h={h} model={model} />
       <button type="button" className="stone-name" onClick={() => open(h)}>
         <strong>{title}</strong>
         <small>{status(h, date, model)}</small>

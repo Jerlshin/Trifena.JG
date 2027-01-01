@@ -34,7 +34,7 @@
       var(--card-stock)
     );
   border-inline-start: 4px solid var(--sun);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
 }
 .journey[data-phase="Memory"] > header {
   background: var(--grain), linear-gradient(148deg, var(--paper-wash) 24%, var(--card-stock));
@@ -160,7 +160,7 @@
 }
 .itinerary-days .dated-body {
   padding: var(--breath) var(--space-4);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   background: var(--grain), var(--card-stock);
   box-shadow: var(--rim);
 }
@@ -193,7 +193,7 @@
     );
 }
 .itinerary-days .dated[data-today="true"] .dated-number {
-  color: var(--sun);
+  color: var(--warm-ink);
 }
 .day-place {
   display: inline-flex;

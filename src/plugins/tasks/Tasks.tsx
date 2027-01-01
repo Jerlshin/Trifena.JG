@@ -242,7 +242,7 @@ export default function Tasks() {
     ? fitting.filter((r) => daysOf(r.payload, picked, picked).length).sort(byImportance)
     : week;
   const nothing = (title: string, words: string, more?: ReactNode) => (
-    <Empty motif="hill">
+    <Empty motif="swallows">
       <h2>{now.length ? 'Nothing matches these filters.' : title}</h2>
       <p>{now.length ? 'Try clearing a filter to see the rest of your tasks.' : words}</p>
       {now.length ? (
@@ -388,7 +388,11 @@ export default function Tasks() {
         choose(undefined);
       }}
     >
-      <Heading title="Tasks" kicker={`${model.space.title} · ${formatLocalDate(today)}`}>
+      <Heading
+        room="tasks"
+        title="Tasks"
+        kicker={`${model.space.title} · ${formatLocalDate(today)}`}
+      >
         <ModuleMenu pluginId="tasks">
           <Totals plugin="tasks" />
         </ModuleMenu>

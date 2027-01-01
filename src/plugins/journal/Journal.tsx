@@ -158,7 +158,7 @@ export default function Journal() {
   if (space.circle) return <Questions />;
   if (!mine)
     return (
-      <Empty motif="quill">
+      <Empty motif="lantern">
         <h1>Journals are private</h1>
         <p>No one can open another person’s pages.</p>
       </Empty>
@@ -171,7 +171,7 @@ export default function Journal() {
   }[tab];
   return (
     <div className="page broad showcase">
-      <Heading title={title} kicker={`Private to you · ${format(today)}`}>
+      <Heading room="journal" title={title} kicker={`Private to you · ${format(today)}`}>
         <ModuleMenu pluginId="journal">
           <Settings />
         </ModuleMenu>

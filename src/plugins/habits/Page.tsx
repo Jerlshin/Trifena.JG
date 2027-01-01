@@ -293,7 +293,9 @@ export function HabitPage({
         </div>
       )}
       {!model.canLog ? (
-        <Empty>What was noted stays with each person. Totals are under Together.</Empty>
+        <Empty motif="sprouts">
+          What was noted stays with each person. Totals are under Together.
+        </Empty>
       ) : failed ? (
         <Problem retry={retry}>
           The earlier months could not be read. What you noted today is safe.

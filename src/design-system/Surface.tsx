@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowDownToLine, X } from 'lucide-react';
 import { m } from 'motion/react';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Print } from './Print';
+import { type Motif, Print } from './Print';
 import { motion } from './tokens';
 import { useMedia, useSight } from './useMedia';
 
@@ -159,13 +159,7 @@ export function Tabs<T extends string>({
   );
 }
 
-export function Empty({
-  children,
-  motif,
-}: {
-  children: ReactNode;
-  motif?: 'boat' | 'sprig' | 'quill' | 'hill';
-}) {
+export function Empty({ children, motif }: { children: ReactNode; motif?: Motif }) {
   return (
     <div className="empty">
       <Print motif={motif} />

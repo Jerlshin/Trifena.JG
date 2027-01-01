@@ -257,6 +257,7 @@ export default function Notes() {
   return (
     <div className="page broad notes codex showcase" data-page={!!(phone && item)}>
       <Heading
+        room="notes"
         title="Notes"
         kicker={`${space.title} · ${space.circle ? 'Shared notebooks' : 'Notebooks'}`}
       >
@@ -514,12 +515,12 @@ function Blank({
 }) {
   if (!model.canAdd)
     return (
-      <Empty motif="quill">
+      <Empty motif="wildflowers">
         <h2>No notes here yet.</h2>
       </Empty>
     );
   return (
-    <Empty motif="quill">
+    <Empty motif="wildflowers">
       <h2>A blank page.</h2>
       <Action tone="primary" onClick={write}>
         Start writing

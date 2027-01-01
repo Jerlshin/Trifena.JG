@@ -190,7 +190,7 @@ function Shelf({
 }) {
   if (!model.decisions.length)
     return model.ready ? (
-      <Empty motif="quill">
+      <Empty motif="trees">
         <h2>What are you weighing up?</h2>
         <p>
           Hold a question here until it is ready. Later the page shows what you thought, next to
@@ -243,7 +243,7 @@ function Principles({
 }) {
   if (!model.principles.length)
     return (
-      <Empty motif="quill">
+      <Empty motif="trees">
         <h2>Keep the rules you earned.</h2>
         <p>A lesson from a decision can become a sentence you read before the next one.</p>
         {model.canAdd && (
@@ -326,7 +326,11 @@ export default function Decisions() {
   ]);
   return (
     <div className="page broad showcase">
-      <Heading title="Decisions" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="decisions"
+        title="Decisions"
+        kicker={`${model.space.title} · ${format(today)}`}
+      >
         <ModuleMenu pluginId="decisions" />
         {model.canAdd && (
           <Action

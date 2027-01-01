@@ -82,7 +82,7 @@ export function Logbook({
   );
   if (!all.length)
     return (
-      <Empty motif="hill">
+      <Empty motif="swallows">
         <h2>{filtered ? 'Nothing matches these filters.' : 'A fresh logbook.'}</h2>
         <p>
           {filtered

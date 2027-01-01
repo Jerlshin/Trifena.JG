@@ -113,12 +113,12 @@ function Start({ model, bring }: { model: Model; bring: () => void }) {
   const given = names.map((n) => n.trim()).filter(Boolean);
   if (!model.canAdd)
     return (
-      <Empty motif="sprig">
+      <Empty motif="cups">
         <h2>Nobody here yet.</h2>
       </Empty>
     );
   return (
-    <Empty motif="sprig">
+    <Empty motif="cups">
       <h2>Who would you like to stay close to?</h2>
       <form
         className="stack start-names"
@@ -300,7 +300,7 @@ export default function People() {
   const shown = view === 'Rings' && (!roomy || !on('warmth')) ? 'People' : view;
   return (
     <div className="page broad showcase">
-      <Heading title="People" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading room="people" title="People" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="people" />
         {model.canAdd && (
           <Action tone="primary" onClick={() => show('add')}>

@@ -312,7 +312,7 @@ function StateOfUs({ root }: { root: string }) {
     );
   if (!permits(context('journal').effectiveScope, 'contribute'))
     return (
-      <Empty motif="quill">
+      <Empty motif="swans">
         <h2>Read-only circle access.</h2>
         <p>
           Your access to this circle lets you look, so this month’s questions are not open to you.
@@ -406,7 +406,7 @@ function Together() {
   if (!events) return <Skeleton label="Gathering the month…" shape="reading" />;
   if (!events.length)
     return (
-      <Empty motif="boat">
+      <Empty motif="swans">
         <h2>A chapter waiting to be written.</h2>
         <p>What you share in this circle gathers here, thirty days at a time.</p>
       </Empty>
@@ -436,7 +436,11 @@ export default function Rituals() {
   if (!space.circle)
     return (
       <div className="page broad showcase">
-        <Heading title="Shared Rituals" kicker="For the people you share a circle with" />
+        <Heading
+          room="rituals"
+          title="Shared Rituals"
+          kicker="For the people you share a circle with"
+        />
         <div className="page-stock">
           <p className="lead">
             A jar of sealed thanks, a monthly check-in where nobody goes first, and a chapter of
@@ -457,7 +461,7 @@ export default function Rituals() {
               ))}
             </div>
           ) : (
-            <Empty motif="boat">
+            <Empty motif="swans">
               <h2>Rituals open inside a circle.</h2>
               <p>Start or join a circle in Connections, and its rituals open here.</p>
             </Empty>
@@ -467,7 +471,7 @@ export default function Rituals() {
     );
   return (
     <div className="page broad showcase rituals-page">
-      <Heading title="Shared Rituals" kicker={space.title} />
+      <Heading room="rituals" title="Shared Rituals" kicker={space.title} />
       <div className="page-stock">
         <Tabs values={rituals} value={tab} set={view} />
         {tab === 'Appreciation Jar' ? (

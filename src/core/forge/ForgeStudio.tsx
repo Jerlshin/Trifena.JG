@@ -148,7 +148,7 @@ export default function ForgeStudio({
   ]);
   return (
     <div className="page broad showcase">
-      <Heading title="Craft your own modules" kicker="The Forge">
+      <Heading room="forge" title="Craft your own modules" kicker="The Forge">
         <Action onClick={() => onNavigate('/plugins')}>Manage modules</Action>
       </Heading>
       <div className="page-stock">
@@ -182,7 +182,7 @@ export default function ForgeStudio({
               ))}
             </div>
           ) : (
-            <Empty motif="boat">
+            <Empty motif="sprouts">
               <h2>Shape a tracker for anything you care about.</h2>
               <p>
                 Start from a blueprint or build your own below. It gets a page, a dashboard widget

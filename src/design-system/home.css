@@ -196,9 +196,6 @@
   border: 0;
   padding: var(--space-3) 0;
 }
-.tile .empty .cut {
-  display: none;
-}
 .tile .widget .panel {
   border: 0;
   padding: 0;
@@ -289,6 +286,25 @@
   .tiles[data-packed] {
     grid-auto-rows: var(--grid-step);
   }
+}
+
+/* A small drawing beside the way in. It gives each room its own company, and leaves when a widget
+   is too narrow to have both a name and a picture. */
+.tile > .cut {
+  position: absolute;
+  top: var(--space-4);
+  right: calc(var(--leaf-inset) + var(--touch) + var(--unit));
+  width: 5rem;
+  pointer-events: none;
+}
+.tile:not(.tile-1x1, [data-form="body"], [data-form="goals"]):has(> .cut) .crest > div {
+  padding-right: calc(var(--space-12) + var(--space-10));
+}
+/* The vessel and the painted path are pictures already. */
+.tile-1x1 > .cut,
+.tile .empty .cut,
+.tile:is([data-form="body"], [data-form="goals"]) > .cut {
+  display: none;
 }
 
 /* ── Quiet rooms: seeds along the near bank ──────────────────────────────── */
@@ -415,9 +431,11 @@
   pointer-events: none;
 }
 
-/* ── Habits: stones in shallow water ─────────────────────────────────────── */
+/* ── Habits: stones in a clear current ───────────────────────────────────── */
+/* A bend of the river under glass. The land shows through the rim, and the light comes up from below
+   once the whole day is kept. */
 .tile[data-form="habits"] {
-  padding-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
   border-radius: 9% 6% 11% 7% / 17% 12% 15% 20%;
   background: var(--pool);
   box-shadow: var(--pool-edge);
@@ -432,11 +450,27 @@
     var(--ripples) 0 0 / 46rem 17rem,
     linear-gradient(transparent, black 40%, transparent);
   mask-composite: intersect;
-  opacity: 0.55;
+  opacity: 0.42;
   pointer-events: none;
+}
+.tile[data-form="habits"]::after {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 62% 70% at 50% 108%, var(--sunlit), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.tile[data-form="habits"]:has([data-whole="true"])::after {
+  opacity: 1;
 }
 .tracking-widget {
   font-variant-numeric: tabular-nums;
+}
+.tile .tracking-widget {
+  gap: var(--space-3);
 }
 @media (hover: hover) {
   :where(.stone-name:hover) strong {
@@ -444,8 +478,52 @@
     text-underline-offset: var(--unit);
   }
 }
-p.tide-line {
-  font: italic 420 1.08rem / 1.3 var(--font-display);
+/* The day at a glance: one bead for each habit, with the sun beside the next. */
+.day-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: calc(-1 * var(--unit));
+  color: var(--accent);
+}
+.day-ring > * {
+  grid-area: 1 / 1;
+}
+.tide-next {
+  color: var(--text-primary);
+  font: italic 420 1.02rem / 1.25 var(--font-display);
+  letter-spacing: -0.01em;
+}
+/* How much is done stands in even figures, so the line does not move while it counts. */
+.tide-line {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tide {
+  position: relative;
+  isolation: isolate;
+}
+/* The current runs through the middle of the stones. Its lit part is the share of the day. */
+.current-bed {
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: 1rem calc(-1 * var(--leaf-inset) + var(--space-2)) auto;
+  height: 2.9rem;
+  background: color-mix(in srgb, var(--water) 24%, transparent);
+  mask: var(--stream) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.current-bed > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--water) 30%, transparent),
+    color-mix(in srgb, var(--water) 62%, transparent) 62%,
+    color-mix(in srgb, var(--sun) 74%, transparent) 90%,
+    transparent
+  );
+  transform-origin: 0 50%;
 }
 .stones {
   display: grid;
@@ -458,7 +536,7 @@ p.tide-line {
 .stone {
   position: relative;
   display: grid;
-  grid-row: span 3;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   justify-items: center;
   align-items: start;
@@ -475,6 +553,8 @@ p.tide-line {
   background: var(--stone-face);
   box-shadow: var(--stone-rest);
   color: var(--accent);
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 .stone:nth-child(3n + 2) > .stone-face {
   border-radius: 53% 47% 49% 51% / 49% 53% 47% 51%;
@@ -482,41 +562,91 @@ p.tide-line {
 .stone:nth-child(3n) > .stone-face {
   border-radius: 50% 50% 46% 54% / 47% 51% 49% 53%;
 }
-.stone-face > svg {
+/* The stone is hollow glass. What is done stands in it as water. */
+.stone-water {
   position: absolute;
-  inset: 7%;
-  width: 86%;
-  height: 86%;
-  transform: rotate(-90deg);
-  fill: none;
-  stroke: color-mix(in srgb, var(--accent) 15%, transparent);
-  stroke-width: 3;
-  stroke-linecap: round;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
 }
-.stone-kept {
-  stroke: var(--accent);
-  stroke-width: 5;
+.stone-water > i {
+  position: absolute;
+  inset: 0;
+  border-top: var(--micro) solid color-mix(in srgb, var(--accent) 42%, transparent);
+  background: linear-gradient(
+    color-mix(in srgb, var(--water) 30%, transparent),
+    color-mix(in srgb, var(--accent) 42%, transparent)
+  );
 }
-.stone-face > span {
+.stone-water > [data-full="true"] {
+  border-color: transparent;
+  background: linear-gradient(
+    152deg,
+    color-mix(in srgb, var(--accent) 84%, var(--water)),
+    var(--accent) 62%
+  );
+}
+/* Light on the upper edge, over the water as well, so it stays a round thing. */
+.stone-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 40% 24% at 36% 15%,
+    color-mix(in srgb, var(--pearl) 64%, transparent),
+    transparent
+  );
+  box-shadow:
+    inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 20%, transparent),
+    inset 0 1px 1px var(--pearl);
+  pointer-events: none;
+}
+.stone-mark {
+  position: relative;
   display: grid;
 }
 /* A stone nobody touched yet holds one drop of dew. */
-.stone-face b {
+.stone-mark b {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
   background: color-mix(in srgb, var(--accent) 42%, transparent);
 }
 .stone[data-state="kept"] > .stone-face {
-  background:
-    radial-gradient(circle at 34% 20%, var(--pearl), transparent 44%),
-    linear-gradient(155deg, var(--accent-soft), color-mix(in srgb, var(--accent) 24%, var(--shade)));
+  color: var(--text-on-accent);
 }
 .stone[data-state="rest"] > .stone-face {
   background:
     radial-gradient(circle at 34% 20%, var(--pearl), transparent 44%),
     linear-gradient(155deg, var(--warm-stock), color-mix(in srgb, var(--sun) 13%, var(--shade)));
   color: var(--warm-ink);
+}
+/* The last week, on the way to this stone. An empty place is only an empty place. */
+.stone-trail {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  height: var(--space-3);
+}
+.stone-trail > i {
+  width: 0.38rem;
+  height: 0.34rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 46%, transparent);
+}
+.stone-trail > [data-was="kept"] {
+  background: var(--accent);
+}
+.stone-trail > [data-was="part"] {
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.stone-trail > [data-was="rest"] {
+  background: var(--sun);
+  box-shadow: none;
+}
+.stone-trail > :is([data-was="none"], [data-was="break"], [data-was="free"]) {
+  transform: scale(0.5);
 }
 .stone-name {
   display: grid;
@@ -543,18 +673,17 @@ p.tide-line {
   justify-content: center;
   gap: var(--unit);
   position: relative;
-  min-height: var(--space-10);
-  padding-inline: var(--space-2);
+  min-height: var(--space-8);
+  padding-inline: var(--space-3);
   border-radius: var(--radius-pill);
   color: var(--accent);
-  background: color-mix(in srgb, var(--card-stock) 74%, transparent);
   font-size: 0.81rem;
   font-weight: 600;
 }
 .stone-grace::after {
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--unit)) 0;
+  inset: calc(-1 * var(--tight)) 0;
 }
 @media (hover: hover) {
   .stone-grace:hover {
@@ -576,6 +705,15 @@ p.tide-line {
 }
 .stone-wake::after {
   content: "";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stone-water > i,
+  .current-bed > i {
+    transition: transform var(--unfold) var(--ease-calm);
+  }
+  .tile[data-form="habits"]::after {
+    transition: opacity var(--unfold) var(--ease-calm);
+  }
 }
 .tile .habit-lead,
 .tile .habit-pulse {
@@ -1427,6 +1565,15 @@ p.tide-line {
     justify-self: start;
   }
 }
+@media (max-width: 1100px) {
+  /* The ring, the stones and the current are picture enough here. */
+  .tile[data-form="habits"] > .cut {
+    display: none;
+  }
+  .tile[data-form="habits"]:not(.tile-1x1, [data-form="body"]):has(> .cut) .crest > div {
+    padding-right: 0;
+  }
+}
 @media (max-width: 767px) {
   .tiles {
     align-items: stretch;
@@ -1439,6 +1586,12 @@ p.tide-line {
   }
   .panorama h1 {
     max-width: 82%;
+  }
+  .tile > .cut {
+    width: 4.2rem;
+  }
+  .tile:not(.tile-1x1, [data-form="body"], [data-form="goals"]):has(> .cut) .crest > div {
+    padding-right: calc(var(--space-12) + var(--space-5));
   }
   .panorama em {
     display: block;

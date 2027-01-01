@@ -40,7 +40,7 @@
       var(--card-stock) var(--tight),
       var(--bg-surface) 24%
     );
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   box-shadow: var(--rim);
   overflow-wrap: anywhere;
 }

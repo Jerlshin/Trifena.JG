@@ -215,7 +215,7 @@ export function Groceries({
       ) : list !== undefined ? (
         <p className="quiet">Nothing is left on this list.</p>
       ) : (
-        <Empty motif="sprig">
+        <Empty motif="wheat">
           <h2>Your grocery list is clear.</h2>
           <p>Write what the kitchen needs in one line, such as “milk, 6 eggs, bread”.</p>
         </Empty>

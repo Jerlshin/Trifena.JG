@@ -136,17 +136,17 @@
   }
 }
 .studio.stack {
-  gap: var(--space-5);
+  gap: var(--inset);
 }
 .studio legend {
   font-size: var(--small);
   font-weight: 660;
-  margin-bottom: var(--space-2);
 }
 .studio .action {
   padding-inline: var(--space-3);
 }
 .prints {
+  margin-top: var(--space-2);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--breath);

@@ -68,7 +68,7 @@ export function Verses({
   if (!verses.length && !active)
     return (
       <div className="page-stock">
-        <Empty motif="quill">
+        <Empty motif="book">
           <h2>{model.ready ? 'An open study margin.' : 'Your verses are on their way.'}</h2>
           <p>
             Keep the first verse that stayed with you. You bring the words, from your own Bible.
@@ -177,7 +177,7 @@ export function Verses({
           gone={() => open(undefined)}
         />
       ) : (
-        <Empty motif="quill">
+        <Empty motif="book">
           <h2>No verses match that filter.</h2>
           <p>Nothing kept matches that yet.</p>
           <Action tone="tonal" onClick={() => sift(everything)}>

@@ -1,4 +1,6 @@
 import { type ButtonHTMLAttributes, Component, type ReactNode } from 'react';
+import { Print, printOf } from './Print';
+
 export function Action({
   tone = '',
   className = '',
@@ -11,10 +13,13 @@ export function Action({
 export function Heading({
   title,
   kicker,
+  room,
   children,
 }: {
   title: string;
   kicker: string;
+  /** Whose drawing stands on the edge of the page. */
+  room?: string;
   children?: ReactNode;
 }) {
   return (
@@ -24,6 +29,7 @@ export function Heading({
         <h1>{title}</h1>
       </div>
       {children}
+      {room && <Print motif={printOf(room)} />}
     </header>
   );
 }

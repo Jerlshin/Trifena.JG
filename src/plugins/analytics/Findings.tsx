@@ -184,7 +184,7 @@ export function Findings({ finder }: { finder: Finder }) {
           </p>
         </section>
       ) : (
-        <Empty motif="hill">
+        <Empty motif="sprouts">
           <h2>Nothing to compare yet.</h2>
           <p>After two weeks of notes from any two rooms, the first findings appear.</p>
           <p className="quiet">

@@ -261,7 +261,7 @@ export default function Connections() {
   const [live, closed] = [invites.filter((i) => usable(i)), invites.filter((i) => !usable(i))];
   return (
     <div className="page broad showcase">
-      <Heading title="Connections" kicker="People you choose" />
+      <Heading room="connections" title="Connections" kicker="People you choose" />
       <div className="page-stock">
         {error && !review && !preview && <Problem>{error}</Problem>}
         {requests.map((join) => (
@@ -310,7 +310,7 @@ export default function Connections() {
           />
         ))}
         {!members.length && (
-          <Empty motif="boat">
+          <Empty motif="lovebirds">
             <h2>Your space is private</h2>
             <p>Start a circle for two, or invite a small group.</p>
           </Empty>

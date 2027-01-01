@@ -116,7 +116,7 @@ export function Wishes({
   const { circle } = model.space;
   if (!wishes.length)
     return (
-      <Empty motif="sprig">
+      <Empty motif="wheat">
         <h2>What would bring some joy?</h2>
         <p>
           Keep wishes for yourself, for a child or for the house. In a circle others can take care

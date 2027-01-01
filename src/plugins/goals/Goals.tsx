@@ -43,7 +43,7 @@ function stepFocus(by: 1 | -1) {
 function First({ begin }: { begin: (title: string) => void }) {
   const [title, name] = useState('');
   return (
-    <Empty motif="hill">
+    <Empty motif="sprouts">
       <form
         className="stack goal-first"
         onSubmit={(e) => {
@@ -258,7 +258,7 @@ export default function Goals() {
 
   const horizons = [...new Set(inTab.map((r) => r.payload.horizon))].filter((h) => h !== undefined);
   const head = (
-    <Heading title="Goals" kicker={`${space.title} · ${format(today)}`}>
+    <Heading room="goals" title="Goals" kicker={`${space.title} · ${format(today)}`}>
       {!asking && (
         <>
           <ModuleMenu pluginId="goals">
@@ -295,7 +295,7 @@ export default function Goals() {
       </div>
     );
   const none = !shown.length && (
-    <Empty motif="hill">
+    <Empty motif="sprouts">
       {tab !== 'Overview' && tab !== 'Active' && !horizon ? (
         <>
           <h2>{nothing[tab][0]}</h2>
@@ -320,7 +320,7 @@ export default function Goals() {
   const body = () => {
     if (missing)
       return (
-        <Empty motif="hill">
+        <Empty motif="sprouts">
           <h2>This goal is not here any more.</h2>
           <p>It may be in the Trash, or its owner stopped sharing it.</p>
           <Action tone="tonal" onClick={toNearest}>
@@ -360,7 +360,7 @@ export default function Goals() {
       return create ? (
         <First begin={create} />
       ) : (
-        <Empty motif="hill">
+        <Empty motif="sprouts">
           <h2>No goals here yet.</h2>
           <p>What {space.title} shares appears here.</p>
         </Empty>

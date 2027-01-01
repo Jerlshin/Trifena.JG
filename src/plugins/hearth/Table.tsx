@@ -289,7 +289,7 @@ function Recipes({
   );
   if (!recipes.length)
     return (
-      <Empty motif="sprig">
+      <Empty motif="wheat">
         <h2>No recipes yet.</h2>
         <p>
           Add one with its ingredients, or paste the text of one you like. Its steps are read here.

@@ -138,7 +138,7 @@ function Today({
   const next = upNext(asks, date, model.marks, model.frame, now);
   if (!active.length)
     return (
-      <Empty motif="sprig">
+      <Empty motif="sprouts">
         <h2>Start with a ritual you already enjoy.</h2>
         <p>A walk, a page or a glass of water.</p>
         {create && <Action onClick={create}>Plan a habit</Action>}
@@ -355,7 +355,7 @@ export default function Habits() {
   const h = own && (model.items.find((x) => x.id === own.h.id) ?? own.h);
   return (
     <div className="page habits showcase">
-      <Heading title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading room="habits" title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="habits" />
         {canAdd && (
           <Action tone="primary" onClick={() => ask({ what: 'new' })}>

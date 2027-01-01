@@ -125,7 +125,7 @@ export function Pages({
         </Action>
       )}
       {whole && !shown.length && (
-        <Empty motif="quill">
+        <Empty motif="lantern">
           <h2>{query ? 'No page holds these words.' : 'Nothing written yet.'}</h2>
           {query && <Action onClick={() => type('')}>Show all pages</Action>}
         </Empty>

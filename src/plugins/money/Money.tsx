@@ -130,7 +130,7 @@ export default function Money() {
   };
   return (
     <div className="page money showcase">
-      <Heading title="Money" kicker={`${space.title} · ${model.home}`}>
+      <Heading room="money" title="Money" kicker={`${space.title} · ${model.home}`}>
         <Action
           tone="ghost"
           aria-label="Hide amounts"

@@ -289,7 +289,9 @@ export function Budgets({ model, open }: { model: Money; open: (id: string) => v
           ))}
         </div>
       ) : (
-        <Empty>A budget is a plan, not a verdict. Start with the one that matters most.</Empty>
+        <Empty motif="acorn">
+          A budget is a plan, not a verdict. Start with the one that matters most.
+        </Empty>
       )}
       {model.canAdd && (
         <div>

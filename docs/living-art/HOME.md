@@ -28,7 +28,7 @@ Every widget starts with a [`Crest`](../../src/design-system/Crest.tsx): an eyeb
 
 | Rooms | Material | What a person can do there |
 | --- | --- | --- |
-| Habits | Smooth stones in a tide pool, each with its ring | Keep a habit or take Grace in one tap |
+| Habits | Hollow glass stones in a clear current | Keep a habit, or take Grace |
 | Tasks | An ink stroke on the open page | Finish a task, or write one on the line below |
 | Body | A glass vessel and last night's sleep | Add 250 ml |
 | Journal | A wash of colour that takes the chosen mood | Check in, then write one line |
@@ -44,6 +44,10 @@ Every widget starts with a [`Crest`](../../src/design-system/Crest.tsx): an eyeb
 | Decisions | A fork in the path | Open the question |
 
 The forms live in [`home.css`](../../src/design-system/home.css) under `data-form`. A widget never styles itself. Forge tools take the form `crafted`. Every widget holds its form at all five sizes.
+
+## The stones
+
+The crest holds the day: a ring with one bead for each habit, how many are kept and what comes next. The light in the current has come as far as the day has. A stone fills with water by the amount recorded and becomes solid once kept. The seven small stones under it are the days before today. A missed day is an open ring, never a warning. Holding a stone rests the habit, and Grace is the named way to do the same. When everything is kept the pool is lit from below.
 
 ## Quiet rooms
 
