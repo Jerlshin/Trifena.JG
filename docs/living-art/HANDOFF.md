@@ -19,7 +19,7 @@ npm run build
 TRIFENA_FORCE_LOCAL_SANDBOX=true HOST=127.0.0.1 PORT=4173 npm start
 ```
 
-Use [the local sandbox](http://127.0.0.1:4173/) in a fresh browser profile. On the cover try Coast and Evening. Continue locally and finish onboarding. Activate Money and any other modules under Manage modules. Open the palette beside search, switch to River valley and try Paper, then turn the art back up. Settings → Appearance & Locale also exposes spacing, type and accents. Use synthetic records only. Stop the preview before Playwright so it can own port 4173.
+Use [the local sandbox](http://127.0.0.1:4173/) in a fresh browser profile. On the cover try Coast and Evening. Continue locally and finish onboarding. Activate Money and any other modules under Manage modules. Open the palette beside search, switch to River valley and try Paper, then turn the art back up. Settings → Appearance also exposes spacing, type and accents under Feel. Use synthetic records only. Stop the preview before Playwright so it can own port 4173.
 
 Compare the [dashboard](../../tests/e2e/design.spec.ts-snapshots/1440-light-home-darwin.png), [tablet index](../../tests/e2e/design.spec.ts-snapshots/820-dark-notes-darwin.png), [phone statement](../../tests/e2e/design.spec.ts-snapshots/390-light-money-darwin.png) and [River](../../tests/e2e/places.spec.ts-snapshots/820-dark-river-darwin.png). Look at what changes with the task. The horizon, audience, rhythm of type and modest number of primary actions are the constants.
 

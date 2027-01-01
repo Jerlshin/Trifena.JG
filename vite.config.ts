@@ -87,8 +87,8 @@ export default defineConfig({
         // A module someone has switched off never reaches their device, not even ahead of time.
         globIgnores: [
           'assets/plugin-*.js',
-          'art/{letter,river,coast}-*.webp',
-          'art/{bough,book,pair}.webp',
+          'art/{,natural/,painting/}{letter,river,coast}-*.webp',
+          'art/{,natural/,painting/}{bough,book,pair}.webp',
         ],
         // Both would answer a visit from the kept page without asking for a newer one first.
         navigateFallback: null,
@@ -103,9 +103,11 @@ export default defineConfig({
           {
             urlPattern: ({ sameOrigin, url }) =>
               sameOrigin &&
-              /^\/art\/((letter|river|coast)-[a-z-]+|book|pair)\.webp$/.test(url.pathname),
+              /^\/art\/((natural|painting)\/)?((letter|river|coast)-[a-z-]+|bough|book|pair)\.webp$/.test(
+                url.pathname,
+              ),
             handler: 'CacheFirst',
-            options: { cacheName: 'prints-v1', expiration: { maxEntries: 12 } },
+            options: { cacheName: 'prints-v1', expiration: { maxEntries: 20 } },
           },
           {
             urlPattern: ({ request, sameOrigin, url }) =>

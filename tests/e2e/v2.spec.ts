@@ -123,6 +123,7 @@ test.describe('Trifena v2.0 — Core Fabric, Tier 2 Life-OS, Forge & Mobile Craf
     await audit(page);
 
     await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Light', exact: true }).click();
     await page.getByRole('button', { name: 'Night', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await audit(page);

@@ -6,6 +6,7 @@ import { life, offlineRates, onboard, settle, zone } from './seed';
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const instant = new Date('2026-06-18T09:30:00Z');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const subject = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 for (const { width, height, theme } of screens) {
   test(`Studio, coast and first wallet · ${width} ${theme}`, async ({ page }) => {
@@ -28,8 +29,16 @@ for (const { width, height, theme } of screens) {
     expect(await page.locator('.accounts').evaluate((e) => e.clientWidth)).toBeLessThanOrEqual(480);
     await button(page, 'Art studio').click();
     await button(page, 'Open coast').click();
+    await subject(page, 'Light').click();
     await button(page, theme === 'light' ? 'Golden hour' : 'Evening').click();
-    await picture('studio');
+    for (const [name, label] of [
+      ['Feel', 'studio-feel'],
+      ['Scenery', 'studio-scenery'],
+      ['Art', 'studio'],
+    ] as const) {
+      await subject(page, name).click();
+      await picture(label);
+    }
     await page.keyboard.press('Escape');
     await page.goto('/');
     await expect(page.locator('.tiles')).toBeVisible();
@@ -87,7 +96,7 @@ test('public art carries into first setup, device comfort and auto light survive
   await page.clock.setFixedTime(instant);
   const coast: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('/art/coast-')) coast.push(request.url());
+    if (/\/art\/(natural\/|painting\/)?coast-/.test(request.url())) coast.push(request.url());
   });
   await page.goto('/');
   await button(page, 'Coast').waitFor();
@@ -95,22 +104,31 @@ test('public art carries into first setup, device comfort and auto light survive
   await button(page, 'Coast').click();
   await expect.poll(() => coast.length).toBeGreaterThan(0);
   await button(page, 'Evening').click();
+  await button(page, 'Painting').click();
   await page.getByRole('button', { name: /Continue/ }).click();
   const html = page.locator('html');
   await button(page, 'Choose modules').waitFor();
   await expect(html).toHaveAttribute('data-world', 'coast');
   await expect(html).toHaveAttribute('data-light', 'evening');
+  await expect(html).toHaveAttribute('data-art', 'painting');
   await button(page, 'Choose modules').click();
   await button(page, 'Review & launch').click();
   await button(page, 'Open my dashboard').click();
   await button(page, 'Art studio').click();
-  for (const name of ['Auto', 'Soft wash', 'Smooth', 'Compact', 'Done'])
-    await button(page, name).click();
+  for (const [name, choices] of [
+    ['Art', ['Soft wash']],
+    ['Light', ['Auto']],
+    ['Feel', ['Smooth', 'Compact', 'Done']],
+  ] as const) {
+    await subject(page, name).click();
+    for (const choice of choices) await button(page, choice).click();
+  }
   await page.reload();
   await expect(page.locator('.tiles')).toBeVisible();
   for (const [attr, value] of Object.entries({
     light: 'morning',
     world: 'coast',
+    art: 'painting',
     richness: 'wash',
     surface: 'studio',
     density: 'compact',
@@ -155,6 +173,127 @@ test('art stays decorative, the Horizon can be pinned and the timeline works by 
   await expect(page.locator('.woodcut')).toHaveCSS('transform', 'none');
 });
 
+test('every part of the scenery has its own switch, and the choices survive a restart', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(instant);
+  await offlineRates(page);
+  await settle(page, life(assertLocalDate('2026-06-18')));
+  await page.goto('/');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-art', 'natural');
+  await expect(html).toHaveAttribute('data-world', 'river');
+  for (const layer of [
+    '.near-bank',
+    '.fogbanks > i',
+    '.flock',
+    '.petals > i',
+    '.ripple',
+    '.ornaments',
+  ])
+    await expect(page.locator(layer).first(), layer).toBeVisible();
+  await page.goto('/settings');
+  const main = page.locator('main');
+  const scenery = main.getByRole('tabpanel', { name: 'Scenery', exact: true });
+  const restore = scenery.getByRole('button', { name: 'Restore scenery' });
+  await main.getByRole('button', { name: 'Artistic', exact: true }).click();
+  await subject(page, 'Scenery').click();
+  await expect(restore).toBeHidden();
+  const switches = scenery.getByRole('switch');
+  await expect(switches).toHaveCount(9);
+  for (let i = 0; i < 9; i++) await switches.nth(i).click();
+  await scenery.getByRole('button', { name: 'Slower', exact: true }).click();
+  // The hours of the light appear when it follows the clock. It is 11:30 in Berlin.
+  await subject(page, 'Light').click();
+  await main.getByRole('button', { name: 'Auto', exact: true }).click();
+  await expect(html).toHaveAttribute('data-light', 'morning');
+  await main.getByLabel('Golden hour begins').selectOption('12:00');
+  await expect(main.getByText(/golden hour at 12:00/)).toBeVisible();
+  await sound(page);
+  await page.clock.setFixedTime(new Date('2026-06-18T10:30:00Z'));
+  await page.goto('/');
+  await expect(page.locator('.tiles')).toBeVisible();
+  await expect(html).toHaveAttribute('data-light', 'golden');
+  await expect(html).toHaveAttribute('data-art', 'artistic');
+  await expect(html).toHaveAttribute('data-pace', 'slow');
+  for (const layer of [
+    '.near-bank',
+    '.fogbanks > i',
+    '.flock',
+    '.petals > i',
+    '.ripple',
+    '.tile > .cut',
+  ])
+    await expect(page.locator(layer).first(), layer).toBeHidden();
+  await expect(page.locator('.ornaments')).toHaveCount(0);
+  await sound(page);
+  await page.goto('/settings');
+  await subject(page, 'Scenery').click();
+  await restore.click();
+  await expect(html).toHaveAttribute('data-hide', '');
+  await expect(html).toHaveAttribute('data-pace', 'flowing');
+  // Restoring the scenery leaves the chosen style alone.
+  await expect(html).toHaveAttribute('data-art', 'artistic');
+  await expect(restore).toBeHidden();
+});
+
+test('every part of the feel follows the art until someone mixes their own', async ({ page }) => {
+  await page.clock.setFixedTime(instant);
+  await offlineRates(page);
+  await settle(page, life(assertLocalDate('2026-06-18')));
+  await page.goto('/settings');
+  const html = page.locator('html');
+  const main = page.locator('main');
+  const feel = async (colour: string, texture: string, frame: string) => {
+    await expect(html).toHaveAttribute('data-colour', colour);
+    await expect(html).toHaveAttribute('data-texture', texture);
+    await expect(html).toHaveAttribute('data-frame', frame);
+  };
+  const answer = (question: string, name: string) =>
+    main.getByRole('group', { name: question }).getByRole('button', { name, exact: true });
+  await feel('natural', 'natural', 'natural');
+  const plain = await main.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await button(page, 'Artistic').click();
+  await feel('artistic', 'artistic', 'artistic');
+  expect(await main.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(
+    plain,
+  );
+  await subject(page, 'Feel').click();
+  await answer('Colours', 'Painting').click();
+  await answer('Texture', 'Washi').click();
+  await answer('Frames', 'Brushed').click();
+  await feel('painting', 'natural', 'painting');
+  await sound(page);
+  await page.reload();
+  await feel('painting', 'natural', 'painting');
+  await expect(html).toHaveAttribute('data-art', 'artistic');
+  await subject(page, 'Feel').click();
+  await main.getByRole('tabpanel').getByRole('button', { name: 'Match art' }).last().waitFor();
+  // The way back stands beside the title, above the three rows that carry the same words.
+  await page.locator('.studio-panel > header').getByRole('button', { name: 'Match art' }).click();
+  await feel('artistic', 'artistic', 'artistic');
+  await page.reload();
+  await feel('artistic', 'artistic', 'artistic');
+});
+
+test('the accent goes along with the place until someone picks their own', async ({ page }) => {
+  await onboard(page);
+  const html = page.locator('html');
+  await button(page, 'Art studio').click();
+  await button(page, 'River valley').click();
+  await subject(page, 'Feel').click();
+  await button(page, 'Forest Sage').click();
+  await subject(page, 'Art').click();
+  await button(page, 'Open coast').click();
+  await expect(html).toHaveAttribute('data-accent', 'slate');
+  await subject(page, 'Feel').click();
+  await button(page, 'Warm Ochre').click();
+  await subject(page, 'Art').click();
+  await button(page, 'Love letter').click();
+  await expect(html).toHaveAttribute('data-accent', 'ochre');
+});
+
 test('all three worlds and all four lights keep the dashboard readable', async ({ page }) => {
   test.setTimeout(60000);
   await onboard(page);
@@ -162,6 +301,7 @@ test('all three worlds and all four lights keep the dashboard readable', async (
     for (const light of ['Morning', 'Golden hour', 'Evening', 'Night']) {
       await button(page, 'Art studio').click();
       await button(page, world).click();
+      await subject(page, 'Light').click();
       await button(page, light).click();
       await button(page, 'Done').click();
       await sound(page);
@@ -234,6 +374,7 @@ test('all elevated surfaces inherit art worlds, phone scripture opens cleanly, a
   await page.goto('/');
   await button(page, 'Art studio').click();
   await button(page, 'Open coast').click();
+  await subject(page, 'Light').click();
   await button(page, 'Evening').click();
   await button(page, 'Done').click();
   for (const path of [

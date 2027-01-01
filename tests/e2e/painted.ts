@@ -49,7 +49,7 @@ export async function faint(page: Page) {
         ] as const;
         if (box[2] - box[0] < 3 || box[3] - box[1] < 6) continue;
         // Cut off by the edge of the window, or covered by a bar or a sheet: it can be scrolled free.
-        if (q.right > innerWidth || q.bottom > innerHeight || q.top < 0) continue;
+        if (q.left < 0 || q.right > innerWidth || q.bottom > innerHeight || q.top < 0) continue;
         const free = [box[0] + 1, (box[0] + box[2]) / 2, box[2] - 1].every((x) =>
           [box[1] + 1, box[3] - 1].every((y) => {
             const top = document.elementFromPoint(x, y);

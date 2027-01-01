@@ -386,10 +386,29 @@ Firebase Hosting published the first checkpoint on main at `06d0268`. The produc
 
 ## Folk paintings, the dashboard and Settings · 1 January 2027
 
-[All three worlds](../living-art/CANVAS.md#current-folk-paintings) now have stylized figures, separate dawn and moon studies, and an independent closing scene. The 36 prints stay out of the precache. The largest files are 284,572 bytes wide, 186,236 bytes upright and 179,566 bytes for a closing scene. The picker uses one 111,132-byte sheet. Home reserves the print for the opening and the end, with ink drawings in measured gaps and borders in the margins. No artwork adds a scroll listener. The Settings preview scrolls with its controls. The Forge sample retains its independent sticky behaviour from main.
+[All three worlds](../living-art/CANVAS.md#the-artistic-style) now have stylized figures, separate dawn and moon studies, and an independent closing scene. The 36 prints stay out of the precache. The largest files are 284,572 bytes wide, 186,236 bytes upright and 179,566 bytes for a closing scene. The picker uses one 111,132-byte sheet. Home reserves the print for the opening and the end, with ink drawings in measured gaps and borders in the margins. No artwork adds a scroll listener. The Settings preview scrolls with its controls. The Forge sample retains its independent sticky behaviour from main.
 
 Reviewed 72 full pages and 216 top, middle and bottom views in Chromium across the public page and seeded Home, three worlds, four hours and three windows (1440 × 900, 820 × 1180, 390 × 844). Measured text against the rendered backgrounds at five scroll positions. Corrected the Love letter crop, the Keepsakes contrast and a River evening link at 1100 px. Reviewed Settings at the three widths and checked enlarged type through 320 px in Chromium and WebKit. Refreshed 348 intentional image changes with unchanged comparison thresholds.
 
 The complete `npm run verify:release` passed on Node 22.24.0, Java 25, en_IN.UTF-8 and three browser workers after integrating `6e18586`. All 2,397 unit tests, 60 rules tests, 12 emulator tests, 512 browser tests and 9 speed checks passed. Eager JavaScript measured 156,540 gzip bytes.
 
 A 150-frame scroll of seeded Home in headless Chromium averaged 59.4, 58.7 and 57.7 fps for desktop, tablet and phone respectively. Median intervals were 17 ms, with 95th percentiles of 29, 33 and 32 ms. Physical device frame pacing and battery use remain unmeasured.
+
+## Three styles and the new studio · 1 January 2027
+
+People choose Natural, Artistic or Painting. Natural and River valley are the default, and an account that already stored a place keeps it. Each style has its own horizons, closing scenes, swans and book, and sets the colours, texture and frames of the whole application. [The feel of a style](../living-art/ART.md#the-feel-of-a-style) describes the parts, and [the prompts](../living-art/CANVAS.md#the-closing-scenes) are kept with the masters.
+
+The studio and Settings → Appearance share one component: a live page in small beside one subject at a time. Colours, texture and frames can each be taken from another style. Every subject can be set back.
+
+| Release check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build | Passed. 274 tokens, 1,036 classes |
+| Vitest, Firestore rules | 2,398 and 60 passed |
+| Eager JavaScript | 157,313 gzip bytes against 160,000 |
+| App against the emulators | 12 of 12 when run alone. Two had failed earlier beside other suites |
+| Playwright with axe, desktop and phone projects | 596 of 598 on the final build. The two were the 820 px covers, recorded before the picker changed. Compared, recorded again and passed |
+| Speed | 9 of 9 |
+
+The parts of `verify:release` ran separately. Contrast was measured against the painted pixels in all nine pairs of style and place, four hours, desktop and phone. It found the kicker of the next habit after dark and a cover picker that was cut off. The picker was then measured at 25 widths from 320 to 1920 px, and a test keeps eleven of them. The bundle check caught the painted swans and book in the precache, and they now load on demand.
+
+Reference images were reviewed as contact sheets, not one by one at full size. Frame rate on real devices, and signed-in rooms in production, were not measured.

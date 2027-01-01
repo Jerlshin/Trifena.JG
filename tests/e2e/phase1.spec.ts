@@ -58,6 +58,7 @@ test.describe('Phase 1 — Cross-Device Craft, Plugin Isolation, Offline & WCAG 
     await page.getByRole('button', { name: 'Trifena Horizon menu' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Light', exact: true }).click();
     await page.getByRole('button', { name: 'Night', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 

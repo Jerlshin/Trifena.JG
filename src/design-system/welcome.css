@@ -231,6 +231,7 @@
   color: var(--gilt);
 }
 .cover-foot {
+  flex-wrap: wrap;
   padding-block: 0 calc(var(--space-10) + env(safe-area-inset-bottom));
 }
 .wander,
@@ -323,6 +324,9 @@
   width: var(--frond);
   aspect-ratio: 1.5;
   pointer-events: none;
+}
+.blossoms img {
+  transform-origin: 100% 10%;
 }
 .blossoms i {
   position: absolute;
@@ -950,6 +954,9 @@
   .welcome[data-still="false"] .water-thread {
     animation: current-light var(--drift) ease-in-out infinite alternate;
   }
+  .welcome[data-still="false"] .blossoms img {
+    animation: sway var(--drift) ease-in-out infinite alternate;
+  }
   .welcome[data-still="false"] .blossoms i {
     animation: drifting var(--drift) linear infinite;
   }
@@ -987,6 +994,11 @@
   from {
     transform: translateY(var(--space-5));
     opacity: 0;
+  }
+}
+@keyframes sway {
+  to {
+    transform: rotate(-2deg);
   }
 }
 @keyframes drifting {
@@ -1066,13 +1078,14 @@
   .cover-studio button {
     padding-inline: var(--space-3);
   }
-  .cover-studio fieldset:last-child button[aria-pressed="false"] span {
-    display: none;
-  }
 }
-/* A narrow tablet keeps the names and the full width of a finger, and lets the marks go. */
-@media (min-width: 721px) and (max-width: 800px) {
-  .cover-studio fieldset:first-of-type svg {
+/* Only the chosen style and hour carry their names, so the line fits beside the way in. */
+.cover-studio fieldset + fieldset button[aria-pressed="false"] span {
+  display: none;
+}
+/* On a narrow tablet the places do the same. */
+@media (min-width: 721px) and (max-width: 900px) {
+  .cover-studio fieldset:first-of-type button[aria-pressed="false"] span {
     display: none;
   }
 }
@@ -1202,6 +1215,7 @@
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
   .cover-studio {
+    flex-wrap: wrap;
     max-width: 100%;
     justify-content: center;
     border-radius: var(--deckle);
@@ -1212,12 +1226,11 @@
     padding-inline: var(--tight);
     gap: var(--unit);
   }
-  :where(.cover-studio fieldset:last-child) button span,
   .cover-studio :where(fieldset:first-of-type button[aria-pressed="false"]) span,
   .cover-studio fieldset + fieldset::before {
     display: none;
   }
-  .cover-studio fieldset + fieldset {
+  .cover-studio fieldset:nth-of-type(2) {
     border-left: var(--etching);
     border-radius: 0;
   }
@@ -1376,7 +1389,7 @@
 .last-print::before {
   background:
     linear-gradient(to top, var(--shore) 8%, transparent 37%),
-    var(--continuation) 56% var(--bank-focus) / max(100%, 29rem) auto no-repeat;
+    var(--continuation) 50% var(--bank-focus) / max(100%, 35rem) auto no-repeat;
   mask-image: linear-gradient(transparent, black 31%);
   top: auto;
   height: var(--bank-depth);

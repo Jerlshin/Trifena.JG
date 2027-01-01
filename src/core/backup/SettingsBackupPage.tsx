@@ -7,7 +7,6 @@ import { localIndex } from '@core/index/localIndex';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import Studio from '@core/theme/Studio';
-import { firstWorld, lights, worlds } from '@core/theme/useTheme';
 import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
@@ -15,9 +14,8 @@ import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/m
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
 import {
   Archive,
-  ArrowDownRight,
   Blocks,
-  Compass,
+  ChevronRight,
   Globe,
   Layers,
   LayoutGrid,
@@ -26,7 +24,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  Type,
   Waves,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -53,7 +50,7 @@ interface SettingsBackupPageProps {
   onWorkspaceRestored: () => Promise<void>;
 }
 const sections = [
-  ['appearance', 'Appearance & Locale', 'Art, dashboard, text', Palette],
+  ['appearance', 'Appearance', 'Art, light and feel', Palette],
   ['automations', 'Rhythms & Areas', 'Gentle suggestions', Waves],
   ['backup', 'Backup & Restore', 'Everything you keep', Archive],
   ['trash', 'Trash', 'Rests for 30 days', Trash2],
@@ -80,131 +77,77 @@ function PersonalDashboard({
     shell.setCustomizeCanvas(!scenes);
   }
   return (
-    <Group
-      title="Dashboard & Shortcuts"
-      place="lead"
-      id="personal-dashboard"
-      note="Choose what stays in reach. Changes to the layout open on your dashboard."
-    >
-      <div className="personal-desk">
-        <div className="desk-options">
-          <SwitchRow
-            label="Pin Horizon Bar"
-            title="Pin Horizon Bar"
-            note="Keep the top bar in view while scrolling."
-            checked={!!preferences.horizonPinned}
-            set={(horizonPinned) => save({ horizonPinned })}
-          />
-          <SwitchRow
-            label="Low-Battery Mode"
-            title="Low-Battery Mode"
-            note="Pause the scenery and simplify today’s list for this session."
-            checked={low}
-            set={setLow}
-          />
-        </div>
-        {mine && (
-          <div className="desk-options">
-            <Choice
-              title="Dock pins"
-              note={
-                active
-                  ? 'Scenes put their own modules first. Your pins follow.'
-                  : 'Choose up to two modules beside Home.'
-              }
-            >
-              {Array.from({ length: Math.min(2, pins.length + 1) }, (_, index) => (
-                <select
-                  key={index}
-                  className="input"
-                  aria-label={`Dock pin ${index + 1}`}
-                  value={pins[index] ?? ''}
-                  onChange={(event) => {
-                    const next = [...pins];
-                    next[index] = event.target.value;
-                    save({ mobilePinnedTabs: ['dashboard', ...next.filter(Boolean)] });
-                  }}
-                >
-                  <option value="">Unpinned</option>
-                  {pins[index] && !available.some((m) => m.id === pins[index]) && (
-                    <option value={pins[index]}>Unavailable</option>
-                  )}
-                  {available.map(({ id, displayName }) => (
-                    <option key={id} value={id} disabled={pins[index] !== id && pins.includes(id)}>
-                      {displayName}
-                    </option>
-                  ))}
-                </select>
-              ))}
-            </Choice>
+    <>
+      {mine && (
+        <Choice
+          title="Dock pins"
+          note={
+            active
+              ? 'Scenes put their own modules first. Your pins follow.'
+              : 'Choose up to two modules beside Home.'
+          }
+        >
+          <div className="pin-choices">
+            {Array.from({ length: Math.min(2, pins.length + 1) }, (_, index) => (
+              <select
+                key={index}
+                className="input"
+                aria-label={`Dock pin ${index + 1}`}
+                value={pins[index] ?? ''}
+                onChange={(event) => {
+                  const next = [...pins];
+                  next[index] = event.target.value;
+                  save({ mobilePinnedTabs: ['dashboard', ...next.filter(Boolean)] });
+                }}
+              >
+                <option value="">Unpinned</option>
+                {pins[index] && !available.some((m) => m.id === pins[index]) && (
+                  <option value={pins[index]}>Unavailable</option>
+                )}
+                {available.map(({ id, displayName }) => (
+                  <option key={id} value={id} disabled={pins[index] !== id && pins.includes(id)}>
+                    {displayName}
+                  </option>
+                ))}
+              </select>
+            ))}
           </div>
-        )}
-      </div>
+        </Choice>
+      )}
+      <SwitchRow
+        label="Low-Battery Mode"
+        title="Low-Battery Mode"
+        note="Pause the scenery and simplify today’s list for this session."
+        checked={low}
+        set={setLow}
+      />
       {mine && (
         <div className="personal-links">
-          <Action onClick={() => editHome(false)}>
-            <LayoutGrid size={17} />
-            Arrange widgets
-          </Action>
-          <Action onClick={() => editHome(true)}>
-            <Sparkles size={17} />
-            {active ? `Scenes · ${active.name}` : 'Scenes'}
-          </Action>
-          <Action onClick={() => navigate('/plugins')}>
-            <Blocks size={17} />
-            Manage modules
-          </Action>
-          <Action onClick={() => navigate('/forge')}>
-            <Layers size={17} />
-            Trifena Forge
-          </Action>
-        </div>
-      )}
-    </Group>
-  );
-}
-
-const shortcuts = [
-  ['personal-dashboard', 'Dashboard & shortcuts', LayoutGrid],
-  ['personal-surface', 'Colour & spacing', Palette],
-  ['personal-text', 'Text & headings', Type],
-  ['personal-motion', 'Motion & navigation', Compass],
-  ['personal-locale', 'Place & time', Globe],
-] as const;
-
-function Preview({ preferences: p }: { preferences: UserPreferences }) {
-  const world = worlds.find(([id]) => id === (p.artWorld ?? firstWorld));
-  const light = lights.find(([id]) => id === p.themeMode);
-  return (
-    <aside className="live-sample" aria-label="Live preview">
-      <span className="sample-sky" aria-hidden="true" />
-      <div className="sample-words">
-        <p className="eyebrow">Live preview</p>
-        <h3>
-          {world?.[1]} · {light?.[1]}
-        </h3>
-        <p className="quiet">
-          {p.serifHeadings ? 'Serif' : 'Sans'} · {p.fontScale}% · {p.density}
-        </p>
-        <nav aria-label="Customization shortcuts">
-          {shortcuts.map(([id, label, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => {
-                const panel = document.getElementById(id);
-                panel?.focus({ preventScroll: true });
-                panel?.scrollIntoView({ block: 'start' });
-              }}
-            >
-              <Icon size={17} aria-hidden="true" />
-              {label}
-              <ArrowDownRight size={16} aria-hidden="true" />
+          {(
+            [
+              ['Arrange widgets', 'Size, order and what stays', LayoutGrid, () => editHome(false)],
+              [
+                'Scenes',
+                active ? `${active.name} is on` : 'A layout for a time of day',
+                Sparkles,
+                () => editHome(true),
+              ],
+              ['Manage modules', 'Turn rooms on or off', Blocks, () => navigate('/plugins')],
+              ['Trifena Forge', 'Build a tracker of your own', Layers, () => navigate('/forge')],
+            ] as const
+          ).map(([label, says, Icon, run]) => (
+            <button key={label} type="button" aria-label={label} onClick={run}>
+              <Icon size={18} aria-hidden="true" />
+              <span>
+                <strong>{label}</strong>
+                <small>{says}</small>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           ))}
-        </nav>
-      </div>
-    </aside>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -225,83 +168,66 @@ function Appearance({
       preferences={preferences}
       zone={profile.timezone}
       save={save}
-      sample={<Preview preferences={preferences} />}
-      dashboard={<PersonalDashboard preferences={preferences} save={save} />}
-      reading={
-        <Group
-          id="personal-text"
-          title="Text & Headings"
-          note="Set the size and style of your type."
-        >
-          <Options
-            title="Text size"
-            options={[
-              [95, '95%'],
-              [100, '100%'],
-              [108, '108%'],
-            ]}
-            value={preferences.fontScale ?? 100}
-            set={(fontScale) => save({ fontScale })}
-          />
-          <Options
-            title="Headings"
-            options={[
-              ['serif', 'Serif'],
-              ['sans', 'Sans'],
-            ]}
-            value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
-            set={(style) => save({ serifHeadings: style === 'serif' })}
-          />
-        </Group>
-      }
-    >
-      <Group
-        id="personal-locale"
-        title="Place & Time"
-        note="Set your calendar and default currency."
-      >
-        <Options
-          title="Week starts on"
-          options={[
-            ['monday', 'Monday'],
-            ['sunday', 'Sunday'],
-          ]}
-          value={preferences.weekStart}
-          set={(weekStart) => save({ weekStart })}
-          note={
+      more={[
+        {
+          id: 'dashboard',
+          title: 'Dashboard',
+          note: 'What stays in reach. The layout itself opens on your dashboard.',
+          Icon: LayoutGrid,
+          content: <PersonalDashboard preferences={preferences} save={save} />,
+        },
+        {
+          id: 'region',
+          title: 'Region',
+          note: 'Your calendar and the currency you think in.',
+          Icon: Globe,
+          content: (
             <>
-              Your day follows <strong>{profile.timezone}</strong>.
-            </>
-          }
-        >
-          {here !== profile.timezone && (
-            <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
-              Follow this device instead ({here})
-            </Action>
-          )}
-        </Options>
-        <label className="choice">
-          <span className="choice-head">Currency</span>
-          <select
-            className="input"
-            value={profile.displayCurrency}
-            onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
-          >
-            {[true, false].map((usual) => (
-              <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
-                {Object.values(ISO_4217_CURRENCIES)
-                  .filter((c) => common.includes(c.code) === usual)
-                  .map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} · {c.name}
-                    </option>
+              <Options
+                title="Week starts on"
+                options={[
+                  ['monday', 'Monday'],
+                  ['sunday', 'Sunday'],
+                ]}
+                value={preferences.weekStart}
+                set={(weekStart) => save({ weekStart })}
+                note={
+                  <>
+                    Your day follows <strong>{profile.timezone}</strong>.
+                  </>
+                }
+              >
+                {here !== profile.timezone && (
+                  <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
+                    Follow this device instead ({here})
+                  </Action>
+                )}
+              </Options>
+              <Choice title="Currency" note="New amounts start with it.">
+                <select
+                  className="input"
+                  aria-label="Currency"
+                  value={profile.displayCurrency}
+                  onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
+                >
+                  {[true, false].map((usual) => (
+                    <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
+                      {Object.values(ISO_4217_CURRENCIES)
+                        .filter((c) => common.includes(c.code) === usual)
+                        .map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code} · {c.name}
+                          </option>
+                        ))}
+                    </optgroup>
                   ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-      </Group>
-    </Studio>
+                </select>
+              </Choice>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }
 

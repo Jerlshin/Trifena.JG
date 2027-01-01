@@ -774,3 +774,6 @@
     padding-inline: 0;
   }
 }
+.habit-next .eyebrow {
+  color: var(--accent-ink);
+}

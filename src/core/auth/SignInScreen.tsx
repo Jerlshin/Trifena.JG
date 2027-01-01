@@ -1,8 +1,10 @@
 import { type AuthAdapter, type SignInStop, SignInStopped } from '@core/data/types';
 import { SafeView } from '@core/recovery/Recovery';
-import { unroll, useKeptPrints } from '@core/theme/plates';
+import { paint, unroll, useKeptPrints } from '@core/theme/plates';
 import {
+  type ArtStyle,
   daylight,
+  firstStyle,
   firstWorld,
   preview as sample,
   useThemeSync,
@@ -15,11 +17,14 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  Brush,
   Feather,
   Flower2,
+  Leaf,
   Moon,
   MoonStar,
   Mountain,
+  Palette,
   Pause,
   Play,
   Sun,
@@ -42,10 +47,16 @@ const hours = [
 ] as const;
 type Hour = (typeof hours)[number][0];
 const places = [
-  ['letter', 'Letter', Feather],
   ['river', 'River', Mountain],
+  ['letter', 'Letter', Feather],
   ['coast', 'Coast', Waves],
 ] as const;
+const hands = [
+  ['natural', 'Natural', Leaf],
+  ['artistic', 'Artistic', Palette],
+  ['painting', 'Painting', Brush],
+] as const;
+type Choice = { world?: World; light?: Hour; style?: ArtStyle };
 const reasons: Record<SignInStop, string> = {
   closed: 'The Google window closed before you were signed in. Open it again whenever you like.',
   blocked:
@@ -154,7 +165,8 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light',
   );
   const [world, visit] = useState<World>(firstWorld);
-  const wish = useRef({ world, light });
+  const [style, pick] = useState<ArtStyle>(firstStyle);
+  const wish = useRef({ world, light, style });
   const [paused, pause] = useState(false);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const phone = useMedia('(max-width: 767px)');
@@ -163,22 +175,26 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   const matte = lowPower || phone;
   const still = paused || reduced || lowPower;
   useReflection(matte || still);
-  useThemeSync(light, 'sage', 'linen', 'balanced', 100, true, { artWorld: world });
-  useKeptPrints(world, daylight(light, false));
+  useThemeSync(light, 'sage', 'linen', 'balanced', 100, true, {
+    artWorld: world,
+    artStyle: style,
+  });
+  useKeptPrints(style, world, daylight(light, false));
   // A hand coming near is reason enough to fetch a print, except where data is counted.
-  function look(choice: { world?: World; light?: Hour }) {
-    const { world, light } = { ...wish.current, ...choice };
-    if (!lowPower) void unroll(world, daylight(light, false));
+  function look(choice: Choice) {
+    const { world, light, style } = { ...wish.current, ...choice };
+    if (!lowPower) void unroll(style, world, daylight(light, false));
   }
   // The next print is unrolled before the page turns to it, so nobody looks at an empty sky.
-  async function turn(choice: { world?: World; light?: Hour }) {
+  async function turn(choice: Choice) {
     const now = { ...wish.current, ...choice };
     wish.current = now;
-    await unroll(now.world, daylight(now.light, false));
+    await unroll(now.style, now.world, daylight(now.light, false));
     if (wish.current !== now) return;
     const next = () => {
       visit(now.world);
       change(now.light);
+      pick(now.style);
     };
     if (still) next();
     else startTransition(next);
@@ -207,6 +223,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     try {
       // What was asked for last, even if its print is still on the way.
       sample.artWorld = wish.current.world;
+      sample.artStyle = wish.current.style;
       sample.themeMode = wish.current.light;
       await auth.signInWithGoogle();
     } catch (error) {
@@ -237,10 +254,13 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   return (
     <main className="welcome" data-matte={matte} data-still={still}>
       <section className="cover" aria-label="Trifena" id="beginning">
-        <ViewTransition key={world + light} name="landscape">
+        <ViewTransition key={style + world + light} name="landscape">
           <Landscape quiet={matte || still} warmth={0.45} />
         </ViewTransition>
         <div className="blossoms" aria-hidden="true">
+          {style === 'natural' && world !== 'letter' && (
+            <img src={paint(style, 'bough')} alt="" width="960" height="640" />
+          )}
           <i />
           <i />
           <i />
@@ -315,6 +335,22 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
                 </button>
               ))}
             </fieldset>
+            <fieldset aria-label="Art style">
+              {hands.map(([key, name, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={name}
+                  title={name}
+                  aria-pressed={style === key}
+                  onPointerEnter={() => look({ style: key })}
+                  onClick={() => void turn({ style: key })}
+                >
+                  <Icon size={18} />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </fieldset>
             <fieldset aria-label="Time of day">
               {hours.map(([key, name, Icon]) => (
                 <button
@@ -336,6 +372,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
       </section>
       <SafeView label="The rooms and rituals">
         <Chapters
+          style={style}
           waiting={
             <p className="chapter-wait" role="status">
               Opening the rooms…
@@ -347,7 +384,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
         <Waterlight />
         <div className="chapter-pair">
           <div className="bookplate" aria-hidden="true">
-            <img src="/art/book.webp?v=3" alt="" loading="lazy" width="672" height="672" />
+            <img src={paint(style, 'book')} alt="" loading="lazy" width="672" height="672" />
           </div>
           <div className="chapter-copy">
             <p className="engraving eyebrow">Keepsakes</p>

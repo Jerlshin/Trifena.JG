@@ -11,6 +11,8 @@ const worker = readFileSync(`${root}/sw.js`, 'utf8');
 assert(!html.includes('fonts.googleapis.com'), 'Type must be self-hosted');
 for (const file of [
   'art/proofs.webp',
+  'art/natural/proofs.webp',
+  'art/painting/proofs.webp',
   'art/prints.svg',
   'fonts/dm-sans.woff2',
   'fonts/fraunces.woff2',
@@ -19,24 +21,22 @@ for (const file of [
   assert(worker.includes(file), `Missing offline asset ${file}`);
 }
 for (const illustration of ['book', 'pair', 'bough']) {
-  assert(
-    !worker.includes(`art/${illustration}.webp`),
-    `Welcome-only art in precache: ${illustration}`,
-  );
+  assert(!worker.includes(`${illustration}.webp`), `Welcome-only art in precache: ${illustration}`);
 }
-// Three places, four hours, two shapes and one bank. A device asks for the ones it shows and no others.
-for (const world of ['letter', 'river', 'coast'])
-  for (const hour of ['morning', 'golden', 'evening', 'night'])
-    for (const [shape, limit] of [
-      ['', 300_000],
-      ['-phone', 200_000],
-      ['-bank', 180_000],
-    ]) {
-      const file = `art/${world}-${hour}${shape}.webp`;
-      assert(!worker.includes(file), `Optional print in precache: ${file}`);
-      const size = readFileSync(`${root}/${file}`).length;
-      assert(size < limit, `${file} weighs ${size} B, more than ${limit}`);
-    }
+// Three styles, three places, four hours, two shapes and a closing scene. A device asks for the ones it shows and no others.
+for (const style of ['', 'natural/', 'painting/'])
+  for (const world of ['letter', 'river', 'coast'])
+    for (const hour of ['morning', 'golden', 'evening', 'night'])
+      for (const [shape, limit] of [
+        ['', 300_000],
+        ['-phone', 200_000],
+        ['-bank', 180_000],
+      ]) {
+        const file = `art/${style}${world}-${hour}${shape}.webp`;
+        assert(!worker.includes(file), `Optional print in precache: ${file}`);
+        const size = readFileSync(`${root}/${file}`).length;
+        assert(size < limit, `${file} weighs ${size} B, more than ${limit}`);
+      }
 const initial = new Set(Array.from(html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g), (m) => m[1]));
 assert(initial.has('registerSW.js'));
 const files = [
