@@ -24,6 +24,7 @@ for (const world of ['letter', 'river', 'coast'])
     for (const [shape, limit] of [
       ['', 300_000],
       ['-phone', 200_000],
+      ...(world === 'letter' ? [['-bank', 180_000]] : []),
     ]) {
       const file = `art/${world}-${hour}${shape}.webp`;
       assert(!worker.includes(file), `Optional print in precache: ${file}`);

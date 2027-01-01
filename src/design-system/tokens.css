@@ -390,49 +390,54 @@
 /* Three places, each printed anew for four hours. A phone gets the upright print. Nothing is asked
    for until a surface shows it. theme/plates.ts spells the same names. */
 :root {
-  --letter: url("/art/letter-morning.webp");
+  --letter: url("/art/letter-morning.webp?v=2");
+  --letter-bank: url("/art/letter-morning-bank.webp");
   --river: url("/art/river-morning.webp");
   --coast: url("/art/coast-morning.webp");
 }
 :root[data-light="golden"] {
-  --letter: url("/art/letter-golden.webp");
+  --letter: url("/art/letter-golden.webp?v=2");
+  --letter-bank: url("/art/letter-golden-bank.webp");
   --river: url("/art/river-golden.webp");
   --coast: url("/art/coast-golden.webp");
 }
 :root[data-light="evening"] {
-  --letter: url("/art/letter-evening.webp");
+  --letter: url("/art/letter-evening.webp?v=2");
+  --letter-bank: url("/art/letter-evening-bank.webp");
   --river: url("/art/river-evening.webp");
   --coast: url("/art/coast-evening.webp");
 }
 :root[data-light="night"] {
-  --letter: url("/art/letter-night.webp");
+  --letter: url("/art/letter-night.webp?v=2");
+  --letter-bank: url("/art/letter-night-bank.webp");
   --river: url("/art/river-night.webp");
   --coast: url("/art/coast-night.webp");
 }
 @media (max-width: 767px) {
   :root {
-    --letter: url("/art/letter-morning-phone.webp");
+    --letter: url("/art/letter-morning-phone.webp?v=2");
     --river: url("/art/river-morning-phone.webp");
     --coast: url("/art/coast-morning-phone.webp");
   }
   :root[data-light="golden"] {
-    --letter: url("/art/letter-golden-phone.webp");
+    --letter: url("/art/letter-golden-phone.webp?v=2");
     --river: url("/art/river-golden-phone.webp");
     --coast: url("/art/coast-golden-phone.webp");
   }
   :root[data-light="evening"] {
-    --letter: url("/art/letter-evening-phone.webp");
+    --letter: url("/art/letter-evening-phone.webp?v=2");
     --river: url("/art/river-evening-phone.webp");
     --coast: url("/art/coast-evening-phone.webp");
   }
   :root[data-light="night"] {
-    --letter: url("/art/letter-night-phone.webp");
+    --letter: url("/art/letter-night-phone.webp?v=2");
     --river: url("/art/river-night-phone.webp");
     --coast: url("/art/coast-night-phone.webp");
   }
 }
 :root {
   --plate: var(--letter);
+  --continuation: var(--letter-bank);
   --proofs: url("/art/proofs.webp");
   --proof-row: 0%;
 }
@@ -455,7 +460,7 @@
 /* The pigments of each place and hour, taken from its print. Glass, ink and water are mixed from
    these four. `:where` leaves the last word to the quieter settings below. */
 :root {
-  --paper-sky: #ecdcd1;
+  --paper-sky: #f9e4dc;
   --shade: #f5eeeb;
   --ink-sky: #35213a;
   --water: #62568c;
@@ -531,6 +536,7 @@
 }
 :root[data-richness="paper"] {
   --plate: none;
+  --continuation: none;
   --print-opacity: 0;
   --shade: var(--bg-canvas);
   --paper-sky: var(--bg-canvas);
@@ -625,6 +631,8 @@
   --land: clamp(38rem, 50vw, 62rem);
   --shoreline: calc(var(--land) * 0.8);
   --near-bank: clamp(17rem, 27vw, 32rem);
+  --bank-depth: max(18rem, 52vw);
+  --bank-clearance: max(16rem, 44vw);
   --hush: var(--paper-sky);
   --sun-x: 74.8%;
   --sun-y: 36%;

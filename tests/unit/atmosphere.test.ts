@@ -48,9 +48,18 @@ it('opens every place in every light with a print of its own, lying and upright'
     for (const hour of ['morning', 'golden', 'evening', 'night'])
       for (const shape of ['', '-phone']) {
         const print = `/art/${world}-${hour}${shape}.webp`;
-        expect(palette).toContain(`--${world}: url("${print}")`);
+        const edition = world === 'letter' ? '?v=2' : '';
+        expect(palette).toContain(`--${world}: url("${print}${edition}")`);
         expect(existsSync(`public${print}`), print).toBe(true);
       }
+});
+it('gives the water its own print in every light', () => {
+  const palette = readFileSync('src/design-system/tokens.css', 'utf8');
+  for (const hour of ['morning', 'golden', 'evening', 'night']) {
+    const path = `/art/letter-${hour}-bank.webp`;
+    expect(palette).toContain(`--letter-bank: url("${path}")`);
+    expect(existsSync(`public${path}`), path).toBe(true);
+  }
 });
 it('starts in the love letter and leaves a place someone chose alone', () => {
   const world = () => document.documentElement.dataset.world;

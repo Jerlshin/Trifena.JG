@@ -1414,3 +1414,124 @@
     border-left: 0;
   }
 }
+
+/* The jetty opens onto the garden. Keep the view clear down to the waterline. */
+[data-world="letter"] .cover .landscape {
+  mask-image: linear-gradient(black 82%, transparent);
+}
+[data-world="letter"] .cover .landscape::after {
+  background:
+    linear-gradient(to top, color-mix(in srgb, var(--shore) 36%, transparent), transparent 28%),
+    radial-gradient(
+      ellipse 61% 79% at 6% 35%,
+      var(--paper-sky) 14%,
+      color-mix(in srgb, var(--paper-sky) 87%, transparent) 48%,
+      transparent 88%
+    ),
+    linear-gradient(var(--paper-sky), transparent 18%);
+}
+[data-world="letter"] .cover .woodcut {
+  --print-position: 72% 56%;
+}
+
+/* The top half of the water study fills the long chapters. Restore the full colour at
+   their outer edges, keeping the paper dry under the words and controls. */
+[data-world="letter"] .welcome::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: var(--cover-depth) 0 var(--bank-clearance);
+  background: var(--continuation) center top / auto 195% no-repeat;
+  opacity: 0.29;
+  mask-image: linear-gradient(transparent, black var(--chapter-gap), black 88%, transparent);
+}
+[data-world="letter"] .sanctuary::before,
+[data-world="letter"] .devotion::before {
+  background: var(--continuation) right top / max(100%, 68rem) auto no-repeat;
+  mask-image: linear-gradient(transparent, black 24%, black 65%, transparent);
+  opacity: 0.65;
+}
+[data-world="letter"] .sanctuary::after {
+  display: none;
+}
+[data-world="letter"] .devotion::before {
+  background-position: left 30%;
+  transform: none;
+}
+[data-world="letter"] .sanctuary {
+  background: radial-gradient(ellipse 50% 60% at 26% 53%, var(--vellum) 40%, transparent);
+}
+[data-world="letter"] .sanctuary::before {
+  background-image:
+    linear-gradient(to right, var(--vellum) 20%, transparent 83%), var(--continuation);
+}
+[data-world="letter"] .devotion::before {
+  background-image:
+    radial-gradient(ellipse 62% 54% at 61% 30%, var(--vellum) 42%, transparent),
+    linear-gradient(to left, var(--vellum) 28%, transparent 76%), var(--continuation);
+}
+[data-world="letter"] .last-print::before {
+  background:
+    linear-gradient(to top, var(--shore) 8%, transparent 37%),
+    var(--continuation) 56% 74% / max(100%, 29rem) auto no-repeat;
+  mask-image: linear-gradient(transparent, black 31%);
+  top: auto;
+  height: var(--bank-depth);
+}
+[data-world="letter"] .last-print .chapter-pair {
+  padding-bottom: var(--bank-clearance);
+}
+@media (max-aspect-ratio: 5 / 4), (max-width: 880px) {
+  [data-world="letter"] .cover .landscape {
+    mask-image: linear-gradient(transparent, black 25%, black 83%, transparent);
+  }
+  [data-world="letter"] .cover .landscape::after {
+    background: linear-gradient(
+      var(--paper-sky),
+      transparent 32%,
+      transparent 64%,
+      color-mix(in srgb, var(--shore) 45%, transparent)
+    );
+  }
+  [data-world="letter"] .cover .woodcut {
+    --print-position: 81% center;
+  }
+}
+@media (max-width: 900px) {
+  [data-world="letter"] .sanctuary::before,
+  [data-world="letter"] .devotion::before {
+    background-image:
+      radial-gradient(ellipse 60% 100% at center, var(--vellum) 42%, transparent),
+      var(--continuation);
+    background-size:
+      cover,
+      auto 200%;
+    background-position:
+      center,
+      right top;
+  }
+  [data-world="letter"] .devotion::before {
+    background-position:
+      center,
+      left 8%;
+  }
+}
+@media (max-width: 767px) {
+  [data-world="letter"] .cover .woodcut {
+    --print-position: 50% 55%;
+  }
+  [data-world="letter"] .cover .landscape::after {
+    background: linear-gradient(
+      var(--paper-sky),
+      transparent 18%,
+      transparent 57%,
+      color-mix(in srgb, var(--shore) 46%, transparent)
+    );
+  }
+}
+
+[data-world="letter"] .wander {
+  background: color-mix(in srgb, var(--shore) 78%, transparent);
+  padding-right: var(--space-4);
+  border-radius: var(--radius-pill);
+}

@@ -515,8 +515,12 @@ body:has(> .veil) .notifications {
   opacity: 0.86;
 }
 @media (max-width: 767px) {
+  /* Keep the same touch area along the edge, clear of the first column
+     of checkboxes as the page scrolls under the ribbon. */
   .ribbon {
     left: 0;
+    width: var(--space-8);
+    height: var(--touch);
   }
   .ribbon::before {
     left: var(--unit);
