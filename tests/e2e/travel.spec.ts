@@ -488,7 +488,9 @@ test.describe('on a laptop', () => {
     await stands.selectOption('Memory');
     await page.keyboard.press('Escape');
     await expect(part(page, 'For next time')).toBeVisible();
-    expect(await kept(page, 'iberia')).toMatchObject({ phase: 'Memory', phaseSet: true });
+    await expect
+      .poll(() => kept(page, 'iberia'))
+      .toMatchObject({ phase: 'Memory', phaseSet: true });
   });
   test('what was spent comes from Money, and without Money there is no word of it', async ({
     page,

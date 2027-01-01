@@ -63,6 +63,16 @@ for (const [width, height] of viewports)
         await open(page, lived());
         await expect(page.locator('.tile[data-form="habits"] .stone')).toHaveCount(3);
         await expect(page.locator('.daily-verse')).toBeVisible();
+        await expect(page.locator('.light-of-day')).toHaveText(light);
+        const first = await page
+          .locator('.tile')
+          .evaluateAll((tiles) => tiles.slice(0, 4).map((t) => t.getAttribute('data-form')));
+        expect(first).toEqual(['habits', 'tasks', 'journal', 'body']);
+        const rings = await page
+          .locator('.stone-face')
+          .evaluateAll((faces) => faces.map((f) => f.getBoundingClientRect().top));
+        expect(new Set(rings).size).toBe(1);
+        await expect(page.locator('.stone-grace').first()).toHaveText('Grace');
         await picture(page, 'top');
         // Every widget is itself: no two of them share their outline and their ground.
         const looks = await page.locator('.tile').evaluateAll((tiles) =>
@@ -130,6 +140,22 @@ test('a seed opens the first page of its room, and the room blooms on the canvas
   await sound(page);
 });
 
+test('a reference without a verse or reflection appears once with its edition and action', async ({
+  page,
+}) => {
+  const docs = lived().flatMap(([path, row]): [string, unknown][] => {
+    if (!path.includes('/modules/scripture/')) return [[path, row]];
+    if (!path.endsWith('/v0')) return [];
+    const verse = row as { payload: object };
+    return [[path, { ...verse, payload: { ...verse.payload, body: ' ', text: '' } }]];
+  });
+  await enter(page, docs);
+  const sky = page.locator('.daily-verse');
+  await expect(sky.getByText('Sirach 2:1–6', { exact: true })).toHaveCount(1);
+  await expect(sky).toContainText('RSV-2CE');
+  await expect(sky.getByRole('button', { name: 'Reflect' })).toBeVisible();
+});
+
 test('a stone can rest for a day, and the day says so', async ({ page }) => {
   await enter(page, lived());
   const stone = page.locator('.stone', { hasText: 'Read before bed' });
@@ -182,6 +208,74 @@ for (const [width, height] of viewports)
     await summon(page);
     await page.mouse.move(width / 2, height / 2);
     await expect(nav(page)).toHaveAttribute('data-low', 'true');
+  });
+
+for (const [width, height] of viewports)
+  test(`Home keeps the grid and focus clear of both bars · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await enter(page, lived());
+    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const grid = await page.locator('.tile').evaluateAll((tiles) =>
+      tiles.slice(0, 4).map((t) => {
+        const { top, left, width, right } = t.getBoundingClientRect();
+        const arrow = t.querySelector('.way-in')?.getBoundingClientRect();
+        if (!arrow) throw Error('Missing widget entrance');
+        return [top, left, width, right - arrow.right, arrow.top - top];
+      }),
+    );
+    for (const col of [2, 3, 4])
+      expect(new Set(grid.map((row) => Math.round(row[col] ?? 0))).size).toBe(1);
+    if (width >= 768) {
+      expect(grid[0]?.[0]).toBe(grid[1]?.[0]);
+      expect(grid[2]?.[0]).toBe(grid[3]?.[0]);
+      expect(grid[0]?.[1]).toBe(grid[2]?.[1]);
+      expect(grid[1]?.[1]).toBe(grid[3]?.[1]);
+    }
+    const clear = () =>
+      page.evaluate(() => {
+        const space = document.querySelector('.workspace');
+        const bar = document.querySelector('.horizon');
+        if (!space || !bar) throw Error('Missing workspace or Horizon Bar');
+        const floor = innerHeight - Number.parseFloat(getComputedStyle(space, '::after').height);
+        const controls = document.querySelectorAll(
+          '.orb, .petal:not([inert]), .dock[data-low="true"] .whisper, .dock[data-low="false"] .berth',
+        );
+        return {
+          floor: [...controls].every((e) => floor <= e.getBoundingClientRect().top),
+          ceiling:
+            scrollY === 0 ||
+            bar.getAttribute('data-tucked') === 'true' ||
+            getComputedStyle(bar, '::before').content !== 'none',
+        };
+      });
+    const grace = page.locator('.stone-grace').last();
+    await expect(grace).toBeInViewport({ ratio: 1 });
+    expect(
+      await grace.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 1));
+      }),
+    ).toBe(true);
+    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    await roll(page, 650);
+    await expect(nav(page)).toHaveAttribute('data-low', 'true');
+    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    await roll(page, 480);
+    await expect(nav(page)).toHaveAttribute('data-low', 'false');
+    expect(await clear()).toEqual({ floor: true, ceiling: true });
+    await page.locator('.stone-face').first().focus();
+    await page.keyboard.press('Tab');
+    const focused = page.locator('.stone-name:focus');
+    await expect(focused).toBeFocused();
+    await expect
+      .poll(() =>
+        focused.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }),
+      )
+      .toBe(true);
   });
 
 test('both bars can be reached with the keyboard alone', async ({ page }) => {

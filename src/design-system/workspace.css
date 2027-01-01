@@ -1097,3 +1097,40 @@ body:has(> .veil) .notifications {
 .desk[data-quiet="true"] .manuscript .paper {
   min-height: 60dvh;
 }
+
+/* Home keeps the painted sky at the start. On the way back, give the bar a clear
+   margin before any type reaches the glass. A fixed edge never moves the document. */
+.horizon[data-under]:not([data-tucked="true"])::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: calc(-1 * (env(safe-area-inset-top) + var(--space-4))) calc(-1 * var(--ledge))
+    calc(-1 * var(--unit));
+  background: linear-gradient(var(--paper-sky), var(--fog));
+  box-shadow: var(--sky-edge);
+  pointer-events: auto;
+}
+/* The dock, its thread and the dial get an opaque, hit-tested margin. Keep the
+   edge outside the dock so a scroll that begins here never starts a dock gesture. */
+.desk[data-home] .dock::before {
+  content: none;
+}
+.desk[data-home][data-quiet="false"][data-keyboard="false"] .workspace::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--layer-edge);
+  height: calc(var(--mooring) + var(--orb) + var(--touch));
+  background: linear-gradient(var(--fog), var(--lagoon-tint));
+  box-shadow: var(--water-edge);
+}
+.desk[data-home][data-quiet="false"][data-keyboard="false"][data-dock="low"] .workspace::after {
+  height: calc(var(--mooring) + var(--orb) - var(--space-3));
+}
+.desk[data-home] #workspace {
+  padding-bottom: calc(var(--mooring) + var(--orb) + var(--touch) + var(--space-8));
+}
+html:has(.desk[data-home]) {
+  scroll-padding-block: calc(env(safe-area-inset-top) + var(--sky-clearance) + var(--space-6))
+    calc(var(--mooring) + var(--orb) + var(--touch) + var(--space-6));
+}

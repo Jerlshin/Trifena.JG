@@ -471,7 +471,7 @@ for (const theme of ['light', 'dark'])
       await shot('page');
       await page.goto('/');
       await expect(button(page, 'Open habits')).toBeVisible();
-      await page.getByText('Today’s Habits & Momentum').scrollIntoViewIfNeeded();
+      await page.getByRole('heading', { name: 'Today’s habits' }).scrollIntoViewIfNeeded();
       await shot('widget');
     }
   });

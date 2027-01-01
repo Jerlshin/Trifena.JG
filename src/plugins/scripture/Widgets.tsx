@@ -143,25 +143,28 @@ function Sky({ blessing }: { blessing: string }) {
   if (!found) return <p className="sr-only">Turning the page…</p>;
   const plan = first ?? (plans ? found.plan : undefined);
   const v = found.verse?.payload;
-  const thought = v?.reflections?.at(-1)?.text || v?.body;
-  const words = v && (v.text || thought || label(v));
+  const words = v?.text?.trim() || v?.reflections?.at(-1)?.text.trim() || v?.body?.trim();
   const next = plan && model.placeOf(plan).next;
   const mayRead =
     plan && model.own && (model.canEdit(plan) || (model.circle && model.canAdd)) && next;
   return (
     <>
-      {v && words ? (
-        <figure className="daily-verse" data-long={words.length > 150 || undefined}>
+      {v ? (
+        <figure className="daily-verse" data-long={(words && words.length > 150) || undefined}>
           <h2 className="sr-only">
             {model.space.circle ? 'A verse from our circle' : 'A verse you kept'}
           </h2>
-          <blockquote dir="auto">
-            {words.slice(0, 340)}
-            {words.length > 340 && '…'}
-          </blockquote>
+          {words ? (
+            <blockquote dir="auto">
+              {words.slice(0, 340)}
+              {words.length > 340 && '…'}
+            </blockquote>
+          ) : (
+            <p className="blessing">{label(v)}</p>
+          )}
           <figcaption>
             <span className="own-verse-name">
-              {label(v)}
+              {words && label(v)}
               <Edition name={v.translation} />
             </span>
             <button

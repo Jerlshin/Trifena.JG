@@ -211,6 +211,9 @@ test('places: folders with levels, tags like a book index, months, and a new fol
   await expect(count).toHaveText('200 notes');
 
   await places.getByRole('button', { name: 'When you wrote' }).click();
+  // The calendar starts in the current year. Its only other year is the sample shelf's.
+  const previous = button(page, 'Year before');
+  if (await previous.isEnabled()) await previous.click();
   await expect(page.getByText(/^200 notes on 200 days in 2026/)).toBeVisible();
   await sound(page);
   await page.getByRole('button', { name: '31 notes in May 2026' }).click();

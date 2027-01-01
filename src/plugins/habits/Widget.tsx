@@ -44,8 +44,7 @@ export default function Widget({
   const partner = spaces.find(
     (s) => s.root.startsWith('users/') && s.role !== 'owner' && s.scopes.habits !== 'private',
   );
-  const title =
-    typeof config?.label === 'string' && config.label ? config.label : 'Today’s Habits & Momentum';
+  const title = typeof config?.label === 'string' && config.label ? config.label : 'Today’s habits';
   const only = typeof config?.filter === 'string' ? config.filter.toLowerCase() : '';
   const rows = only ? active.filter((h) => anchorOf(h).toLowerCase() === only) : active;
   const asks = rows.filter((h) => !['none', 'break'].includes(model.pointOf(h, today).state));
@@ -106,23 +105,7 @@ export default function Widget({
     );
     return (
       <>
-        <p className="tide-line">
-          {day.total ? (
-            day.kept === day.total ? (
-              <strong>That is today.</strong>
-            ) : (
-              <>
-                <strong>
-                  {day.kept} of {day.total} kept
-                </strong>
-                {next && size === '2x2' && <span> Next, {next.payload.title}.</span>}
-              </>
-            )
-          ) : (
-            'Nothing is planned today.'
-          )}
-          {day.resting > 0 && <small> {day.resting} resting</small>}
-        </p>
+        {next && size === '2x2' && <p className="tide-line">Next, {next.payload.title}.</p>}
         {size === '2x2' && model.on('anchors')
           ? groups(shown, now).map((g) => (
               <section key={g.anchor} aria-label={g.anchor}>
@@ -136,7 +119,22 @@ export default function Widget({
   }
   return (
     <div className="widget stack tracking-widget">
-      <Crest title={title} door="Open habits" go={go} />
+      <Crest
+        title={title}
+        kicker={
+          model.canLog &&
+          rows.length > 0 &&
+          !wide &&
+          size !== '1x1' && (
+            <span className="tide-line">
+              {day.total ? `${day.kept} of ${day.total} kept` : 'Nothing planned'}
+              {day.resting > 0 && ` · ${day.resting} resting`}
+            </span>
+          )
+        }
+        door="Open habits"
+        go={go}
+      />
       {body()}
       {mine && partner && size !== '1x1' && (
         <Pulse model={model} root={partner.root} title={partner.title} />

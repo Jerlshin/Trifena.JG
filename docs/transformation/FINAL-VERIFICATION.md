@@ -213,3 +213,18 @@ Found and fixed on the way:
 Physical touch, safe areas, on-screen keyboards, battery use, assistive technology and signing in with a real Google account remain manual checks.
 
 Merge `2ab623a` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` confirmed HTTP/2 200 with exact bytes and security headers for 25 routes and 23 assets, 404 for a missing chunk, and 403 `PERMISSION_DENIED` for four unauthenticated Firestore requests. Signed-out Chromium at 1440 × 900 and 390 × 844 reported no console errors, warnings, page errors, failed requests, CSP or axe violations and no overflow.
+
+## Signed-in Home refinement · 1 January 2027
+
+The starter layout puts Habits, Focus, 10-Second Check-In and Body first. A visit leaves saved preferences untouched. Scenes and manually rearranged layouts retain their order. The Home grid aligns the widget edges and entrances while preserving the different materials. The Horizon Bar and Living Dock have their own margins on Home, and keyboard focus scrolls clear of them. The other routes, server, adapters, rules, indexes and hosting configuration are unchanged.
+
+Reviewed sparse and populated Home at 1440 × 900, 820 × 1180 and 390 × 844 in Morning, Golden hour, Evening and Night. The 48 combinations cover River valley and Open coast. Full-page images hide the fixed lower controls to expose the whole scroll. Separate viewport captures show the bars at the top, scrolling down and returning. A gull crossed the last word of a morning blessing on the Coast tablet view. The line now wraps before the gulls.
+
+Across 4,502 visible text rectangles in the final sample, the lowest contrast against sampled background pixels was 4.69∶1 for ordinary type and 7.33∶1 for large type, rounded down. These measurements supplement axe on the painted backgrounds. Reviewed and updated 48 Home references among 342 browser baselines. The pixel difference threshold remains 0.0007.
+
+| Release check | Observed |
+| --- | --- |
+| TypeScript, Biome, design contract and dependency boundaries | Passed, 693 files, 228 tokens, 992 classes, 512 modules and 3,569 dependencies with zero violations |
+| Vitest and Firestore rules | 2,340 tests in 98 files and 60 rules tests in 6 files |
+| Eager JavaScript | 154,657 gzip bytes against 160,000. Precache 103 entries, 3,393.58 KiB |
+| Environment files | `.env.local` ignored and untracked. No environment file in `dist/client` |

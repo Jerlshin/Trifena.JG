@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { getTodayLocalDate } from '@shared/dates/localDate';
 import { fullLife } from '../fullLife';
 import { company, life, offlineRates, settle, zone } from './seed';
 
@@ -50,17 +51,17 @@ const rooms =
   'habits tasks notes money goals scripture journal rhythm body people travel home library decisions hearth analytics'.split(
     ' ',
   );
+
 /**
  * Two years in sixteen modules. The first visit of a module fills its list on this device, a page of
  * fifty at a time, and that happens once. After that a visit costs what changed.
  */
-test('two years of records cost little to open and next to nothing to open again', async ({
-  page,
-}) => {
+async function largeAccount(page: Page, instant: Date) {
   test.setTimeout(90_000);
-  await offlineRates(page);
-  await settle(page, fullLife());
-  await page.clock.install();
+  const day = getTodayLocalDate(zone, instant);
+  await offlineRates(page, day);
+  await page.clock.install({ time: instant });
+  await settle(page, fullLife(day));
   const cost = await meter(page);
   const first: Record<string, number> = { dashboard: await cost('/') };
   // Lists have not arrived on this device yet, so the short ones are asked for once more.
@@ -72,15 +73,33 @@ test('two years of records cost little to open and next to nothing to open again
   const settling = await cost('/');
   await page.clock.fastForward(4 * 60_000);
   const again: Record<string, number> = { dashboard: await cost('/') };
+  expect(first.dashboard).toBeLessThanOrEqual(70);
+  expect(first.reopened).toBeLessThanOrEqual(70);
+  expect(settling).toBeLessThanOrEqual(230);
+  expect(again.dashboard).toBeLessThanOrEqual(30);
+  return { cost, first, settling, again };
+}
+
+test('cached Home stays within budget when the last fortnight spans two years', async ({
+  page,
+}) => {
+  const { first, settling, again } = await largeAccount(page, new Date('2027-01-01T09:30:00Z'));
+  console.log('New Year Home', JSON.stringify({ first, settling, again }));
+});
+
+test('two years of records cost little to open and next to nothing to open again', async ({
+  page,
+}) => {
+  // The per-room budget below measures one monthly rollup for the last fourteen days.
+  const { cost, first, settling, again } = await largeAccount(
+    page,
+    new Date('2026-06-18T09:30:00Z'),
+  );
   for (const room of rooms) again[room] = await cost(`/p/${room}`, 900);
   console.log('full life', JSON.stringify({ first, settling, again }));
   test
     .info()
     .annotations.push({ type: 'reads', description: JSON.stringify({ first, settling, again }) });
-  expect(first.dashboard).toBeLessThanOrEqual(70);
-  expect(first.reopened).toBeLessThanOrEqual(70);
-  expect(settling).toBeLessThanOrEqual(230);
-  expect(again.dashboard).toBeLessThanOrEqual(30);
   // The Journal reads a day, its month and that day in five earlier years. Time shows what every
   // module has planned: one question for each list. Rooms that only log are not asked.
   // Insights rests on what this device holds and asks for its own records.

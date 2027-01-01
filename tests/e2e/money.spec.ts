@@ -17,8 +17,7 @@ import { company, offlineRates, settle, uid, zone } from './seed';
 
 test.use({ timezoneId: zone, locale: 'en-GB', reducedMotion: 'reduce' });
 const root = `users/${uid}`;
-const today = getTodayLocalDate(zone);
-const month = today.slice(0, 7);
+const liveDay = getTodayLocalDate(zone);
 const schema = createDefaultPluginRegistry().getById('money')?.payloadSchema;
 
 /** Applies commits one after another, as the store does, so months and balances add up. */
@@ -41,7 +40,7 @@ function store(changes: Change[]): [string, BaseDocument][] {
 const record = (id: string, payload: object): Change => {
   // The app hides what it cannot read, so a typo here must fail loudly instead.
   schema?.parse(payload);
-  const stamp = `${add(today, -300)}T09:00:00.000Z`;
+  const stamp = `${add(liveDay, -300)}T09:00:00.000Z`;
   return {
     path: `${root}/modules/money/items/${id}`,
     data: { ...makeItem(uid, payload), id, createdAt: stamp, updatedAt: stamp } as BaseDocument,
@@ -78,7 +77,8 @@ const wallet = (title: string, type: string, more: object = {}) => ({
   ...more,
 });
 /** Nine months of someone with a salary, a loan, a trip and three budgets. */
-function months(): [string, BaseDocument][] {
+function months(today = liveDay): [string, BaseDocument][] {
+  const month = today.slice(0, 7);
   const all: Change[] = [
     record('bank', wallet('Everyday', 'Bank', { rank: 0, keep: 20_000 })),
     record('cash', wallet('Pocket', 'Cash', { rank: 1 })),
@@ -256,7 +256,11 @@ test('an expense on a phone: open, type, save, and a way back', async ({ page })
 });
 test('the month on a laptop, by keyboard alone', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await start(page);
+  // Rent posts on the second. Open the statement after it has landed, even on the first.
+  const month = liveDay.slice(0, 7);
+  const midMonth = new Date(`${month}-15T10:00:00Z`);
+  await page.clock.setFixedTime(midMonth);
+  await start(page, 'light', months(getTodayLocalDate(zone, midMonth)));
   const press = async (name: string | RegExp) => {
     await button(page, name).first().focus();
     await page.keyboard.press('Enter');
@@ -311,7 +315,7 @@ test('a bank statement is read here, shown first and never counted twice', async
   page.on('request', (r) => {
     if (r.method() !== 'GET' || /Bakery|Seaside/.test(r.url())) outside.push(r.url());
   });
-  const day = (n: number) => add(today, -n).split('-').reverse().join('.');
+  const day = (n: number) => add(liveDay, -n).split('-').reverse().join('.');
   const file = {
     name: 'statement.csv',
     mimeType: 'text/csv',

@@ -51,9 +51,12 @@ export async function settle(page: Page, docs: [string, unknown][], theme = 'lig
   }, docs);
 }
 /** Exchange rates never leave the test: the page gets a fixed table instead of the internet. */
-export async function offlineRates(page: Page) {
-  await page.addInitScript((table) => {
-    localStorage.setItem('trifena.fx', JSON.stringify(table));
-  }, rates);
+export async function offlineRates(page: Page, day?: typeof rates.asOf) {
+  await page.addInitScript(
+    (table) => {
+      localStorage.setItem('trifena.fx', JSON.stringify(table));
+    },
+    day ? { ...rates, date: day, asOf: day } : rates,
+  );
   await page.route(/frankfurter|jsdelivr/, (route) => route.abort());
 }
