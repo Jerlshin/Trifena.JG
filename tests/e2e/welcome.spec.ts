@@ -152,3 +152,31 @@ test('art can be paused, responds to motion changes and takes the light path on 
   await button(page, 'Start your space').click();
   await expect(button(page, 'Choose modules')).toBeVisible();
 });
+test('the words and the controls stay in front while the picture turns', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+    const turn = document.startViewTransition.bind(document);
+    document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
+      const turning = turn(change);
+      void turning.ready.then(() => {
+        document.documentElement.dataset.layers = document
+          .getAnimations()
+          .map((a) => (a.effect as KeyframeEffect).pseudoElement ?? '')
+          .join(' ');
+      });
+      return turning;
+    }) as typeof document.startViewTransition;
+  });
+  await page.goto('/');
+  const studio = page.locator('.cover-studio');
+  for (const name of ['Evening', 'River']) {
+    await page.evaluate(() => delete document.documentElement.dataset.layers);
+    await studio.getByRole('button', { name, exact: true }).click();
+    for (const layer of ['landscape', 'cover-words', 'cover-mast', 'cover-controls'])
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-layers',
+        new RegExp(`view-transition-new\\(${layer}\\)`),
+      );
+  }
+});

@@ -340,3 +340,9 @@ Found and fixed on the way: the night surfaces of the new world would have print
 The parts of `verify:release` ran separately. No threshold changed. 342 reference images were recorded again and 12 added. Contact sheets were looked at, not every image at full size. The comparison forgives small differences of colour, so pictures of dark pages had stayed green after the app turned violet. All were therefore recorded again with `--update-snapshots=all`.
 
 Known: the folder rename test in `notes.spec.ts` can miss its Undo message when the machine is busy, because saving 133 notes then takes longer than the message stays. It passed alone and in the full run. Physical phones and real Google sign-in were not checked.
+
+### The words stay while the picture turns
+
+Looking at the first live release showed that the words, the sign-in button and the switcher vanished for about 0.8 s at every change of world or hour. The release before had the same fault. `welcome.spec.ts` runs with reduced motion, so no test could see it. They now have layers of their own while the landscape turns, and a test with motion switched on checks it. Ten changes were filmed at the top of the page and halfway down: no blank frame, words and controls in every one.
+
+After this change: 2,396 unit tests, the bundle at 156,442 bytes, the cover, design, sanctuary, phone, atmosphere and contrast suites, 12 emulator tests and 9 speed tests passed. Only the cover's stylesheet changed, so the module suites and the rules were not run again.

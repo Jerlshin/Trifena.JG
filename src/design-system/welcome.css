@@ -968,9 +968,26 @@
   .welcome[data-still="false"] .entry-actions {
     animation-delay: calc(4 * var(--beat));
   }
-  ::view-transition-group(landscape) {
+  ::view-transition-group(*) {
     animation-duration: var(--draw);
     animation-timing-function: var(--ease-calm);
+  }
+  /* The turning landscape is laid over the whole page. What stands in front of it is named too, for
+     as long as it turns, so the words and the controls never leave. */
+  :root:active-view-transition .cover > .waterlight {
+    view-transition-name: cover-light;
+  }
+  :root:active-view-transition .cover > .blossoms {
+    view-transition-name: cover-blossoms;
+  }
+  :root:active-view-transition .cover > .mast {
+    view-transition-name: cover-mast;
+  }
+  :root:active-view-transition .cover > .opening {
+    view-transition-name: cover-words;
+  }
+  :root:active-view-transition .cover > .cover-foot {
+    view-transition-name: cover-controls;
   }
   ::view-transition {
     pointer-events: none;

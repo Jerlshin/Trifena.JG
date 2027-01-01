@@ -42,7 +42,7 @@ The Dashboard uses two free columns with their own offsets from 1200px. [Home](H
 | Near Quick capture or the main cover action | Move the inner glyph up to 3px per axis. Measure the button once on entry. | The hit target and focus ring stay still. No per-frame React state for the sky. |
 | Touch | Respond to the contact point and release on lift. Ignore touch moves over the landscape. | Ordinary scrolling belongs to the browser. Only the visible grip owns a sheet pull. |
 | Sheet | Float in on a short vertical spring. A pull beyond 76px dismisses. Smaller drags settle. | Escape, close button and grip activation remain available. Restore the opener when still connected and focus is free. Respect visual viewport height and safe insets. |
-| Public scene | A React view transition names only the decorative landscape. | Keep private page content out of the effect. No requirement for browser transition support. |
+| Public scene | A React view transition turns the landscape. While it turns, the words, the header, the controls and the falling light are named too, because the browser lays a named layer over the whole page. | Keep private page content out of the effect. No requirement for browser transition support. |
 | Route and tab | Settle by a few pixels. The selected tab marks its position. | Keyboard navigation focuses the workspace. Keep colour and text changes immediate. |
 | Quiet mode | Reduced motion removes ambient, pointer and CSS movement, skips the cover transition and the sheet entrance. Low-Battery Mode suspends the landscape. | Native controls, reordering alternatives, explicit checks and visible selection stay available. |
 
