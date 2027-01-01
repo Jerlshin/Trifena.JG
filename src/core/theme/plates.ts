@@ -11,8 +11,10 @@ export function plateOf(style: ArtStyle, world: World, light: Light) {
 
 /** Where a horizon of each style lies. */
 export function paint(style: ArtStyle, name: string) {
-  if (style !== 'artistic') return `/art/${style}/${name}.webp`;
   // The number changes with the picture, so the worker never answers with the one before.
+  if (style === 'painting' && /^letter-[a-z]+(-phone)?$/.test(name))
+    return `/art/${style}/${name}.webp?v=2`;
+  if (style !== 'artistic') return `/art/${style}/${name}.webp`;
   return `/art/${name}.webp?v=${name.endsWith('-bank') ? 4 : 3}`;
 }
 

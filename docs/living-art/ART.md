@@ -71,7 +71,7 @@ The same file prints the closing scene and the middle landscape (`-path`) of eve
 
 Random numbers have fixed seeds, so the same command gives the same picture. It needs Python 3.11, NumPy, SciPy, Pillow, OpenCV, Matplotlib and `cwebp`. None of them is part of the app, and no model or network is used. Wide files stay under 285 KB and upright ones under 188 KB.
 
-Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB. `pair` and `book` keep their transparency. All horizons and banks stay out of the precache. The worker caches what is shown. When an existing artistic print is replaced, raise its number in the tokens and in `paint` together.
+Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB. `pair` and `book` keep their transparency. All horizons and banks stay out of the precache. The worker caches what is shown. When an existing print is replaced, raise its number in the tokens and in `paint` together, or give it one: the painted Love letter is at 2.
 
 ## A new world or hour
 

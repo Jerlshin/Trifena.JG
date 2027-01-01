@@ -481,7 +481,7 @@
   --river: url("/art/painting/river-morning.webp");
   --river-bank: url("/art/painting/river-morning-bank.webp");
   --river-path: url("/art/painting/river-morning-path.webp");
-  --letter: url("/art/painting/letter-morning.webp");
+  --letter: url("/art/painting/letter-morning.webp?v=2");
   --letter-bank: url("/art/painting/letter-morning-bank.webp");
   --letter-path: url("/art/painting/letter-morning-path.webp");
   --coast: url("/art/painting/coast-morning.webp");
@@ -492,7 +492,7 @@
   --river: url("/art/painting/river-golden.webp");
   --river-bank: url("/art/painting/river-golden-bank.webp");
   --river-path: url("/art/painting/river-golden-path.webp");
-  --letter: url("/art/painting/letter-golden.webp");
+  --letter: url("/art/painting/letter-golden.webp?v=2");
   --letter-bank: url("/art/painting/letter-golden-bank.webp");
   --letter-path: url("/art/painting/letter-golden-path.webp");
   --coast: url("/art/painting/coast-golden.webp");
@@ -503,7 +503,7 @@
   --river: url("/art/painting/river-evening.webp");
   --river-bank: url("/art/painting/river-evening-bank.webp");
   --river-path: url("/art/painting/river-evening-path.webp");
-  --letter: url("/art/painting/letter-evening.webp");
+  --letter: url("/art/painting/letter-evening.webp?v=2");
   --letter-bank: url("/art/painting/letter-evening-bank.webp");
   --letter-path: url("/art/painting/letter-evening-path.webp");
   --coast: url("/art/painting/coast-evening.webp");
@@ -514,7 +514,7 @@
   --river: url("/art/painting/river-night.webp");
   --river-bank: url("/art/painting/river-night-bank.webp");
   --river-path: url("/art/painting/river-night-path.webp");
-  --letter: url("/art/painting/letter-night.webp");
+  --letter: url("/art/painting/letter-night.webp?v=2");
   --letter-bank: url("/art/painting/letter-night-bank.webp");
   --letter-path: url("/art/painting/letter-night-path.webp");
   --coast: url("/art/painting/coast-night.webp");
@@ -564,22 +564,22 @@
   }
   :root[data-art="painting"] {
     --river: url("/art/painting/river-morning-phone.webp");
-    --letter: url("/art/painting/letter-morning-phone.webp");
+    --letter: url("/art/painting/letter-morning-phone.webp?v=2");
     --coast: url("/art/painting/coast-morning-phone.webp");
   }
   :root[data-art="painting"][data-light="golden"] {
     --river: url("/art/painting/river-golden-phone.webp");
-    --letter: url("/art/painting/letter-golden-phone.webp");
+    --letter: url("/art/painting/letter-golden-phone.webp?v=2");
     --coast: url("/art/painting/coast-golden-phone.webp");
   }
   :root[data-art="painting"][data-light="evening"] {
     --river: url("/art/painting/river-evening-phone.webp");
-    --letter: url("/art/painting/letter-evening-phone.webp");
+    --letter: url("/art/painting/letter-evening-phone.webp?v=2");
     --coast: url("/art/painting/coast-evening-phone.webp");
   }
   :root[data-art="painting"][data-light="night"] {
     --river: url("/art/painting/river-night-phone.webp");
-    --letter: url("/art/painting/letter-night-phone.webp");
+    --letter: url("/art/painting/letter-night-phone.webp?v=2");
     --coast: url("/art/painting/coast-night-phone.webp");
   }
 }
