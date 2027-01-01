@@ -17,6 +17,7 @@ import { Heat } from '../design-system/Heat';
 import { Landscape } from '../design-system/Landscape';
 import { Ledger } from '../design-system/Ledger';
 import { Month, WeekPlaces, YearMonths } from '../design-system/Month';
+import { Ornaments } from '../design-system/Ornaments';
 import { Action, Heading, Problem, Recover, Skeleton } from '../design-system/Primitives';
 import { Print } from '../design-system/Print';
 import { Radar } from '../design-system/Radar';
@@ -864,6 +865,7 @@ export default function Workbench() {
                 <p>Leave a line for tomorrow.</p>
               </div>
             </article>
+            <Ornaments world="letter" order="print" />
           </Flow>
           <section className="stack">
             <h2>The drawings</h2>

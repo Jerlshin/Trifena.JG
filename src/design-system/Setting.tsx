@@ -6,6 +6,7 @@ export function Group({
   note,
   aside,
   tone,
+  id,
   place,
   children,
 }: {
@@ -15,11 +16,19 @@ export function Group({
   aside?: ReactNode;
   tone?: 'caution';
   /** Where the pane lies on a plan. */
+  id?: string;
   place?: 'lead';
   children?: ReactNode;
 }) {
   return (
-    <section className="setting-group" aria-label={title} data-tone={tone} data-place={place}>
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className="setting-group"
+      aria-label={title}
+      data-tone={tone}
+      data-place={place}
+    >
       <header>
         <div>
           <h2>{title}</h2>

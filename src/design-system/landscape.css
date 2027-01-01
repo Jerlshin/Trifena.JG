@@ -182,13 +182,13 @@
     display: none;
   }
 }
-/* A second impression of the foreground runs under the page to the floating dock. */
+/* On short room views the foreground rises behind the floating dock. */
 .desk .landscape:where(:not([data-scroll]))::before {
   position: absolute;
   content: "";
   inset: auto 0 0;
   height: 32svh;
-  background: var(--plate) center bottom / max(100%, 100svh) auto;
+  background: var(--continuation) center 93% / cover no-repeat;
   mask-image: linear-gradient(transparent, black);
   opacity: calc(var(--print-opacity) * 0.62);
 }
@@ -210,7 +210,8 @@
   position: absolute;
   inset: 0 0 auto;
   height: var(--land);
-  mask-image: linear-gradient(black 58%, transparent 97%);
+  mask-image: linear-gradient(black 58%, transparent 100%);
+  max-height: calc(var(--opening-height) + var(--sky-clearance) + var(--space-6));
 }
 .landscape[data-scroll] .woodcut {
   background-position: var(--print-position);
@@ -218,12 +219,12 @@
 /* The two on the landing sit low in their print. On Home they come up above the first cards, and on
    a phone beside the verse. */
 :root[data-world="letter"] .desk > .landscape[data-scroll] {
-  --print-position: 75% calc(var(--land) * -0.1);
+  --print-position: 75% 36%;
 }
 @media (max-width: 767px) {
   :root[data-world="letter"] .desk > .landscape[data-scroll] {
-    --print-position: 0% calc(var(--land) * -0.19);
-    --print-size: auto 137%;
+    --print-position: 0% 50%;
+    --print-size: 156% auto;
   }
 }
 /* The words of the day stand in the open part of the sky. */
@@ -234,7 +235,7 @@
   background: linear-gradient(
     96deg,
     color-mix(in srgb, var(--paper-sky) 92%, transparent) 8%,
-    color-mix(in srgb, var(--paper-sky) 80%, transparent) 44%,
+    color-mix(in srgb, var(--paper-sky) 87%, transparent) 44%,
     transparent 66%
   );
 }
@@ -249,42 +250,49 @@
   inset: 0 0 auto;
   height: var(--land);
 }
-/* Still water: the hills upside down, and light carved into it. */
+/* The fine borders are confined to the outer margins of the reading area.
+   This follows the same edge and maximum width as #workspace. */
 .lagoon {
   position: absolute;
-  inset: var(--shoreline) 0 auto;
-  height: calc(var(--land) * 0.9);
+  inset: var(--opening-height) 0 var(--bank-clearance);
   overflow: hidden;
   opacity: var(--print-opacity);
-  mask-image: linear-gradient(transparent, black 22%, black 44%, transparent);
+  mask-image: linear-gradient(transparent, black var(--near-bank), black 85%, transparent);
 }
-.mirror {
+.lagoon::before,
+.lagoon::after {
+  content: "";
   position: absolute;
-  inset: 0;
-  background: var(--plate) 60% 40% / cover;
-  transform: scaleY(-1);
-  opacity: 0.2;
+  inset: 0 auto 0 0;
+  width: min(4rem, max(0px, 50% - 44.5rem) + var(--edge));
+  background: linear-gradient(var(--water), var(--gold-leaf), var(--water));
+  opacity: 0.4;
+  mask: var(--margin-art) left top / 87% auto repeat-y;
+}
+.lagoon::after {
+  inset: 0 0 0 auto;
+  transform: rotate(180deg);
 }
 .ripple {
   position: absolute;
-  inset: 0 -6% auto;
+  inset: auto -6% 0;
   height: 20rem;
   background: var(--drifting);
   mask-image: var(--ripples);
   mask-size: 56rem 20rem;
-  opacity: 0.6;
+  opacity: 0.16;
 }
-.ripple:nth-of-type(3) {
-  top: 17rem;
+.ripple + .ripple {
+  bottom: 17rem;
   mask-position: 21rem 0;
-  opacity: 0.4;
+  opacity: 0.12;
 }
 .near-bank {
   position: absolute;
   inset: auto 0 0;
-  height: var(--near-bank);
-  background: var(--plate) 50% 100% / cover;
-  mask-image: linear-gradient(transparent, black 78%);
+  height: var(--bank-clearance);
+  background: var(--continuation) 55% var(--bank-focus) / max(100%, 29rem) auto no-repeat;
+  mask-image: linear-gradient(transparent, black 33%);
   opacity: calc(var(--print-opacity) * 0.86);
 }
 .fogbanks > i {
@@ -395,12 +403,9 @@
   .landscape[data-scroll][data-still="false"] .ripple {
     animation: lap var(--tide) var(--ease-tide) infinite alternate;
   }
-  .landscape[data-scroll][data-still="false"] .ripple:nth-of-type(3) {
+  .landscape[data-scroll][data-still="false"] .ripple + .ripple {
     animation-duration: calc(var(--tide) * 1.35);
     animation-direction: alternate-reverse;
-  }
-  .landscape[data-scroll][data-still="false"] .mirror {
-    animation: shimmer calc(var(--tide) * 0.8) var(--ease-tide) infinite alternate;
   }
   .landscape[data-scroll][data-still="false"] .flock {
     animation: passage calc(var(--fall) * 3) linear infinite;
@@ -417,14 +422,6 @@
   }
   to {
     transform: translate3d(1.8%, var(--space-2), 0);
-  }
-}
-@keyframes shimmer {
-  from {
-    transform: scaleY(-1) translate3d(-0.5%, 0, 0);
-  }
-  to {
-    transform: scaleY(-1.025) translate3d(0.5%, 0, 0);
   }
 }
 @keyframes passage {
@@ -492,43 +489,6 @@
   display: none;
 }
 
-/* The water study has two distances. Its first half flows under the rooms, its
-   lower half closes the page. Both use one decoded print of the chosen hour. */
-[data-world="letter"] .landscape[data-scroll]::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--land) * 0.58) 0 var(--near-bank);
-  background: var(--continuation) 80% top / auto 194% no-repeat;
-  opacity: calc(var(--print-opacity) * 0.23);
-  mask-image: linear-gradient(transparent, black var(--near-bank), black 80%, transparent);
-}
-[data-world="letter"] .desk .landscape:where(:not([data-scroll]))::before {
-  background: var(--continuation) center 93% / cover no-repeat;
-}
-[data-world="letter"] .lagoon {
-  height: min(50%, max(70vw, 40rem));
-  mask-image: linear-gradient(transparent, black 32%, black 67%, transparent);
-}
-[data-world="letter"] .lagoon .mirror {
-  background: var(--continuation) right top / auto 200% no-repeat;
-  animation: none;
-  transform: none;
-  opacity: 0.27;
-}
-[data-world="letter"] .landscape[data-scroll]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 max(22vw, 11rem);
-  height: min(58%, max(57vw, 60rem));
-  background: var(--continuation) left 24% / max(100%, 96rem) auto no-repeat;
-  mask-image: linear-gradient(transparent, black 32%, black 68%, transparent);
-  opacity: calc(var(--print-opacity) * 0.23);
-}
-[data-world="letter"] .near-bank {
-  height: var(--bank-depth);
-  background: var(--continuation) 55% 74% / max(100%, 29rem) auto no-repeat;
-  mask-image: linear-gradient(transparent, black 33%);
-}
-:root[data-world="letter"]:not([data-richness="paper"]) .desk[data-home] #workspace {
+:root:not([data-richness="paper"]) .desk[data-home] #workspace {
   padding-bottom: max(var(--safe-dock), var(--bank-clearance));
 }

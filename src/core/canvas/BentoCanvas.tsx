@@ -36,6 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ornaments } from '../../design-system/Ornaments';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { Print, printOf } from '../../design-system/Print';
 import { Empty, Sheet } from '../../design-system/Surface';
@@ -542,6 +543,15 @@ export function BentoCanvas({
               );
             })}
           </Sort>
+          {device !== 'mobile' &&
+            !customizeCanvas &&
+            shown.length > 1 &&
+            preferences.richness !== 'paper' && (
+              <Ornaments
+                world={preferences.artWorld ?? 'letter'}
+                order={shown.map((p) => p.instanceId).join('|')}
+              />
+            )}
         </section>
       )}
       <Seeds seeds={seeds} plant={plant} />

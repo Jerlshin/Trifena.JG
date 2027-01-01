@@ -241,9 +241,6 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
           <Landscape quiet={matte || still} warmth={0.45} />
         </ViewTransition>
         <div className="blossoms" aria-hidden="true">
-          {world !== 'letter' && (
-            <img src="/art/bough.webp" alt="" width="960" height="640" fetchPriority="high" />
-          )}
           <i />
           <i />
           <i />
@@ -350,7 +347,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
         <Waterlight />
         <div className="chapter-pair">
           <div className="bookplate" aria-hidden="true">
-            <img src="/art/book.webp" alt="" loading="lazy" width="672" height="672" />
+            <img src="/art/book.webp?v=3" alt="" loading="lazy" width="672" height="672" />
           </div>
           <div className="chapter-copy">
             <p className="engraving eyebrow">Keepsakes</p>

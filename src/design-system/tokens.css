@@ -390,54 +390,63 @@
 /* Three places, each printed anew for four hours. A phone gets the upright print. Nothing is asked
    for until a surface shows it. theme/plates.ts spells the same names. */
 :root {
-  --letter: url("/art/letter-morning.webp?v=2");
-  --letter-bank: url("/art/letter-morning-bank.webp");
-  --river: url("/art/river-morning.webp");
-  --coast: url("/art/coast-morning.webp");
+  --letter: url("/art/letter-morning.webp?v=3");
+  --letter-bank: url("/art/letter-morning-bank.webp?v=3");
+  --river: url("/art/river-morning.webp?v=3");
+  --river-bank: url("/art/river-morning-bank.webp?v=3");
+  --coast: url("/art/coast-morning.webp?v=3");
+  --coast-bank: url("/art/coast-morning-bank.webp?v=3");
 }
 :root[data-light="golden"] {
-  --letter: url("/art/letter-golden.webp?v=2");
-  --letter-bank: url("/art/letter-golden-bank.webp");
-  --river: url("/art/river-golden.webp");
-  --coast: url("/art/coast-golden.webp");
+  --letter: url("/art/letter-golden.webp?v=3");
+  --letter-bank: url("/art/letter-golden-bank.webp?v=3");
+  --river: url("/art/river-golden.webp?v=3");
+  --river-bank: url("/art/river-golden-bank.webp?v=3");
+  --coast: url("/art/coast-golden.webp?v=3");
+  --coast-bank: url("/art/coast-golden-bank.webp?v=3");
 }
 :root[data-light="evening"] {
-  --letter: url("/art/letter-evening.webp?v=2");
-  --letter-bank: url("/art/letter-evening-bank.webp");
-  --river: url("/art/river-evening.webp");
-  --coast: url("/art/coast-evening.webp");
+  --letter: url("/art/letter-evening.webp?v=3");
+  --letter-bank: url("/art/letter-evening-bank.webp?v=3");
+  --river: url("/art/river-evening.webp?v=3");
+  --river-bank: url("/art/river-evening-bank.webp?v=3");
+  --coast: url("/art/coast-evening.webp?v=3");
+  --coast-bank: url("/art/coast-evening-bank.webp?v=3");
 }
 :root[data-light="night"] {
-  --letter: url("/art/letter-night.webp?v=2");
-  --letter-bank: url("/art/letter-night-bank.webp");
-  --river: url("/art/river-night.webp");
-  --coast: url("/art/coast-night.webp");
+  --letter: url("/art/letter-night.webp?v=3");
+  --letter-bank: url("/art/letter-night-bank.webp?v=3");
+  --river: url("/art/river-night.webp?v=3");
+  --river-bank: url("/art/river-night-bank.webp?v=3");
+  --coast: url("/art/coast-night.webp?v=3");
+  --coast-bank: url("/art/coast-night-bank.webp?v=3");
 }
 @media (max-width: 767px) {
   :root {
-    --letter: url("/art/letter-morning-phone.webp?v=2");
-    --river: url("/art/river-morning-phone.webp");
-    --coast: url("/art/coast-morning-phone.webp");
+    --letter: url("/art/letter-morning-phone.webp?v=3");
+    --river: url("/art/river-morning-phone.webp?v=3");
+    --coast: url("/art/coast-morning-phone.webp?v=3");
   }
   :root[data-light="golden"] {
-    --letter: url("/art/letter-golden-phone.webp?v=2");
-    --river: url("/art/river-golden-phone.webp");
-    --coast: url("/art/coast-golden-phone.webp");
+    --letter: url("/art/letter-golden-phone.webp?v=3");
+    --river: url("/art/river-golden-phone.webp?v=3");
+    --coast: url("/art/coast-golden-phone.webp?v=3");
   }
   :root[data-light="evening"] {
-    --letter: url("/art/letter-evening-phone.webp?v=2");
-    --river: url("/art/river-evening-phone.webp");
-    --coast: url("/art/coast-evening-phone.webp");
+    --letter: url("/art/letter-evening-phone.webp?v=3");
+    --river: url("/art/river-evening-phone.webp?v=3");
+    --coast: url("/art/coast-evening-phone.webp?v=3");
   }
   :root[data-light="night"] {
-    --letter: url("/art/letter-night-phone.webp?v=2");
-    --river: url("/art/river-night-phone.webp");
-    --coast: url("/art/coast-night-phone.webp");
+    --letter: url("/art/letter-night-phone.webp?v=3");
+    --river: url("/art/river-night-phone.webp?v=3");
+    --coast: url("/art/coast-night-phone.webp?v=3");
   }
 }
 :root {
   --plate: var(--letter);
   --continuation: var(--letter-bank);
+  --bank-focus: 66%;
   --proofs: url("/art/proofs.webp");
   --proof-row: 0%;
 }
@@ -452,9 +461,15 @@
 }
 :root[data-world="river"] {
   --plate: var(--river);
+  --continuation: var(--river-bank);
+  --bank-focus: 65%;
+  --margin-art: url("/art/margin-reeds.svg");
 }
 :root[data-world="coast"] {
   --plate: var(--coast);
+  --continuation: var(--coast-bank);
+  --bank-focus: 60%;
+  --margin-art: url("/art/margin-surf.svg");
 }
 
 /* The pigments of each place and hour, taken from its print. Glass, ink and water are mixed from
@@ -623,18 +638,18 @@
   }
 }
 
-/* Home is one painted scroll: sky, hills, their reflection in still water, and the near bank. */
+/* Home is one painted scroll: sky, hills, open water, and the near bank. */
 :root {
   --mist: url("/art/mist.webp");
   --ripples: url("/art/ripples.svg");
   --stream: url("/art/stream.svg");
   --land: clamp(38rem, 50vw, 62rem);
-  --shoreline: calc(var(--land) * 0.8);
+  --margin-art: url("/art/margin-wisteria.svg");
   --near-bank: clamp(17rem, 27vw, 32rem);
   --bank-depth: max(18rem, 52vw);
   --bank-clearance: max(16rem, 44vw);
   --hush: var(--paper-sky);
-  --sun-x: 74.8%;
+  --sun-x: 62%;
   --sun-y: 36%;
   --voyage: 170s;
   --tide: 15s;
@@ -755,7 +770,7 @@
   --drift-ink: #b9a0d6;
 }
 :root[data-world="coast"] {
-  --sun-x: 73.6%;
+  --sun-x: 60%;
   --sun-y: 28%;
 }
 @media (max-width: 1050px) {
@@ -856,10 +871,13 @@
   --letter-edge: clamp(1.5rem, 5vw, 3.5rem);
   --cover-depth: max(46rem, 100svh);
   --frond: clamp(14rem, 34vw, 42rem);
-  --clearing: 66%;
-  --low-tide: 21%;
-  --high-tide: 29%;
   --third-light: 71%;
+  --clearing: 61%;
+}
+@media (max-width: 1320px) {
+  .welcome {
+    --clearing: 72%;
+  }
 }
 [data-theme="dark"] .welcome {
   --gilt: #fccc89;
@@ -874,7 +892,5 @@
   --blush: #d9c2ea;
   --sun-x: 55%;
   --sun-y: 41%;
-  --clearing: 56%;
-  --high-tide: 28%;
   --third-light: 30%;
 }

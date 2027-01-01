@@ -18,13 +18,19 @@ for (const file of [
 ]) {
   assert(worker.includes(file), `Missing offline asset ${file}`);
 }
-// Three places, four hours, two shapes. A device asks for the ones it shows and no others.
+for (const illustration of ['book', 'pair', 'bough']) {
+  assert(
+    !worker.includes(`art/${illustration}.webp`),
+    `Welcome-only art in precache: ${illustration}`,
+  );
+}
+// Three places, four hours, two shapes and one bank. A device asks for the ones it shows and no others.
 for (const world of ['letter', 'river', 'coast'])
   for (const hour of ['morning', 'golden', 'evening', 'night'])
     for (const [shape, limit] of [
       ['', 300_000],
       ['-phone', 200_000],
-      ...(world === 'letter' ? [['-bank', 180_000]] : []),
+      ['-bank', 180_000],
     ]) {
       const file = `art/${world}-${hour}${shape}.webp`;
       assert(!worker.includes(file), `Optional print in precache: ${file}`);

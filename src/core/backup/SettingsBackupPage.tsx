@@ -7,18 +7,34 @@ import { localIndex } from '@core/index/localIndex';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import Studio from '@core/theme/Studio';
+import { firstWorld, lights, worlds } from '@core/theme/useTheme';
 import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { Archive, LogOut, Palette, ShieldCheck, Trash2, Waves } from 'lucide-react';
+import {
+  Archive,
+  ArrowDownRight,
+  Blocks,
+  Compass,
+  Globe,
+  Layers,
+  LayoutGrid,
+  LogOut,
+  Palette,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Type,
+  Waves,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import { Meter } from '../../design-system/Figures';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
 import { Print } from '../../design-system/Print';
-import { Group, Options } from '../../design-system/Setting';
+import { Choice, Group, Options } from '../../design-system/Setting';
+import { SwitchRow } from '../../design-system/Switch';
 import { useMedia } from '../../design-system/useMedia';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
@@ -37,12 +53,160 @@ interface SettingsBackupPageProps {
   onWorkspaceRestored: () => Promise<void>;
 }
 const sections = [
-  ['appearance', 'Appearance & Locale', 'Light, ink, place', Palette],
+  ['appearance', 'Appearance & Locale', 'Art, dashboard, text', Palette],
   ['automations', 'Rhythms & Areas', 'Gentle suggestions', Waves],
   ['backup', 'Backup & Restore', 'Everything you keep', Archive],
   ['trash', 'Trash', 'Rests for 30 days', Trash2],
   ['account', 'Account & Privacy', 'You and this device', ShieldCheck],
 ] as const;
+
+function PersonalDashboard({
+  preferences,
+  save,
+}: {
+  preferences: UserPreferences;
+  save: (patch: Partial<UserPreferences>) => void;
+}) {
+  const { mine, navigate, registry, configs } = useSpace();
+  const low = useShellStore((s) => s.lowBattery);
+  const setLow = useShellStore((s) => s.setLowBattery);
+  const pins = preferences.mobilePinnedTabs.filter((id) => id !== 'dashboard');
+  const available = registry.getEnabledManifests(configs);
+  const active = preferences.scenes?.find((s) => s.id === preferences.activeSceneId);
+  function editHome(scenes: boolean) {
+    navigate('/');
+    const shell = useShellStore.getState();
+    shell.setScenesOpen(scenes);
+    shell.setCustomizeCanvas(!scenes);
+  }
+  return (
+    <Group
+      title="Dashboard & Shortcuts"
+      place="lead"
+      id="personal-dashboard"
+      note="Choose what stays in reach. Changes to the layout open on your dashboard."
+    >
+      <div className="personal-desk">
+        <div className="desk-options">
+          <SwitchRow
+            label="Pin Horizon Bar"
+            title="Pin Horizon Bar"
+            note="Keep the top bar in view while scrolling."
+            checked={!!preferences.horizonPinned}
+            set={(horizonPinned) => save({ horizonPinned })}
+          />
+          <SwitchRow
+            label="Low-Battery Mode"
+            title="Low-Battery Mode"
+            note="Pause the scenery and simplify today’s list for this session."
+            checked={low}
+            set={setLow}
+          />
+        </div>
+        {mine && (
+          <div className="desk-options">
+            <Choice
+              title="Dock pins"
+              note={
+                active
+                  ? 'Scenes put their own modules first. Your pins follow.'
+                  : 'Choose up to two modules beside Home.'
+              }
+            >
+              {Array.from({ length: Math.min(2, pins.length + 1) }, (_, index) => (
+                <select
+                  key={index}
+                  className="input"
+                  aria-label={`Dock pin ${index + 1}`}
+                  value={pins[index] ?? ''}
+                  onChange={(event) => {
+                    const next = [...pins];
+                    next[index] = event.target.value;
+                    save({ mobilePinnedTabs: ['dashboard', ...next.filter(Boolean)] });
+                  }}
+                >
+                  <option value="">Unpinned</option>
+                  {pins[index] && !available.some((m) => m.id === pins[index]) && (
+                    <option value={pins[index]}>Unavailable</option>
+                  )}
+                  {available.map(({ id, displayName }) => (
+                    <option key={id} value={id} disabled={pins[index] !== id && pins.includes(id)}>
+                      {displayName}
+                    </option>
+                  ))}
+                </select>
+              ))}
+            </Choice>
+          </div>
+        )}
+      </div>
+      {mine && (
+        <div className="personal-links">
+          <Action onClick={() => editHome(false)}>
+            <LayoutGrid size={17} />
+            Arrange widgets
+          </Action>
+          <Action onClick={() => editHome(true)}>
+            <Sparkles size={17} />
+            {active ? `Scenes · ${active.name}` : 'Scenes'}
+          </Action>
+          <Action onClick={() => navigate('/plugins')}>
+            <Blocks size={17} />
+            Manage modules
+          </Action>
+          <Action onClick={() => navigate('/forge')}>
+            <Layers size={17} />
+            Trifena Forge
+          </Action>
+        </div>
+      )}
+    </Group>
+  );
+}
+
+const shortcuts = [
+  ['personal-dashboard', 'Dashboard & shortcuts', LayoutGrid],
+  ['personal-surface', 'Colour & spacing', Palette],
+  ['personal-text', 'Text & headings', Type],
+  ['personal-motion', 'Motion & navigation', Compass],
+  ['personal-locale', 'Place & time', Globe],
+] as const;
+
+function Preview({ preferences: p }: { preferences: UserPreferences }) {
+  const world = worlds.find(([id]) => id === (p.artWorld ?? firstWorld));
+  const light = lights.find(([id]) => id === p.themeMode);
+  return (
+    <aside className="live-sample" aria-label="Live preview">
+      <span className="sample-sky" aria-hidden="true" />
+      <div className="sample-words">
+        <p className="eyebrow">Live preview</p>
+        <h3>
+          {world?.[1]} · {light?.[1]}
+        </h3>
+        <p className="quiet">
+          {p.serifHeadings ? 'Serif' : 'Sans'} · {p.fontScale}% · {p.density}
+        </p>
+        <nav aria-label="Customization shortcuts">
+          {shortcuts.map(([id, label, Icon]) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => {
+                const panel = document.getElementById(id);
+                panel?.focus({ preventScroll: true });
+                panel?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {label}
+              <ArrowDownRight size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+      </div>
+    </aside>
+  );
+}
 
 function Appearance({
   profile,
@@ -61,49 +225,41 @@ function Appearance({
       preferences={preferences}
       zone={profile.timezone}
       save={save}
-      sample={
-        <aside className="live-sample" aria-label="Sample">
-          <span className="sample-sky">
-            <Print motif="lovebirds" />
-          </span>
-          <div className="sample-words">
-            <p className="eyebrow">How it looks</p>
-            <h3>A slow start, then the light came in.</h3>
-            <p>
-              Changes apply straight away, on every device you sign in to. This is the text you will
-              read most.
-            </p>
-            <Meter label="Morning walk" ratio={0.6} detail="3 of 5" />
-            <div className="filters" aria-hidden="true">
-              <span className="action primary">Save</span>
-              <span className="action">Not now</span>
-            </div>
-          </div>
-        </aside>
+      sample={<Preview preferences={preferences} />}
+      dashboard={<PersonalDashboard preferences={preferences} save={save} />}
+      reading={
+        <Group
+          id="personal-text"
+          title="Text & Headings"
+          note="Set the size and style of your type."
+        >
+          <Options
+            title="Text size"
+            options={[
+              [95, '95%'],
+              [100, '100%'],
+              [108, '108%'],
+            ]}
+            value={preferences.fontScale ?? 100}
+            set={(fontScale) => save({ fontScale })}
+          />
+          <Options
+            title="Headings"
+            options={[
+              ['serif', 'Serif'],
+              ['sans', 'Sans'],
+            ]}
+            value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
+            set={(style) => save({ serifHeadings: style === 'serif' })}
+          />
+        </Group>
       }
     >
-      <Group title="Text & Headings" note="How large the words are, and how headings are drawn.">
-        <Options
-          title="Text size"
-          options={[
-            [95, '95%'],
-            [100, '100%'],
-            [108, '108%'],
-          ]}
-          value={preferences.fontScale ?? 100}
-          set={(fontScale) => save({ fontScale })}
-        />
-        <Options
-          title="Headings"
-          options={[
-            ['serif', 'Serif'],
-            ['sans', 'Sans'],
-          ]}
-          value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
-          set={(style) => save({ serifHeadings: style === 'serif' })}
-        />
-      </Group>
-      <Group title="Place & Time" note="Where your day begins, and what your money is called.">
+      <Group
+        id="personal-locale"
+        title="Place & Time"
+        note="Set your calendar and default currency."
+      >
         <Options
           title="Week starts on"
           options={[
@@ -234,7 +390,7 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
   }, [tab]);
   return (
     <div className="page broad showcase">
-      <Heading room="settings" title="Settings" kicker="Yours to keep" />
+      <Heading room="settings" title="Settings" kicker="Make it yours" />
       <div className="page-stock">
         <Tabs.Root
           className="settings"

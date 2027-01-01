@@ -46,12 +46,16 @@ export default function Studio({
   zone,
   save,
   sample,
+  dashboard,
+  reading,
   children,
 }: {
   preferences: UserPreferences;
   zone: string;
   /** How a page looks with these choices, where there is room to show it. */
   sample?: ReactNode;
+  dashboard?: ReactNode;
+  reading?: ReactNode;
   /** More panes on the same plan. */
   children?: ReactNode;
   save: (patch: Partial<UserPreferences>) => void;
@@ -71,7 +75,7 @@ export default function Studio({
         <Group
           place="lead"
           title="World & Light"
-          note="The land behind every page, and the hour it is there."
+          note="Choose a painting and its light. Changes apply as you go."
         >
           <Choice title="Art world">
             <Worlds value={p.artWorld ?? firstWorld} set={(artWorld) => save({ artWorld })} />
@@ -127,7 +131,12 @@ export default function Studio({
           </Options>
         </Group>
         {sample}
-        <Group title="Surface & Spacing" note="The colour of your marks, and how closely they lie.">
+        {dashboard}
+        <Group
+          id={sample ? 'personal-surface' : undefined}
+          title="Surface & Spacing"
+          note="Choose the accent, texture and space between items."
+        >
           <Choice title="Accent" says={accents.find(([id]) => id === p.accent)?.[1]}>
             <div className="inks">
               {accents.map(([id, label]) => (
@@ -163,7 +172,12 @@ export default function Studio({
             }
           />
         </Group>
-        <Group title="Motion & Navigation" note="How the glass, dock and dial behave.">
+        {reading}
+        <Group
+          id={sample ? 'personal-motion' : undefined}
+          title="Motion & Navigation"
+          note="How the glass, dock and dial behave."
+        >
           <Options
             title="Optical effects"
             options={glasses}

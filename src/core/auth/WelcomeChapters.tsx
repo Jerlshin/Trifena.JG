@@ -394,7 +394,7 @@ function Together() {
       </div>
       <div className="chapter-pair">
         <div className="pond" data-shared={shared}>
-          <img src="/art/pair.webp" alt="" width="1020" height="680" loading="lazy" />
+          <img src="/art/pair.webp?v=3" alt="" width="1020" height="680" loading="lazy" />
           <span className="pond-sparkle" aria-hidden="true" />
           <div className="permission waterglass">
             <span className="gleam" aria-hidden="true" />

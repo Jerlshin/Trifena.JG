@@ -167,10 +167,44 @@
 
 /* ── How the pages lie ───────────────────────────────────────────────────── */
 .tiles {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
   column-gap: var(--leaf-gutter);
+}
+.ornaments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(var(--print-opacity) * 0.55);
+}
+.ornaments > span {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  overflow: hidden;
+}
+.ornaments .cut {
+  height: 78%;
+  width: min(28%, 10rem);
+  color: var(--ink-sky);
+}
+.ornaments > span::before,
+.ornaments > span::after {
+  content: "";
+  width: min(21%, 7rem);
+  height: var(--hairline);
+  background: var(--gilded);
+}
+.ornaments > span::before {
+  transform: rotate(180deg);
+}
+.desk[data-quiet="true"] .ornaments {
+  display: none;
 }
 .tile {
   position: relative;
