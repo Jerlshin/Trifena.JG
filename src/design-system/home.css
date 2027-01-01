@@ -1827,13 +1827,22 @@
   .focus-lines .tick-box:active {
     transform: scale(0.84);
   }
-  /* A page rises a little as it comes into view, driven by the scroll itself. */
-  @supports (animation-timeline: view()) {
-    .tile:not([data-bloom]) > .widget {
-      animation: surface linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 42%;
+  /* A page rises a little as it comes into view, driven by the scroll itself. Under a finger the page
+     already moves, and every card would have to be a layer of its own. */
+  @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+    @supports (animation-timeline: view()) {
+      .tile:not([data-bloom]) > .widget {
+        animation: surface linear backwards;
+        animation-timeline: view();
+        animation-range: entry 0% entry 42%;
+      }
     }
+  }
+}
+/* The water on this card lies still on a phone, as it does in the picture behind it. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .desk:has(.landscape[data-still="false"]) .tile[data-form="habits"]::before {
+    animation: none;
   }
 }
 @keyframes breathe-in {

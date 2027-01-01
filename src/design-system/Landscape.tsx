@@ -3,16 +3,23 @@ import { useMedia } from './useMedia';
 
 /** What drifts over Home: petals by day, small lights after dark. The stylesheet decides which. */
 const drifting = Array.from({ length: 9 }, (_, i) => <i key={i} />);
+/** Specks of light. Each is its own small layer: one sheet as large as the window would be drawn
+ * again on every frame, in every room. */
+const glowing = Array.from({ length: 5 }, (_, i) => <i key={i} />);
 
-/** The land continues below the horizon and the page ends on the near bank. */
+/**
+ * The land continues below the horizon and the page ends on the near bank. What stands still comes
+ * first and is painted once. What moves comes after it and never inside a mask as tall as the page.
+ */
 function Scroll() {
   return (
     <>
-      <div className="lagoon">
+      <div className="lagoon" />
+      <div className="near-bank" />
+      <div className="shallows">
         <i className="ripple" />
         <i className="ripple" />
       </div>
-      <div className="near-bank" />
       <div className="fogbanks">
         <i />
         <i />
@@ -126,8 +133,9 @@ export function Landscape({
       </div>
       <div className="midland" />
       {scroll && <Scroll />}
-      <div ref={glow} className="lamplight" />
-      <div className="pollen" />
+      {/* It follows a pointer, so without one it would only cost a layer. */}
+      {!quiet && <div ref={glow} className="lamplight" />}
+      <div className="pollen">{glowing}</div>
     </div>
   );
 }
