@@ -12,7 +12,15 @@ Movement uses `transform` and `opacity` only. Scroll-linked depth uses CSS scrol
 
 ## The opening
 
-The greeting, the hour and one verse stand in the open sky without a box. The verse is the person's own, from Scripture. When there is none, [`blessingFor`](../../src/core/canvas/blessings.ts) gives a short original line that changes with the day and the light. The app never supplies a Bible text.
+The greeting, the hour and one verse stand in the open sky without a box. The hour follows the light chosen in Art studio. When light is automatic it follows the person's settings. The verse is the person's own, from Scripture. A reference saved without words or a reflection appears once, with the edition and Reflect underneath. When there is no verse, [`blessingFor`](../../src/core/canvas/blessings.ts) gives a short original line that changes with the local day and the light. The app never supplies a Bible text.
+
+## Daily order and navigation
+
+[`homeOrder`](../../src/core/canvas/order.ts) brings Habits, Focus, 10-Second Check-In and Body to the front of a starter layout and places Insights last. It leaves Scenes and rearranged layouts in their saved order. Opening Home saves nothing. Customizing starts from the displayed order and changes only the current device layout.
+
+Widgets share column edges, row starts and a top-right entrance. The rings in a habit row sit level even when names wrap, and each available rest action says Grace. Partial totals in Insights open to explain what is missing and how to count it.
+
+On Home the Horizon Bar gains a solid margin when it returns over the page. The dock, its thread and the dial have a matching margin below. Keyboard focus scrolls clear of both edges. Neither bar changes the positions of the widgets as it comes and goes.
 
 ## One hand, many materials
 

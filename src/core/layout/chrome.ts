@@ -6,6 +6,8 @@ export interface Stance {
   sky: boolean;
   /** The dock is open. Otherwise only its whisper is left. */
   dock: boolean;
+  /** The page has reached the space reserved for the Horizon Bar. */
+  underBar: boolean;
   /** A mouse rests where the dock lives. */
   near: boolean;
   /** Someone is writing in the page. */
@@ -14,7 +16,7 @@ export interface Stance {
 export type Stir =
   /** Another page, or the top of this one. */
   | { is: 'arrive'; home: boolean }
-  | { is: 'down' }
+  | { is: 'underBar' | 'down' }
   | { is: 'up' }
   | { is: 'top'; home: boolean }
   /** The page stood still for a moment after a scroll. */
@@ -26,6 +28,7 @@ export type Stir =
 export const arrived = (home: boolean): Stance => ({
   sky: true,
   dock: home,
+  underBar: false,
   near: false,
   writing: false,
 });
@@ -34,6 +37,7 @@ export function stir(s: Stance, e: Stir): Stance {
   // The same object when nothing changed, so a scroll does not draw the shell again.
   return next.sky === s.sky &&
     next.dock === s.dock &&
+    next.underBar === s.underBar &&
     next.near === s.near &&
     next.writing === s.writing
     ? s
@@ -43,12 +47,16 @@ function move(s: Stance, e: Stir): Stance {
   switch (e.is) {
     case 'arrive':
       return { ...arrived(e.home), near: s.near };
+    case 'underBar':
+      return { ...s, underBar: true };
     case 'down':
       return { ...s, sky: false, dock: false };
     case 'up':
       return s.writing ? s : { ...s, sky: true };
     case 'top':
-      return s.writing ? s : { ...s, sky: true, dock: s.dock || e.home };
+      return s.writing
+        ? { ...s, underBar: false }
+        : { ...s, underBar: false, sky: true, dock: s.dock || e.home };
     case 'pause':
       // Only after a move upwards. Reading on should not bring the dock back over the words.
       return s.writing || !s.sky || !e.home ? s : { ...s, dock: true };
@@ -97,6 +105,7 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
         turn({ is: 'top', home: at.current.home });
         return;
       }
+      if (at.current.home && last < 8) turn({ is: 'underBar' });
       if (Math.abs(by) < 12) return;
       last = y;
       if (by > 0) {
@@ -133,6 +142,16 @@ export function useChrome(home: boolean, dock: RefObject<HTMLElement | null>) {
     const inBars = (node: EventTarget | null) =>
       node instanceof Element && !!node.closest('.dock, .dial');
     const focus = (e: FocusEvent) => {
+      // Native tabbing can stop at the viewport edge, behind an instrument. Respect the
+      // page's scroll padding even if the browser considers the whole target visible.
+      if (
+        at.current.home &&
+        e.target instanceof HTMLElement &&
+        e.target.closest('.workspace') &&
+        e.target.matches(':focus-visible')
+      ) {
+        e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
       if (inPage(e.target)) turn({ is: 'write' });
       // Only the keyboard calls the dock by focus. A finger that lands on the thread focuses it too,
       // and the thread would be gone before the click that follows could reach it.

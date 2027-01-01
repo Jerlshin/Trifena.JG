@@ -6,7 +6,7 @@ import type { Model } from './useHabits';
 
 const round = 2 * Math.PI * 46;
 /**
- * A habit as a stone in shallow water. One press keeps it and the water answers. The leaf beside it
+ * A habit as a stone in shallow water. One press keeps it and the water answers. The Grace button
  * gives the day off, which counts neither for nor against.
  */
 export function Stone({ h, model, open }: { h: Entry; model: Model; open: (h: Entry) => void }) {
@@ -58,12 +58,12 @@ export function Stone({ h, model, open }: { h: Entry; model: Model; open: (h: En
         <button
           type="button"
           className="stone-grace"
-          aria-label={`Rest today: ${title}`}
+          aria-label={`Grace · Rest today: ${title}`}
           aria-pressed={resting}
           title={resting ? 'Resting today' : 'Let it rest today'}
           onClick={() => model.rest(h, date)}
         >
-          <Leaf size={15} aria-hidden="true" />
+          <Leaf size={14} aria-hidden="true" /> Grace
         </button>
       )}
     </li>

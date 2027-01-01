@@ -1,4 +1,4 @@
-import { daylight } from '@core/theme/useTheme';
+import type { daylight } from '@core/theme/useTheme';
 
 export type Light = ReturnType<typeof daylight>;
 export const lightNames: Record<Light, string> = {
@@ -40,9 +40,6 @@ const blessings: Record<Light, readonly string[]> = {
     'What you could not finish will keep until there is light.',
   ],
 };
-/** The light where this person is. The picture may show another one, if they chose it. */
-export const lightNow = (zone: string, now = new Date()) => daylight('auto', false, zone, now);
-
 /** One for each day, the same on every device, and never the same two days running. */
 export function blessingFor(day: string, light: Light): string {
   const lines = blessings[light];

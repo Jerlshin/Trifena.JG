@@ -82,16 +82,19 @@ export function Numbers({ most = 8 }: { most?: number }) {
             : 'Turn on a module and its numbers will settle here.'}
         </p>
       )}
-      <div className="line almanac-foot">
-        {report?.missing.length === 1 && <Uncounted missing={report.missing} />}
-        {report && report.missing.length > 1 && (
-          <p className="quiet">{report.missing.length} rooms are not counted yet.</p>
-        )}
-        {report && <AsOf at={report.asOf} today={today} />}
-        <Action tone="ghost" disabled={busy} onClick={report?.missing.length ? count : renew}>
-          {busy ? 'Adding up…' : report?.missing.length ? 'Count now' : 'Refresh'}
-        </Action>
-      </div>
+      <details className="tally-details">
+        <summary>{report?.missing.length ? 'Partial totals' : 'About these totals'}</summary>
+        <div className="line almanac-foot">
+          {report?.missing.length === 1 && <Uncounted missing={report.missing} />}
+          {report && report.missing.length > 1 && (
+            <p className="quiet">{report.missing.length} rooms are not counted yet.</p>
+          )}
+          {report && <AsOf at={report.asOf} today={today} />}
+          <Action tone="ghost" disabled={busy} onClick={report?.missing.length ? count : renew}>
+            {busy ? 'Adding up…' : report?.missing.length ? 'Count now' : 'Refresh'}
+          </Action>
+        </div>
+      </details>
     </div>
   );
 }
@@ -188,7 +191,14 @@ export function DigestLines({
       {!lines.length && !missing.length && (
         <p className="quiet">A quiet week. Nothing to report is a fine report.</p>
       )}
-      <Uncounted missing={missing} count={count} />
+      {names ? (
+        <Uncounted missing={missing} count={count} />
+      ) : missing.length > 0 ? (
+        <details className="tally-details">
+          <summary>Partial totals</summary>
+          <Uncounted missing={missing} count={count} />
+        </details>
+      ) : null}
     </>
   );
 }

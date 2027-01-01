@@ -1,5 +1,5 @@
 /* Home. The day opens in the sky, and every room answers in its own material: stones in water, a
-   letter, a ticket, a sundial. They share the light, the ink and the type, and nothing else. */
+   letter, a ticket, a sundial. A common grid keeps the edges and entrances in line. */
 .daily {
   display: flex;
   flex-direction: column;
@@ -20,7 +20,7 @@
 .daily > .panorama {
   min-height: var(--opening-height);
   justify-content: flex-start;
-  padding-block: var(--space-4) var(--space-8);
+  padding-block: var(--space-4) var(--space-5);
 }
 .panorama .eyebrow {
   display: flex;
@@ -48,6 +48,8 @@
 }
 .panorama em {
   font-weight: 370;
+  letter-spacing: -0.04em;
+  margin-inline-start: var(--unit);
 }
 .panorama .line {
   gap: var(--space-2);
@@ -62,7 +64,7 @@
   align-content: start;
   gap: var(--space-4);
   max-width: min(37rem, 54%);
-  min-height: 8.5rem;
+  min-height: 0;
 }
 /* A stroke of gold leaf stands over the words, as in an old book of hours. */
 .daybreak::before {
@@ -125,7 +127,7 @@
 .daybreak:has(> .next-portion) > .daily-verse {
   display: contents;
 }
-.daybreak:has(> .next-portion) blockquote {
+.daybreak:has(> .next-portion) :is(blockquote, .daily-verse .blessing) {
   flex: 1 0 100%;
   margin-bottom: var(--space-3);
 }
@@ -166,7 +168,7 @@
 /* ── How the pages lie ───────────────────────────────────────────────────── */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1.17fr)) repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
   column-gap: var(--leaf-gutter);
 }
@@ -176,6 +178,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   margin-bottom: var(--leaf-gap);
+  padding: var(--space-5) var(--leaf-inset);
 }
 .tile:is(.tile-2x1, .tile-2x2) {
   grid-column: span 2;
@@ -226,6 +229,8 @@
   width: var(--touch);
   height: var(--touch);
   margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  background: color-mix(in srgb, var(--card-stock) 80%, var(--accent-soft));
+  box-shadow: var(--rim);
   border-radius: 50%;
   color: var(--accent);
 }
@@ -408,7 +413,7 @@
 
 /* ── Habits: stones in shallow water ─────────────────────────────────────── */
 .tile[data-form="habits"] {
-  padding: var(--space-6) var(--space-6) var(--space-8);
+  padding-bottom: var(--space-4);
   border-radius: 9% 6% 11% 7% / 17% 12% 15% 20%;
   background: var(--pool);
   box-shadow: var(--pool-edge);
@@ -433,20 +438,13 @@
   text-decoration: underline;
   text-underline-offset: var(--unit);
 }
-.tide-line {
+p.tide-line {
   font: italic 420 1.08rem / 1.3 var(--font-display);
-  margin-top: calc(-1 * var(--space-2));
-}
-.tide-line strong {
-  font-weight: 560;
-}
-.tide-line :is(small, span) {
-  color: var(--text-secondary);
 }
 .stones {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-3);
+  gap: var(--unit) var(--space-3);
   padding: 0;
   margin: 0;
   list-style: none;
@@ -454,16 +452,18 @@
 .stone {
   position: relative;
   display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   justify-items: center;
-  align-content: start;
-  gap: var(--space-2);
+  align-items: start;
+  gap: var(--unit);
   min-width: 0;
 }
 .stone-face {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(100%, 6.2rem);
+  width: min(100%, 4.9rem);
   aspect-ratio: 1.06;
   border-radius: 48% 52% 50% 50% / 53% 49% 51% 47%;
   background: var(--stone-face);
@@ -472,7 +472,6 @@
 }
 .stone:nth-child(3n + 2) > .stone-face {
   border-radius: 53% 47% 49% 51% / 49% 53% 47% 51%;
-  margin-top: var(--space-3);
 }
 .stone:nth-child(3n) > .stone-face {
   border-radius: 50% 50% 46% 54% / 47% 51% 49% 53%;
@@ -533,17 +532,20 @@
   font-size: 0.8rem;
 }
 .stone-grace {
-  position: absolute;
-  top: calc(-1 * var(--unit));
-  right: max(0rem, calc(50% - 4.2rem));
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 60% 40% 60% 40%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--unit);
+  min-height: var(--space-10);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
   color: var(--accent);
+  background: color-mix(in srgb, var(--card-stock) 74%, transparent);
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+.stone-grace:hover {
   background: var(--card-stock);
-  box-shadow: var(--rim), var(--shadow-paper);
 }
 .stone-grace[aria-pressed="true"] {
   color: var(--warm-ink);
@@ -575,7 +577,7 @@
 
 /* ── Tasks: the one thing, in ink ────────────────────────────────────────── */
 .tile[data-form="tasks"] {
-  padding: var(--space-2) 0 var(--space-4) var(--space-6);
+  padding-bottom: var(--space-4);
 }
 /* One pull of a brush, thick at the top and dry at the foot. */
 .tile[data-form="tasks"]::after {
@@ -633,13 +635,9 @@
 
 /* ── Body: a night, and a glass of water ─────────────────────────────────── */
 .tile[data-form="body"] {
-  padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-lg) var(--shoulder) var(--radius-lg) var(--radius-lg);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--space-10) var(--radius-lg);
   background: var(--refraction), color-mix(in srgb, var(--card-stock) 95%, transparent);
   box-shadow: var(--lens-edge), var(--shadow-paper);
-}
-.tile[data-form="body"] .crest {
-  padding-right: var(--space-6);
 }
 .night-and-glass {
   display: grid;
@@ -653,7 +651,7 @@
 }
 .vessel {
   /* It stands under the arrow, beside the title. */
-  margin-top: calc(-1 * var(--space-8));
+  margin-top: calc(-1 * var(--space-5));
   display: grid;
   justify-items: center;
   gap: var(--space-2);
@@ -714,9 +712,6 @@
 }
 
 /* ── Journal: a wash of colour that follows the mood ─────────────────────── */
-.tile[data-form="journal"] {
-  padding: var(--space-4) var(--space-2);
-}
 .tile[data-form="journal"]::after {
   content: "";
   position: absolute;
@@ -761,7 +756,11 @@
 .tile[data-form="journal"] .pebbles[data-kind="mood"] > :nth-child(3) {
   transform: translateY(calc(-1 * var(--space-3)));
 }
+.tile[data-form="journal"] :is(.widget, .check-in) {
+  gap: var(--space-2);
+}
 .tile[data-form="journal"] .choices > legend {
+  padding-bottom: 0;
   font: italic 440 1.02rem / 1.2 var(--font-display);
   color: var(--text-primary);
 }
@@ -778,7 +777,7 @@
 
 /* ── Notes: a ruled leaf, sewn on the left ───────────────────────────────── */
 .tile[data-form="notes"] {
-  padding: var(--space-5) var(--space-6) var(--space-5) var(--space-12);
+  padding-left: var(--space-12);
   border-radius: var(--micro) var(--radius-sm) var(--space-8) var(--micro);
   background:
     linear-gradient(var(--drift-ink), var(--drift-ink)) 2.3rem 0 / var(--hairline) 100% no-repeat,
@@ -835,9 +834,6 @@
 }
 
 /* ── Money: one figure over a wide horizon ───────────────────────────────── */
-.tile[data-form="money"] {
-  padding: var(--space-5) var(--space-2) var(--space-2);
-}
 .tile[data-form="money"] .crest::after,
 .tile[data-form="analytics"] .crest::after {
   content: "";
@@ -866,11 +862,8 @@
 }
 
 /* ── Insights: a leaf from an almanac ────────────────────────────────────── */
-.tile[data-form="analytics"] {
-  padding: var(--space-5) var(--space-2) var(--space-2);
-}
 .tile[data-form="analytics"] .stats {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(13rem, 26%)), 1fr));
   gap: 0 var(--space-8);
 }
 .tile[data-form="analytics"] .stat {
@@ -895,10 +888,13 @@
 /* ── Goals: the hill through an arched window ────────────────────────────── */
 .tile[data-form="goals"] {
   overflow: clip;
-  padding: var(--space-8) var(--space-6) var(--space-5);
-  border-radius: var(--arch);
+  border-radius: var(--low-arch);
   background:
-    radial-gradient(ellipse 60% 44% at 50% 24%, var(--halo), transparent),
+    radial-gradient(
+      ellipse 60% 44% at 50% 24%,
+      color-mix(in srgb, var(--halo) 80%, transparent),
+      transparent
+    ),
     linear-gradient(
       color-mix(in srgb, var(--paper-sky) 72%, var(--card-stock)),
       var(--card-stock) 74%
@@ -908,38 +904,26 @@
     inset 0 0 0 var(--tight) color-mix(in srgb, var(--bg-elevated) 62%, transparent),
     var(--shadow-paper);
 }
+/* A shallow arch leaves the corner free for the same entrance as every other room. */
 .tile[data-form="goals"] .crest {
-  display: grid;
-  justify-items: center;
+  padding-left: calc(var(--touch) - var(--space-2));
   text-align: center;
-}
-.tile[data-form="goals"] .way-in {
-  position: absolute;
-  right: 0;
-  bottom: calc(-1 * var(--space-2));
-  margin: 0;
 }
 .ascent {
   display: grid;
   gap: var(--space-2);
 }
 .ascent[data-lead] {
-  margin-inline: calc(-1 * var(--space-6) + var(--tight));
+  margin-inline: calc(-1 * var(--leaf-inset) + var(--tight));
 }
 .ascent[data-lead] > :not(svg) {
-  margin-inline: calc(var(--space-6) - var(--tight));
-}
-.ascent[data-lead] > p {
-  padding-right: var(--touch);
+  margin-inline: calc(var(--leaf-inset) - var(--tight));
 }
 .tile[data-form="goals"] .meter {
   height: var(--unit);
 }
 
 /* ── Time: a sundial ─────────────────────────────────────────────────────── */
-.tile[data-form="rhythm"] {
-  padding: var(--space-3) var(--space-2);
-}
 .hour-and-words {
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr);
@@ -993,9 +977,6 @@
 }
 
 /* ── People: faces in lamplight ──────────────────────────────────────────── */
-.tile[data-form="people"] {
-  padding: var(--space-3) var(--space-2);
-}
 .hello {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1048,6 +1029,7 @@
 
 /* ── Travel: a ticket with its stub ──────────────────────────────────────── */
 .tile[data-form="travel"] {
+  padding: 0;
   filter: drop-shadow(0 var(--space-3) var(--space-3) var(--crease));
 }
 .tile[data-form="travel"] .widget {
@@ -1066,16 +1048,15 @@
   mask-composite: intersect;
 }
 .tile[data-form="travel"] .crest {
-  padding-inline: var(--space-6) calc(var(--ticket-stub) + var(--space-4));
+  padding-inline: var(--leaf-inset) calc(var(--ticket-stub) + var(--space-4));
 }
 .tile[data-form="travel"] .crest h2 {
   font-size: 1.7rem;
 }
 .tile[data-form="travel"] .way-in {
   position: absolute;
-  right: var(--space-3);
-  top: var(--space-2);
-  margin: 0;
+  right: var(--leaf-inset);
+  top: var(--space-5);
 }
 .tile[data-form="travel"] .widget > p {
   padding: var(--space-2) var(--space-6) var(--space-5);
@@ -1089,7 +1070,7 @@
   align-content: start;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-2) var(--space-5) var(--space-5) var(--space-6);
+  padding: var(--space-2) var(--space-5) var(--space-5) var(--leaf-inset);
 }
 .stub {
   position: relative;
@@ -1145,9 +1126,6 @@
 }
 
 /* ── Upkeep: leaves on one stem ──────────────────────────────────────────── */
-.tile[data-form="home"] {
-  padding: var(--space-3) var(--space-2);
-}
 .stem {
   position: relative;
   padding-left: var(--space-10);
@@ -1195,29 +1173,17 @@
 
 /* ── Hearth: a linen on the table ────────────────────────────────────────── */
 .tile[data-form="hearth"] {
-  padding: var(--space-6);
   border-radius: var(--radius-sm);
-  background:
-    repeating-linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--sun) 11%, transparent) 0 var(--space-3),
-      transparent var(--space-3) var(--space-6)
-    ),
-    repeating-linear-gradient(
-      color-mix(in srgb, var(--sun) 11%, transparent) 0 var(--space-3),
-      transparent var(--space-3) var(--space-6)
-    ),
-    var(--letter-sheet);
+  background: var(--linen);
   box-shadow: var(--letter-fall);
 }
-.tile[data-form="hearth"] .widget {
-  padding: var(--space-5);
-  border-radius: var(--space-8);
-  background: var(--letter-sheet);
-  box-shadow:
-    0 0 0 var(--unit) var(--letter-sheet),
-    0 0 0 calc(var(--unit) + var(--hairline)) color-mix(in srgb, var(--warm-ink) 34%, transparent),
-    var(--shadow-paper);
+.tile[data-form="hearth"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-2);
+  border: var(--hairline) dashed color-mix(in srgb, var(--warm-ink) 42%, transparent);
+  border-radius: var(--unit);
+  pointer-events: none;
 }
 .linen-list {
   display: grid;
@@ -1227,7 +1193,7 @@
 
 /* ── Library: the book that lies open ────────────────────────────────────── */
 .tile[data-form="library"] {
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  padding-bottom: var(--space-6);
   border-radius:
     var(--radius-sm) var(--radius-sm) var(--space-4) var(--space-4) / var(--radius-sm)
     var(--radius-sm) var(--space-2) var(--space-2);
@@ -1283,9 +1249,6 @@
 }
 
 /* ── Decisions: where the path parts ─────────────────────────────────────── */
-.tile[data-form="decisions"] {
-  padding: var(--space-3) var(--space-2);
-}
 .crossroads {
   display: grid;
   gap: var(--space-5);
@@ -1346,7 +1309,7 @@
 
 /* ── Scripture, when it stands among the others ──────────────────────────── */
 .tile[data-form="scripture"] {
-  padding: var(--space-8) var(--space-8) var(--space-6);
+  padding: var(--space-5) var(--leaf-inset) var(--space-6);
   border-radius: var(--radius-sm);
   background: linear-gradient(170deg, var(--letter-sheet), var(--warm-stock));
   box-shadow: var(--letter-fall);
@@ -1354,7 +1317,7 @@
 .tile[data-form="scripture"]::before {
   content: "";
   position: absolute;
-  inset: var(--space-3);
+  inset: var(--space-2);
   border: var(--hairline) solid color-mix(in srgb, var(--gold-leaf) 62%, transparent);
   outline: var(--hairline) solid color-mix(in srgb, var(--gold-leaf) 30%, transparent);
   outline-offset: calc(-1 * var(--unit));
@@ -1369,12 +1332,17 @@
 }
 
 /* ── A module someone made, on a plain waxed card ────────────────────────── */
-.tile[data-form="crafted"] {
-  padding: var(--space-4) var(--space-2);
-}
 .tile[data-form="crafted"] .widget {
-  padding-top: var(--space-4);
   border-top: var(--unit) solid var(--accent-soft);
+}
+
+/* An unpaired seven-day summary closes the page like a ledger across the spread. */
+@media (min-width: 768px) {
+  .daily
+    .tiles:not(:has(.widget-controls, .tile-1x1, .tile-4x1, .tile-4x2))
+    > .tile[data-form="analytics"]:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ── Tablet and phone ────────────────────────────────────────────────────── */
@@ -1413,13 +1381,20 @@
   }
   .tile[data-form="library"]::after {
     left: auto;
-    right: var(--space-8);
+    right: var(--shoulder);
   }
-  .tile[data-form="library"] .crest {
-    padding-right: var(--space-10);
+  .tile[data-form="library"] .crest > div {
+    padding-right: var(--space-8);
   }
 }
 @media (min-width: 768px) and (max-width: 1199px) {
+  .daily .panorama h1 {
+    font-size: clamp(2.35rem, 4.9vw, var(--greeting));
+  }
+  /* The gulls in the Coast print cross the tablet sky just right of centre. */
+  [data-world="coast"] .daily .daybreak {
+    max-width: min(34rem, 52%);
+  }
   .hour-and-words {
     grid-template-columns: 8.4rem minmax(0, 1fr);
     gap: var(--space-4);
@@ -1444,30 +1419,30 @@
     display: flex;
     flex-direction: column;
   }
-  .panorama {
+  .daily > .panorama {
     padding: var(--space-2);
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
   .panorama h1 {
     max-width: 82%;
   }
   .panorama em {
     display: block;
+    margin-inline-start: 0;
   }
   .daybreak {
     max-width: 100%;
-    min-height: 7.5rem;
   }
   .tile[data-form="habits"] {
-    margin-inline: calc(-1 * var(--unit));
-    padding: var(--space-5) var(--space-4) var(--space-6);
+    padding-bottom: var(--space-3);
     border-radius: 11% 8% 13% 9% / 11% 9% 10% 13%;
   }
-  .stones {
-    gap: var(--space-4) var(--space-2);
+  .tile[data-form="journal"] .pebbles[data-kind="mood"] .pebble {
+    width: var(--touch);
+    height: var(--touch);
   }
-  .tile[data-form="goals"] {
-    border-radius: var(--arch);
+  .stones {
+    gap: var(--unit) var(--space-2);
   }
   .hour-and-words {
     grid-template-columns: 8.4rem minmax(0, 1fr);
@@ -1485,9 +1460,6 @@
   .hello > .action {
     grid-column: 2;
     justify-self: start;
-  }
-  .tile[data-form="hearth"] {
-    padding: var(--space-4);
   }
   .tile:is(
     [data-form="tasks"],
@@ -1537,17 +1509,14 @@
     font-size: 1.2rem;
     overflow-wrap: break-word;
   }
-  .tile-1x1[data-form="travel"] .way-in {
-    right: var(--unit);
-  }
   .tile-1x1[data-form="library"] {
     background: linear-gradient(90deg, var(--crease), transparent 9%), var(--letter-sheet);
   }
   .tile-1x1[data-form="library"]::after {
     left: auto;
-    right: var(--space-5);
+    right: var(--shoulder);
   }
-  .tile-1x1[data-form="library"] .crest {
+  .tile-1x1[data-form="library"] .crest > div {
     padding-right: var(--space-6);
   }
 }
@@ -1555,35 +1524,22 @@
 .tile[data-form="goals"]:has(> .widget-controls) {
   border-radius: var(--radius-lg);
 }
-/* Across the whole page the arch stays low, so a sentence can start in its corner. */
-.tile:is(.tile-4x1, .tile-4x2)[data-form="goals"] {
-  padding-inline: var(--space-10);
-  border-radius: var(--low-arch);
-}
 .tile-2x2[data-form="goals"] .ascent:not([data-lead]) {
   padding-top: var(--space-6);
 }
-
-/* The columns do not line up like shelves: each leaf keeps the width its own form asks for. */
-@media (min-width: 1200px) {
-  .tile-2x1[data-form="goals"] {
-    margin-inline: var(--space-8);
-  }
-  .tile-2x1[data-form="notes"] {
-    margin-right: var(--space-8);
-  }
-  .tile-2x1[data-form="body"] {
-    margin-left: var(--space-10);
-  }
-  .tile-2x1[data-form="travel"] {
-    margin-inline: calc(-1 * var(--space-4)) var(--space-4);
-  }
-  .tile-2x1[data-form="library"] {
-    margin-inline: calc(-1 * var(--space-3)) var(--space-6);
-  }
-  .tile-2x1[data-form="hearth"] {
-    margin-left: var(--space-8);
-  }
+.tally-details {
+  font-size: var(--small);
+}
+.tally-details > summary {
+  width: fit-content;
+  padding-block: var(--space-3);
+  min-height: var(--touch);
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+}
+.tally-details[open] > .action {
+  margin-top: var(--space-2);
 }
 
 /* ── How each one moves ──────────────────────────────────────────────────── */

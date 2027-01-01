@@ -249,6 +249,7 @@
 
   --layer-art: -1;
   --layer-tip: 2;
+  --layer-edge: 25;
   --layer-nav: 30;
   --layer-dialog: 60;
   --layer-toast: 70;
@@ -535,12 +536,30 @@
   --shoulder: 5rem;
   --arch: 50% 50% var(--radius-md) var(--radius-md) / 8rem 8rem var(--radius-md) var(--radius-md);
   --low-arch:
-    50% 50% var(--radius-md) var(--radius-md) / 3.4rem 3.4rem var(--radius-md) var(--radius-md);
+    50% 50% var(--radius-md) var(--radius-md) / 1.6rem 1.6rem var(--radius-md) var(--radius-md);
   --ticket-stub: 7.4rem;
   --ruled: 2rem;
-  --leaf-gutter: clamp(2rem, 4.4vw, 4.6rem);
-  --leaf-gap: clamp(2.2rem, 3.6vw, 3.6rem);
-  --opening-height: clamp(23rem, 27vw, 31rem);
+  --sky-edge: 0 0 14px 9px var(--fog);
+  --water-edge: 0 0 22px 14px var(--fog);
+  --leaf-inset: var(--space-6);
+  --linen:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--warm-ink) 2%, transparent) 0 var(--hairline),
+      transparent var(--hairline) var(--tight)
+    ),
+    repeating-linear-gradient(
+      color-mix(in srgb, var(--warm-ink) 2%, transparent) 0 var(--hairline),
+      transparent var(--hairline) var(--unit)
+    ),
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--warm-ink) 10%, var(--letter-sheet)),
+      var(--letter-sheet) 74%
+    );
+  --leaf-gutter: clamp(2rem, 3.3vw, 3.4rem);
+  --leaf-gap: clamp(1.6rem, 2.6vw, 2.8rem);
+  --opening-height: clamp(21rem, 26vw, 27rem);
   --verse: clamp(1.4rem, 2.05vw, 2rem);
   --verse-long: clamp(1.12rem, 1.45vw, 1.36rem);
   --greeting: clamp(2.7rem, 5vw, 5.3rem);
@@ -584,15 +603,16 @@
     --land: 45rem;
     --near-bank: 21rem;
     --leaf-gutter: 2.2rem;
-    --opening-height: 25rem;
+    --opening-height: 19rem;
+    --leaf-inset: var(--space-4);
   }
 }
 @media (max-width: 767px) {
   :root {
     --land: 36rem;
     --near-bank: 17rem;
-    --opening-height: 22rem;
-    --leaf-gap: 2.6rem;
+    --opening-height: 19rem;
+    --leaf-gap: var(--space-5);
   }
 }
 

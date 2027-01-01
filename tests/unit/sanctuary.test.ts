@@ -1,4 +1,5 @@
 import { blessingFor, type Light, lightNames } from '@core/canvas/blessings';
+import { homeOrder } from '@core/canvas/order';
 import { type Known, standingOf } from '@core/canvas/quiet';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { BaseDocument } from '@shared/schemas/base';
@@ -73,5 +74,35 @@ describe('where a widget stands', () => {
       .getAll()
       .flatMap((m) => m.dashboardWidgets.filter((w) => w.sky).map((w) => w.widgetId));
     expect(sky).toEqual(['scripture.daily_card']);
+  });
+});
+
+describe('starter Home order', () => {
+  const ids = ['habits', 'tasks', 'notes', 'money', 'analytics', 'goals', 'journal', 'body'];
+  const list = defaultPluginRegistry.buildStarterBentoLayouts(ids).desktop;
+  it('puts daily actions first and totals last without editing the saved layout', () => {
+    const next = homeOrder(list, 'daily');
+    expect(next.map((p) => p.pluginId)).toEqual([
+      'habits',
+      'tasks',
+      'journal',
+      'body',
+      'notes',
+      'money',
+      'goals',
+      'analytics',
+    ]);
+    expect(next.map((p) => p.order)).toEqual(ids.map((_, i) => i));
+    expect(list.map((p) => p.pluginId)).toEqual(ids);
+  });
+  it('leaves manually arranged and configured pages alone', () => {
+    const moved = defaultPluginRegistry.buildStarterBentoLayouts([
+      'notes',
+      'tasks',
+      'journal',
+    ]).mobile;
+    const named = list.map((p) => ({ ...p, config: { label: 'My page' } }));
+    expect(homeOrder(moved, 'daily')).toBe(moved);
+    expect(homeOrder(named, 'daily')).toBe(named);
   });
 });

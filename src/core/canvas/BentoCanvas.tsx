@@ -10,6 +10,7 @@ import {
   resolveActiveLayouts,
 } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
+import { daylight } from '@core/theme/useTheme';
 import { Movable, Sort } from '@core/ui/Sort';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import type {
@@ -35,10 +36,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Flow } from '../../design-system/Flow';
 import { Action, Skeleton } from '../../design-system/Primitives';
 import { Empty, Sheet } from '../../design-system/Surface';
-import { blessingFor, lightNames, lightNow } from './blessings';
+import { blessingFor, lightNames } from './blessings';
+import { homeOrder } from './order';
 import { standingOf } from './quiet';
 import { type Seed, Seeds } from './Seeds';
 
@@ -73,10 +74,15 @@ export function BentoCanvas({
   }, []);
 
   const activeSceneId = preferences.activeSceneId ?? 'default';
-  const { scene: activeScene, layouts: activeLayouts } = resolveActiveLayouts(
-    preferences,
-    activeSceneId,
-  );
+  const { scene: activeScene, layouts } = resolveActiveLayouts(preferences, activeSceneId);
+  const activeLayouts = useMemo(() => {
+    if (activeScene) return layouts;
+    return {
+      desktop: homeOrder(layouts.desktop, profile.starterPresetId),
+      tablet: homeOrder(layouts.tablet, profile.starterPresetId),
+      mobile: homeOrder(layouts.mobile, profile.starterPresetId),
+    };
+  }, [layouts, activeScene, profile.starterPresetId]);
   const placements = activeLayouts[device as keyof ViewportLayouts];
   const customizeCanvas = useShellStore((s) => s.customizeCanvas);
   const setCustomizeCanvas = useShellStore((s) => s.setCustomizeCanvas);
@@ -191,13 +197,17 @@ export function BentoCanvas({
     day: 'numeric',
   });
 
-  const light = lightNow(profile.timezone);
+  const light = daylight(
+    preferences.themeMode,
+    matchMedia('(prefers-color-scheme: dark)').matches,
+    profile.timezone,
+  );
   const blessing = blessingFor(todayStr, light);
 
   const commitDevicePlacements = (nextList: BentoWidgetPlacement[]) => {
     const normalized = nextList.map((item, idx) => ({ ...item, order: idx }));
     const nextLayouts: ViewportLayouts = {
-      ...activeLayouts,
+      ...layouts,
       [device]: normalized,
     };
     if (activeScene) {
@@ -248,7 +258,7 @@ export function BentoCanvas({
   };
 
   const handleRemove = (instanceId: string) => {
-    const previousLayouts = activeLayouts;
+    const previousLayouts = layouts;
     const next = placements.filter((item) => item.instanceId !== instanceId);
     commitDevicePlacements(next);
     pushToast({
@@ -448,7 +458,7 @@ export function BentoCanvas({
           )}
         </Empty>
       ) : (
-        <Flow order={JSON.stringify(shown.map((p) => p.instanceId))}>
+        <section className="tiles" aria-label="Dashboard widgets">
           <Sort
             ids={shown.map((p) => p.instanceId)}
             drop={(from, to) => handleMove(from, to - from)}
@@ -530,7 +540,7 @@ export function BentoCanvas({
               );
             })}
           </Sort>
-        </Flow>
+        </section>
       )}
       <Seeds seeds={seeds} plant={plant} />
 

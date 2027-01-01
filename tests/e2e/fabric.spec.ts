@@ -128,6 +128,8 @@ test('a dashboard says how much it could not count, and counts it when asked', a
   await settle(page, fullLife());
   await page.goto('/');
   const week = page.locator('.widget').filter({ hasText: 'Last seven days' });
+  await expect(week.getByText(/not counted yet/i)).toBeHidden();
+  await week.getByText('Partial totals').click();
   await expect(week.getByText(/^\d+ rooms are not counted yet/)).toBeVisible();
   await week.getByRole('button', { name: 'Count now' }).click();
   await expect(week.getByText('Tasks finished')).toBeVisible();
