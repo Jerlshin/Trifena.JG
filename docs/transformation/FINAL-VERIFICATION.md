@@ -371,3 +371,5 @@ Presentation only. Preferences, saving, rules, routes and reads are unchanged.
 | App against the emulators and speed | 12 of 12 and 9 of 9, before the last change to the size of the pictures in the studio |
 
 The parts of `verify:release` ran separately. 36 reference images changed, all of the studio or Settings. Both were looked at in Chromium and WebKit at three sizes, in Morning and Night, and the studio also in Golden hour and Evening. A new test in `phone.spec.ts` runs in both engines at five widths from 320 to 1440 px with enlarged text. It found *Golden hour* spilling at 320 px, which is fixed. Physical phones and real Google sign-in were not checked.
+
+Commit `fe40941` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 49 assets, 404 for a missing chunk and 403 on four anonymous Firestore requests. The signed-out page had no errors in Chromium, with axe, or in WebKit at 1440 × 900 and 390 × 844. The signed-in rooms were checked locally, not in production.
