@@ -12,10 +12,17 @@ const oldest = Date.now() - 45 * 86_400_000;
 const hashed = /^[\w.-]+-[\w-]{8}\.(?:js|css)$/;
 const mentioned = /(?:assets\/|\.\/)([\w.-]+-[\w-]{8}\.(?:js|css))/g;
 
-async function get(path) {
-  const response = await fetch(`${site}${path}`, { signal: AbortSignal.timeout(15_000) });
-  const type = response.headers.get('content-type') ?? '';
-  return { found: response.ok, type, text: response.ok ? await response.text() : '' };
+/** A release asks for hundreds of files, so one dropped connection is tried again before it stops. */
+async function get(path, tries = 4) {
+  try {
+    const response = await fetch(`${site}${path}`, { signal: AbortSignal.timeout(15_000) });
+    const type = response.headers.get('content-type') ?? '';
+    return { found: response.ok, type, text: response.ok ? await response.text() : '' };
+  } catch (error) {
+    if (tries <= 1) throw error;
+    await new Promise((done) => setTimeout(done, 2_000 / tries));
+    return get(path, tries - 1);
+  }
 }
 const isCode = (r) => r.found && /javascript|css/.test(r.type);
 const files = new Map();
