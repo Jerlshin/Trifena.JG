@@ -47,6 +47,7 @@ for (const [width, height] of viewports)
         await enter(page, docs, theme);
         if (light !== 'Golden hour' && light !== 'Evening') return;
         await button(page, 'Art studio').click();
+        await page.getByRole('tab', { name: 'Light', exact: true }).click();
         await button(page, light).click();
         await button(page, 'Done').click();
       }
@@ -372,6 +373,7 @@ test('someone who wants both to stay can have that', async ({ page }) => {
   await button(page, 'Pin Horizon Bar').click();
   await page.keyboard.press('Escape');
   await button(page, 'Art studio').click();
+  await page.getByRole('tab', { name: 'Controls', exact: true }).click();
   await button(page, 'Always open').click();
   await button(page, 'Done').click();
   await roll(page, 700);

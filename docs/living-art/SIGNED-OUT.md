@@ -1,22 +1,22 @@
 # Your life, gently held
 
-The signed-out page opens on Love letter. The switcher leads to River and Coast. The horizon and lower water studies match the workspace. Each world has its own canopy, edge or sky printed directly into the scene. The pair of swans and the book are separate transparent illustrations loaded near their chapters.
+The signed-out page opens on the natural River valley. One switcher leads to Letter and Coast, to the Artistic and Painting styles and to the other hours. The horizon and the closing scene match the workspace. The blossom branch hangs over the natural River and Coast. Every other scene has a canopy of its own. The pair of swans and the book are separate transparent illustrations loaded near their chapters.
 
 ## What stays on this page
 
-The dedication opens from the wax seal. The four scenes, sixteen rooms, short timeline, Forge example and five rituals use fictional entries. Marks, text, room names and consent live only in the signed-out component. They do not grant access, create a record or carry into an account. Only the world and hour are offered to first-time setup through the existing sign-in path.
+The dedication opens from the wax seal. The four scenes, sixteen rooms, short timeline, Forge example and five rituals use fictional entries. Marks, text, room names and consent live only in the signed-out component. They do not grant access, create a record or carry into an account. Only the style, world and hour are offered to first-time setup through the existing sign-in path.
 
 On small screens or devices reporting data saving or four or fewer logical processors, the glass omits pointer tracking and the reflected layer. Reduced motion, low power and the pause control stop the ambient animation. Text and controls remain accessible when the illustrations are unavailable.
 
 ## Local illustrations
 
-The [current paintings and prompts](CANVAS.md#current-folk-paintings) include the welcome illustrations. The service worker caches them on demand. It skips the retired bough.
+Each style has its own swans and book. The [folk pair](CANVAS.md#the-artistic-style) and the [natural pair](CANVAS.md#the-closing-scenes) have their prompts beside the other masters. The service worker caches them on demand.
 
-## Previous studies
+## Prompts for the branch and the painted keepsakes
 
-The built-in ImageGen tool generated these three earlier compositions. The swans and book served as references for the new editions.
+The built-in ImageGen tool generated these compositions.
 
-### [bough.webp](../../public/art/bough.webp)
+### [bough.webp](../../public/art/natural/bough.webp)
 
 > A luminous JAPANESE SHIN HANGA hand-printed woodblock botanical illustration, a cutout foreground overlay for a landscape full-bleed. Landscape 3:2. A single old dark warm umber elegantly arching plum tree branch enters from the RIGHT border near the top, forks gracefully and cascades diagonally down to the LEFT. Exquisite clusters of open ivory, peach, pale apricot, shell blush five-petalled wild apple blossoms, warm deep gold stamens, copper buds, airy tracery of small curling twigs, young pointed blue-green leaves with gilded veins, just a handful of petals falling loose beneath, glowing backlit against the sky. Branch grows from top RIGHT and fills the top and right, like a natural upper-right corner garland, much open negative space underneath on the left. Delicate art nouveau contours, rich gouache pigments, softly textured washi speckle, gold dust. Detailed, graceful, organic, asymmetrical, heart-stoppingly beautiful like antique Japanese bird and flower prints. Clean isolated botanical silhouette only, TRANSPARENT background, no sky or scenery, no shadows, no text, no frame, no birds.
 

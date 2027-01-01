@@ -9,10 +9,10 @@ STREAM = [(0, "031428"), (.35, "063449"), (.6, "167481"), (.82, "72b4c7"), (1, "
 FOCUS = {"letter": (.605, .34), "river": (.612, .316), "coast": (.587, .303)}
 
 
-def horizon(world, hour):
+def horizon(style, world, hour):
     x, y = FOCUS[world]
     source = "dawn" if hour in ("morning", "golden") else "moon"
-    p = Plate(MASTERS / f"{world}-{source}.webp", 1672)
+    p = Plate((MASTERS / "painting" if style == "painting" else MASTERS) / f"{world}-{source}.webp", 1672)
     if hour == "golden":
         p.inks(GOLD, keep=.87, where=.67)
         p.rims(x, y, rgb("ffb453"), .48)
@@ -25,25 +25,34 @@ def horizon(world, hour):
     return p.image()
 
 
-def bank(world, hour):
-    p = Plate(MASTERS / f"{world}-bank.webp", 960)
+# What glows after dark in each painted closing scene: where it stands and how far it reaches.
+LAMPS = {("painting", "letter"): (.657, .565, .1)}
+FIREFLIES = [(.29, .3, 1), (.72, .36, 1.1), (.36, .74, .8), (.83, .52, .9), (.13, .55, 1.2)]
+# How much of its own colour a closing scene keeps by night, and how deep the night ink goes.
+DARK = {"natural": (.34, 1), "artistic": (.72, .62), "painting": (.46, .94)}
+
+
+def bank(style, world, hour):
+    """The closing scene. Every style has one of its own in every place, and each keeps its hand
+    from hour to hour: the folk prints keep their gold, the paintings their lamps."""
+    desk = MASTERS if style == "artistic" else MASTERS / style
+    p = Plate(desk / f"{world}-bank.webp", 1672)
     if hour == "golden":
-        p.inks(GOLD, keep=.9, where=.57)
+        p.inks(GOLD, keep=.92, where=.4 if style == "artistic" else .55)
     if hour in ("evening", "night"):
         daylight = p.a.copy()
-        p.inks(STREAM if world == "river" else MOON, keep=.24 if world == "letter" else .44)
+        keep, depth = DARK[style]
+        p.inks(STREAM if world == "river" else MOON, keep=keep, where=depth)
+        if style == "natural":
+            # A light picture needs more than another ink before it is night.
+            p.a = p.a * .62
         if hour == "evening":
-            p.inks(DUSK, keep=.76, where=.62)
-        if world == "letter":
-            # Keep the paper lantern and its broken reflection warm.
-            lantern = p.reach(.245, .61, .12, 1.5)
-            p.mix(daylight, lantern * smooth(.2, .57, daylight[:, :, 0]))
-            p.glow(rgb("ffab44"), lantern * .18)
-        elif world == "river":
-            p.rims(.48, .44, rgb("8fffee"), .34)
-            p.motes([(.29, .36, 1), (.72, .5, 1.1), (.4, .72, .8),
-                     (.8, .59, .9), (.13, .61, 1.2)], "ffd365", .003)
-        else:
-            # Cool blue light on the sunken crests of the sand.
-            p.glow(rgb("56deff"), smooth(.6, .9, p.light) * .34)
+            p.inks(DUSK, keep=.78, where=.38 if style == "artistic" else .58)
+        if (style, world) in LAMPS:
+            x, y, size = LAMPS[style, world]
+            lamp = p.reach(x, y, size, 1.5)
+            p.mix(daylight, lamp * smooth(.2, .57, daylight[:, :, 0]))
+            p.glow(rgb("ffab44"), lamp * .2)
+        if world == "river" and style != "artistic":
+            p.motes(FIREFLIES, "ffd365", .003)
     return p.image()

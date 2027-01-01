@@ -227,7 +227,9 @@ export function AppShell({
     !!saveData ||
     quiet ||
     !!grace ||
+    preferences.artMotion === 'still' ||
     preferences.richness === 'paper';
+  const flat = light || still || !!preferences.artHidden?.includes('depth');
   // What a bar does must not draw the page behind it again.
   const room = useMemo(() => children(currentPath), [children, currentPath]);
   const awake = steady || chrome.dock || chrome.near;
@@ -574,7 +576,7 @@ export function AppShell({
         data-home={home || undefined}
         data-dock={awake ? 'open' : 'low'}
       >
-        <Landscape quiet={light || still} still={still} warmth={warmth} scroll={home && !quiet} />
+        <Landscape quiet={flat} still={still} warmth={warmth} scroll={home && !quiet} />
         <a href="#workspace" className="skip">
           Skip to workspace
         </a>

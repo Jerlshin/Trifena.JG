@@ -48,9 +48,12 @@ export function Choice({
   title,
   says,
   note,
+  wide,
   children,
 }: {
   title: string;
+  /** The answer takes the whole line, below its name, also where there is room beside it. */
+  wide?: boolean;
   /** The present answer in words, where the control does not spell it out. */
   says?: ReactNode;
   note?: ReactNode;
@@ -58,12 +61,12 @@ export function Choice({
 }) {
   const name = useId();
   return (
-    <fieldset className="choice" aria-labelledby={name}>
+    <fieldset className="choice" data-wide={wide} aria-labelledby={name}>
       <div className="choice-head">
         <span id={name}>{title}</span>
         {says && <em aria-hidden="true">{says}</em>}
       </div>
-      {children}
+      <div className="choice-answer">{children}</div>
       {note && <p className="quiet">{note}</p>}
     </fieldset>
   );

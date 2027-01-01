@@ -10,7 +10,7 @@ import {
   resolveActiveLayouts,
 } from '@core/scenes/scenes';
 import { useShellStore } from '@core/state/shellStore';
-import { daylight } from '@core/theme/useTheme';
+import { daylight, firstWorld } from '@core/theme/useTheme';
 import { Movable, Sort } from '@core/ui/Sort';
 import { formatLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import type {
@@ -203,6 +203,8 @@ export function BentoCanvas({
     preferences.themeMode,
     matchMedia('(prefers-color-scheme: dark)').matches,
     profile.timezone,
+    undefined,
+    preferences.lightHours,
   );
   const blessing = blessingFor(todayStr, light);
 
@@ -546,9 +548,10 @@ export function BentoCanvas({
           {device !== 'mobile' &&
             !customizeCanvas &&
             shown.length > 1 &&
-            preferences.richness !== 'paper' && (
+            preferences.richness !== 'paper' &&
+            !preferences.artHidden?.includes('ornaments') && (
               <Ornaments
-                world={preferences.artWorld ?? 'letter'}
+                world={preferences.artWorld ?? firstWorld}
                 order={shown.map((p) => p.instanceId).join('|')}
               />
             )}

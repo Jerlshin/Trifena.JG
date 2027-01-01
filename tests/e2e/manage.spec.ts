@@ -23,7 +23,7 @@ test('settings sections have their own address, and suggestions can be written a
   await button(page, 'Undo').click();
   await expect(own).toBeVisible();
   await page.goBack();
-  const appearance = page.getByRole('tab', { name: 'Appearance & Locale' });
+  const appearance = page.getByRole('tab', { name: 'Appearance', exact: true });
   await expect(appearance).toHaveAttribute('aria-selected', 'true');
   await appearance.focus();
   await page.keyboard.press('ArrowDown');
@@ -81,42 +81,47 @@ test('Settings previews art, remembers pins and opens the dashboard editors', as
   await page.goto('/settings');
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'River valley' }).click();
+  await page.getByRole('tab', { name: 'Light', exact: true }).click();
   await button(page, 'Evening').click();
   await expect(page.getByLabel('Live preview')).toContainText('River valley · Evening');
-  await button(page, 'Dashboard & shortcuts').click();
-  await expect(page.getByRole('region', { name: 'Dashboard & Shortcuts' })).toBeFocused();
+  await page.getByRole('tab', { name: 'Controls', exact: true }).click();
   const horizon = page.getByRole('switch', { name: 'Pin Horizon Bar' });
   const low = page.getByRole('switch', { name: 'Low-Battery Mode' });
   await horizon.check();
+  // The arrow keys walk from one subject to the next.
+  await page.getByRole('tab', { name: 'Controls', exact: true }).press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Dashboard', exact: true })).toBeFocused();
   await low.check();
   await expect(page.locator('.landscape')).toHaveAttribute('data-still', 'true');
   await low.uncheck();
   const pin = page.getByLabel('Dock pin 1');
   await pin.selectOption('journal');
   await page.reload();
-  await expect(pin).toHaveValue('journal');
+  await page.getByRole('tab', { name: 'Controls', exact: true }).click();
   await expect(horizon).toBeChecked();
+  await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
+  await expect(pin).toHaveValue('journal');
   await button(page, 'Arrange widgets').click();
   await expect(button(page, 'Add widget')).toBeVisible();
   await page.goto('/settings');
+  await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
   await main.getByRole('button', { name: 'Scenes', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Scenes' })).toBeVisible();
 });
 
-test('the Settings preview scrolls clear of the controls and Forge keeps its own preview', async ({
-  page,
-}) => {
+test('the Settings preview stays beside the choices and never over them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await onboard(page);
   await page.goto('/settings');
   const sample = page.getByLabel('Live preview');
-  await expect(sample).toHaveCSS('position', 'static');
-  await button(page, 'Dashboard & shortcuts').click();
-  await expect(page.locator('#personal-dashboard')).toBeFocused();
-  const box = await sample.boundingBox();
-  const controls = await page.locator('#personal-dashboard').boundingBox();
-  if (!box || !controls) throw Error('Missing dashboard controls or preview');
-  expect(box.y + box.height).toBeLessThanOrEqual(controls.y);
+  for (const name of ['Scenery', 'Feel', 'Dashboard']) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const box = await sample.boundingBox();
+    const panel = await page.locator('.studio-panel[data-state="active"]').boundingBox();
+    if (!box || !panel) throw Error('Missing preview or choices');
+    expect(box.x + box.width, name).toBeLessThanOrEqual(panel.x);
+  }
   await button(page, 'Trifena Forge').click();
   await expect(page.getByLabel('Live sample')).toHaveCSS('position', 'sticky');
 });

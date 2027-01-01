@@ -297,6 +297,7 @@ test('the week begins on the chosen day and names what it does not know', async 
     .poll(async () => (await stored(page)).some((d) => d.id === 'w_2026-05-11'))
     .toBe(true);
   await page.goto('/settings');
+  await page.getByRole('tab', { name: 'Region', exact: true }).click();
   await page.getByRole('button', { name: 'sunday', exact: false }).first().click();
   await page.goto('/p/journal');
   await button(page, 'Week').click();

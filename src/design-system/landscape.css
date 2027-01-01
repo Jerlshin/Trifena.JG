@@ -135,39 +135,89 @@
 }
 .prints {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--breath);
 }
 .prints button {
-  border-radius: var(--radius-md);
+  padding: var(--unit);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface-subtle);
-  overflow: hidden;
 }
 .prints .line {
   justify-content: center;
+  min-height: 2.4rem;
   font-size: var(--small);
   font-weight: 600;
-  min-height: var(--touch);
+  text-align: center;
 }
 .prints button[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  box-shadow: 0 0 0 var(--micro) var(--accent);
+  color: var(--accent-ink);
+}
+@media (hover: hover) {
+  .prints button[aria-pressed="false"]:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .proof-print {
-  display: block;
   position: relative;
-  aspect-ratio: 2.35;
-  /* One sheet: the places side by side, their hours one below the other. */
-  background: var(--proofs) 0 var(--proof-row) / 300% 400%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.6;
+  border-radius: var(--radius-md);
+  /* One sheet: the places side by side, their hours one below the other. Each is cut from the middle
+     of its print, and the offsets follow from the two shapes. */
+  background: var(--proofs) 6.9% var(--proof-row) / auto 400%;
+}
+.proof-print[data-hand="natural"] {
+  background-image: var(--proofs-natural);
+}
+.proof-print[data-hand="artistic"] {
+  background-image: var(--proofs-artistic);
+}
+.proof-print[data-hand="painting"] {
+  background-image: var(--proofs-painting);
 }
 .proof-print[data-print="river"] {
   background-position-x: 50%;
 }
 .proof-print[data-print="coast"] {
-  background-position-x: 100%;
+  background-position-x: 93.1%;
 }
-.proof-print > svg {
+.proof-print[data-hour="light"] {
+  --proof-row: 0%;
+}
+.proof-print[data-hour="golden"] {
+  --proof-row: 33.334%;
+}
+.proof-print[data-hour="evening"] {
+  --proof-row: 66.667%;
+}
+.proof-print[data-hour="dark"] {
+  --proof-row: 100%;
+}
+.proof-print:is([data-hour="auto"], [data-hour="system"]) {
+  background: linear-gradient(
+    100deg,
+    var(--sky-morning),
+    var(--sky-golden) 34%,
+    var(--sky-evening) 68%,
+    var(--sky-night)
+  );
+  color: var(--night);
+}
+.proof-print[data-hour="system"] {
+  background: linear-gradient(112deg, var(--sky-morning) 50%, var(--sky-night) 50%);
+}
+.proof-print:is([data-hour="auto"], [data-hour="system"]) > svg:first-child {
+  box-sizing: content-box;
+  padding: var(--space-2);
+  border-radius: 50%;
+  background: var(--moon);
+}
+.prints:not(.hours) .proof-print > svg,
+.proof-print > .chosen {
   position: absolute;
   right: var(--tight);
   top: var(--tight);
@@ -188,7 +238,7 @@
   content: "";
   inset: auto 0 0;
   height: 32svh;
-  background: var(--continuation) center 93% / cover no-repeat;
+  background: var(--continuation) center 50% / cover no-repeat;
   mask-image: linear-gradient(transparent, black);
   opacity: calc(var(--print-opacity) * 0.62);
 }
@@ -221,8 +271,25 @@
 :root[data-world="letter"] .desk > .landscape[data-scroll] {
   --print-position: 75% 36%;
 }
+/* By day the river and the sea come up into the view. By night the moon keeps its place. */
+@media (min-width: 768px) {
+  :root[data-theme="light"][data-art="natural"][data-world="river"]
+    .desk
+    > .landscape[data-scroll] {
+    --print-position: 75% 48%;
+  }
+  :root[data-theme="light"][data-art="natural"][data-world="coast"]
+    .desk
+    > .landscape[data-scroll] {
+    --print-position: 75% 36%;
+  }
+}
 @media (max-width: 767px) {
-  :root[data-world="letter"] .desk > .landscape[data-scroll] {
+  :root[data-art="natural"][data-world="letter"] .desk > .landscape[data-scroll] {
+    --print-position: 62% calc(var(--land) * -0.32);
+    --print-size: auto calc(var(--land) * 1.27);
+  }
+  :root:not([data-art="natural"])[data-world="letter"] .desk > .landscape[data-scroll] {
     --print-position: 0% 50%;
     --print-size: 156% auto;
   }
@@ -265,7 +332,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: min(4rem, max(0px, 50% - 44.5rem) + var(--edge));
-  background: linear-gradient(var(--water), var(--gold-leaf), var(--water));
+  background: var(--border-ink);
   opacity: 0.4;
   mask: var(--margin-art) left top / 87% auto repeat-y;
 }
@@ -291,7 +358,7 @@
   position: absolute;
   inset: auto 0 0;
   height: var(--bank-clearance);
-  background: var(--continuation) 55% var(--bank-focus) / max(100%, 29rem) auto no-repeat;
+  background: var(--continuation) 50% var(--bank-focus) / max(100%, 32rem) auto no-repeat;
   mask-image: linear-gradient(transparent, black 33%);
   opacity: calc(var(--print-opacity) * 0.86);
 }
@@ -491,4 +558,16 @@
 
 :root:not([data-richness="paper"]) .desk[data-home] #workspace {
   padding-bottom: max(var(--safe-dock), var(--bank-clearance));
+}
+
+/* What someone left out of the scenery. */
+[data-hide~="shore"] .near-bank,
+[data-hide~="shore"] .desk .landscape:where(:not([data-scroll]))::before,
+[data-hide~="mist"] .fogbanks,
+[data-hide~="birds"] .flock,
+[data-hide~="petals"] :is(.petals, .pollen),
+[data-hide~="ripples"] .ripple,
+[data-hide~="borders"] .lagoon::before,
+[data-hide~="borders"] .lagoon::after {
+  display: none;
 }

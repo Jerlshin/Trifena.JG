@@ -510,6 +510,16 @@
   min-width: 0;
   container: choice / inline-size;
 }
+.choice-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.choice-answer > .input {
+  width: 100%;
+  min-height: var(--control);
+}
 .choice-head {
   display: flex;
   align-items: baseline;
@@ -521,10 +531,6 @@
 .choice-head > em {
   color: var(--text-secondary);
   font: italic 420 var(--body) / 1 var(--font-display);
-}
-.choice > .input {
-  width: 100%;
-  min-height: var(--control);
 }
 /* A track holds its answers on one line. A longer word gets more of it, and none is ever broken. */
 .segments {
@@ -562,37 +568,24 @@
     color: var(--text-primary);
   }
 }
+/* Answers with a picture stand as even tiles, the picture above the word. */
 .segments[data-marked="true"] {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.9rem, 1fr));
 }
 .segments[data-marked="true"] > button {
+  flex-direction: column;
+  gap: var(--tight);
   min-width: 0;
+  padding-block: var(--space-2);
 }
-@container choice (max-width: 23.99rem) {
-  .segments[data-marked="true"] > button {
-    flex-direction: column;
-    gap: var(--tight);
-    padding-block: var(--space-2);
+@container choice (max-width: 26rem) {
+  .segments[data-marked="true"]:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   /* Two or three long answers stand below each other before one of them would break. */
   .segments[data-marked="false"]:has(> button:nth-child(3) > span) {
     flex-wrap: wrap;
-  }
-}
-@container choice (max-width: 17.5rem) {
-  .segments[data-marked="true"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container choice (min-width: 33rem) {
-  .segments[data-marked="true"] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .segments[data-marked="true"] > button {
-    flex-direction: column;
-    gap: var(--tight);
-    padding-block: var(--space-2);
   }
 }
 .inks {
@@ -649,247 +642,410 @@
   font-weight: 640;
   text-align: right;
 }
-
-/* The plan of the studio. It asks how wide it is, so the sheet and the page share it. */
+/* The studio: a small page that shows every choice, and the choices beside it. It asks how wide it is,
+   so the sheet and Settings share it. */
 .studio {
   container: studio / inline-size;
   min-width: 0;
 }
-.plan {
+.studio-plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--inset);
-}
-.sheet .plan {
   gap: var(--space-5);
 }
-.sheet .setting-group {
-  gap: var(--space-4);
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-/* The names say enough where everything lies in one view. */
-.sheet .setting-group > header .quiet {
-  display: none;
-}
-.sheet .setting-group + .setting-group {
-  padding-top: var(--space-4);
-  border-top: var(--fine-rule);
-}
-@container studio (min-width: 40rem) {
-  .plan {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .plan > :is([data-place="lead"], .live-sample) {
-    grid-column: 1 / -1;
-  }
-}
-@container studio (min-width: 40rem) and (max-width: 53.99rem) {
-  .settings .plan > .live-sample {
-    flex-direction: row;
-  }
-  .live-sample > .sample-sky {
-    flex: 0 0 42%;
-  }
-}
-@container studio (min-width: 54rem) {
-  .page .plan {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .page .plan > * {
-    grid-column: span 3;
-  }
-  .page .plan > [data-place="lead"] {
-    grid-column: 1 / -1;
-  }
-  .page .plan > [data-place="lead"]:where(:first-child) {
-    grid-column: span 4;
-  }
-  .page .plan > .live-sample {
-    grid-column: span 2;
-  }
-  /* Taller impressions, cut from the middle of each print. The offsets follow from the two shapes. */
-  .sheet .proof-print {
-    aspect-ratio: 1.2;
-    background-position: 9.83% var(--proof-row);
-    background-size: auto 400%;
-  }
-  .sheet .proof-print[data-print="river"] {
-    background-position-x: 50%;
-  }
-  .sheet .proof-print[data-print="coast"] {
-    background-position-x: 90.17%;
-  }
-  .sheet .segments[data-marked="true"] > button {
-    min-height: 3.75rem;
-  }
-  /* The side with less on it shares its room between the questions. */
-  .sheet .plan > [data-place="lead"] > .choice + .choice {
-    margin-top: auto;
-  }
-  .sheet .plan > [data-place="lead"] > header .quiet {
-    display: block;
-  }
-  .sheet .segments[data-marked="true"] > button {
-    flex-direction: column;
-    gap: var(--tight);
-    padding-block: var(--space-2);
-  }
-  /* In the sheet the land takes one side and the two smaller panes the other. */
-  .sheet .plan {
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: calc(var(--inset) * 2);
-  }
-  .sheet .plan > [data-place="lead"] {
-    grid-row: 1 / span 2;
-    grid-column: 1;
-  }
-  .sheet .plan > [data-place="lead"] + .setting-group {
-    padding-top: 0;
-    border-top: 0;
-  }
-}
-
-/* The sky of each hour, as small as a coin. */
-.sky-mark {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 62% 42%, var(--sky-disc) 27%, transparent 31%), var(--sky-air);
-  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, currentColor 34%, transparent);
-  --sky-disc: var(--sky-sun);
-  --sky-air: var(--sky-morning);
-}
-.sky-mark[data-sky="golden"] {
-  --sky-air: var(--sky-golden);
-}
-.sky-mark[data-sky="evening"] {
-  --sky-disc: var(--sky-moon);
-  --sky-air: var(--sky-evening);
-}
-.sky-mark[data-sky="dark"] {
-  --sky-disc: var(--sky-moon);
-  --sky-air: var(--sky-night);
-}
-.sky-mark[data-sky="auto"] {
-  background: conic-gradient(
-    var(--sky-morning) 0 25%,
-    var(--sky-golden) 25% 50%,
-    var(--sky-evening) 50% 75%,
-    var(--sky-night) 75%
-  );
-}
-.sky-mark[data-sky="system"] {
-  background: linear-gradient(115deg, var(--sky-morning) 50%, var(--sky-night) 50%);
-}
-/* It shares its column with the panes below, so it scrolls with them and never slides over one. */
-.settings .live-sample {
-  position: static;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: clip;
-  border-radius: var(--pane-round);
-  background: var(--card-stock);
-  box-shadow: var(--rim);
-}
-.sample-words {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--inset);
-}
-.sample-words > h3 {
-  font: 450 1.45rem / 1.2 var(--font-display);
-  letter-spacing: -0.03em;
-}
-/* An uncropped focal point above the shortcuts. */
-.sample-sky {
-  position: relative;
+.stage {
   display: grid;
-  place-items: end;
-  flex: 1 0 9rem;
-  padding: var(--space-2) var(--space-4);
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+.stage-view {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 11.5rem;
+  padding: var(--space-4);
+  overflow: clip;
   isolation: isolate;
-  background: var(--paper-sky);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(var(--paper-sky), var(--shade));
+  box-shadow: var(--rim), var(--shadow-paper);
   color: var(--ink-sky);
 }
-.sample-sky::before {
+.stage-sky,
+.stage-shore {
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: 0;
+  background: var(--plate) 76% 40% / cover;
+  opacity: var(--print-opacity);
+}
+.stage-view::after {
   content: "";
   position: absolute;
   z-index: var(--layer-art);
   inset: 0;
-  background: var(--plate) 76% 50% / cover;
-  opacity: var(--print-opacity);
-  mask: linear-gradient(black 88%, transparent);
+  order: 1;
+  background: linear-gradient(
+    96deg,
+    color-mix(in srgb, var(--paper-sky) 92%, transparent) 14%,
+    transparent 48%
+  );
 }
-.sample-words nav {
+.stage-shore {
+  display: none;
+  inset: 56% 0 0;
+  background: var(--continuation) 58% 62% / auto 108%;
+  mask-image: linear-gradient(transparent, black 46%);
+}
+[data-hide~="shore"] .stage-shore {
+  visibility: hidden;
+}
+.stage-title {
+  font: 430 2rem / 1.05 var(--font-display);
+  font-variation-settings: var(--display-cut);
+  letter-spacing: -0.045em;
+}
+.stage-sheet {
   display: grid;
-  gap: var(--micro);
-  margin-top: var(--space-2);
+  gap: var(--breath);
+  width: min(14rem, 58%);
+  padding: var(--inset);
+  border-radius: var(--pane-round);
+  background: var(--grain), var(--sheet-stock);
+  box-shadow: var(--pane-edge), var(--shadow-paper);
+  color: var(--text-primary);
+  font-size: var(--small);
 }
-.setting-group[id] {
-  scroll-margin-top: calc(var(--sky-clearance) + var(--space-5));
-  outline-offset: var(--unit);
+.stage-crest {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
 }
-.personal-desk,
-.personal-links {
+.stage .stage-crest > span {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: var(--inset);
 }
-.personal-links {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.stage-crest > .cut {
+  width: 3.4rem;
+}
+.stage-crest small {
+  color: var(--text-secondary);
+}
+.stage-crest strong {
+  font: 460 1.15rem / 1.2 var(--font-display);
+  font-variation-settings: var(--display-cut);
+}
+.stage-sheet > p {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  padding-top: var(--breath);
   border-top: var(--fine-rule);
-  padding-top: var(--space-4);
 }
-.personal-links > .action {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-@container studio (max-width: 53.99rem) {
-  .personal-links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container studio (max-width: 26rem) {
-  .personal-links {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.desk-options {
+.stage-sheet i {
   display: grid;
-  gap: var(--space-2);
+  place-items: center;
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--hairline) var(--border-strong);
+}
+.stage-sheet .done {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+}
+.stage-sheet > b {
+  justify-self: start;
+  padding: var(--tight) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: var(--shadow-tap);
+  color: var(--text-on-accent);
+  font-weight: 620;
+}
+.stage-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--unit) var(--space-3);
+  padding-inline: var(--unit);
+}
+.stage-name strong {
+  font: 480 1.1rem / 1.3 var(--font-display);
+}
+
+/* What can be changed, one subject at a time. */
+.studio-desk {
+  container: desk / inline-size;
   min-width: 0;
 }
-.desk-options > .option:where(:last-child) {
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+  gap: var(--micro);
+  padding: var(--unit);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-subtle);
+}
+.studio .studio-tabs > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--unit);
+  min-width: 0;
+  min-height: 3.4rem;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--small);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.studio .studio-tabs > button[data-state="active"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 var(--hairline) var(--accent);
+  color: var(--accent-ink);
+}
+@media (hover: hover) {
+  .studio .studio-tabs > button[data-state="inactive"]:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+}
+.studio-panel {
+  padding-top: var(--space-5);
+  border-radius: var(--radius-md);
+  outline-offset: var(--unit);
+}
+.studio-panel > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+.studio-panel > header > :first-child {
+  display: grid;
+  gap: var(--unit);
+  min-width: 0;
+}
+.studio-panel > header h2 {
+  font-size: 1.6rem;
+  font-weight: 450;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.studio-panel > header > .action {
+  flex: none;
+  font-size: var(--small);
+}
+.studio-panel > header > .action:disabled {
+  visibility: hidden;
+}
+.studio-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio-rows > * {
+  padding-block: var(--space-4);
+  border-top: var(--fine-rule);
   border-bottom: 0;
 }
-.settings .studio .setting-group > header h2 {
+.studio-rows .quiet {
+  text-wrap: pretty;
+}
+/* On a phone the preview keeps to the essential, and the subjects stay on one line. */
+@container desk (max-width: 24rem) {
+  .studio-tabs:not(:has(> :nth-child(6))) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .studio .studio-tabs > button {
+    font-size: calc(var(--label) * 1.1);
+  }
+}
+@container studio (max-width: 30rem) {
+  .stage-view {
+    min-height: 9.5rem;
+  }
+  .stage-sheet > p + p {
+    display: none;
+  }
+}
+/* Where there is room, the question stands on the left and its answer on the right. */
+@container desk (min-width: 36rem) {
+  .studio .studio-tabs:not(:has(> :nth-child(6))) > button {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: var(--touch);
+  }
+  .studio-rows > .choice:not([data-wide="true"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--micro) var(--space-6);
+  }
+  .studio-rows > .choice:not([data-wide="true"]) > .choice-answer {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .studio-rows > .choice:not([data-wide="true"]) > .choice-head {
+    align-self: start;
+  }
+  .studio-rows > .choice:not([data-wide="true"]):not(:has(> .quiet)) > .choice-head {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+@container studio (min-width: 52rem) {
+  .studio-plan {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+    gap: calc(var(--inset) * 1.25);
+  }
+  /* Beside the choices it is a whole page: the sky, a sheet, and the closing scene. */
+  .stage {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .stage-view {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: start;
+    height: 32rem;
+    padding: var(--space-6) var(--space-4);
+  }
+  .stage-sky {
+    inset: 0 0 40%;
+    mask-image: linear-gradient(black 62%, transparent);
+  }
+  .stage-view::after {
+    background: linear-gradient(
+      168deg,
+      color-mix(in srgb, var(--paper-sky) 92%, transparent) 14%,
+      transparent 40%
+    );
+  }
+  .stage-shore {
+    display: block;
+  }
+  .stage-sheet {
+    width: 100%;
+    margin-top: var(--space-10);
+  }
+}
+.settings .stage {
+  top: calc(var(--sky-clearance) + var(--space-5));
+}
+
+/* When each light begins, and other small answers that stand side by side. */
+.light-hours,
+.pin-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-2);
+}
+.light-hours > label {
+  display: grid;
+  gap: var(--unit);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.light-hours .input {
+  width: 100%;
+  min-height: var(--touch);
+  font-variant-numeric: tabular-nums;
+}
+.pin-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+/* A sample of one part of a style, as small as a coin. */
+.feel-mark {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--tone-natural);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, currentColor 34%, transparent);
+}
+.feel-mark[data-hand="artistic"] {
+  background: var(--tone-artistic);
+}
+.feel-mark[data-hand="painting"] {
+  background: var(--tone-painting);
+}
+.feel-mark[data-kind="texture"] {
+  border-radius: var(--tight);
+  background: var(--texture-natural), var(--moon);
+}
+/* Laid on three times, so it shows at this size. */
+.feel-mark[data-kind="texture"][data-hand="artistic"] {
+  background:
+    var(--texture-artistic) center / 1.3rem,
+    var(--texture-artistic) center / 1.3rem,
+    var(--texture-artistic) center / 1.3rem,
+    var(--moon);
+}
+.feel-mark[data-kind="texture"][data-hand="painting"] {
+  background: var(--texture-painting), var(--moon);
+}
+.feel-mark[data-kind="texture"][data-hand="smooth"] {
+  background: var(--moon);
+}
+.feel-mark[data-kind="frame"] {
+  border-radius: var(--space-2);
+  background: var(--bg-elevated);
+}
+.feel-mark[data-kind="frame"][data-hand="artistic"] {
+  border-radius: 60% var(--micro);
+  box-shadow: inset 0 0 0 var(--micro) var(--gilt-line);
+}
+.feel-mark[data-kind="frame"][data-hand="painting"] {
+  border-radius: var(--tight);
+  box-shadow: 0 var(--unit) var(--space-2) color-mix(in srgb, var(--water) 70%, transparent);
+}
+
+/* Ways to other places. */
+.personal-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+}
+.studio .personal-links > button {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-height: 3.9rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-subtle);
+  text-align: start;
 }
-.settings .studio .setting-group > header h2::before {
-  content: "";
+.studio .personal-links > button > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.studio .personal-links :is(svg) {
   flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  background: var(--gold-leaf);
-  border-radius: var(--micro);
-  transform: rotate(45deg);
+  color: var(--accent-ink);
 }
-.settings .studio .choice-head {
-  flex-wrap: wrap;
+.personal-links small {
+  color: var(--text-secondary);
+  font-size: var(--small);
 }
+@media (hover: hover) {
+  .studio .personal-links > button:hover {
+    background: var(--bg-surface-hover);
+  }
+}
+
 @media (max-width: 767px) {
   .settings .section-index {
     display: grid;
@@ -1246,25 +1402,4 @@
   .river-days .dated h2 {
     background: var(--paper-wash);
   }
-}
-.settings .sample-words nav button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border-top: var(--fine-rule);
-  min-height: var(--touch);
-  color: var(--accent-ink);
-  font-size: var(--small);
-  font-weight: 600;
-  text-align: start;
-}
-.settings .sample-words nav button:hover {
-  color: var(--accent);
-  text-decoration: underline;
-}
-.settings .sample-words nav button svg {
-  flex: none;
-}
-.settings .sample-words nav button svg:last-child {
-  margin-left: auto;
 }

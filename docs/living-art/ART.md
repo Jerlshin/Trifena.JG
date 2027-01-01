@@ -1,29 +1,71 @@
 # Prints and provenance
 
-Three places, four hours, two shapes. The 24 horizon prints sit in `public/art`, named `world-hour.webp` for wide windows and `world-hour-phone.webp` below 768 px. They are fetched when they are shown. `proofs.webp` holds all twelve at the size of a thumbnail for the pickers. No external host, runtime generator or user image is involved.
+Three styles, three places, four hours and two shapes: 72 horizons. They are fetched when they are shown. No external host, runtime generator or user image is involved.
+
+| Style | Stored as | Files | Character |
+| --- | --- | --- | --- |
+| **Natural** · where everyone starts | `natural` | `public/art/natural` | Quiet woodblock landscapes: open sky, soft hills and one house with its lamp lit |
+| **Artistic** | `artistic` | `public/art` | Folk art in flat, bold colour with gold lines |
+| **Painting** | `painting` | `public/art/painting` | Rich gouache paintings, full of blossom and light |
+
+Files are named `world-hour.webp` for wide windows, `world-hour-phone.webp` below 768 px and `world-hour-bank.webp` for the water at the foot of a page. Each folder has a `proofs.webp` with all twelve prints at the size of a thumbnail for the pickers. The artistic prints keep the addresses they were first published under, so a page that is still open finds them. Every style also has a closing scene, a pair of swans and a book of its own.
 
 | World | What is in it | What changes with the hour |
 | --- | --- | --- |
-| **Love letter** · the first place everyone sees | Two figures share a lantern under wisteria. Her hair unwinds into birds. A paper boat and two swans close the page. | Rose and honey give way to violet and indigo. The lantern beside the swans stays gold. |
-| **River valley** | Two deer, a footbridge and a house beneath the pines. Two mandarin ducks swim among irises and maple leaves. | Jade water turns deep teal. Stars, windows and dragonflies catch the light. |
-| **Open coast** | Sails and poppies beneath a lighthouse. Two starfish, shells and curls of foam fill the tide pool. | Cobalt, ochre and vermilion change to midnight blue with gold outlines on the waves. |
+| **River valley** · the first place everyone sees | Pines, a footbridge, two deer and one house above a river | The sun gives way to a full moon. Windows and fireflies light up. |
+| **Love letter** | Two people on a landing under an old wisteria | Rose and honey turn to violet and indigo. The lantern stays gold. |
+| **Open coast** | A white lighthouse above long waves | The water darkens to midnight blue and the lamp is lit. |
+
+Every page ends close to the water. No two of these nine closing scenes share a subject:
+
+| | Natural | Artistic | Painting |
+| --- | --- | --- | --- |
+| **River valley** | A heron beside three stepping stones | Two dancing cranes | A pair of mandarin ducks |
+| **Love letter** | An empty boat with an open letter | Two koi that make a heart | Two swans and a paper lantern |
+| **Open coast** | Three sandpipers at the edge of a wave | Two seahorses with linked tails | A sea turtle in a clear cove |
+
+## The feel of a style
+
+A style reaches further than its pictures. [The tokens](../../src/design-system/tokens.css) carry three parts, and each can be taken from another style:
+
+| Part | On the root | Natural | Artistic | Painting |
+| --- | --- | --- | --- | --- |
+| Colours | `data-colour` | Warm paper, tinted by the place | Cream by day and lacquer after dark, in green, plum or navy | Primed linen in the air of the place |
+| Texture | `data-texture` | Washi fibres | Gold waves, `scales.svg` | Canvas weave, with thinned paint at the corners of a sheet |
+| Frames | `data-frame` | Liquid glass | A double gold line and leaf-shaped corners, heavier headings | No outline, a wavering edge, a shadow in the colour of the water, lighter headings |
+
+The small drawings follow `data-art`. Artistic adds a gold contour, and Painting lays a wash behind them.
+
+[pigments.py](../../scripts/worlds/pigments.py) writes the colours of the two bolder styles into the tokens. It takes hue and strength from the prints and gives every tone exactly the luminance of the natural tone it replaces, so measured contrast still holds. Run it after a print changes, and never edit the lines between its marks by hand.
 
 ## How a print is made
 
 Keep the masters in [art](../../art). [The prompts](CANVAS.md) record their provenance.
 
 ```sh
-python3 scripts/worlds/print.py            # all worlds and the proof sheet
-python3 scripts/worlds/print.py letter     # one world and the proof sheet
+python3 scripts/worlds/print.py                  # everything, about a minute
+python3 scripts/worlds/print.py natural          # one style and its proof sheet
+python3 scripts/worlds/print.py painting river   # one world of one style
 ```
 
-[canvas.py](../../scripts/worlds/canvas.py) takes a daylight and a moonlit study, lights their edges for Golden hour and adds a band of sunset light for Evening. It also prints one upright water study per hour as `world-hour-bank.webp`. The public page uses the upper part around the chapters and the lower part to close the page. Home reserves the painting for the space after the last widget. [Home](HOME.md) explains how the intervening spaces work. CSS selects only the current place and light. The worker caches requested prints at runtime. Change the edition query in tokens and `plateOf` together when replacing an existing print.
+**Artistic and Painting** share one composition. [canvas.py](../../scripts/worlds/canvas.py) takes a daylight and a moonlit study, lights their edges for Golden hour and adds a band of sunset light for Evening. 
 
-The printer needs Python 3.11, NumPy, SciPy, Pillow and `cwebp`. Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB. The two welcome illustrations, `pair` and `book`, keep their transparency. The preview sheet is 840 × 476 px. All 36 world prints stay out of the precache.
+The same file prints the closing scene of every style. Natural gets a deep night ink, Artistic keeps its gold, and the lantern and the fireflies of the paintings are lit.
+
+**Natural** has a recipe for each hour in [river.py](../../scripts/worlds/river.py), [coast.py](../../scripts/worlds/coast.py) and [letter.py](../../scripts/worlds/letter.py):
+
+1. **The block.** [`matte.py`](../../scripts/worlds/matte.py) finds what stands in front of open sky and water, down to single petals. The River and the Coast use the brightness of the print itself.
+2. **The inks.** [`press.py`](../../scripts/worlds/press.py) gives every step from the darkest cut to bare paper a new pigment, so lines stay and the hour changes. The sky is a graded wash, as in a bokashi print.
+3. **The light.** Edges that face the sun or moon receive a thin rim. Lamps, the path on the water, mist, stars and fireflies are added as light, in linear values.
+4. **The paper.** Grain and fibres are laid over the finished print at its final size.
+
+Random numbers have fixed seeds, so the same command gives the same picture. It needs Python 3.11, NumPy, SciPy, Pillow, OpenCV, Matplotlib and `cwebp`. None of them is part of the app, and no model or network is used. Wide files stay under 285 KB and upright ones under 188 KB.
+
+Wide files stay under 285 KB, phone files under 188 KB and water studies under 180 KB. `pair` and `book` keep their transparency. All horizons and banks stay out of the precache. The worker caches what is shown. When an existing artistic print is replaced, raise its number in the tokens and in `paint` together.
 
 ## A new world or hour
 
-Keep the upper left open and one focal point to the right. Add the recipe to `scripts/worlds`, the name to `worlds` and `pigments` in [`useTheme.ts`](../../src/core/theme/useTheme.ts) and to the schema, the print tokens and a palette for each hour to [`tokens.css`](../../src/design-system/tokens.css), and the column to the proof sheet. The unit tests then check that every file exists and every palette holds its contrast. Look at the cover, Home, a room and the studio at 1440, 820 and 390 px in all four hours, and run [`painted.spec.ts`](../../tests/e2e/painted.spec.ts). Check Paper, reduced motion, a cold offline visit and the largest font. The user should always be able to start work on plain paper.
+Keep the upper left open and one focal point to the right. Paint it in all three styles. Add the recipe to `scripts/worlds`, the name to `worlds` and `pigments` in [`useTheme.ts`](../../src/core/theme/useTheme.ts) and to the schema, the print tokens and a palette for each hour to [`tokens.css`](../../src/design-system/tokens.css), and the column to the proof sheet. The unit tests then check that every file exists and every palette holds its contrast. Look at the cover, Home, a room and the studio at 1440, 820 and 390 px in all four hours, and run [`painted.spec.ts`](../../tests/e2e/painted.spec.ts). Check Paper, reduced motion, a cold offline visit and the largest font. The user should always be able to start work on plain paper.
 
 ## Drawings
 
@@ -40,7 +82,7 @@ To add one, draw it in the script, run `node scripts/prints.mjs`, extend `Motif`
 
 ## Organic liquid glass
 
-The sheet behind a room is `--liquid` with `--liquid-edge`, and what lies on it is `--pane` with `--pane-edge`. Inside a sheet `--card-stock`, `--rim` and `--binding` point to the pane, so existing cards follow without rules of their own. The corners come from `--shore-edge` and `--pane-round`. Fields, menus, dialogs and sticky cells stay opaque. There is no blur. [`painted.spec.ts`](../../tests/e2e/painted.spec.ts) measures words against the painted pixels in all three worlds and all four lights, on the signed-out cover at five widths too.
+The sheet behind a room is `--liquid` with `--liquid-edge`, and what lies on it is `--pane` with `--pane-edge`. Inside a sheet `--card-stock`, `--rim` and `--binding` point to the pane, so existing cards follow without rules of their own. The corners come from `--shore-edge` and `--pane-round`. Fields, menus, dialogs and sticky cells stay opaque. There is no blur. [`painted.spec.ts`](../../tests/e2e/painted.spec.ts) measures words against the painted pixels in all three styles, all three worlds and all four lights, on the signed-out cover at five widths too.
 
 ## The River chart
 The [River chart](../../src/design-system/Current.tsx) carries data and has its own native slider and text equivalents.

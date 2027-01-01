@@ -24,6 +24,7 @@
   h1,
   h2 {
     font-family: var(--font-display);
+    font-variation-settings: var(--display-cut);
   }
 }
 
@@ -326,6 +327,10 @@ button:disabled {
   gap: var(--space-4);
   scroll-padding-bottom: calc(var(--touch) + var(--space-8));
 }
+/* The studio keeps its height while its subjects change, so nothing moves under the pointer. */
+.sheet[data-wide="true"]:has(.studio) {
+  height: min(54rem, 96%);
+}
 /* The way out of a long sheet stays in view at its foot. */
 .sheet-foot {
   position: sticky;
@@ -335,7 +340,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  margin: 0 calc(-1 * var(--inset)) calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
+  margin: auto calc(-1 * var(--inset)) calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
   padding: var(--space-3) var(--inset) calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--bg-elevated);
   border-top: var(--rule);
@@ -838,12 +843,16 @@ label.line,
   }
 }
 .cut {
+  background: var(--cut-wash);
+  stroke: var(--cut-line);
+  stroke-width: 0.7;
   --card-stock: var(--sheet-stock);
   width: 7rem;
   color: var(--water);
   flex: none;
 }
 [data-richness="paper"] :is(.cut, .page-stock::after),
+[data-hide~="drawings"] :is(.cut:not(.ornaments .cut), .page-stock::after),
 [data-quiet="true"] :is(.cut, .page-stock::after) {
   display: none;
 }

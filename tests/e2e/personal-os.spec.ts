@@ -82,9 +82,13 @@ for (const { width, height, theme } of screens) {
     await page.keyboard.press('Escape');
     await press(page, 'Art studio');
     await press(page, 'Open coast');
+    const subject = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+    await subject('Light');
     await press(page, theme === 'light' ? 'Morning' : 'Evening');
+    await subject('Controls');
     await page.getByRole('switch', { name: 'Left-handed dial' }).click();
     await press(page, 'Lighter glass');
+    await subject('Art');
     const range = page.getByRole('slider', { name: 'Immersion' });
     await range.focus();
     await page.keyboard.press('ArrowLeft');
@@ -238,6 +242,7 @@ test.describe('One-handed touch', () => {
     await atlas.getByRole('button', { name: 'Habits', exact: true }).tap();
     await expect(page.locator('.daily-checks')).toBeVisible();
     await button(page, 'Art studio').tap();
+    await page.getByRole('tab', { name: 'Controls', exact: true }).tap();
     await page.getByRole('switch', { name: 'Left-handed dial' }).tap();
     await button(page, 'Done').tap();
     await expect(page.locator('.desk')).toHaveAttribute('data-left', 'true');

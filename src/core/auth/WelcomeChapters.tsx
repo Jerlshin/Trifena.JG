@@ -1,3 +1,5 @@
+import { paint } from '@core/theme/plates';
+import type { ArtStyle } from '@core/theme/useTheme';
 import {
   ArrowRight,
   BookHeart,
@@ -375,7 +377,7 @@ function Thread() {
   );
 }
 
-function Together() {
+function Together({ style }: { style: ArtStyle }) {
   const [shared, share] = useState(false);
   const [active, select] = useState<(typeof rituals)[number] | null>(rituals[0]);
   const [revealed, reveal] = useState(false);
@@ -394,7 +396,7 @@ function Together() {
       </div>
       <div className="chapter-pair">
         <div className="pond" data-shared={shared}>
-          <img src="/art/pair.webp?v=3" alt="" width="1020" height="680" loading="lazy" />
+          <img src={paint(style, 'pair')} alt="" width="1020" height="680" loading="lazy" />
           <span className="pond-sparkle" aria-hidden="true" />
           <div className="permission waterglass">
             <span className="gleam" aria-hidden="true" />
@@ -458,11 +460,11 @@ function Together() {
   );
 }
 
-export default function WelcomeChapters() {
+export default function WelcomeChapters({ style }: { style: ArtStyle }) {
   return (
     <>
       <Rooms />
-      <Together />
+      <Together style={style} />
     </>
   );
 }

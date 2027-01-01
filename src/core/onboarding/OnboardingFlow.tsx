@@ -1,7 +1,14 @@
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { STARTER_PRESETS } from '@core/plugins/registry';
-import { firstWorld, lights, pigments, preview, useThemeSync } from '@core/theme/useTheme';
-import { Worlds } from '@core/theme/Worlds';
+import {
+  firstStyle,
+  firstWorld,
+  lights,
+  pigments,
+  preview,
+  useThemeSync,
+} from '@core/theme/useTheme';
+import { Styles, Worlds } from '@core/theme/Worlds';
 import { PluginIcon } from '@core/ui/Icon';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
@@ -20,6 +27,7 @@ interface OnboardingFlowProps {
     displayCurrency: string;
     themeMode: UserPreferences['themeMode'];
     artWorld: UserPreferences['artWorld'];
+    artStyle: UserPreferences['artStyle'];
     accent: UserPreferences['accent'];
     presetId: string;
     enabledPluginIds: string[];
@@ -34,6 +42,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
     preview.themeMode ?? preferences.themeMode,
   );
   const [artWorld, setArtWorld] = useState(preview.artWorld ?? preferences.artWorld ?? firstWorld);
+  const [artStyle, setArtStyle] = useState(preview.artStyle ?? preferences.artStyle ?? firstStyle);
   // Until a pigment is picked, it follows the place. Sage is what every new account starts with.
   const [picked, setAccent] = useState<UserPreferences['accent'] | undefined>(
     preferences.accent === 'sage' ? undefined : preferences.accent,
@@ -52,7 +61,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
     preferences.density,
     preferences.fontScale,
     preferences.serifHeadings,
-    { artWorld },
+    { artWorld, artStyle },
     profile.timezone,
   );
   const handlePresetPick = (id: string) => {
@@ -78,6 +87,7 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
         displayCurrency,
         themeMode,
         artWorld,
+        artStyle,
         accent,
         presetId,
         enabledPluginIds: selectedPlugins,
@@ -144,6 +154,10 @@ export function OnboardingFlow({ profile, preferences, onComplete }: OnboardingF
                   ))}
                 </select>
               </div>
+            </fieldset>
+            <fieldset>
+              <legend className="field">Art style</legend>
+              <Styles value={artStyle} world={artWorld} set={setArtStyle} />
             </fieldset>
             <fieldset>
               <legend className="field">Art world</legend>

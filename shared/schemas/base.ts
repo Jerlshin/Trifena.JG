@@ -177,10 +177,47 @@ export const UserProfileSchema = BaseDocumentSchema.extend({
 
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 
+export const ArtStyleSchema = z.enum(['natural', 'artistic', 'painting']);
+/** `match` is written out, because a field that is left out of a patch would never be cleared. */
+const FeelSchema = ArtStyleSchema.or(z.literal('match'));
+/** What drifts through the scenery. Each part can be left out on its own. */
+export const ArtLayerSchema = z.enum([
+  'shore',
+  'mist',
+  'birds',
+  'petals',
+  'ripples',
+  'borders',
+  'ornaments',
+  'drawings',
+  'depth',
+]);
+export type ArtLayer = z.infer<typeof ArtLayerSchema>;
+
+/** The hour at which each light begins when it follows the clock. Night lasts until morning. */
+export const LightHoursSchema = z
+  .object({
+    morning: z.number().int().min(3).max(11),
+    golden: z.number().int().min(12).max(21),
+    evening: z.number().int().min(13).max(22),
+    night: z.number().int().min(14).max(23),
+  })
+  .refine((h) => h.golden < h.evening && h.evening < h.night);
+export type LightHours = z.infer<typeof LightHoursSchema>;
+
 export const UserPreferencesSchema = BaseDocumentSchema.extend({
   uid: z.string().min(1),
   themeMode: ThemeModeSchema.default('system'),
   artWorld: z.enum(['letter', 'river', 'coast']).optional(),
+  /** How every place is painted. Landscapes unless this says otherwise. */
+  artStyle: ArtStyleSchema.optional(),
+  /** Each part of the feel goes with the art style, unless someone picks another for it. */
+  artColour: FeelSchema.optional(),
+  artTexture: FeelSchema.optional(),
+  artFrame: FeelSchema.optional(),
+  artHidden: z.array(ArtLayerSchema).max(16).optional(),
+  artMotion: z.enum(['flowing', 'slow', 'still']).optional(),
+  lightHours: LightHoursSchema.optional(),
   immersion: z.number().int().min(0).max(100).optional(),
   glass: z.enum(['auto', 'light', 'full']).optional(),
   leftHand: z.boolean().optional(),

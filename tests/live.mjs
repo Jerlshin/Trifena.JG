@@ -23,20 +23,21 @@ const files = [
   '/releases.json',
   ...icons,
   ...scripts,
-  ...['letter', 'river', 'coast'].flatMap((world) =>
-    ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
-      ['', '-phone', '-bank'].map((shape) => `/art/${world}-${hour}${shape}.webp`),
+  ...['/art', '/art/natural', '/art/painting'].flatMap((style) => [
+    ...['letter', 'river', 'coast'].flatMap((world) =>
+      ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
+        ['', '-phone', '-bank'].map((shape) => `${style}/${world}-${hour}${shape}.webp`),
+      ),
     ),
-  ),
-  '/art/proofs.webp',
+    ...['proofs', 'pair', 'book'].map((name) => `${style}/${name}.webp`),
+  ]),
+  '/art/natural/bough.webp',
   '/art/margin-wisteria.svg',
   '/art/margin-reeds.svg',
   '/art/margin-surf.svg',
-  '/art/bough.webp',
-  '/art/pair.webp',
-  '/art/book.webp',
   '/art/mist.webp',
   '/art/ripples.svg',
+  '/art/scales.svg',
   '/art/prints.svg',
   '/art/stream.svg',
   '/art/tail-vine.svg',
@@ -164,11 +165,12 @@ try {
       );
     };
     await check();
-    for (const name of ['Coast', 'Evening'])
+    for (const name of ['Coast', 'Evening', 'Artistic'])
       await page.getByRole('button', { name, exact: true }).click();
     await page.waitForFunction(
       () =>
         document.documentElement.dataset.world === 'coast' &&
+        document.documentElement.dataset.art === 'artistic' &&
         document.documentElement.dataset.light === 'evening',
     );
     await page.waitForLoadState('networkidle');

@@ -16,11 +16,19 @@
 | Radial Dial | Tap the orb or use **Cmd/Ctrl+K** to search and capture. Hold, flick, tap the compass, or press **Alt+V** for room actions. Trace or scroll the arc, use the previous and next controls, or press the arrow keys and Enter. |
 | Sanctuary | Press **Alt+S** or tap the focus icon. Use **Esc**, the leaf, or the top edge to bring the instruments back. |
 
-Open **Atmosphere & Art Studio** to choose Love letter, River valley or Open coast, set the light by local time, adjust the amount of paint, or mirror the dial. Lighter glass switches off pointer effects. Low-Battery Mode also leaves the sky still.
+Open **Atmosphere & Art Studio** to set how Trifena feels. A small live page shows every change.
+
+- **Art** is how the places are painted (Natural, Artistic or Painting), where you are (River valley, Love letter or Open coast) and how strong the pictures are.
+- **Light** stays as you set it or follows your local time, and you decide when each light begins.
+- **Feel** goes with the art. You can also mix colours, texture and frames from different styles, and pick the accent, headings, text size and spacing.
+- **Scenery** slows or stops the movement and switches mist, birds, petals, ripples, the closing scene, plants, drawings and depth one by one.
+- **Controls** is for the glass, the dock, the top bar and the dial. Lighter glass switches off pointer effects.
+
+Settings has the same choices, with your dashboard and region beside them. Low-Battery Mode also leaves the sky still.
 
 ## One visual system
 
-Organic Liquid Glass carries the artwork from the cover into each room. The design uses self-hosted Fraunces and DM Sans, three worlds, four times of day and six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
+Organic Liquid Glass carries the artwork from the cover into each room. The design uses self-hosted Fraunces and DM Sans, three art styles, three worlds, four times of day and six accents. Use `VITE_FORCE_LOCAL_SANDBOX=true npm run dev` to explore with local data. Open `/` for the product or `/design` for the development-only Field guide.
 
 | Command | What it proves |
 |---|---|

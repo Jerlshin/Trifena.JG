@@ -417,7 +417,9 @@ test('answers in Settings and the studio stand side by side, each on one line', 
     page.locator(root).evaluate((area) => {
       const found: string[] = [];
       for (const track of area.querySelectorAll('.segments')) {
-        const pane = track.closest('.choice')?.getBoundingClientRect().width ?? 0;
+        const pane = track.parentElement?.getBoundingClientRect().width ?? 0;
+        const row = track.closest('.choice')?.getBoundingClientRect().width ?? 0;
+        if (pane < row * 0.55) found.push(`strip: ${track.textContent}`);
         const name = track.parentElement?.textContent?.slice(0, 30);
         if (track.getBoundingClientRect().width < pane - 1) found.push(`narrow: ${name}`);
         if (track.scrollWidth > track.clientWidth) found.push(`spills: ${name}`);
@@ -437,6 +439,7 @@ test('answers in Settings and the studio stand side by side, each on one line', 
       return found;
     });
   await visit(page, '/settings');
+  await page.getByRole('tab', { name: 'Feel', exact: true }).tap();
   await button(page, '108%').tap();
   for (const [width, height] of [
     [1440, 900],
@@ -450,6 +453,11 @@ test('answers in Settings and the studio stand side by side, each on one line', 
       await visit(page, path);
       await expect(page.locator('.segments').first()).toBeVisible();
       expect(await crooked('main'), `${path} ${width}`).toEqual([]);
+      if (path === '/settings')
+        for (const name of ['Feel', 'Scenery', 'Controls', 'Dashboard', 'Region']) {
+          await page.getByRole('tab', { name, exact: true }).tap();
+          expect(await crooked('main'), `${name} ${width}`).toEqual([]);
+        }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${path} ${width}`,
@@ -457,7 +465,10 @@ test('answers in Settings and the studio stand side by side, each on one line', 
     }
     await button(page, 'Art studio').tap();
     await expect(sheet(page).locator('.segments').first()).toBeVisible();
-    expect(await crooked('.studio'), `studio ${width}`).toEqual([]);
+    for (const name of ['Art', 'Scenery', 'Controls', 'Feel']) {
+      await sheet(page).getByRole('tab', { name, exact: true }).tap();
+      expect(await crooked('[role="dialog"] .studio'), `studio ${name} ${width}`).toEqual([]);
+    }
     // The way out is in view before anyone scrolls.
     await expect(button(sheet(page), 'Done')).toBeInViewport({ ratio: 1 });
     await button(sheet(page), 'Done').tap();

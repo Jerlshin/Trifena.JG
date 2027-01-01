@@ -201,7 +201,7 @@
 }
 
 /* Smooth surface */
-:root[data-surface="studio"][data-theme="light"] {
+:root[data-surface="studio"]:where([data-theme="light"]) {
   --bg-canvas: #f4f6fa;
   --bg-surface: #fffef9;
   --bg-surface-subtle: #ebeff6;
@@ -211,7 +211,7 @@
   --border-strong: #778496;
 }
 
-:root[data-surface="studio"][data-theme="dark"] {
+:root[data-surface="studio"]:where([data-theme="dark"]) {
   --bg-canvas: #0c0e14;
   --bg-surface: #131722;
   --bg-surface-subtle: #1b2130;
@@ -387,68 +387,182 @@
   --binding: inset 0 0 0 1px rgb(255 248 210 / 0.09), 0 14px 44px -16px rgb(0 10 19 / 0.55);
 }
 
-/* Three places, each printed anew for four hours. A phone gets the upright print. Nothing is asked
-   for until a surface shows it. theme/plates.ts spells the same names. */
+/* Three places in three styles, each printed anew for four hours. A phone gets the upright print.
+   Nothing is asked for until a surface shows it. theme/plates.ts spells the same names. */
 :root {
-  --letter: url("/art/letter-morning.webp?v=3");
-  --letter-bank: url("/art/letter-morning-bank.webp?v=3");
-  --river: url("/art/river-morning.webp?v=3");
-  --river-bank: url("/art/river-morning-bank.webp?v=3");
-  --coast: url("/art/coast-morning.webp?v=3");
-  --coast-bank: url("/art/coast-morning-bank.webp?v=3");
+  --river: url("/art/natural/river-morning.webp");
+  --river-bank: url("/art/natural/river-morning-bank.webp");
+  --letter: url("/art/natural/letter-morning.webp");
+  --letter-bank: url("/art/natural/letter-morning-bank.webp");
+  --coast: url("/art/natural/coast-morning.webp");
+  --coast-bank: url("/art/natural/coast-morning-bank.webp");
 }
 :root[data-light="golden"] {
-  --letter: url("/art/letter-golden.webp?v=3");
-  --letter-bank: url("/art/letter-golden-bank.webp?v=3");
-  --river: url("/art/river-golden.webp?v=3");
-  --river-bank: url("/art/river-golden-bank.webp?v=3");
-  --coast: url("/art/coast-golden.webp?v=3");
-  --coast-bank: url("/art/coast-golden-bank.webp?v=3");
+  --river: url("/art/natural/river-golden.webp");
+  --river-bank: url("/art/natural/river-golden-bank.webp");
+  --letter: url("/art/natural/letter-golden.webp");
+  --letter-bank: url("/art/natural/letter-golden-bank.webp");
+  --coast: url("/art/natural/coast-golden.webp");
+  --coast-bank: url("/art/natural/coast-golden-bank.webp");
 }
 :root[data-light="evening"] {
-  --letter: url("/art/letter-evening.webp?v=3");
-  --letter-bank: url("/art/letter-evening-bank.webp?v=3");
-  --river: url("/art/river-evening.webp?v=3");
-  --river-bank: url("/art/river-evening-bank.webp?v=3");
-  --coast: url("/art/coast-evening.webp?v=3");
-  --coast-bank: url("/art/coast-evening-bank.webp?v=3");
+  --river: url("/art/natural/river-evening.webp");
+  --river-bank: url("/art/natural/river-evening-bank.webp");
+  --letter: url("/art/natural/letter-evening.webp");
+  --letter-bank: url("/art/natural/letter-evening-bank.webp");
+  --coast: url("/art/natural/coast-evening.webp");
+  --coast-bank: url("/art/natural/coast-evening-bank.webp");
 }
 :root[data-light="night"] {
-  --letter: url("/art/letter-night.webp?v=3");
-  --letter-bank: url("/art/letter-night-bank.webp?v=3");
+  --river: url("/art/natural/river-night.webp");
+  --river-bank: url("/art/natural/river-night-bank.webp");
+  --letter: url("/art/natural/letter-night.webp");
+  --letter-bank: url("/art/natural/letter-night-bank.webp");
+  --coast: url("/art/natural/coast-night.webp");
+  --coast-bank: url("/art/natural/coast-night-bank.webp");
+}
+:root[data-art="artistic"] {
+  --river: url("/art/river-morning.webp?v=3");
+  --river-bank: url("/art/river-morning-bank.webp?v=4");
+  --letter: url("/art/letter-morning.webp?v=3");
+  --letter-bank: url("/art/letter-morning-bank.webp?v=4");
+  --coast: url("/art/coast-morning.webp?v=3");
+  --coast-bank: url("/art/coast-morning-bank.webp?v=4");
+}
+:root[data-art="artistic"][data-light="golden"] {
+  --river: url("/art/river-golden.webp?v=3");
+  --river-bank: url("/art/river-golden-bank.webp?v=4");
+  --letter: url("/art/letter-golden.webp?v=3");
+  --letter-bank: url("/art/letter-golden-bank.webp?v=4");
+  --coast: url("/art/coast-golden.webp?v=3");
+  --coast-bank: url("/art/coast-golden-bank.webp?v=4");
+}
+:root[data-art="artistic"][data-light="evening"] {
+  --river: url("/art/river-evening.webp?v=3");
+  --river-bank: url("/art/river-evening-bank.webp?v=4");
+  --letter: url("/art/letter-evening.webp?v=3");
+  --letter-bank: url("/art/letter-evening-bank.webp?v=4");
+  --coast: url("/art/coast-evening.webp?v=3");
+  --coast-bank: url("/art/coast-evening-bank.webp?v=4");
+}
+:root[data-art="artistic"][data-light="night"] {
   --river: url("/art/river-night.webp?v=3");
-  --river-bank: url("/art/river-night-bank.webp?v=3");
+  --river-bank: url("/art/river-night-bank.webp?v=4");
+  --letter: url("/art/letter-night.webp?v=3");
+  --letter-bank: url("/art/letter-night-bank.webp?v=4");
   --coast: url("/art/coast-night.webp?v=3");
-  --coast-bank: url("/art/coast-night-bank.webp?v=3");
+  --coast-bank: url("/art/coast-night-bank.webp?v=4");
+}
+:root[data-art="painting"] {
+  --river: url("/art/painting/river-morning.webp");
+  --river-bank: url("/art/painting/river-morning-bank.webp");
+  --letter: url("/art/painting/letter-morning.webp");
+  --letter-bank: url("/art/painting/letter-morning-bank.webp");
+  --coast: url("/art/painting/coast-morning.webp");
+  --coast-bank: url("/art/painting/coast-morning-bank.webp");
+}
+:root[data-art="painting"][data-light="golden"] {
+  --river: url("/art/painting/river-golden.webp");
+  --river-bank: url("/art/painting/river-golden-bank.webp");
+  --letter: url("/art/painting/letter-golden.webp");
+  --letter-bank: url("/art/painting/letter-golden-bank.webp");
+  --coast: url("/art/painting/coast-golden.webp");
+  --coast-bank: url("/art/painting/coast-golden-bank.webp");
+}
+:root[data-art="painting"][data-light="evening"] {
+  --river: url("/art/painting/river-evening.webp");
+  --river-bank: url("/art/painting/river-evening-bank.webp");
+  --letter: url("/art/painting/letter-evening.webp");
+  --letter-bank: url("/art/painting/letter-evening-bank.webp");
+  --coast: url("/art/painting/coast-evening.webp");
+  --coast-bank: url("/art/painting/coast-evening-bank.webp");
+}
+:root[data-art="painting"][data-light="night"] {
+  --river: url("/art/painting/river-night.webp");
+  --river-bank: url("/art/painting/river-night-bank.webp");
+  --letter: url("/art/painting/letter-night.webp");
+  --letter-bank: url("/art/painting/letter-night-bank.webp");
+  --coast: url("/art/painting/coast-night.webp");
+  --coast-bank: url("/art/painting/coast-night-bank.webp");
 }
 @media (max-width: 767px) {
   :root {
-    --letter: url("/art/letter-morning-phone.webp?v=3");
-    --river: url("/art/river-morning-phone.webp?v=3");
-    --coast: url("/art/coast-morning-phone.webp?v=3");
+    --river: url("/art/natural/river-morning-phone.webp");
+    --letter: url("/art/natural/letter-morning-phone.webp");
+    --coast: url("/art/natural/coast-morning-phone.webp");
   }
   :root[data-light="golden"] {
-    --letter: url("/art/letter-golden-phone.webp?v=3");
-    --river: url("/art/river-golden-phone.webp?v=3");
-    --coast: url("/art/coast-golden-phone.webp?v=3");
+    --river: url("/art/natural/river-golden-phone.webp");
+    --letter: url("/art/natural/letter-golden-phone.webp");
+    --coast: url("/art/natural/coast-golden-phone.webp");
   }
   :root[data-light="evening"] {
-    --letter: url("/art/letter-evening-phone.webp?v=3");
-    --river: url("/art/river-evening-phone.webp?v=3");
-    --coast: url("/art/coast-evening-phone.webp?v=3");
+    --river: url("/art/natural/river-evening-phone.webp");
+    --letter: url("/art/natural/letter-evening-phone.webp");
+    --coast: url("/art/natural/coast-evening-phone.webp");
   }
   :root[data-light="night"] {
-    --letter: url("/art/letter-night-phone.webp?v=3");
+    --river: url("/art/natural/river-night-phone.webp");
+    --letter: url("/art/natural/letter-night-phone.webp");
+    --coast: url("/art/natural/coast-night-phone.webp");
+  }
+  :root[data-art="artistic"] {
+    --river: url("/art/river-morning-phone.webp?v=3");
+    --letter: url("/art/letter-morning-phone.webp?v=3");
+    --coast: url("/art/coast-morning-phone.webp?v=3");
+  }
+  :root[data-art="artistic"][data-light="golden"] {
+    --river: url("/art/river-golden-phone.webp?v=3");
+    --letter: url("/art/letter-golden-phone.webp?v=3");
+    --coast: url("/art/coast-golden-phone.webp?v=3");
+  }
+  :root[data-art="artistic"][data-light="evening"] {
+    --river: url("/art/river-evening-phone.webp?v=3");
+    --letter: url("/art/letter-evening-phone.webp?v=3");
+    --coast: url("/art/coast-evening-phone.webp?v=3");
+  }
+  :root[data-art="artistic"][data-light="night"] {
     --river: url("/art/river-night-phone.webp?v=3");
+    --letter: url("/art/letter-night-phone.webp?v=3");
     --coast: url("/art/coast-night-phone.webp?v=3");
+  }
+  :root[data-art="painting"] {
+    --river: url("/art/painting/river-morning-phone.webp");
+    --letter: url("/art/painting/letter-morning-phone.webp");
+    --coast: url("/art/painting/coast-morning-phone.webp");
+  }
+  :root[data-art="painting"][data-light="golden"] {
+    --river: url("/art/painting/river-golden-phone.webp");
+    --letter: url("/art/painting/letter-golden-phone.webp");
+    --coast: url("/art/painting/coast-golden-phone.webp");
+  }
+  :root[data-art="painting"][data-light="evening"] {
+    --river: url("/art/painting/river-evening-phone.webp");
+    --letter: url("/art/painting/letter-evening-phone.webp");
+    --coast: url("/art/painting/coast-evening-phone.webp");
+  }
+  :root[data-art="painting"][data-light="night"] {
+    --river: url("/art/painting/river-night-phone.webp");
+    --letter: url("/art/painting/letter-night-phone.webp");
+    --coast: url("/art/painting/coast-night-phone.webp");
   }
 }
 :root {
-  --plate: var(--letter);
-  --continuation: var(--letter-bank);
-  --bank-focus: 66%;
-  --proofs: url("/art/proofs.webp");
+  --plate: var(--river);
+  --continuation: var(--river-bank);
+  --bank-focus: 58%;
+  --margin-art: url("/art/margin-reeds.svg");
+  --proofs-natural: url("/art/natural/proofs.webp");
+  --proofs-artistic: url("/art/proofs.webp");
+  --proofs-painting: url("/art/painting/proofs.webp");
+  --proofs: var(--proofs-natural);
   --proof-row: 0%;
+}
+:root[data-art="artistic"] {
+  --proofs: var(--proofs-artistic);
+}
+:root[data-art="painting"] {
+  --proofs: var(--proofs-painting);
 }
 :root[data-light="golden"] {
   --proof-row: 33.334%;
@@ -459,23 +573,21 @@
 :root[data-light="night"] {
   --proof-row: 100%;
 }
-:root[data-world="river"] {
-  --plate: var(--river);
-  --continuation: var(--river-bank);
-  --bank-focus: 65%;
-  --margin-art: url("/art/margin-reeds.svg");
+:root[data-world="letter"] {
+  --plate: var(--letter);
+  --continuation: var(--letter-bank);
+  --margin-art: url("/art/margin-wisteria.svg");
 }
 :root[data-world="coast"] {
   --plate: var(--coast);
   --continuation: var(--coast-bank);
-  --bank-focus: 60%;
   --margin-art: url("/art/margin-surf.svg");
 }
 
 /* The pigments of each place and hour, taken from its print. Glass, ink and water are mixed from
    these four. `:where` leaves the last word to the quieter settings below. */
 :root {
-  --paper-sky: #f9e4dc;
+  --paper-sky: #ecdcd1;
   --shade: #f5eeeb;
   --ink-sky: #35213a;
   --water: #62568c;
@@ -546,6 +658,262 @@
   --ink-sky: #fff0d6;
   --water: #a5ccef;
 }
+/* The two bolder styles bring colours of their own, for the sky as well as for the sheets. Each tone is
+   as light or dark as the natural one in its place. */
+/* pigments.py writes from here */
+:root[data-theme="light"]:where([data-colour="artistic"][data-world="river"]) {
+  --bg-canvas: #fff6e2;
+  --bg-surface: #fffefb;
+  --bg-surface-subtle: #ffedc3;
+  --bg-surface-hover: #fbe3aa;
+  --bg-elevated: #fffefb;
+  --border-subtle: #fedaa4;
+  --border-strong: #a67d38;
+}
+:root[data-theme="dark"]:where([data-colour="artistic"][data-world="river"]) {
+  --bg-canvas: #001f12;
+  --bg-surface: #002d1c;
+  --bg-surface-subtle: #013924;
+  --bg-surface-hover: #064930;
+  --bg-elevated: #003522;
+  --border-subtle: #593d08;
+  --border-strong: #b48e53;
+}
+:root[data-world="river"]:where([data-colour="artistic"][data-light="morning"]) {
+  --paper-sky: #fee7c8;
+  --shade: #faf2dd;
+  --ink-sky: #0f3223;
+  --water: #2a6a4e;
+}
+:root[data-world="river"]:where([data-colour="artistic"][data-light="golden"]) {
+  --paper-sky: #f9d283;
+  --shade: #fbecc8;
+  --ink-sky: #0b2f20;
+  --water: #196547;
+}
+:root[data-world="river"]:where([data-colour="artistic"][data-light="evening"]) {
+  --paper-sky: #3b2224;
+  --shade: #1a2821;
+  --ink-sky: #feeeef;
+  --water: #8bccab;
+}
+:root[data-world="river"]:where([data-colour="artistic"][data-light="night"]) {
+  --paper-sky: #221909;
+  --shade: #18251e;
+  --ink-sky: #fef1db;
+  --water: #97d8b7;
+}
+:root[data-theme="light"]:where([data-colour="artistic"][data-world="letter"]) {
+  --bg-canvas: #fff5f1;
+  --bg-surface: #fffefd;
+  --bg-surface-subtle: #ffeae3;
+  --bg-surface-hover: #fedfd5;
+  --bg-elevated: #fffefd;
+  --border-subtle: #fedaa4;
+  --border-strong: #a67d38;
+}
+:root[data-theme="dark"]:where([data-colour="artistic"][data-world="letter"]) {
+  --bg-canvas: #2e1020;
+  --bg-surface: #3e1a2e;
+  --bg-surface-subtle: #4c2339;
+  --bg-surface-hover: #602f49;
+  --bg-elevated: #482036;
+  --border-subtle: #593d08;
+  --border-strong: #b48e53;
+}
+:root[data-world="letter"]:where([data-colour="artistic"][data-light="morning"]) {
+  --paper-sky: #fad9ba;
+  --shade: #ffebe5;
+  --ink-sky: #3c1f2e;
+  --water: #8b476c;
+}
+:root[data-world="letter"]:where([data-colour="artistic"][data-light="golden"]) {
+  --paper-sky: #f9ce83;
+  --shade: #fee7e0;
+  --ink-sky: #3c1f2e;
+  --water: #8c3a68;
+}
+:root[data-world="letter"]:where([data-colour="artistic"][data-light="evening"]) {
+  --paper-sky: #4e1e38;
+  --shade: #38212c;
+  --ink-sky: #fee8f2;
+  --water: #f1adcf;
+}
+:root[data-world="letter"]:where([data-colour="artistic"][data-light="night"]) {
+  --paper-sky: #2d0d19;
+  --shade: #291a21;
+  --ink-sky: #fee8ee;
+  --water: #ebaecc;
+}
+:root[data-theme="light"]:where([data-colour="artistic"][data-world="coast"]) {
+  --bg-canvas: #fff7dd;
+  --bg-surface: #fffefa;
+  --bg-surface-subtle: #fceec2;
+  --bg-surface-hover: #f8e4aa;
+  --bg-elevated: #fffefa;
+  --border-subtle: #fedaa4;
+  --border-strong: #a67d38;
+}
+:root[data-theme="dark"]:where([data-colour="artistic"][data-world="coast"]) {
+  --bg-canvas: #0c1934;
+  --bg-surface: #152645;
+  --bg-surface-subtle: #1d3054;
+  --bg-surface-hover: #283f6a;
+  --bg-elevated: #1b2d50;
+  --border-subtle: #593d08;
+  --border-strong: #b48e53;
+}
+:root[data-world="coast"]:where([data-colour="artistic"][data-light="morning"]) {
+  --paper-sky: #ffe5c2;
+  --shade: #f6edd2;
+  --ink-sky: #202d47;
+  --water: #3b5481;
+}
+:root[data-world="coast"]:where([data-colour="artistic"][data-light="golden"]) {
+  --paper-sky: #fdcd78;
+  --shade: #f9edc8;
+  --ink-sky: #1d2a44;
+  --water: #3b5481;
+}
+:root[data-world="coast"]:where([data-colour="artistic"][data-light="evening"]) {
+  --paper-sky: #482210;
+  --shade: #202838;
+  --ink-sky: #feede6;
+  --water: #a5c2f6;
+}
+:root[data-world="coast"]:where([data-colour="artistic"][data-light="night"]) {
+  --paper-sky: #2a1500;
+  --shade: #192130;
+  --ink-sky: #ffefdf;
+  --water: #abc9fd;
+}
+:root[data-theme="light"]:where([data-colour="painting"][data-world="river"]) {
+  --bg-canvas: #f5f8ec;
+  --bg-surface: #fdfefa;
+  --bg-surface-subtle: #ecf0e1;
+  --bg-surface-hover: #e2e8d1;
+  --bg-elevated: #fdfefa;
+  --border-subtle: #dce2cc;
+  --border-strong: #7f8869;
+}
+:root[data-theme="dark"]:where([data-colour="painting"][data-world="river"]) {
+  --bg-canvas: #041e19;
+  --bg-surface: #0d2b25;
+  --bg-surface-subtle: #12372f;
+  --bg-surface-hover: #19463d;
+  --bg-elevated: #11332c;
+  --border-subtle: #234941;
+  --border-strong: #719d92;
+}
+:root[data-world="river"]:where([data-colour="painting"][data-light="morning"]) {
+  --paper-sky: #ebecd9;
+  --shade: #f0f4e5;
+  --ink-sky: #04322a;
+  --water: #27695c;
+}
+:root[data-world="river"]:where([data-colour="painting"][data-light="golden"]) {
+  --paper-sky: #f5d38f;
+  --shade: #e8f1cf;
+  --ink-sky: #002f27;
+  --water: #206356;
+}
+:root[data-world="river"]:where([data-colour="painting"][data-light="evening"]) {
+  --paper-sky: #29234d;
+  --shade: #0b2a24;
+  --ink-sky: #f1f1ff;
+  --water: #89cbbb;
+}
+:root[data-world="river"]:where([data-colour="painting"][data-light="night"]) {
+  --paper-sky: #001b39;
+  --shade: #0b2721;
+  --ink-sky: #eaf4ff;
+  --water: #95d7c7;
+}
+:root[data-theme="light"]:where([data-colour="painting"][data-world="letter"]) {
+  --bg-canvas: #fff4f9;
+  --bg-surface: #fffdfe;
+  --bg-surface-subtle: #fbeaf1;
+  --bg-surface-hover: #f9dfea;
+  --bg-elevated: #fffdfe;
+  --border-subtle: #f1d9e3;
+  --border-strong: #9c7b8a;
+}
+:root[data-theme="dark"]:where([data-colour="painting"][data-world="letter"]) {
+  --bg-canvas: #1f1728;
+  --bg-surface: #2c2236;
+  --bg-surface-subtle: #372c44;
+  --bg-surface-hover: #473957;
+  --bg-elevated: #342940;
+  --border-subtle: #493d57;
+  --border-strong: #9d8faf;
+}
+:root[data-world="letter"]:where([data-colour="painting"][data-light="morning"]) {
+  --paper-sky: #f9d8cc;
+  --shade: #fcebf2;
+  --ink-sky: #2f233d;
+  --water: #695680;
+}
+:root[data-world="letter"]:where([data-colour="painting"][data-light="golden"]) {
+  --paper-sky: #fbcc95;
+  --shade: #ffe6f0;
+  --ink-sky: #2f233d;
+  --water: #674b86;
+}
+:root[data-world="letter"]:where([data-colour="painting"][data-light="evening"]) {
+  --paper-sky: #36255a;
+  --shade: #2e233b;
+  --ink-sky: #f0ecfe;
+  --water: #d1b5f4;
+}
+:root[data-world="letter"]:where([data-colour="painting"][data-light="night"]) {
+  --paper-sky: #06153d;
+  --shade: #231a2e;
+  --ink-sky: #e6eefe;
+  --water: #cfb5ef;
+}
+:root[data-theme="light"]:where([data-colour="painting"][data-world="coast"]) {
+  --bg-canvas: #ebf9fd;
+  --bg-surface: #fcfeff;
+  --bg-surface-subtle: #dff2f6;
+  --bg-surface-hover: #cdebf1;
+  --bg-elevated: #fcfeff;
+  --border-subtle: #c9e4ea;
+  --border-strong: #638a93;
+}
+:root[data-theme="dark"]:where([data-colour="painting"][data-world="coast"]) {
+  --bg-canvas: #081c27;
+  --bg-surface: #122936;
+  --bg-surface-subtle: #183443;
+  --bg-surface-hover: #214356;
+  --bg-elevated: #17303f;
+  --border-subtle: #294657;
+  --border-strong: #7699af;
+}
+:root[data-world="coast"]:where([data-colour="painting"][data-light="morning"]) {
+  --paper-sky: #dfeaf2;
+  --shade: #dff1f5;
+  --ink-sky: #103042;
+  --water: #285975;
+}
+:root[data-world="coast"]:where([data-colour="painting"][data-light="golden"]) {
+  --paper-sky: #f0cfa2;
+  --shade: #d3f3fa;
+  --ink-sky: #0c2e3f;
+  --water: #225977;
+}
+:root[data-world="coast"]:where([data-colour="painting"][data-light="evening"]) {
+  --paper-sky: #342351;
+  --shade: #122b39;
+  --ink-sky: #f3eeff;
+  --water: #8fc8ea;
+}
+:root[data-world="coast"]:where([data-colour="painting"][data-light="night"]) {
+  --paper-sky: #03193c;
+  --shade: #0e2330;
+  --ink-sky: #eaf2ff;
+  --water: #96cff2;
+}
+/* to here */
 :root[data-richness="wash"] {
   --print-opacity: 0.42;
 }
@@ -644,12 +1012,11 @@
   --ripples: url("/art/ripples.svg");
   --stream: url("/art/stream.svg");
   --land: clamp(38rem, 50vw, 62rem);
-  --margin-art: url("/art/margin-wisteria.svg");
   --near-bank: clamp(17rem, 27vw, 32rem);
   --bank-depth: max(18rem, 52vw);
   --bank-clearance: max(16rem, 44vw);
   --hush: var(--paper-sky);
-  --sun-x: 62%;
+  --sun-x: 74.8%;
   --sun-y: 36%;
   --voyage: 170s;
   --tide: 15s;
@@ -763,6 +1130,9 @@
   --letter-sheet: color-mix(in srgb, var(--bg-elevated) 97%, var(--moon));
   --letter-fall: 0 1px 2px rgb(0 8 15 / 0.4), 0 22px 36px -20px rgb(0 8 15 / 0.75);
 }
+:root:not([data-art="natural"]) {
+  --sun-x: 62%;
+}
 :root[data-world="letter"] {
   --sun-x: 61.7%;
   --sun-y: 26%;
@@ -770,8 +1140,20 @@
   --drift-ink: #b9a0d6;
 }
 :root[data-world="coast"] {
-  --sun-x: 60%;
+  --sun-x: 73.6%;
   --sun-y: 28%;
+}
+:root:not([data-art="natural"])[data-world="coast"] {
+  --sun-x: 60%;
+}
+/* Slower weather, and a page that ends without its shore. */
+:root[data-pace="slow"] {
+  --voyage: 340s;
+  --tide: 30s;
+  --fall: 52s;
+}
+:root[data-hide~="shore"] {
+  --bank-clearance: var(--safe-dock);
 }
 @media (max-width: 1050px) {
   :root {
@@ -893,4 +1275,113 @@
   --sun-x: 55%;
   --sun-y: 41%;
   --third-light: 30%;
+}
+
+/* The feel of a style. Texture is what a sheet is made of. */
+:root {
+  --weave: color-mix(in srgb, var(--text-primary) 2.2%, transparent);
+  --gilt-line: #bd8430;
+  --gilt-veil: color-mix(in srgb, var(--gilt-line) 34%, transparent);
+  --display-cut: normal;
+  --cut-line: none;
+  --cut-wash: none;
+  --border-ink: linear-gradient(var(--water), var(--gold-leaf), var(--water));
+  /* One small sample of each style, for the pickers. */
+  --tone-natural: conic-gradient(from 45deg, #286959 0 33%, #fde8c8 33% 67%, #e86929 67%);
+  --tone-artistic: conic-gradient(from 45deg, #0b6b4f 0 33%, #e0a63a 33% 67%, #8c1746 67%);
+  --tone-painting: conic-gradient(from 45deg, #6f8fc4 0 33%, #f4c9d4 33% 67%, #8a67b4 67%);
+  --texture-natural: repeating-linear-gradient(113deg, transparent 0 3px, #0000003d 3px 4px);
+  --texture-artistic: url("/art/scales.svg");
+  --texture-painting:
+    repeating-linear-gradient(90deg, #0000003d 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(0deg, #0000003d 0 1px, transparent 1px 4px);
+}
+:root[data-theme="dark"] {
+  --gilt-line: #d9a84e;
+}
+:root:where([data-texture="artistic"]) {
+  --grain: var(--texture-artistic);
+}
+:root:where([data-texture="painting"]) {
+  --grain:
+    repeating-linear-gradient(90deg, var(--weave) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(0deg, var(--weave) 0 1px, transparent 1px 4px);
+  /* Thinned paint ran in at two corners of the sheet before it dried. */
+  --liquid:
+    radial-gradient(ellipse 44% 17rem at 0 0, var(--paper-sky), transparent),
+    radial-gradient(
+      ellipse 52% 22rem at 100% 0,
+      color-mix(in srgb, var(--water) 13%, var(--paper-wash)),
+      transparent
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--paper-wash) 90%, transparent),
+      color-mix(in srgb, var(--paper-wash) 94%, transparent)
+    );
+}
+:root[data-surface="studio"] {
+  --grain: none;
+}
+
+/* Frames. Folk art draws every sheet twice in gold and cuts it like a leaf. */
+:root[data-frame="artistic"] {
+  --deckle: 1.5rem;
+  --pane-round: 1.9rem 0.45rem 1.9rem 0.45rem;
+  --shore-edge: 2.7rem 0.6rem 2.7rem 0.6rem;
+  --folio: 0.45rem 1.5rem 0.45rem 1.5rem;
+  --rim: 0 0 0 1px color-mix(in srgb, var(--gilt-line) 66%, transparent);
+  --fine-rule: 1px solid var(--gilt-veil);
+  --binding: 0 0 0 1px var(--gilt-line), 0 4px 0 0 var(--gilt-veil);
+  --shadow-paper: 0 0 0 1px var(--gilt-veil), 0 4px 0 -1px var(--gilt-veil);
+  --shadow-tap: 0 0 0 1px var(--bg-surface), 0 0 0 2px var(--gilt-line);
+  --pane-edge:
+    inset 0 0 0 1px var(--gilt-line), inset 0 0 0 4px var(--bg-elevated),
+    inset 0 0 0 5px var(--gilt-veil), 0 5px 0 -1px var(--gilt-veil);
+  --liquid-edge:
+    inset 0 0 0 2px var(--gilt-line), inset 0 0 0 6px var(--paper-wash),
+    inset 0 0 0 7px var(--gilt-veil), 0 7px 0 -2px var(--gilt-veil);
+  --lens-edge: inset 0 0 0 1px var(--gilt-line), 0 0 0 1px var(--gilt-veil);
+  --bar-edge:
+    inset 0 0 0 1px var(--gilt-line), inset 0 0 0 3px var(--bg-elevated),
+    0 9px 18px -8px rgb(14 40 34 / 0.42);
+  --gilded: linear-gradient(90deg, var(--gilt-line) 70%, transparent);
+  --letter-fall: 0 0 0 1px var(--gilt-line), 0 5px 0 0 var(--gilt-veil);
+  --stone-rest: 0 0 0 1px var(--gilt-line), 0 4px 0 0 var(--gilt-veil);
+  --pool-edge: inset 0 0 0 1px var(--gilt-line), inset 0 0 0 5px var(--gilt-veil);
+  --display-cut: "wght" 580;
+}
+/* A painting has no outline. Its edge wavers a little, and it throws a shadow in its own colour. */
+:root[data-frame="painting"] {
+  --deckle: 1.7rem;
+  --pane-round: 15rem 0.9rem 13rem 0.9rem / 0.9rem 11rem 0.9rem 13rem;
+  --shore-edge: 26rem 1.3rem 22rem 1.3rem / 1.3rem 16rem 1.3rem 18rem;
+  --folio: 9rem 0.9rem 8rem 0.9rem / 0.9rem 8rem 0.9rem 9rem;
+  --cast: color-mix(in srgb, var(--water) 58%, transparent);
+  --rim: 0 0 0 1px color-mix(in srgb, var(--water) 10%, transparent), 0 14px 26px -20px var(--cast);
+  --fine-rule: 1px solid color-mix(in srgb, var(--water) 22%, transparent);
+  --binding: 0 20px 40px -22px var(--cast);
+  --shadow-paper: 0 14px 30px -18px var(--cast);
+  --pane-edge: inset 0 1px 0 var(--sheen), 0 20px 36px -24px var(--cast);
+  --liquid-edge: inset 0 1px 0 var(--sheen), 0 34px 70px -40px var(--cast);
+  --letter-fall: 0 1px 2px var(--crease), 0 26px 44px -26px var(--cast);
+  --stone-rest: 0 12px 20px -10px var(--cast);
+  --pool-edge: inset 0 14px 34px -18px var(--pearl), 0 18px 34px -24px var(--cast);
+  --display-cut: "wght" 365;
+}
+
+/* The small drawings are made by the same hand as the land behind them. */
+:root[data-art="artistic"] {
+  --cut-line: var(--gilt-line);
+  --drift-ink: var(--gilt-line);
+  --border-ink: var(--gilt-line);
+}
+:root[data-art="painting"] {
+  --cut-wash:
+    radial-gradient(
+      ellipse 38% 46% at 34% 62%,
+      color-mix(in srgb, var(--water) 30%, transparent),
+      transparent
+    ),
+    radial-gradient(ellipse 34% 44% at 66% 44%, var(--sunlit), transparent);
+  --border-ink: linear-gradient(var(--water), var(--accent), var(--water));
 }
