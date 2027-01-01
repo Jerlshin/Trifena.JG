@@ -193,6 +193,7 @@ test('every part of the scenery has its own switch, and the choices survive a re
     '.ornaments',
   ])
     await expect(page.locator(layer).first(), layer).toBeVisible();
+  await expect(page.locator('.midland')).toHaveCSS('background-image', /river-morning-path/);
   await page.goto('/settings');
   const main = page.locator('main');
   const scenery = main.getByRole('tabpanel', { name: 'Scenery', exact: true });
@@ -201,8 +202,8 @@ test('every part of the scenery has its own switch, and the choices survive a re
   await subject(page, 'Scenery').click();
   await expect(restore).toBeHidden();
   const switches = scenery.getByRole('switch');
-  await expect(switches).toHaveCount(9);
-  for (let i = 0; i < 9; i++) await switches.nth(i).click();
+  await expect(switches).toHaveCount(10);
+  for (let i = 0; i < 10; i++) await switches.nth(i).click();
   await scenery.getByRole('button', { name: 'Slower', exact: true }).click();
   // The hours of the light appear when it follows the clock. It is 11:30 in Berlin.
   await subject(page, 'Light').click();
@@ -226,6 +227,7 @@ test('every part of the scenery has its own switch, and the choices survive a re
     '.tile > .cut',
   ])
     await expect(page.locator(layer).first(), layer).toBeHidden();
+  await expect(page.locator('.midland')).toHaveCSS('background-image', 'none');
   await expect(page.locator('.ornaments')).toHaveCount(0);
   await sound(page);
   await page.goto('/settings');

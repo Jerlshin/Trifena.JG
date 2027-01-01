@@ -26,7 +26,7 @@ const files = [
   ...['/art', '/art/natural', '/art/painting'].flatMap((style) => [
     ...['letter', 'river', 'coast'].flatMap((world) =>
       ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
-        ['', '-phone', '-bank'].map((shape) => `${style}/${world}-${hour}${shape}.webp`),
+        ['', '-phone', '-bank', '-path'].map((shape) => `${style}/${world}-${hour}${shape}.webp`),
       ),
     ),
     ...['proofs', 'pair', 'book'].map((name) => `${style}/${name}.webp`),

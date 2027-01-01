@@ -183,6 +183,7 @@ const FeelSchema = ArtStyleSchema.or(z.literal('match'));
 /** What drifts through the scenery. Each part can be left out on its own. */
 export const ArtLayerSchema = z.enum([
   'shore',
+  'middle',
   'mist',
   'birds',
   'petals',

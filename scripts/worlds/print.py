@@ -24,7 +24,7 @@ STYLES = ["natural", "artistic", "painting"]
 WORLDS = ["letter", "river", "coast"]
 HOURS = ["morning", "golden", "evening", "night"]
 # The largest files a window and a phone are asked to fetch.
-WIDE, PHONE, BANK = 285_000, 188_000, 180_000
+WIDE, PHONE, BANK, PATH = 285_000, 188_000, 180_000, 180_000
 
 
 def encode(image, out, limit, step=4):
@@ -96,6 +96,7 @@ def pull(job):
         encode(phone, Path(f"{name}-phone.webp"), PHONE, step),
     ]
     lines.append(encode(canvas.bank(style, world, hour), Path(f"{name}-bank.webp"), BANK))
+    lines.append(encode(canvas.passage(style, world, hour), Path(f"{name}-path.webp"), PATH))
     return lines
 
 

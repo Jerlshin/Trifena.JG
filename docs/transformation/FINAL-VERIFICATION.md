@@ -412,3 +412,18 @@ The studio and Settings → Appearance share one component: a live page in small
 The parts of `verify:release` ran separately. Contrast was measured against the painted pixels in all nine pairs of style and place, four hours, desktop and phone. It found the kicker of the next habit after dark and a cover picker that was cut off. The picker was then measured at 25 widths from 320 to 1920 px, and a test keeps eleven of them. The bundle check caught the painted swans and book in the precache, and they now load on demand.
 
 Reference images were reviewed as contact sheets, not one by one at full size. Frame rate on real devices, and signed-in rooms in production, were not measured.
+
+## The land in the middle · 1 January 2027
+
+Between the sky and the closing scene every page was a flat tone. Nine [middle landscapes](../living-art/ART.md), each in four lights, now run on behind Home, the rooms and the front page. They stay out of the precache, weigh at most 179,876 bytes each and can be switched off under Scenery.
+
+| Check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build, bundle | Passed. 279 tokens, 1,037 classes, 157,317 gzip bytes of eager JavaScript |
+| Vitest, Firestore rules, emulators, speed | 2,398 passed, the rules suite exited 0, 12 of 12, 9 of 9 |
+| Contrast on the painted pixels | 117 combinations, now at four more places down Home and two more down the front page. Four fell short at the left edge of Last seven days (4.25 of 4.5). The mist there was widened and the four passed |
+| The other browser tests | 479 of 481. Both failures are described below |
+
+*Wander inside* could not be pressed on a phone, because the mist behind the next section lay over it. It lets presses through now, the test passes, and every link and button on the front page was reached at five sizes. *Places: folders with levels* failed in two full runs and passed in every run with fewer tests beside it. The notice with Undo leaves after six seconds, and the test first waits for 133 saves. That test was not changed.
+
+The browser suites were run again on the build that was released. Contrast passed 117 of 117 and speed 9 of 9. The other browser tests passed 478 of 481, *Places* among them. The three that failed were two timeouts in `habits.spec.ts` and 279 pixels of text smoothing in the studio at 390, with eight browsers running at once. Each then passed twice in about five seconds, with no reference image changed.

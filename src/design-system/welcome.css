@@ -453,7 +453,6 @@
   isolation: isolate;
 }
 .sanctuary {
-  background: radial-gradient(ellipse 50% 60% at 26% 53%, var(--vellum) 40%, transparent);
   padding-block: calc(1.4 * var(--chapter-gap)) var(--chapter-gap);
 }
 .sanctuary::before,
@@ -759,7 +758,7 @@
 }
 .last-print {
   padding-top: var(--chapter);
-  background: radial-gradient(ellipse 64% 36% at 62% 23%, var(--vellum) 36%, transparent);
+  background: radial-gradient(ellipse 56% 25% at 68% 25%, var(--vellum) 30%, transparent);
 }
 .last-print .waterlight {
   right: 50%;
@@ -1341,6 +1340,9 @@
 .cover .landscape {
   mask-image: linear-gradient(black 82%, transparent);
 }
+.cover .midland {
+  display: none;
+}
 .cover .landscape::after {
   background:
     linear-gradient(to top, color-mix(in srgb, var(--shore) 36%, transparent), transparent 28%),
@@ -1356,35 +1358,28 @@
   --print-position: 72% 56%;
 }
 
-/* The top half of the water study fills the long chapters. Restore the full colour at
-   their outer edges, keeping the paper dry under the words and controls. */
+/* The land between the sky and the shore runs on behind the long chapters. The chapters of two
+   keep the paper dry under their words, and no section has an edge of its own. */
 .welcome::before {
   content: "";
   position: absolute;
   z-index: var(--layer-art);
   inset: var(--cover-depth) 0 var(--bank-clearance);
-  background: var(--continuation) center top / auto 195% no-repeat;
-  opacity: 0.14;
-  mask-image: linear-gradient(transparent, black var(--chapter-gap), black 58%, transparent 91%);
+  background: var(--midland) center top / max(100%, 46rem) auto repeat-y;
+  opacity: calc(var(--print-opacity) * var(--midland-depth));
+  mask-image: linear-gradient(transparent, black var(--chapter-gap), black 80%, transparent);
 }
 .sanctuary::before,
 .devotion::before {
-  background: var(--continuation) right top / max(100%, 68rem) auto no-repeat;
-  mask-image: linear-gradient(transparent, black 24%, black 65%, transparent);
-  opacity: 0.43;
+  inset-block: calc(-1 * var(--space-12));
+  /* It reaches over the end of the section above, where there are things to press. */
+  pointer-events: none;
+  background: radial-gradient(ellipse 52% 50% at 26% 50%, var(--vellum) 34%, transparent);
 }
 .devotion::before {
-  background-position: left 30%;
-  transform: none;
-}
-.sanctuary::before {
-  background-image:
-    linear-gradient(to right, var(--vellum) 20%, transparent 83%), var(--continuation);
-}
-.devotion::before {
-  background-image:
-    radial-gradient(ellipse 62% 54% at 61% 30%, var(--vellum) 42%, transparent),
-    linear-gradient(to left, var(--vellum) 28%, transparent 76%), var(--continuation);
+  background:
+    radial-gradient(ellipse 44% 17% at 50% 18%, var(--vellum) 30%, transparent),
+    radial-gradient(ellipse 36% 38% at 78% 58%, var(--vellum) 42%, transparent);
 }
 .last-print::before {
   background:
@@ -1416,20 +1411,7 @@
 @media (max-width: 900px) {
   .sanctuary::before,
   .devotion::before {
-    background-image:
-      radial-gradient(ellipse 60% 100% at center, var(--vellum) 42%, transparent),
-      var(--continuation);
-    background-size:
-      cover,
-      auto 200%;
-    background-position:
-      center,
-      right top;
-  }
-  .devotion::before {
-    background-position:
-      center,
-      left 8%;
+    background: radial-gradient(ellipse 84% 50% at center, var(--vellum) 46%, transparent);
   }
 }
 @media (max-width: 767px) {

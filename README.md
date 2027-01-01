@@ -21,7 +21,7 @@ Open **Atmosphere & Art Studio** to set how Trifena feels. A small live page sho
 - **Art** is how the places are painted (Natural, Artistic or Painting), where you are (River valley, Love letter or Open coast) and how strong the pictures are.
 - **Light** stays as you set it or follows your local time, and you decide when each light begins.
 - **Feel** goes with the art. You can also mix colours, texture and frames from different styles, and pick the accent, headings, text size and spacing.
-- **Scenery** slows or stops the movement and switches mist, birds, petals, ripples, the closing scene, plants, drawings and depth one by one.
+- **Scenery** slows or stops the movement and switches the middle landscape, mist, birds, petals, ripples, the closing scene, plants, drawings and depth one by one.
 - **Controls** is for the glass, the dock, the top bar and the dial. Lighter glass switches off pointer effects.
 
 Settings has the same choices, with your dashboard and region beside them. Low-Battery Mode also leaves the sky still.

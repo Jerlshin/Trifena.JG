@@ -31,6 +31,7 @@ for (const style of ['', 'natural/', 'painting/'])
         ['', 300_000],
         ['-phone', 200_000],
         ['-bank', 180_000],
+        ['-path', 180_000],
       ]) {
         const file = `art/${style}${world}-${hour}${shape}.webp`;
         assert(!worker.includes(file), `Optional print in precache: ${file}`);
