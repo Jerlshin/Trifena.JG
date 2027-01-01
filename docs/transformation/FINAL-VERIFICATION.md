@@ -313,3 +313,5 @@ Presentation only. The bands across the window behind the Horizon Bar and the do
 | Speed | 9 of 9 |
 
 The parts of `verify:release` ran separately. Home was looked at in four lights on desktop and three on a phone, at the top, midway and at the end. A pixel comparison of the regenerated reference images found changes at the bars, and a few rows at the corners of note cards. Physical phones were not checked.
+
+Commit `c235484` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0: exact bytes and headers on 25 routes and 28 assets, and no console, page, network, CSP or axe finding on the signed-out page at 1440 × 900 and 390 × 844. The signed-in rooms were checked locally, not in production.
