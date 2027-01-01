@@ -14,7 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import coast
-import letter
+import canvas
 import river
 from press import Image
 
@@ -28,7 +28,7 @@ def encode(image, out, limit):
     with tempfile.TemporaryDirectory() as desk:
         source, done = Path(desk, "print.png"), Path(desk, "print.webp")
         image.save(source)
-        for quality in range(84, 55, -3):
+        for quality in range(84, 35, -4):
             subprocess.run(
                 [
                     "cwebp",
@@ -46,6 +46,8 @@ def encode(image, out, limit):
             )
             if done.stat().st_size <= limit:
                 break
+        if done.stat().st_size > limit:
+            raise ValueError(f"{out} exceeds {limit} bytes")
         shutil.move(done, out)
     return f"{out.name} {image.size} q{quality} {out.stat().st_size}"
 
@@ -64,22 +66,26 @@ def upright(image, centre):
 def pull(job):
     world, hour = job
     if world == "letter":
-        wide, phone = (finish(getattr(letter, hour)(shape), 0.009, 0.45) for shape in ("wide", "tall"))
-        phone = phone.resize((960, round(phone.height * 960 / phone.width)), Image.LANCZOS)
+        wide = canvas.horizon(world, hour)
+        phone = upright(wide, .739)
+        water = canvas.bank(world, hour)
     else:
         wide = finish(getattr({"river": river, "coast": coast}[world], hour)())
         phone = upright(wide, {"river": 0.765, "coast": 0.80}[world])
-    return [
+    files = [
         encode(wide, OUT / f"{world}-{hour}.webp", WIDE),
         encode(phone, OUT / f"{world}-{hour}-phone.webp", PHONE),
     ]
+    if world == "letter":
+        files.append(encode(water, OUT / f"{world}-{hour}-bank.webp", 180_000))
+    return files
 
 
 def proofs():
     """Three places across, four hours down. The pickers show these and never load the large prints."""
     w, h = 420, 179
     sheet = Image.new("RGB", (w * 3, h * 4))
-    views = {"letter": (0.70, 0.50, 0.74), "river": (0.74, 0.50, 0.80), "coast": (0.76, 0.47, 0.80)}
+    views = {"letter": (0.73, 0.50, 0.64), "river": (0.74, 0.50, 0.80), "coast": (0.76, 0.47, 0.80)}
     for column, (world, (x, y, share)) in enumerate(views.items()):
         for row, hour in enumerate(HOURS):
             im = Image.open(OUT / f"{world}-{hour}.webp").convert("RGB")

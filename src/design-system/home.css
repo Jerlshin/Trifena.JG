@@ -213,6 +213,9 @@
   flex: 1;
   min-width: 0;
 }
+.crest .eyebrow {
+  color: var(--accent-ink);
+}
 .crest h2 {
   font: 450 1.38rem / 1.2 var(--font-display);
   letter-spacing: -0.028em;

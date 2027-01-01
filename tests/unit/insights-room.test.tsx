@@ -12,6 +12,7 @@ import { addDaysLocalDate as add, getTodayLocalDate } from '@shared/dates/localD
 import type { BaseDocument } from '@shared/schemas/base';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { rates } from '../life';
 import { device, settle } from './mount';
 
 const own = 'users/me/modules/analytics/items';
@@ -50,6 +51,10 @@ const start = async (settings: Record<string, Record<string, unknown>> = {}) => 
 };
 beforeEach(() => {
   localStorage.clear();
+  // Money contributes to Insights. Give it today's cached rates so a real request
+  // cannot stall a render or add an unrelated write to the measured repository.
+  const date = getTodayLocalDate('UTC');
+  localStorage.setItem('trifena.fx', JSON.stringify({ ...rates, date, asOf: date }));
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -136,6 +141,7 @@ describe('the room', () => {
   });
   it('answers a question, keeps it by ids alone and tells nobody outside', async () => {
     await seed();
+    localStorage.removeItem('trifena.fx');
     const outside = vi.fn();
     vi.stubGlobal('fetch', outside);
     const me = await start();

@@ -6,7 +6,7 @@ const hours: readonly Light[] = ['morning', 'golden', 'evening', 'night'];
 /** The print of one place at one hour. The stylesheet names the same files, upright on a phone. */
 export function plateOf(world: World, light: Light) {
   const phone = matchMedia('(max-width: 767px)').matches;
-  return `/art/${world}-${light}${phone ? '-phone' : ''}.webp`;
+  return `/art/${world}-${light}${phone ? '-phone' : ''}.webp${world === 'letter' ? '?v=2' : ''}`;
 }
 
 /** Resolves once the print can be painted. A slow line never holds the picture back for long. */

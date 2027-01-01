@@ -6,7 +6,7 @@ The signed-in Home is a single picture that a person walks down. It opens in the
 
 ## The picture
 
-[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. One print serves twice: upright as the land, and mirrored below the shoreline as its reflection. Mist, ripples, birds and petals are separate layers. In the Love letter the print stands a little higher, so the two on the landing sit above the first cards, and beside the verse on a phone (`--print-position` in `landscape.css`). `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
+[`Landscape`](../../src/design-system/Landscape.tsx) with `scroll` paints the full height of the page. Love letter continues into a second painting of the water, with room below the widgets for the paper boat and swans. River and Coast still use a reflected horizon. Mist, ripples, birds and petals are separate layers. In the Love letter the print stands a little higher, so the two on the landing sit above the first cards, and beside the verse on a phone (`--print-position` in `landscape.css`). `public/art/mist.webp` and `public/art/ripples.svg` were made for this and are used as masks, so they take the colour of the hour. No layer has a hit area or an accessible name.
 
 Movement uses `transform` and `opacity` only. Scroll-linked depth uses CSS scroll timelines where the browser has them and stands still elsewhere. Reduced motion, Low-Battery Mode and Quiet richness stop all of it.
 

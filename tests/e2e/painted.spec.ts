@@ -47,6 +47,7 @@ for (const world of ['Letter', 'River', 'Coast'])
     [320, 640],
   ] as const)
     test(`the cover stays readable in ${world} at ${width}px`, async ({ page }) => {
+      test.setTimeout(60_000);
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.getByRole('button', { name: world, exact: true }).click();
@@ -61,5 +62,13 @@ for (const world of ['Letter', 'River', 'Coast'])
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(250);
         expect.soft(await faint(page), light).toEqual([]);
+        if ([1440, 820, 390].includes(width)) {
+          for (const fraction of [0.5, 1]) {
+            await page.evaluate((part) => {
+              scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part);
+            }, fraction);
+            expect.soft(await faint(page), `${light} at ${fraction}`).toEqual([]);
+          }
+        }
       }
     });

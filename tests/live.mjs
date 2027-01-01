@@ -25,7 +25,9 @@ const files = [
   ...scripts,
   ...['letter', 'river', 'coast'].flatMap((world) =>
     ['morning', 'golden', 'evening', 'night'].flatMap((hour) =>
-      ['', '-phone'].map((shape) => `/art/${world}-${hour}${shape}.webp`),
+      (world === 'letter' ? ['', '-phone', '-bank'] : ['', '-phone']).map(
+        (shape) => `/art/${world}-${hour}${shape}.webp`,
+      ),
     ),
   ),
   '/art/proofs.webp',
