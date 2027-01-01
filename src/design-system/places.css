@@ -789,7 +789,9 @@
 .sky-mark[data-sky="system"] {
   background: linear-gradient(115deg, var(--sky-morning) 50%, var(--sky-night) 50%);
 }
+/* It shares its column with the panes below, so it scrolls with them and never slides over one. */
 .settings .live-sample {
+  position: static;
   display: flex;
   flex-direction: column;
   min-width: 0;
