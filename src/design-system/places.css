@@ -296,6 +296,17 @@
 .field-row > .action {
   justify-self: start;
 }
+/* On a phone the way to remove a field stands beside it, not on a line of its own. */
+@media (max-width: 767px) {
+  .field-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    gap: var(--space-3) var(--space-2);
+  }
+  .field-row > .action {
+    grid-area: 1 / 3;
+    padding-inline: 0;
+  }
+}
 .live-sample {
   background: var(--grain), linear-gradient(155deg, var(--accent-soft) 15%, var(--card-stock));
   border-radius: var(--deckle);
@@ -470,8 +481,10 @@
     border-radius: var(--radius-md);
     background: none;
   }
-  .section-index > button:hover {
-    background: var(--bg-surface-subtle);
+  @media (hover: hover) {
+    .section-index > button:hover {
+      background: var(--bg-surface-subtle);
+    }
   }
   .section-index > button[data-state="active"] {
     background: var(--accent-soft);
@@ -587,9 +600,11 @@
 .moment .entry-name strong {
   font: 480 var(--reading) / 1.4 var(--font-display);
 }
-.moment .entry-name:hover strong {
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .moment .entry-name:hover strong {
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 @media (max-width: 767px) {
   .river .river-tools {

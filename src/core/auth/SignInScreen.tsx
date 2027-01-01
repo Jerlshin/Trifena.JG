@@ -1,4 +1,4 @@
-import type { AuthAdapter } from '@core/data/types';
+import { type AuthAdapter, type SignInStop, SignInStopped } from '@core/data/types';
 import { SafeView } from '@core/recovery/Recovery';
 import { preview as sample, useThemeSync } from '@core/theme/useTheme';
 import { loadable } from '@core/ui/loadable';
@@ -32,6 +32,14 @@ const hours = [
   ['dark', 'Night', MoonStar],
 ] as const;
 type Hour = (typeof hours)[number][0];
+const reasons: Record<SignInStop, string> = {
+  closed: 'The Google window closed before you were signed in. Open it again whenever you like.',
+  blocked:
+    'Your browser held the Google window back. Tap the button once more. If nothing opens, visit Trifena in Safari or Chrome itself, not inside another app.',
+  offline:
+    'There is no connection right now. Signing in needs one. Everything after that works offline.',
+  failed: 'Google could not finish signing you in. Please try again in a moment.',
+};
 
 function Dedication() {
   const paper = useRef<HTMLDialogElement>(null);
@@ -127,7 +135,7 @@ function useReflection(still: boolean) {
 
 export function SignInScreen({ auth }: { auth: AuthAdapter }) {
   const [busy, wait] = useState(false);
-  const [failed, fail] = useState(false);
+  const [failed, fail] = useState<SignInStop>();
   const [light, change] = useState<Hour>(() =>
     matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light',
   );
@@ -145,16 +153,33 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
     if (still) next();
     else startTransition(next);
   }
+  // A phone that puts this page to sleep behind the Google window may never say how it ended. Coming
+  // back without an account means another try, not a button that stays grey.
+  useEffect(() => {
+    if (!busy) return;
+    let timer = 0;
+    const back = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === 'visible') timer = window.setTimeout(wait, 6_000, false);
+    };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [busy]);
   async function signIn() {
     if (busy) return;
     wait(true);
-    fail(false);
+    fail(undefined);
     try {
       sample.artWorld = world;
       sample.themeMode = light;
       await auth.signInWithGoogle();
-    } catch {
-      fail(true);
+    } catch (error) {
+      fail(error instanceof SignInStopped ? error.why : navigator.onLine ? 'failed' : 'offline');
     } finally {
       wait(false);
     }
@@ -177,11 +202,7 @@ export function SignInScreen({ auth }: { auth: AuthAdapter }) {
             : 'Continue locally'}
     </Action>
   );
-  const error = failed && (
-    <Problem>
-      Sign-in didn’t finish. Check your connection and allow the Google window, then try again.
-    </Problem>
-  );
+  const error = failed && <Problem>{reasons[failed]}</Problem>;
   return (
     <main className="welcome" data-matte={matte} data-still={still}>
       <section className="cover" aria-label="Trifena" id="beginning">

@@ -68,7 +68,7 @@ export async function loadOrBootstrapWorkspace(
 ): Promise<WorkspaceData> {
   const now = new Date().toISOString();
   const stored = await store.loadWorkspace(user.uid);
-  const profile: UserProfile = stored.profile ?? {
+  const fresh: UserProfile = {
     ...blank(user.uid, now),
     uid: user.uid,
     displayName: user.displayName,
@@ -80,6 +80,11 @@ export async function loadOrBootstrapWorkspace(
     onboardingChecklistDismissed: false,
     starterPresetId: null,
   };
+  const known = stored.profile ?? fresh;
+  // Modules are switched on at the end of the introduction and never before it.
+  const profile = stored.moduleConfigs.some((c) => c.enabled)
+    ? { ...known, onboardingCompleted: true }
+    : known;
   const preferences: UserPreferences = stored.preferences
     ? normalizePreferences(user.uid, stored.preferences)
     : {
@@ -197,7 +202,7 @@ export function useWorkspace(store: DataStore, user: AuthUser) {
   latest.current = data;
 
   useEffect(() => {
-    if (data) keepBoot({ user, data });
+    if (data?.profile.onboardingCompleted) keepBoot({ user, data });
   }, [user, data]);
 
   async function deliver(patch: WorkspacePatch, key: string) {

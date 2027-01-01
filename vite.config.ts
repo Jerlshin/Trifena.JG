@@ -106,7 +106,8 @@ export default defineConfig({
             urlPattern: ({ request, sameOrigin, url }) =>
               sameOrigin &&
               request.mode === 'navigate' &&
-              !/^\/(api\/|healthz$)/.test(url.pathname),
+              // `/__/` is where Firebase keeps its sign-in pages. The kept page is not one of them.
+              !/^\/(api\/|healthz$|__\/)/.test(url.pathname),
             handler: openPage,
           },
           {

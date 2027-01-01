@@ -227,6 +227,9 @@ test.describe('One-handed touch', () => {
       }
       await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
+    await expect(page.locator('.dock')).toHaveAttribute('data-low', 'false');
+    await page.getByRole('searchbox').first().tap();
+    await expect(page.locator('.dock')).toHaveAttribute('data-low', 'true');
     // A short pull on the thread brings the dock, a longer one on the dock opens the Almanac.
     await swipe('Show Living Dock', 0, -40);
     await expect(page.locator('.dock')).toHaveAttribute('data-low', 'false');

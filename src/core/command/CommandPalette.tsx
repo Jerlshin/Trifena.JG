@@ -24,10 +24,12 @@ import {
   Sparkles,
   Sun,
   Users,
+  X,
 } from 'lucide-react';
 import { Activity, useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '../../design-system/Primitives';
 import { Sheet, Stow, Tabs } from '../../design-system/Surface';
+import { useMedia, useSight } from '../../design-system/useMedia';
 
 interface CommandPaletteProps {
   parked: string;
@@ -232,6 +234,9 @@ export function CommandPalette({
     };
   }, [open, query, session, moduleConfigs]);
 
+  // The window follows a keyboard that covers half the phone, so the last match can be reached.
+  const sight = useSight();
+  const keys = useMedia('(hover: hover)');
   const runAndClose = (action: () => void) => {
     action();
     setOpen(false);
@@ -242,7 +247,11 @@ export function CommandPalette({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="veil" />
-          <Dialog.Content aria-label="Command palette" className="surface-float command-window">
+          <Dialog.Content
+            aria-label="Command palette"
+            className="surface-float command-window"
+            style={{ maxHeight: sight.height - 32, marginTop: sight.top }}
+          >
             <Dialog.Title className="sr-only">Trifena Command Palette</Dialog.Title>
             <Dialog.Description className="sr-only">
               Find a record, change scenes or start a new entry.
@@ -257,7 +266,7 @@ export function CommandPalette({
                   className="prompt-input"
                 />
                 <Dialog.Close className="action ghost" aria-label="Esc · Close search">
-                  <kbd>Esc</kbd>
+                  {keys ? <kbd>Esc</kbd> : <X size={20} />}
                 </Dialog.Close>
               </div>
 

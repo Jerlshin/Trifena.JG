@@ -373,10 +373,12 @@
   font: inherit;
   letter-spacing: inherit;
 }
-.reference > button:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .reference > button:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: var(--unit);
+  }
 }
 /* References hang on one thread, each with the reason under it. */
 .crossings {

@@ -60,8 +60,10 @@
   padding-inline: var(--space-3);
   border-radius: var(--radius-md);
 }
-.people > .stack .entry:hover {
-  background: color-mix(in srgb, var(--card-stock) 70%, transparent);
+@media (hover: hover) {
+  .people > .stack .entry:hover {
+    background: color-mix(in srgb, var(--card-stock) 70%, transparent);
+  }
 }
 .people > .stack .entry[data-current="true"] {
   background: var(--accent-soft);
@@ -149,8 +151,10 @@
   background: var(--bg-surface);
   box-shadow: var(--rim);
 }
-.reach-bar .action:hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .reach-bar .action:hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .reach-prompt {
   padding: var(--space-2) var(--space-3);
@@ -227,8 +231,10 @@
   font-weight: 620;
   color: var(--accent);
 }
-.letters button:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .letters button:hover {
+    background: var(--accent-soft);
+  }
 }
 @media (max-width: 767px) {
   .letters {

@@ -26,8 +26,10 @@
   letter-spacing: -0.03em;
   color: var(--text-primary);
 }
-.day-key:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .day-key:hover {
+    background: var(--accent-soft);
+  }
 }
 .day-strip .day-key[aria-pressed="true"] {
   background: var(--accent);
@@ -46,8 +48,10 @@
   min-width: 0;
   max-width: 15rem;
 }
-.heat svg g:hover {
-  stroke: var(--text-primary);
+@media (hover: hover) {
+  .heat svg g:hover {
+    stroke: var(--text-primary);
+  }
 }
 .curve-input {
   width: 100%;
@@ -237,8 +241,10 @@
   color: var(--text-secondary);
   margin-top: var(--unit);
 }
-.note-index:hover {
-  background: var(--bg-surface-subtle);
+@media (hover: hover) {
+  .note-index:hover {
+    background: var(--bg-surface-subtle);
+  }
 }
 .note-index[aria-pressed="true"] {
   background: var(--accent-soft);

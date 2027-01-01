@@ -228,3 +228,46 @@ Across 4,502 visible text rectangles in the final sample, the lowest contrast ag
 | Vitest and Firestore rules | 2,340 tests in 98 files and 60 rules tests in 6 files |
 | Eager JavaScript | 154,657 gzip bytes against 160,000. Precache 103 entries, 3,393.58 KiB |
 | Environment files | `.env.local` ignored and untracked. No environment file in `dist/client` |
+| Playwright, including axe WCAG 2.1 AA | All 42 sanctuary tests passed. The five-worker run passed 427 of 428 app tests. The Notes folder rename test timed out waiting for Undo, then passed in isolation with its original assertions. |
+| Isolated speed suite | 9 of 9 passed. Checking a habit took 26 ms, undo took 19 ms and the offline visit took 96 ms. |
+| Estimated repeat Home reads in the sandbox | 27 for the regular account, 23 for two years of cached records at midmonth and 25 across New Year. All three are below 30. An immediate reload before lists were cached took 63 and 65 reads for the large fixtures, within the separate cold limit of 70. |
+
+`npm run verify:release` exited 1 on the Notes timeout. The isolated rerun and `npm run test:speed` both exited 0. The release went live while the app suite was still running, following the request to deploy immediately.
+
+The test changes outside Home address dates and asynchronous persistence. The Money keyboard example opens after rent has posted. Notes navigates to the sample year. The Travel test waits for the stored phase after the visible change. The large-account test uses a fixed date and matching offline rates so the fourteen-day Habits window fits the one-month budget. A separate New Year case checks Home with two months of habit rollups. No budget or visual threshold changed.
+
+### Live Home release
+
+Merge `8b3e7c1` was pushed to main and deployed by `npm run deploy:firebase` to [Firebase Hosting](https://trifena-life.web.app). The published HTML and service worker matched the verified build. All 211 current JavaScript and CSS assets matched byte for byte. Hosting retained 574 files from three previous releases. Firebase reported that the existing rules were already current.
+
+The read-only production checks verified exact bytes and headers on 25 routes and 23 assets, HTTP 404 for a missing chunk and HTTP 403 on four anonymous Firestore probes. Chromium found zero console errors, warnings, page errors, failed requests, CSP violations, axe violations or horizontal overflows on the public entry page at 1440 × 900, 820 × 1180 and 390 × 844. The signed-in checks used local fixtures and emulators. Real Google sign-in, physical touch and safe areas, on-screen keyboards and screen readers remain manual checks.
+
+## Phone use and arriving at Home · 1 January 2027
+
+Every module and shell page was used with real touches in WebKit, the engine of an iPhone, and in Chromium. Most earlier phone tests pressed with a mouse in Chromium, which hides the faults below.
+
+| Found | Now |
+| --- | --- |
+| Dock buttons did nothing in Safari. The press took the focus away, the dock left, and the click found nothing | The dock waits for the click. Under a finger it stands open in every room |
+| A stale viewport after the keyboard closed left the dock inert | A keyboard counts only while a field has the focus |
+| A blocked Google window led to a redirect that could not bring the account back | The window is prepared before the tap. The redirect runs only where it can complete |
+| Signing in kept the old chapter, room or unknown address | It ends at the top of Home. Invitations and shared words survive |
+| An incomplete local answer could show the introduction to someone who had finished it | Only the server can say that a person is new, and enabled modules count as finished |
+| The service worker answered Firebase's own sign-in pages with the app | It leaves `/__/` alone |
+| The save button lay under the keyboard in 10 of 12 forms | It stays in view at the lower edge of the sheet |
+| Search opened without the cursor, and its window reached under the keyboard | One tap gives the cursor, the window ends above the keyboard, and it has a close button |
+| Pressed buttons kept their hover colours, and small fields made Safari zoom | Hover needs a pointer that hovers. Fields are at least 16 px under a finger |
+| Small targets on switches, Grace, tags, the thread, care and library names | At least 42 px measured, except the columns of a week or month |
+| Picked choices were crossed out, scene labels broke in two, day headings left a gap, and the Forge remove button had a line to itself | Corrected |
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` and the bundle audit | Exit 0. 2,346 tests in 99 files. Eager JavaScript 155,371 gzip bytes against 160,000 |
+| Firestore rules | Exit 0. Rules unchanged |
+| App against the emulators | 12 of 12, including the Google window, signing out, signing in again and an invitation after the session ran out |
+| Playwright with axe | 462 of 464 in the full run. Both others were one faulty selector in the new habits test. Corrected, the phone suite passed 36 of 36 in both engines |
+| Speed | 9 of 9 alone. A habit tick answers in 22 ms |
+
+The stages ran one by one and not as a single `npm run verify:release`. In a first run beside the browser suite, the circle of 50 exceeded its read budget, 50.9 against 12. It passed alone and in the complete emulator run that followed. After the full browser run, only the signed-out reload in `runtime.ts` changed, which the emulator suite covers. Six phone images of sheets were reviewed and recorded again. No threshold changed.
+
+Not verified: a physical phone, its keyboard and a real Google account. Day cells in the week and month views are narrower than 44 px because seven columns have to fit.

@@ -629,6 +629,7 @@ export function LabelSheet({
       <div>
         {shown.map((a) => (
           <TickRow
+            choice
             key={a.id}
             label={a.payload.title}
             note={a.payload.room}

@@ -7,6 +7,7 @@ import {
   type PublicFirebaseConfig,
   RuntimePublicConfigResponseSchema,
 } from '@shared/schemas/runtimeConfig';
+import { arrivalAt } from './arrival';
 import { forgetBoot, readBoot } from './boot';
 import { type Documents, lateWrites } from './documents';
 import { LocalDocuments, type Report } from './local';
@@ -266,6 +267,8 @@ export function recordsOf(uid: string) {
   }
   return local;
 }
+/** A sign-out that still has something to erase. Nothing may reload the page before it is done. */
+let closing: Promise<unknown> | undefined;
 /** Ends a session on this device. Drafts and unsent changes stay until they are delivered. */
 async function leave(uid: string) {
   forgetBoot();
@@ -281,7 +284,8 @@ async function leave(uid: string) {
  * confirms or corrects it once Firebase has loaded.
  */
 export function followAccount(
-  listener: (user: AuthUser | null) => void,
+  /** Undefined while the last session is being closed. */
+  listener: (user: AuthUser | null | undefined) => void,
   failed: (error: unknown) => void,
 ) {
   let live = true;
@@ -295,7 +299,20 @@ export function followAccount(
     stop = runtime.auth.subscribe((user) => {
       const gone = last && last !== user?.uid ? last : undefined;
       last = user?.uid;
-      if (gone) void leave(gone);
+      const left = gone && leave(gone);
+      if (left && !user && runtime.auth.mode === 'firebase') {
+        // The Google window has to be ready before someone taps, or a phone blocks it. Firebase only
+        // prepares it while it starts, so a signed-out person gets a page that started signed out.
+        // Nothing of the last session stays in memory either.
+        listener(undefined);
+        void Promise.allSettled([left, closing]).then(() => {
+          const to = arrivalAt(location);
+          if (to) location.replace(to);
+          // An invitation opened after the session ran out is still in the address.
+          else location.reload();
+        });
+        return;
+      }
       listener(user);
     });
   });
@@ -310,7 +327,11 @@ export const account: AuthAdapter = {
     return opened?.auth.mode ?? 'firebase';
   },
   getCurrentUser: () => opened?.auth.getCurrentUser() ?? null,
-  subscribe: (listener) => followAccount(listener, () => {}),
+  subscribe: (listener) =>
+    followAccount(
+      (user) => listener(user ?? null),
+      () => {},
+    ),
   signInWithGoogle: async () => (await getDataRuntime()).auth.signInWithGoogle(),
   async signOut() {
     const { auth } = await getDataRuntime();
@@ -323,12 +344,13 @@ export const account: AuthAdapter = {
         );
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    await auth.signOut();
-    const [{ forgetVersions }, { forgetDays }] = await Promise.all([
-      import('@core/writing/versions'),
-      import('@core/river/gather'),
-    ]);
-    forgetDays();
-    await forgetVersions(uid);
+    closing = (async () => {
+      const erase = Promise.all([import('@core/writing/versions'), import('@core/river/gather')]);
+      await auth.signOut();
+      const [{ forgetVersions }, { forgetDays }] = await erase;
+      forgetDays();
+      await forgetVersions(uid);
+    })();
+    await closing;
   },
 };

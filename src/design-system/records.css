@@ -130,10 +130,12 @@ h3.eyebrow {
   color: var(--text-secondary);
   font-size: var(--small);
 }
-.entry-name:where(button:hover) strong {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .entry-name:where(button:hover) strong {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .entry-value {
   text-align: right;
@@ -160,9 +162,11 @@ h3.eyebrow {
   color: var(--text-on-accent);
   visibility: hidden;
 }
-.tick-box:hover::before {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .tick-box:hover::before {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 .tick-box[aria-pressed="true"]::before {
   border-color: var(--accent);
@@ -217,7 +221,7 @@ h3.eyebrow {
 .tick-row > input:where(:checked)::after {
   visibility: visible;
 }
-.tick-row > input:where(:checked) + span {
+.tick-row:not([data-choice]) > input:where(:checked) + span {
   color: var(--text-secondary);
   text-decoration: line-through;
 }
@@ -328,6 +332,33 @@ h3.eyebrow {
 .sheet-actions .primary {
   flex: 1;
 }
+/* On a phone the way to finish stays above the keyboard, however long the form is. */
+@media (max-width: 767px) {
+  .sheet form > :is(.sheet-actions:has([type="submit"]), .form-end) {
+    position: sticky;
+    bottom: calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
+    z-index: var(--layer-tip);
+    margin-inline: calc(-1 * var(--inset));
+    margin-bottom: calc(-1 * (var(--inset) + env(safe-area-inset-bottom)));
+    padding: var(--space-3) var(--inset) calc(var(--space-3) + env(safe-area-inset-bottom));
+    background: var(--bg-elevated);
+    border-top: var(--rule);
+  }
+  /* A long record can be closed from anywhere in it. A short window needs the room for its fields. */
+  @container sheet (min-height: 36rem) {
+    .sheet-frame:not([data-almanac="true"]) .sheet-heading {
+      position: sticky;
+      top: 0;
+      z-index: var(--layer-tip);
+      margin-inline: calc(-1 * var(--inset));
+      padding-inline: var(--inset);
+      background: var(--bg-elevated);
+    }
+  }
+  .sheet {
+    scroll-padding-block: calc(var(--touch) + var(--space-8)) calc(var(--touch) + var(--space-8));
+  }
+}
 .sheet .field textarea {
   min-height: 6rem;
   resize: vertical;
@@ -372,6 +403,17 @@ h3.eyebrow {
   gap: var(--tight);
   overflow-wrap: anywhere;
 }
+@media (pointer: coarse) {
+  .tag,
+  button:is(.word, .lead) {
+    min-height: var(--touch);
+  }
+  .record-block label.line,
+  .sheet label.line:has(> input[type="checkbox"]) {
+    align-items: center;
+    min-height: var(--touch);
+  }
+}
 .drag {
   touch-action: none;
   cursor: grab;
@@ -413,6 +455,10 @@ h3.eyebrow {
     z-index: var(--layer-tip);
     background: var(--bg-canvas);
     padding-block: var(--space-3) var(--space-2);
+  }
+  /* With the bar away the day takes its place, so no row slides past above it. */
+  .desk:has(.horizon[data-tucked="true"]) .dated > h2 {
+    top: env(safe-area-inset-top);
   }
   .dated-number {
     font-size: 1.85rem;

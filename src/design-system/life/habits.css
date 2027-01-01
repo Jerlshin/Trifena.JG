@@ -56,9 +56,16 @@
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
 }
-.habits .date-line > .input:hover {
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
+@media (pointer: coarse) {
+  .habits .date-line > .input {
+    font-size: max(16px, 1rem);
+  }
+}
+@media (hover: hover) {
+  .habits .date-line > .input:hover {
+    background: var(--bg-surface);
+    border-color: var(--border-subtle);
+  }
 }
 /* What became of the day: a stone, half a stone, or only the place for one. */
 .day-key > [data-share] {
@@ -286,8 +293,10 @@
   padding: var(--micro);
   border-radius: 50%;
 }
-.habit-ring:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .habit-ring:hover {
+    background: var(--accent-soft);
+  }
 }
 .habit-ring[data-state="rest"] {
   opacity: 0.6;
@@ -408,8 +417,10 @@
   line-height: 1.2;
   overflow-wrap: break-word;
 }
-.matrix-name:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .matrix-name:hover {
+    color: var(--accent);
+  }
 }
 .day-cell {
   position: relative;
@@ -464,8 +475,10 @@
   border: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
   border-radius: 50%;
 }
-.day-cell:where(:hover) > i {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .day-cell:where(:hover) > i {
+    border-color: var(--accent);
+  }
 }
 .habit-us i {
   position: relative;

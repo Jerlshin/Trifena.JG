@@ -4,7 +4,7 @@ import { m } from 'motion/react';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Print } from './Print';
 import { motion } from './tokens';
-import { useMedia } from './useMedia';
+import { useMedia, useSight } from './useMedia';
 
 export const Stow = createContext<(() => void) | undefined>(undefined);
 export function Sheet({
@@ -26,19 +26,7 @@ export function Sheet({
   const start = useRef(0);
   const dragged = useRef(false);
   const [offset, set] = useState(0);
-  const [viewport, resize] = useState({ height: window.innerHeight, top: 0 });
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => resize({ height: vv.height, top: vv.offsetTop });
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
-  }, []);
+  const viewport = useSight();
   return (
     <Dialog.Root
       open

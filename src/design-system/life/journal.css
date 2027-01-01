@@ -182,8 +182,10 @@
   background: var(--border-strong);
   box-shadow: none;
 }
-.journal-week :where(button:hover) {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .journal-week :where(button:hover) {
+    background: var(--bg-surface-hover);
+  }
 }
 .journal-week :where(button:disabled) {
   opacity: 1;
@@ -228,8 +230,10 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
-.scale :where(button:hover) {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .scale :where(button:hover) {
+    background: var(--bg-surface-hover);
+  }
 }
 .scale button[aria-pressed="true"] {
   background: var(--accent);
@@ -273,8 +277,10 @@
   border-radius: var(--radius-sm);
   font-size: 0.8rem;
 }
-.month-page > :where(button:hover) {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .month-page > :where(button:hover) {
+    background: var(--bg-surface-hover);
+  }
 }
 .month-page > :where(button:disabled) {
   opacity: 1;
@@ -370,8 +376,10 @@
   background: none;
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.pebbles > button:hover > .pebble {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .pebbles > button:hover > .pebble {
+    background: var(--bg-surface-hover);
+  }
 }
 .pebbles > button:active > .pebble {
   transform: scale(0.92);
@@ -417,8 +425,10 @@
   box-shadow: var(--rim);
   font-weight: 540;
 }
-.compass .chips .action:not([aria-pressed="true"]):hover {
-  background: var(--bg-surface-hover);
+@media (hover: hover) {
+  .compass .chips .action:not([aria-pressed="true"]):hover {
+    background: var(--bg-surface-hover);
+  }
 }
 .compass .chips .action[aria-pressed="true"] {
   background: var(--accent);

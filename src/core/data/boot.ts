@@ -16,6 +16,8 @@ export function readBoot(): Boot | null {
     const boot = JSON.parse(localStorage.getItem(slot) ?? 'null') as Boot | null;
     const whole =
       boot?.user.uid &&
+      // Someone still in the introduction may have finished it elsewhere. Only the server knows.
+      boot.data.profile.onboardingCompleted &&
       boot.data.profile.uid === boot.user.uid &&
       Array.isArray(boot.data.preferences.bentoLayouts.desktop) &&
       Array.isArray(boot.data.moduleConfigs);

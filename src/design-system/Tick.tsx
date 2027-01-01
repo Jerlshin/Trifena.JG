@@ -22,9 +22,20 @@ export function Tick({ label, on, set, disabled }: Props) {
   );
 }
 /** A whole row to tap, for shopping, packing and anything done with one hand. */
-export function TickRow({ label, note, on, set, disabled }: Props & { note?: string }) {
+export function TickRow({
+  label,
+  note,
+  on,
+  set,
+  disabled,
+  choice,
+}: Props & {
+  note?: string;
+  /** Ticked means picked, not finished, so the words are not crossed out. */
+  choice?: boolean;
+}) {
   return (
-    <label className="tick-row">
+    <label className="tick-row" data-choice={choice}>
       <input
         type="checkbox"
         checked={on}

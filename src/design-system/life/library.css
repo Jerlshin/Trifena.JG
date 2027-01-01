@@ -63,8 +63,10 @@
   letter-spacing: inherit;
   text-align: left;
 }
-.volume h2 > :where(button:hover) {
-  color: var(--accent);
+@media (hover: hover) {
+  .volume h2 > :where(button:hover) {
+    color: var(--accent);
+  }
 }
 .volume-why {
   max-width: 34rem;
@@ -123,10 +125,12 @@
 .author:where(button) {
   min-height: var(--touch);
 }
-.author:where(button:hover) {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: var(--unit);
+@media (hover: hover) {
+  .author:where(button:hover) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: var(--unit);
+  }
 }
 .card-head {
   display: flex;
@@ -343,8 +347,10 @@
   text-decoration: underline;
   text-underline-offset: var(--unit);
 }
-.themes > button:hover {
-  color: var(--text-primary);
+@media (hover: hover) {
+  .themes > button:hover {
+    color: var(--text-primary);
+  }
 }
 .themes > button[aria-pressed="true"] {
   font-weight: 640;
@@ -440,5 +446,13 @@
   }
   .library-numbers > :first-child:nth-last-child(3) {
     grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .volume h2 > button,
+  .quote > figcaption > button:where(:first-child:not(.action)),
+  .quotation figcaption > button {
+    min-height: var(--touch);
   }
 }

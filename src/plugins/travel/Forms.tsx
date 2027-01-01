@@ -176,9 +176,11 @@ export function StartForm({ model, done }: { model: Travel; done?: (id: string) 
         </label>
       </div>
       {trouble && <p className="quiet">{trouble}</p>}
-      <Action type="submit" tone="primary" disabled={!ready}>
-        Plan this trip
-      </Action>
+      <div className="form-end">
+        <Action type="submit" tone="primary" disabled={!ready}>
+          Plan this trip
+        </Action>
+      </div>
     </form>
   );
 }
