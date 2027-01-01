@@ -864,6 +864,23 @@ export default function Workbench() {
               </div>
             </article>
           </Flow>
+          <section className="stack">
+            <h2>The drawings</h2>
+            <div className="line">
+              {(
+                [
+                  ['entwined', 'hill', 'quill', 'moonbough', 'dove', 'wheat', 'rings', 'summit'],
+                  ['swallows', 'lotus', 'lovebirds', 'boat', 'nest', 'book', 'cups', 'dandelion'],
+                  ['swans', 'trees', 'lantern', 'wildflowers', 'sprouts', 'blossom', 'acorn'],
+                  ['falling'],
+                ] as const
+              )
+                .flat()
+                .map((motif) => (
+                  <Print key={motif} motif={motif} />
+                ))}
+            </div>
+          </section>
           <div className="panorama">
             <Landscape />
             <span className="eyebrow">Type and setting</span>

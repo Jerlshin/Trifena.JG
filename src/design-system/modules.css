@@ -394,7 +394,7 @@
 }
 .codex .manuscript {
   border: 0;
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   background:
     var(--grain),
     linear-gradient(
@@ -533,10 +533,10 @@
   .money .balance {
     background:
       var(--grain),
-      linear-gradient(100deg, var(--accent-soft) 8%, var(--card-stock) 45%, transparent 98%),
-      linear-gradient(0deg, var(--card-stock) 40%, transparent 90%),
+      linear-gradient(100deg, var(--accent-soft) 8%, var(--sheet-stock) 45%, transparent 98%),
+      linear-gradient(0deg, var(--sheet-stock) 40%, transparent 90%),
       var(--plate) 76% 88% / cover,
-      var(--card-stock);
+      var(--sheet-stock);
   }
   .balance .hero {
     max-width: 60%;

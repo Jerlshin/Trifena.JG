@@ -468,7 +468,7 @@ export default function Travel() {
   ]);
   return (
     <div className="page broad showcase">
-      <Heading title="Travel" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading room="travel" title="Travel" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="travel" />
         {model.canAdd && trips.length > 0 && (
           <Action tone="primary" onClick={() => add(true)}>
@@ -489,7 +489,7 @@ export default function Travel() {
           />
         ) : (
           (model.ready || trips.length > 0) && (
-            <Empty motif="boat">
+            <Empty motif="swallows">
               <h2>{model.canAdd ? 'Where next?' : 'No trip is planned here.'}</h2>
               {model.canAdd && <StartForm model={model} done={visit} />}
             </Empty>

@@ -6,17 +6,18 @@ import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
 import { localIndex } from '@core/index/localIndex';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
-import Studio from '@core/theme/Studio';
+import Studio, { Group, Options } from '@core/theme/Studio';
 import { loadable } from '@core/ui/loadable';
 import * as Tabs from '@radix-ui/react-tabs';
 import { getUserTimezone } from '@shared/dates/localDate';
 import { ISO_4217_CURRENCIES, PRIMARY_DEFAULT_CURRENCIES } from '@shared/money/minorUnits';
 import type { UserPreferences, UserProfile } from '@shared/schemas/base';
-import { LogOut } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { Archive, LogOut, Palette, ShieldCheck, Trash2, Waves } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import { Meter } from '../../design-system/Figures';
 import { Action, Heading, Skeleton } from '../../design-system/Primitives';
+import { Print } from '../../design-system/Print';
 import { useMedia } from '../../design-system/useMedia';
 import { BackupPanel } from './BackupPanel';
 import { TrashPanel } from './TrashPanel';
@@ -35,44 +36,12 @@ interface SettingsBackupPageProps {
   onWorkspaceRestored: () => Promise<void>;
 }
 const sections = [
-  ['appearance', 'Appearance & Locale'],
-  ['automations', 'Rhythms & Areas'],
-  ['backup', 'Backup & Restore'],
-  ['trash', 'Trash'],
-  ['account', 'Account & Privacy'],
+  ['appearance', 'Appearance & Locale', 'Light, ink, place', Palette],
+  ['automations', 'Rhythms & Areas', 'Gentle suggestions', Waves],
+  ['backup', 'Backup & Restore', 'Everything you keep', Archive],
+  ['trash', 'Trash', 'Rests for 30 days', Trash2],
+  ['account', 'Account & Privacy', 'You and this device', ShieldCheck],
 ] as const;
-function Choice<T extends string | number>({
-  title,
-  note,
-  options,
-  value,
-  set,
-  children,
-}: {
-  title: string;
-  note?: ReactNode;
-  options: readonly (readonly [T, string])[];
-  value: T;
-  set: (next: T) => void;
-  children?: ReactNode;
-}) {
-  return (
-    <fieldset className="choice">
-      <legend>{title}</legend>
-      <div className="stack">
-        <div className="filters">
-          {options.map(([id, label]) => (
-            <Action key={id} aria-pressed={value === id} onClick={() => set(id)}>
-              {label}
-            </Action>
-          ))}
-        </div>
-        {children}
-        {note && <p className="quiet">{note}</p>}
-      </div>
-    </fieldset>
-  );
-}
 
 function Appearance({
   profile,
@@ -88,72 +57,78 @@ function Appearance({
   const common: readonly string[] = PRIMARY_DEFAULT_CURRENCIES;
   return (
     <div className="spread">
-      <div>
-        <Studio preferences={preferences} zone={profile.timezone} save={save} />
-        <Choice
-          title="Text size"
-          options={[
-            [95, '95%'],
-            [100, '100%'],
-            [108, '108%'],
-          ]}
-          value={preferences.fontScale ?? 100}
-          set={(fontScale) => save({ fontScale })}
-        />
-        <Choice
-          title="Headings"
-          options={[
-            ['serif', 'Serif'],
-            ['sans', 'Sans'],
-          ]}
-          value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
-          set={(style) => save({ serifHeadings: style === 'serif' })}
-        />
-        <Choice
-          title="Week starts on"
-          options={[
-            ['monday', 'monday'],
-            ['sunday', 'sunday'],
-          ]}
-          value={preferences.weekStart}
-          set={(weekStart) => save({ weekStart })}
-        />
-        <div className="choice">
-          <label htmlFor="settings-currency">Currency</label>
-          <select
-            id="settings-currency"
-            className="input"
-            value={profile.displayCurrency}
-            onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
-          >
-            {[true, false].map((usual) => (
-              <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
-                {Object.values(ISO_4217_CURRENCIES)
-                  .filter((c) => common.includes(c.code) === usual)
-                  .map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} · {c.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div className="choice">
-          <span>Timezone</span>
-          <div className="stack">
-            <p>
-              Your day follows <strong>{profile.timezone}</strong>
-            </p>
-            {here !== profile.timezone && (
-              <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
-                Follow this device instead ({here})
-              </Action>
-            )}
+      <div className="stack setting-groups">
+        <Studio preferences={preferences} zone={profile.timezone} save={save}>
+          <Options
+            title="Text size"
+            options={[
+              [95, '95%'],
+              [100, '100%'],
+              [108, '108%'],
+            ]}
+            value={preferences.fontScale ?? 100}
+            set={(fontScale) => save({ fontScale })}
+          />
+          <Options
+            title="Headings"
+            options={[
+              ['serif', 'Serif'],
+              ['sans', 'Sans'],
+            ]}
+            value={(preferences.serifHeadings ?? true) ? 'serif' : 'sans'}
+            set={(style) => save({ serifHeadings: style === 'serif' })}
+          />
+        </Studio>
+        <Group title="Place and time" note="Where your day begins, and what your money is called.">
+          <Options
+            title="Week starts on"
+            options={[
+              ['monday', 'Monday'],
+              ['sunday', 'Sunday'],
+            ]}
+            value={preferences.weekStart}
+            set={(weekStart) => save({ weekStart })}
+          />
+          <div className="choice">
+            <label htmlFor="settings-currency">Currency</label>
+            <select
+              id="settings-currency"
+              className="input"
+              value={profile.displayCurrency}
+              onChange={(e) => void onSaveProfile({ displayCurrency: e.target.value })}
+            >
+              {[true, false].map((usual) => (
+                <optgroup key={String(usual)} label={usual ? 'Often used' : 'All others'}>
+                  {Object.values(ISO_4217_CURRENCIES)
+                    .filter((c) => common.includes(c.code) === usual)
+                    .map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} · {c.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
-        </div>
+          <div className="choice">
+            <span>Timezone</span>
+            <div className="stack">
+              <p>
+                Your day follows <strong>{profile.timezone}</strong>
+              </p>
+              {here !== profile.timezone && (
+                <Action className="start" onClick={() => void onSaveProfile({ timezone: here })}>
+                  Follow this device instead ({here})
+                </Action>
+              )}
+            </div>
+          </div>
+        </Group>
       </div>
-      <aside className="leaf plain live-sample" aria-label="Sample">
+      <aside className="live-sample" aria-label="Sample">
+        <span className="sample-sky">
+          <Print motif="lovebirds" />
+        </span>
         <p className="eyebrow">How it looks</p>
         <h3>A slow start, then the light came in.</h3>
         <p>
@@ -161,9 +136,9 @@ function Appearance({
           you will read most.
         </p>
         <Meter label="Morning walk" ratio={0.6} detail="3 of 5" />
-        <div className="filters">
-          <Action tone="primary">Save</Action>
-          <Action>Not now</Action>
+        <div className="filters" aria-hidden="true">
+          <span className="action primary">Save</span>
+          <span className="action">Not now</span>
         </div>
       </aside>
     </div>
@@ -243,6 +218,8 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
     ]),
   );
   const index = useRef<HTMLDivElement>(null);
+  const { profile, user, preferences } = props;
+  const last = preferences.lastBackupExportedAt;
   // On a phone the sections scroll sideways, so the chosen one is brought into view.
   useEffect(() => {
     index.current
@@ -251,7 +228,7 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
   }, [tab]);
   return (
     <div className="page broad showcase">
-      <Heading title="Settings" kicker="Yours to keep" />
+      <Heading room="settings" title="Settings" kicker="Yours to keep" />
       <div className="page-stock">
         <Tabs.Root
           className="settings"
@@ -259,13 +236,38 @@ export function SettingsBackupPage(props: SettingsBackupPageProps) {
           value={tab}
           onValueChange={(id) => navigate(`/settings/${id}`)}
         >
-          <Tabs.List ref={index} className="section-index" aria-label="Settings sections">
-            {sections.map(([id, label]) => (
-              <Tabs.Trigger key={id} value={id}>
-                {label}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
+          <div className="settings-rail">
+            {wide && (
+              <div className="settings-self">
+                <span className="settings-initial" aria-hidden="true">
+                  {profile.displayName.slice(0, 1).toUpperCase()}
+                </span>
+                <p>
+                  <strong>{profile.displayName}</strong>
+                  <small>{user.email ?? 'Local Sandbox'}</small>
+                </p>
+              </div>
+            )}
+            <Tabs.List ref={index} className="section-index" aria-label="Settings sections">
+              {sections.map(([id, label, note, Icon]) => (
+                <Tabs.Trigger key={id} value={id}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>
+                    {label}
+                    <small aria-hidden="true">{note}</small>
+                  </span>
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            {wide && (
+              <p className="settings-kept">
+                <Print motif="acorn" />
+                {last
+                  ? `Last backup on ${new Date(last).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.`
+                  : 'No backup yet. It takes one tap.'}
+              </p>
+            )}
+          </div>
           <Tabs.Content value="appearance">
             <Appearance {...props} />
           </Tabs.Content>

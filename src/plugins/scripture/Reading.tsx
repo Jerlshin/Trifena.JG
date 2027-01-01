@@ -387,7 +387,7 @@ export function Reading({
               ))}
             </div>
           ) : (
-            <Empty motif="quill">
+            <Empty motif="book">
               <h2>Read at your own pace.</h2>
               <p>A plan here only moves when you do, so there is never anything to catch up on.</p>
               {model.canAdd && (

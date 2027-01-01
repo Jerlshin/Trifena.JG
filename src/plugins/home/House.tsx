@@ -293,7 +293,7 @@ export function House({
         hits.length ? (
           <div>{hits.slice(0, 60).map((c) => row(c, true))}</div>
         ) : (
-          <Empty motif="hill">
+          <Empty motif="lantern">
             <h2>No chore has “{find.trim()}” in it.</h2>
             <Action onClick={() => search('')}>Show all rooms</Action>
           </Empty>
@@ -462,7 +462,7 @@ const sets = Object.keys(starters) as StarterSet[];
 function Begin({ model, add: start }: { model: Model; add: () => void }) {
   const [set, pick] = useState<StarterSet>();
   return (
-    <Empty motif="hill">
+    <Empty motif="lantern">
       <h2>What should this home not forget?</h2>
       <p>Start with a few suggestions, or write down the first thing that comes to mind.</p>
       {model.canAdd && (

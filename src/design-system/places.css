@@ -157,7 +157,7 @@
 .keepsake {
   padding: var(--inset);
   background: var(--grain), var(--bg-surface);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   border-left: 3px solid var(--status-shared);
   box-shadow: var(--rim);
 }
@@ -212,7 +212,7 @@
 }
 .letter-folio {
   background: var(--grain), linear-gradient(155deg, var(--bg-surface) 30%, var(--card-stock));
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   border: 0;
   border-left: 3px solid var(--status-shared);
   box-shadow: var(--rim);
@@ -338,7 +338,7 @@
   }
 }
 
-/* Settings */
+/* Settings. A desk by the window: what belongs together lies on one pane, with its name above it. */
 .settings {
   display: grid;
   gap: var(--inset) var(--margin);
@@ -347,16 +347,57 @@
   min-width: 0;
   outline-offset: var(--space-2);
 }
-.settings-body {
-  max-width: 48rem;
+.settings-rail {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
 }
-.caution-card {
-  padding: var(--inset);
-  background: var(--grain), var(--card-stock);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
-  border-top: 0;
-  border-left: 3px solid var(--status-danger);
-  box-shadow: var(--rim);
+.settings-self {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-inline: var(--unit);
+}
+.settings-self p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.settings-self strong {
+  font: 480 var(--reading) / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.settings-self small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  border-radius: 48% 52% 50% 50% / 53% 49% 51% 47%;
+  background: var(--stone-face);
+  box-shadow: var(--stone-rest);
+  color: var(--accent);
+  font: italic 460 1.5rem var(--font-display);
+}
+.settings-kept {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4) var(--space-3) 0;
+  border-top: var(--fine-rule);
+  color: var(--text-secondary);
+  font: italic 420 var(--body) / 1.35 var(--font-display);
+}
+.settings-kept > .cut {
+  width: 5.4rem;
 }
 .section-index {
   display: flex;
@@ -365,44 +406,259 @@
   scrollbar-width: none;
 }
 .section-index > button {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-2);
   min-height: var(--touch);
   padding-inline: var(--space-4);
   border-radius: var(--radius-pill);
-  background: var(--bg-surface-subtle);
+  background: var(--card-stock);
   font-size: var(--small);
   font-weight: 600;
   text-align: left;
+}
+.section-index svg {
+  flex: none;
+}
+.section-index small {
+  display: none;
 }
 .section-index > button[data-state="active"] {
   background: var(--accent);
   color: var(--text-on-accent);
 }
+
+/* One pane for what belongs together */
+.setting-groups {
+  gap: var(--inset);
+}
+.setting-group,
+.settings-body > .chapter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--inset);
+  border: 0;
+  border-radius: var(--pane-round);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
+}
+.sheet .setting-group {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.sheet .setting-group + .setting-group {
+  padding-top: var(--space-5);
+  border-top: var(--fine-rule);
+  border-radius: 0;
+}
+.setting-group > header {
+  display: grid;
+  gap: var(--micro);
+  padding-bottom: var(--unit);
+}
+.setting-group > header > h2 {
+  font: 460 1.4rem / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.settings-body {
+  gap: var(--inset);
+}
 .choice {
   display: grid;
   grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-2) var(--space-5);
   align-items: center;
-  padding-block: var(--space-4);
-  border-bottom: var(--rule);
+  padding-block: var(--space-3);
+  border-top: var(--fine-rule);
+}
+.setting-group > :is(.choice, .option):last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .choice > :is(legend, label, span) {
-  font-weight: 600;
+  font-size: var(--small);
+  font-weight: 660;
 }
 .choice > legend {
   float: left;
 }
+.choice .input {
+  max-width: 24rem;
+}
+.setting-group > .option {
+  border-top: var(--fine-rule);
+  border-bottom: 0;
+}
+.swatch-name {
+  align-self: center;
+  margin-left: var(--unit);
+  color: var(--text-secondary);
+  font: italic 420 var(--body) var(--font-display);
+}
+.dimmer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+.dimmer input {
+  flex: 1;
+  min-width: 0;
+  max-width: 20rem;
+  min-height: var(--touch);
+}
+.dimmer output {
+  min-width: 3rem;
+  font-weight: 640;
+}
+/* The sky of each hour, as small as a coin. */
+.sky-mark {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: calc(-1 * var(--unit));
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 42%, var(--sky-disc) 27%, transparent 31%), var(--sky-air);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, currentColor 34%, transparent);
+  --sky-disc: var(--sky-sun);
+  --sky-air: var(--sky-morning);
+}
+.sky-mark[data-sky="golden"] {
+  --sky-air: var(--sky-golden);
+}
+.sky-mark[data-sky="evening"] {
+  --sky-disc: var(--sky-moon);
+  --sky-air: var(--sky-evening);
+}
+.sky-mark[data-sky="dark"] {
+  --sky-disc: var(--sky-moon);
+  --sky-air: var(--sky-night);
+}
+.sky-mark[data-sky="auto"] {
+  background: conic-gradient(
+    var(--sky-morning) 0 25%,
+    var(--sky-golden) 25% 50%,
+    var(--sky-evening) 50% 75%,
+    var(--sky-night) 75%
+  );
+}
+.sky-mark[data-sky="system"] {
+  background: linear-gradient(115deg, var(--sky-morning) 50%, var(--sky-night) 50%);
+}
 .settings .spread {
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
+  gap: var(--inset);
 }
 .settings .live-sample {
-  background: var(--grain), linear-gradient(155deg, var(--bg-surface) 30%, var(--card-stock));
+  display: flex;
+  flex-direction: column;
+  gap: var(--breath);
+  padding: var(--inset);
+  overflow: clip;
+  border-radius: var(--pane-round);
+  background: var(--card-stock);
+  box-shadow: var(--rim);
 }
-.choice .action {
-  text-transform: capitalize;
+.live-sample > h3 {
+  font: 450 1.45rem / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
 }
-.way > .filters {
-  justify-content: flex-end;
+/* The chosen land at the chosen hour, with two who look at it. */
+.sample-sky {
+  position: relative;
+  display: grid;
+  place-items: end;
+  height: 8rem;
+  margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  isolation: isolate;
+  background: var(--paper-sky);
+  color: var(--ink-sky);
+}
+.sample-sky::before {
+  content: "";
+  position: absolute;
+  z-index: var(--layer-art);
+  inset: 0;
+  background:
+    var(--weather),
+    var(--plate) 62% 40% / cover;
+  opacity: var(--print-opacity);
+  mask: linear-gradient(black 62%, transparent);
+}
+.sample-sky > .cut {
+  justify-self: start;
+  width: 6.4rem;
+  color: inherit;
+}
+
+.caution-card {
+  border: 0;
+  border-radius: var(--pane-round);
+  padding: var(--inset);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--status-danger-bg) 76%, transparent),
+    var(--card-stock) 62%
+  );
+  box-shadow: var(--rim);
+}
+
+/* Four ways to take everything along */
+.export-ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--inset) var(--space-6);
+}
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.way:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  padding-bottom: var(--inset);
+  border-bottom: var(--fine-rule);
+}
+.way > svg {
+  color: var(--water);
+}
+.way > .grow {
+  display: grid;
+  align-content: start;
+  gap: var(--unit);
+}
+.way:first-child > .grow {
+  flex: 1 1 16rem;
+}
+.way strong {
+  font: 480 1.16rem / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.way small {
+  color: var(--text-secondary);
+  font-size: var(--small);
+}
+/* Suggestions stand in two columns where there is room. */
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  column-gap: var(--margin);
+}
+.suggestions > .option {
+  border: 0;
+  border-top: var(--fine-rule);
 }
 .payload {
   max-height: 16rem;
@@ -468,26 +724,39 @@
 }
 @media (min-width: 1024px) {
   .settings {
-    grid-template-columns: 13rem minmax(0, 1fr);
+    grid-template-columns: 13.5rem minmax(0, 1fr);
   }
   .section-index {
     flex-direction: column;
+    gap: var(--micro);
+  }
+  .settings-rail,
+  .settings .live-sample {
     position: sticky;
     top: calc(var(--sky-clearance) + var(--space-5));
     align-self: start;
-    gap: var(--micro);
   }
   .section-index > button {
-    border-radius: var(--radius-md);
+    min-height: 3.4rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--pane-round);
     background: none;
+    line-height: 1.3;
+    gap: var(--space-3);
+  }
+  .section-index small {
+    display: block;
+    color: var(--text-secondary);
+    font-weight: 450;
   }
   @media (hover: hover) {
     .section-index > button:hover {
-      background: var(--bg-surface-subtle);
+      background: var(--card-stock);
     }
   }
   .section-index > button[data-state="active"] {
     background: var(--accent-soft);
+    box-shadow: var(--rim);
     color: var(--accent);
   }
 }
@@ -500,8 +769,8 @@
   .choice {
     grid-template-columns: minmax(0, 1fr);
   }
-  .way > .filters {
-    justify-content: flex-start;
+  .export-ways {
+    grid-template-columns: minmax(0, 1fr);
   }
   .module-row {
     flex-wrap: nowrap;

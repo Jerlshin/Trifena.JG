@@ -354,7 +354,7 @@ export function Prayers({
             )}
           </div>
         ) : (
-          <Empty motif="quill">
+          <Empty motif="book">
             <h2>
               {status === 'Answered' ? 'No answered prayers recorded yet.' : 'A quiet prayer list.'}
             </h2>

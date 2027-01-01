@@ -14,20 +14,28 @@ export function Door({ go, children }: { go: () => void; children: ReactNode }) 
 export function Crest({
   title,
   kicker,
+  mark,
+  line,
   door,
   go,
 }: {
   title: ReactNode;
   kicker?: ReactNode;
+  /** A small figure before the name, such as the ring of the day. */
+  mark?: ReactNode;
+  /** One sentence under the name. */
+  line?: ReactNode;
   /** Names the way in, such as "Open habits". */
   door?: string;
   go?: () => void;
 }) {
   return (
     <header className="crest">
+      {mark}
       <div>
         {kicker && <span className="eyebrow">{kicker}</span>}
         <h2 dir="auto">{title}</h2>
+        {line}
       </div>
       {door && go && <Door go={go}>{door}</Door>}
     </header>

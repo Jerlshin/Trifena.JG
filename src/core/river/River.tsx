@@ -96,7 +96,7 @@ export default function River() {
       : '';
   return (
     <div className="page broad showcase river">
-      <Heading title="The River" kicker={`${space.title} · ${format(today)}`}>
+      <Heading room="river" title="The River" kicker={`${space.title} · ${format(today)}`}>
         {view === 'Story Mode' && past.length > 0 && (
           <Action tone="tonal" onClick={() => window.print()}>
             <Printer size={16} aria-hidden="true" />
@@ -204,7 +204,7 @@ export default function River() {
         {events === null ? (
           <Skeleton label="Gathering your days…" shape="ledger" />
         ) : (view === 'Stream' ? days : past).length === 0 ? (
-          <Empty>
+          <Empty motif="boat">
             <h2>
               {pluginFilter || areaFilter || tagFilter
                 ? 'No moments match this view.'

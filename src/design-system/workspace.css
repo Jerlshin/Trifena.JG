@@ -349,10 +349,35 @@ body:has(> .veil) .notifications {
 @media screen {
   .room-pages > :is(.skeleton, .empty, .leaf, .recover),
   .page-stock {
-    background: var(--grain), var(--paper-wash);
-    border-radius: var(--deckle);
+    background: var(--grain), var(--liquid);
+    border-radius: var(--shore-edge);
     padding: var(--inset);
-    box-shadow: var(--binding);
+    box-shadow: var(--liquid-edge);
+  }
+  /* What lies on the sheet is glass as well. Fields, menus and dialogs keep their solid stock. */
+  .page-stock,
+  .codex .notebooks {
+    --card-stock: var(--pane);
+    --rim: var(--pane-edge);
+    --binding: var(--pane-edge);
+    --shadow-paper: 0 10px 24px -20px var(--crease);
+  }
+  /* The ornament at the foot of a page. It closes the sheet, so nobody looks for more below. */
+  .page-stock::after {
+    content: "";
+    align-self: center;
+    flex: none;
+    width: min(13rem, 62%);
+    height: 1.65rem;
+    margin-top: var(--space-2);
+    background: linear-gradient(
+      90deg,
+      var(--water) 47.6%,
+      var(--sun) 47.6% 52.4%,
+      var(--water) 52.4%
+    );
+    mask: var(--tail) center / contain no-repeat;
+    opacity: 0.58;
   }
   #workspace .chapter-head .eyebrow {
     color: inherit;
@@ -366,6 +391,14 @@ body:has(> .veil) .notifications {
   #workspace .chapter-head h1 {
     font-style: italic;
     font-weight: 410;
+  }
+  /* It stands on the rim of the sheet as on a windowsill, in the calm part of the sky. */
+  .chapter-head > .cut {
+    align-self: flex-end;
+    width: 8.4rem;
+    margin: 0 0 calc(-1 * var(--inset) - var(--space-2)) var(--space-6);
+    color: inherit;
+    --sheet-stock: color-mix(in srgb, var(--shade) 84%, var(--paper-sky));
   }
   .showcase > .chapter-head {
     color: var(--ink-sky);
@@ -384,12 +417,33 @@ body:has(> .veil) .notifications {
 }
 @media (max-width: 767px) {
   .showcase > .chapter-head {
+    position: relative;
     min-height: 7rem;
     padding: var(--space-2) var(--unit);
   }
 
   .page-stock {
     padding: var(--space-3);
+  }
+  /* On a phone it has no row of its own. It waits at the far side, next to the name. */
+  .showcase > .chapter-head > .cut {
+    position: absolute;
+    right: var(--space-2);
+    bottom: calc(-1 * var(--micro));
+    width: 6.2rem;
+    margin: 0;
+    pointer-events: none;
+  }
+  /* Here the actions reach across, or the name is the person's own. */
+  .notes > .chapter-head > .cut,
+  .custom-page > .chapter-head > .cut {
+    display: none;
+  }
+}
+/* Where the heading reaches the painted sun, the drawing leaves its own sun at home. */
+@media (max-width: 1100px) {
+  .showcase > .chapter-head > .cut {
+    --sun: transparent;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1068,38 +1122,40 @@ body:has(> .veil) .notifications {
   .desk:is([data-room="journal"], [data-room="decisions"]) .showcase {
     max-width: 69rem;
   }
+  /* Rooms to write in are bound on the left, with a thread of the colour of their audience. */
   .desk:is([data-room="journal"], [data-room="decisions"], [data-room="scripture"]) .page-stock {
-    border-radius: var(--folio);
-    border-inline-start: var(--unit) solid var(--scope-bg);
+    background:
+      linear-gradient(90deg, var(--scope-bg), transparent 1.4rem), var(--grain), var(--liquid);
   }
   .desk:is([data-room="habits"], [data-room="tasks"], [data-room="body"], [data-room="goals"])
     .page-stock {
     gap: var(--breath);
-    background: var(--grain), linear-gradient(155deg, var(--card-stock), var(--paper-wash) 38%);
   }
   .desk:is([data-room="money"], [data-room="analytics"], [data-room="home"], [data-room="hearth"])
     .page-stock {
     font-variant-numeric: lining-nums tabular-nums;
     gap: var(--space-4);
-    box-shadow: var(--sheet-rim), var(--binding);
-    background: linear-gradient(160deg, var(--card-stock), var(--paper-wash) 65%);
   }
   .desk:is(
-      [data-room="travel"],
-      [data-room="people"],
-      [data-room="library"],
-      [data-room="river"],
-      [data-room="rhythm"],
-      [data-room="rituals"]
-    )
-    .page-stock {
-    background:
-      var(--grain),
-      linear-gradient(
-        165deg,
-        color-mix(in srgb, var(--shade) 86%, transparent),
-        var(--paper-wash) 30rem
-      );
+    [data-room="tasks"],
+    [data-room="goals"],
+    [data-room="people"],
+    [data-room="rhythm"],
+    [data-room="scripture"],
+    [data-room="connections"],
+    [data-room="rituals"]
+  ) {
+    --tail: url("/art/tail-birds.svg");
+  }
+  .desk:is(
+    [data-room="body"],
+    [data-room="money"],
+    [data-room="analytics"],
+    [data-room="travel"],
+    [data-room="river"],
+    [data-room="journal"]
+  ) {
+    --tail: url("/art/tail-water.svg");
   }
 }
 .desk[data-quiet="true"] .showcase:has(.manuscript, .daybook) {

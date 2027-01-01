@@ -52,12 +52,12 @@ const typing = (target: EventTarget | null) =>
 function Start({ model, add, bring }: { model: Model; add: () => void; bring: () => void }) {
   if (!model.canAdd)
     return (
-      <Empty motif="quill">
+      <Empty motif="moonbough">
         <h2>Nothing on these shelves yet.</h2>
       </Empty>
     );
   return (
-    <Empty motif="quill">
+    <Empty motif="moonbough">
       <h2>What is on your bedside table?</h2>
       <QuickAdd
         label="A title you are reading"
@@ -380,7 +380,7 @@ export default function Library() {
   const aside = beside ? desk.filter((s) => s.item.id !== beside.id) : desk;
   return (
     <div className="page broad showcase" ref={page}>
-      <Heading title="Library" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading room="library" title="Library" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="library" />
         {model.canAdd && (
           <Action tone="primary" onClick={() => show('add')}>

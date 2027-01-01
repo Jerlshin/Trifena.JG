@@ -401,7 +401,7 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
         );
       }
       return (
-        <Empty>
+        <Empty motif="lantern">
           {!session.mine ? (
             <>
               <h1>Unavailable in this space</h1>

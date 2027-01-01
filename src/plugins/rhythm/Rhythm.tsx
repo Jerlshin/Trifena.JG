@@ -248,7 +248,7 @@ export default function Rhythm() {
   );
   return (
     <div className="page broad showcase">
-      <Heading title="Time" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading room="rhythm" title="Time" kicker={`${model.space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="rhythm" />
         {create && (
           <Action tone="primary" onClick={() => create()}>

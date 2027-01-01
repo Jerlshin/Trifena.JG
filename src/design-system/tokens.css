@@ -418,7 +418,8 @@
   --print-size: cover;
   --print-position: 75% bottom;
   --paper-wash: color-mix(in srgb, var(--bg-canvas) 92%, var(--shade));
-  --card-stock: color-mix(in srgb, var(--bg-surface) 86%, var(--shade));
+  --sheet-stock: color-mix(in srgb, var(--bg-surface) 86%, var(--shade));
+  --card-stock: var(--sheet-stock);
   --warm-stock: color-mix(in srgb, var(--glint) 16%, var(--card-stock));
   --bank: color-mix(in srgb, var(--bg-surface) 90%, transparent);
   --tile-gutter: clamp(1rem, 1.6vw, 1.55rem);
@@ -492,6 +493,7 @@
 :root {
   --mist: url("/art/mist.webp");
   --ripples: url("/art/ripples.svg");
+  --stream: url("/art/stream.svg");
   --land: clamp(38rem, 50vw, 62rem);
   --shoreline: calc(var(--land) * 0.8);
   --near-bank: clamp(17rem, 27vw, 32rem);
@@ -614,6 +616,62 @@
     --opening-height: 19rem;
     --leaf-gap: var(--space-5);
   }
+}
+
+/* Organic liquid glass. A room is one sheet of it over the painted land, and what lies on the sheet
+   is a thinner pane. Both take their pigment from the hour and the water. The sheet is clearest at
+   its edges and dense where people read, so nothing has to be blurred. */
+:root {
+  --shore-edge:
+    calc(var(--deckle) * 1.45) calc(var(--deckle) * 1.1) calc(var(--deckle) * 1.6)
+    calc(var(--deckle) * 1.2) / calc(var(--deckle) * 1.2) calc(var(--deckle) * 1.45)
+    calc(var(--deckle) * 1.3) calc(var(--deckle) * 1.6);
+  --pane-round:
+    calc(var(--deckle) * 0.95) calc(var(--deckle) * 0.78) calc(var(--deckle) * 1.05)
+    calc(var(--deckle) * 0.82) / calc(var(--deckle) * 0.8) calc(var(--deckle) * 0.95)
+    calc(var(--deckle) * 0.85) calc(var(--deckle) * 1.05);
+  --liquid:
+    radial-gradient(ellipse 62% 9rem at 16% 0, var(--sheen), transparent),
+    linear-gradient(
+      174deg,
+      color-mix(in srgb, var(--sheet-stock) 76%, transparent),
+      color-mix(in srgb, var(--paper-wash) 87%, transparent) 11rem,
+      color-mix(in srgb, var(--paper-wash) 90%, transparent) calc(100% - 11rem),
+      color-mix(in srgb, color-mix(in srgb, var(--water) 9%, var(--paper-wash)) 78%, transparent)
+    );
+  --liquid-edge:
+    inset 0 1px 0 var(--pearl), inset 0 0 0 1px color-mix(in srgb, var(--pearl) 44%, transparent),
+    inset 0 -2.6rem 3.4rem -3rem color-mix(in srgb, var(--water) 42%, transparent),
+    0 26px 60px -36px rgb(14 40 34 / 0.5);
+  --sheen: color-mix(in srgb, var(--pearl) 70%, transparent);
+  --pane: color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+  --pane-edge:
+    inset 0 1px 0 var(--pearl), inset 0 0 0 1px color-mix(in srgb, var(--water) 9%, transparent),
+    0 12px 26px -22px rgb(14 40 34 / 0.55);
+  --tail: url("/art/tail-vine.svg");
+}
+:root[data-theme="dark"] {
+  --liquid-edge:
+    inset 0 1px 0 rgb(214 236 255 / 0.2), inset 0 0 0 1px rgb(214 236 255 / 0.07),
+    inset 0 -2.6rem 3.4rem -3rem color-mix(in srgb, var(--water) 26%, transparent),
+    0 28px 64px -32px rgb(0 8 15 / 0.85);
+  --sheen: color-mix(in srgb, var(--water) 9%, transparent);
+  --pane: color-mix(in srgb, var(--bg-surface-subtle) 52%, transparent);
+  --pane-edge:
+    inset 0 1px 0 rgb(214 236 255 / 0.14), inset 0 0 0 1px rgb(214 236 255 / 0.06),
+    0 14px 28px -20px rgb(0 8 15 / 0.8);
+}
+
+/* The four skies as they are, whatever the hour is now. */
+:root {
+  --sky-sun: #e86929;
+  --sky-moon: #fff2cd;
+  --sky-morning: #ffe7bd;
+  --sky-golden: #ffb877;
+  --sky-evening: #5d4468;
+  --sky-night: #0c3145;
+  --sky-disc: var(--sky-sun);
+  --sky-air: var(--sky-morning);
 }
 
 /* The signed-out print. The water, sky and reading surfaces follow the selected plate. */

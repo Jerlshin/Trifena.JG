@@ -50,7 +50,7 @@ export function Areas() {
   const furthest = [...spokes].sort((a, b) => b.now - a.now)[0];
   if (!report.value.length && !report.missing.length)
     return (
-      <Empty motif="sprig">
+      <Empty motif="sprouts">
         <h2>No days to place yet.</h2>
         <p>
           {providers(session).length

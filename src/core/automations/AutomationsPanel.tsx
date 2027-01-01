@@ -133,7 +133,7 @@ export function AutomationsPanel({
           Each one only offers something. It runs in this browser and nothing about it is sent
           anywhere.
         </p>
-        <div>
+        <div className="suggestions">
           {rules.map((rule) => (
             <SwitchRow
               key={rule.id}

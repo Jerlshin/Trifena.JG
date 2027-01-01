@@ -138,6 +138,7 @@ export function PluginManagerPage({
   return (
     <div className="page broad showcase" ref={page}>
       <Heading
+        room="plugins"
         title="Assemble your Trifena"
         kicker={`${running.length} of ${all.length} modules on`}
       >
@@ -211,7 +212,7 @@ export function PluginManagerPage({
               </Sort>
             </div>
           ) : (
-            <Empty motif="hill">
+            <Empty motif="wildflowers">
               <h2>Nothing turned on here yet.</h2>
               <p>{category ? 'Nothing of this kind is on.' : 'Turn on the first one below.'}</p>
             </Empty>

@@ -69,7 +69,7 @@ export function Assets({
   const { assets, today } = model;
   if (!assets.length)
     return (
-      <Empty motif="hill">
+      <Empty motif="lantern">
         <h2>What would you want to know about this home in ten years?</h2>
         <p>Serial numbers, warranties, the right filter, and when it was last repaired.</p>
         {model.canAdd && (
@@ -144,7 +144,7 @@ export function Assets({
           })}
         </div>
       ) : (
-        <Empty motif="hill">
+        <Empty motif="lantern">
           <h2>No asset has “{find.trim()}” in it.</h2>
           <Action onClick={() => search('')}>Show all</Action>
         </Empty>

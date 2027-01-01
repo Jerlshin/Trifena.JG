@@ -6,7 +6,7 @@
   padding: var(--space-3) var(--space-4);
   background: var(--grain), color-mix(in srgb, var(--sun) 12%, var(--card-stock));
   border-inline-start: 3px solid var(--sun);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   box-shadow: var(--rim);
   color: var(--text-primary);
 }

@@ -4,8 +4,10 @@ import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BackupArchive, UserPreferences, UserProfile } from '@shared/schemas/base';
+import { BookOpen, FileText, type LucideIcon, Table2 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
+import { Print } from '../../design-system/Print';
 import { Sheet } from '../../design-system/Surface';
 import {
   type BackupDryRunSummary,
@@ -33,10 +35,21 @@ const modes: { id: ImportMode; label: string; detail: string }[] = [
 ];
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-function Way({ name, children, note }: { name: string; note: string; children: ReactNode }) {
+function Way({
+  name,
+  children,
+  note,
+  icon: Icon,
+}: {
+  name: string;
+  note: string;
+  icon?: LucideIcon;
+  children: ReactNode;
+}) {
   return (
-    <div className="entry way">
-      <div className="entry-name">
+    <div className="way">
+      {Icon ? <Icon size={22} aria-hidden="true" /> : <Print motif="acorn" />}
+      <div className="grow">
         <strong>{name}</strong>
         <small>{note}</small>
       </div>
@@ -215,7 +228,7 @@ export function BackupPanel({
             ? `Last backup ${when(preferences.lastBackupExportedAt)}.`
             : 'You have not made a backup yet.'}
         </p>
-        <div className="entries">
+        <div className="export-ways">
           <Way
             name="A complete backup"
             note="Every module, on or off, with links, layout and settings. This is the file you can bring back. Circle history is inside for your own reference and never gives anyone access."
@@ -228,6 +241,7 @@ export function BackupPanel({
             </Action>
           </Way>
           <Way
+            icon={FileText}
             name="Notes and records as documents"
             note="A folder of Markdown files with working links, ready for Obsidian or any text editor."
           >
@@ -236,6 +250,7 @@ export function BackupPanel({
             </Action>
           </Way>
           <Way
+            icon={BookOpen}
             name="A book to print"
             note="Your days and writing set as pages. Open it in a browser and print or save it as a PDF."
           >
@@ -244,6 +259,7 @@ export function BackupPanel({
             </Action>
           </Way>
           <Way
+            icon={Table2}
             name="Spreadsheets"
             note="A table from each module that keeps lists or numbers, and a calendar file from Time."
           >

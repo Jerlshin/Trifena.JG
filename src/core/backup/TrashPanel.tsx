@@ -194,7 +194,7 @@ export function TrashPanel() {
             ))
         ) : (
           !error && (
-            <Empty motif="hill">
+            <Empty motif="falling">
               <h2>{rows.length ? 'Nothing matches that filter.' : 'Trash is empty.'}</h2>
               <p>
                 {rows.length

@@ -315,7 +315,7 @@ export function Activity({
           )}
         </div>
       ) : (
-        <Empty>
+        <Empty motif="acorn">
           {entries.length ? (
             <>
               <p>No entries match that.</p>

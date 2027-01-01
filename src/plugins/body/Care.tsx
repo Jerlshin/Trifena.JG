@@ -378,7 +378,7 @@ export function CareTab({ open, ...part }: Part & { open: (id: string) => void }
           )}
         </>
       ) : (
-        <Empty motif="sprig">
+        <Empty motif="blossom">
           <h2>Something to take or to do?</h2>
           <p>Write down what and when. A tap notes the time.</p>
         </Empty>

@@ -487,7 +487,7 @@ export function Year({
           ) : pages.length ? (
             pages.map((p) => <Kept key={p.title + p.kind} page={p} open={open} />)
           ) : (
-            <Empty motif="quill">
+            <Empty motif="lantern">
               <h2>A quiet month.</h2>
               <p>No pages in {monthTitle(month)}.</p>
             </Empty>

@@ -260,7 +260,11 @@ export default function Questions() {
   }
   return (
     <div className="page showcase journal-questions">
-      <Heading title="A question for us" kicker={`${space.title} · ${format(day)}`} />
+      <Heading
+        room="journal"
+        title="A question for us"
+        kicker={`${space.title} · ${format(day)}`}
+      />
       <div className="page-stock">
         <section className="leaf shared" aria-label="Question of the day">
           <Question key={day} day={day} />
@@ -300,7 +304,7 @@ export default function Questions() {
             )}
           </section>
         ) : (
-          <Empty motif="quill">
+          <Empty motif="lantern">
             <h2>One shared question each day.</h2>
             <p>
               Each answer stays closed until the reader has written their own, so both voices arrive

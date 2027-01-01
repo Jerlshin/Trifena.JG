@@ -193,7 +193,7 @@ export default function Scripture() {
   );
   return (
     <div className="page broad codex showcase">
-      <Heading title="Scripture" kicker={kicker}>
+      <Heading room="scripture" title="Scripture" kicker={kicker}>
         <ModuleMenu pluginId="scripture">
           {model.mine ? <Options model={model} /> : undefined}
         </ModuleMenu>

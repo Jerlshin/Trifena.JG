@@ -36,7 +36,7 @@ export default function Home() {
   if (!model.ready) return <Skeleton label="Walking through the rooms…" />;
   return (
     <div className="page broad showcase">
-      <Heading title="Upkeep" kicker={`${space.title} · ${format(today)}`}>
+      <Heading room="home" title="Upkeep" kicker={`${space.title} · ${format(today)}`}>
         <ModuleMenu pluginId="home">
           {space.circle && model.on('chores') && <ShareSwitch model={model} />}
         </ModuleMenu>
@@ -52,7 +52,7 @@ export default function Home() {
       {tab ? (
         <Room model={model} tabs={tabs} tab={tab} setTab={setTab} add={add} />
       ) : (
-        <Empty motif="hill">
+        <Empty motif="lantern">
           <p>Every part of this module is hidden. Your records are safe.</p>
         </Empty>
       )}

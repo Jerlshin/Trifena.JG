@@ -273,3 +273,25 @@ The stages ran one by one and not as a single `npm run verify:release`. In a fir
 Not verified: a physical phone, its keyboard and a real Google account. Day cells in the week and month views are narrower than 44 px because seven columns have to fit.
 
 Merge `b19ded0` was pushed to main and deployed to [Firebase Hosting](https://trifena-life.web.app). `tests/live.mjs` exited 0. Chromium showed no console, page, network, CSP or axe finding at 1440 × 900 and 390 × 844. WebKit at 390, 820 and 1440 showed no page or CSP error. It prints a notice about cross-origin isolation, which the Google window needs to be off, and one request was cancelled when the check moved on to the next page. In both engines one press opened Google's own sign-in window.
+
+## Subtle art and liquid glass · 1 January 2027
+
+Presentation only. The server, adapters, rules, indexes, schemas and routes are unchanged, and no new reads were added.
+
+- **Habits on Home.** A ring of the day, what comes next, glass stones that fill by amount in a current that follows the day, and the last seven days under each. Holding a stone rests it, and Grace stays as the named control.
+- **Drawings.** 24 original two-ink drawings in one offline sheet, one for each room heading, others in the empty rooms and on Home tiles, and three tailpieces.
+- **Containers.** Every room sheet and pane takes its material from the liquid glass tokens. Fields, menus and dialogs stay opaque.
+- **Settings.** Five sections with icons and notes, four named groups under Appearance, a live sample that shows the chosen land and hour, and the ways to export side by side.
+
+Contrast was measured on the painted pixels in 400 page views: 25 pages, both worlds, four lights, desktop and phone, up to 2,600 px down. Found and fixed: the Money figures on the coast at 3.70:1 and today's numeral in Travel at 2.90:1. `tests/e2e/painted.spec.ts` keeps 16 combinations over seven pages. It covers what is in the window and skips words that a bar covers.
+
+
+| Release check | Observed |
+| --- | --- |
+| TypeScript, Biome, design contract, dependency boundaries | Passed. 699 files, 246 tokens, 1,011 classes, 513 modules and 3,580 dependencies |
+| Vitest, Firestore rules, emulated app | 2,346, 60 and 12 passed |
+| Eager JavaScript | 155,702 gzip bytes against 160,000 |
+| Playwright, desktop and phone projects, with axe WCAG 2.1 AA | 479 of 480 passed. The studio image at 390 light differed by 287 pixels, its title one pixel higher under load. It then passed 6 of 6 repeats with the same image and threshold |
+| Speed | 9 of 9 passed |
+
+The parts of `verify:release` ran separately to keep them from slowing each other. 280 reference images were regenerated. Contact sheets of the Home, phone night, tablet day and desktop day sets were looked at, not every image at full size. Real Google sign-in, physical phones and screen readers were not checked.

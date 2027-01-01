@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Action, Skeleton } from '../../design-system/Primitives';
+import { Print, printOf } from '../../design-system/Print';
 import { Empty, Sheet } from '../../design-system/Surface';
 import { blessingFor, lightNames } from './blessings';
 import { homeOrder } from './order';
@@ -445,7 +446,7 @@ export function BentoCanvas({
       )}
 
       {visiblePlacements.length === 0 ? (
-        <Empty>
+        <Empty motif="wildflowers">
           <h2>A quiet, open canvas</h2>
           {enabledPluginIds.size === 0 ? (
             <Action tone="primary" onClick={() => onNavigate('/plugins')}>
@@ -528,6 +529,7 @@ export function BentoCanvas({
                       </Action>
                     </div>
                   )}
+                  {!customizeCanvas && <Print motif={printOf(placement.pluginId)} />}
                   <SafeView label={widgetDef.title}>
                     <WidgetView
                       waiting={<Skeleton shape="widget" label="Opening widget…" />}

@@ -177,7 +177,7 @@ export default function Body() {
   );
   if (!mine)
     return (
-      <Empty motif="sprig">
+      <Empty motif="blossom">
         <h1>Body stays with its owner</h1>
         <p>Body &amp; health logs are private to each person’s own space.</p>
       </Empty>
@@ -186,7 +186,7 @@ export default function Body() {
   const record = active && (active.payload.kind === 'care' ? care : workouts) ? active : undefined;
   return (
     <div className="page broad showcase body-page" ref={page}>
-      <Heading title="Body" kicker={`Private to you · ${format(day)}`}>
+      <Heading room="body" title="Body" kicker={`Private to you · ${format(day)}`}>
         <span className="only-you">
           <Lock size={14} aria-hidden="true" />
           Only you can see this

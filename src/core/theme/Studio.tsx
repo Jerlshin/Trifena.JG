@@ -1,6 +1,6 @@
 import type { UserPreferences } from '@shared/schemas/base';
 import { Check } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { token } from '../../design-system/contract';
 import { Action } from '../../design-system/Primitives';
 import { SwitchRow } from '../../design-system/Switch';
@@ -31,32 +31,62 @@ const densities = [
   ['spacious', 'Spacious'],
 ] as const;
 
-function Options<T extends string>({
+/** What belongs together, with its name and one line about it. */
+export function Group({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="setting-group" aria-label={title}>
+      <header>
+        <h2>{title}</h2>
+        <p className="quiet">{note}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+/** One question and its answers on one line. */
+export function Options<T extends string | number>({
   title,
   options,
   value,
   set,
+  mark,
+  children,
 }: {
   title: string;
   options: readonly (readonly [T, string])[];
   value: T | undefined;
   set: (value: T) => void;
+  /** A small picture in front of each answer. */
+  mark?: (id: T) => ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <fieldset className="stack tight">
+    <fieldset className="choice">
       <legend>{title}</legend>
-      <div className="chips">
-        {options.map(([id, label]) => (
-          <Action
-            key={id}
-            aria-pressed={value === id}
-            onClick={() => {
-              if (value !== id) set(id);
-            }}
-          >
-            {label}
-          </Action>
-        ))}
+      <div className="stack">
+        <div className="filters">
+          {options.map(([id, label]) => (
+            <Action
+              key={id}
+              aria-pressed={value === id}
+              onClick={() => {
+                if (value !== id) set(id);
+              }}
+            >
+              {mark?.(id)}
+              {label}
+            </Action>
+          ))}
+        </div>
+        {children}
       </div>
     </fieldset>
   );
@@ -66,9 +96,12 @@ export default function Studio({
   preferences: p,
   zone,
   save,
+  children: type,
 }: {
   preferences: UserPreferences;
   zone: string;
+  /** More about type, where there is room for it. */
+  children?: ReactNode;
   save: (patch: Partial<UserPreferences>) => void;
 }) {
   const dragging = useRef(false);
@@ -82,151 +115,166 @@ export default function Studio({
   const scene = p.scenes?.find((s) => s.id === p.activeSceneId);
   return (
     <div className="studio stack">
-      <fieldset>
-        <legend>Art world</legend>
-        <div className="prints">
-          {(
-            [
-              ['river', 'River valley'],
-              ['coast', 'Open coast'],
-            ] as const
-          ).map(([id, label]) => {
-            const chosen = (p.artWorld ?? 'river') === id;
-            return (
+      <Group title="The view" note="The land behind every page, and the hour it is there.">
+        <fieldset className="stack">
+          <legend>Art world</legend>
+          <div className="prints">
+            {(
+              [
+                ['river', 'River valley'],
+                ['coast', 'Open coast'],
+              ] as const
+            ).map(([id, label]) => {
+              const chosen = (p.artWorld ?? 'river') === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    if (!chosen) save({ artWorld: id });
+                  }}
+                >
+                  <span className="proof-print" data-print={id} />
+                  <span className="line">
+                    {label}
+                    {chosen && <Check size={16} aria-hidden="true" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <Options
+          title="Light"
+          options={lights}
+          value={p.themeMode}
+          set={(themeMode) => save({ themeMode })}
+          mark={(id) => <i className="sky-mark" data-sky={id} aria-hidden="true" />}
+        >
+          {p.themeMode === 'auto' && (
+            <p className="quiet">
+              Follows {zone.replaceAll('_', ' ')}. Morning at 05:00, golden hour at 16:00, evening
+              at 18:00 and night at 21:00.
+            </p>
+          )}
+        </Options>
+        <Options
+          title="Atmosphere"
+          options={levels}
+          value={level === 0 ? 'paper' : level === 42 ? 'wash' : level === 100 ? 'full' : undefined}
+          set={(richness) => apply(richness === 'paper' ? 0 : richness === 'wash' ? 42 : 100)}
+        >
+          <label className="dimmer">
+            <span>Immersion</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              aria-label="Immersion"
+              value={preview ?? level}
+              onPointerDown={(e) => {
+                dragging.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber;
+                if (!dragging.current) {
+                  apply(value);
+                  return;
+                }
+                show(value);
+                const root = document.documentElement;
+                root.style.setProperty('--print-opacity', String(value * 0.01));
+                root.dataset.richness = value === 0 ? 'paper' : 'full';
+              }}
+              onLostPointerCapture={(e) => {
+                if (dragging.current) apply(e.currentTarget.valueAsNumber);
+              }}
+            />
+            <output>{preview ?? level}%</output>
+          </label>
+        </Options>
+      </Group>
+      <Group title="Ink and paper" note="The colour of your marks, and how closely they are set.">
+        <fieldset className="choice">
+          <legend>Accent</legend>
+          <div className="filters">
+            {accents.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
-                aria-pressed={chosen}
-                onClick={() => {
-                  if (!chosen) save({ artWorld: id });
-                }}
+                className="swatch"
+                aria-label={label}
+                title={label}
+                aria-pressed={p.accent === id}
+                style={{ backgroundColor: token(`swatch-${id}`) }}
+                onClick={() => save({ accent: id })}
               >
-                <span className="proof-print" data-print={id} />
-                <span className="line">
-                  {label}
-                  {chosen && <Check size={16} aria-hidden="true" />}
-                </span>
+                {p.accent === id && <Check size={17} aria-hidden="true" />}
               </button>
-            );
-          })}
-        </div>
-      </fieldset>
-      <Options
-        title="Light"
-        options={lights}
-        value={p.themeMode}
-        set={(themeMode) => save({ themeMode })}
-      />
-      {p.themeMode === 'auto' && (
-        <p className="quiet">
-          Follows {zone.replaceAll('_', ' ')}. Morning at 05:00, golden hour at 16:00, evening at
-          18:00 and night at 21:00.
-        </p>
-      )}
-      <fieldset className="choice">
-        <legend>Accent</legend>
-        <div className="filters">
-          {accents.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className="swatch"
-              aria-label={label}
-              title={label}
-              aria-pressed={p.accent === id}
-              style={{ backgroundColor: token(`swatch-${id}`) }}
-              onClick={() => save({ accent: id })}
-            >
-              {p.accent === id && <Check size={17} aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <label className="field">
-        <span className="line">
-          <strong className="grow">Immersion</strong>
-          <output>{preview ?? level}%</output>
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          aria-label="Immersion"
-          value={preview ?? level}
-          onPointerDown={(e) => {
-            dragging.current = true;
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onChange={(e) => {
-            const value = e.currentTarget.valueAsNumber;
-            if (!dragging.current) {
-              apply(value);
-              return;
-            }
-            show(value);
-            const root = document.documentElement;
-            root.style.setProperty('--print-opacity', String(value * 0.01));
-            root.dataset.richness = value === 0 ? 'paper' : 'full';
-          }}
-          onLostPointerCapture={(e) => {
-            if (dragging.current) apply(e.currentTarget.valueAsNumber);
-          }}
+            ))}
+            <span className="swatch-name" aria-hidden="true">
+              {accents.find(([id]) => id === p.accent)?.[1]}
+            </span>
+          </div>
+        </fieldset>
+        <Options
+          title="Surface"
+          options={textures}
+          value={p.surfaceStyle}
+          set={(surfaceStyle) => save({ surfaceStyle })}
         />
-      </label>
-      <Options
-        title="Atmosphere"
-        options={levels}
-        value={level === 0 ? 'paper' : level === 42 ? 'wash' : level === 100 ? 'full' : undefined}
-        set={(richness) => apply(richness === 'paper' ? 0 : richness === 'wash' ? 42 : 100)}
-      />
-      <Options
-        title="Surface"
-        options={textures}
-        value={p.surfaceStyle}
-        set={(surfaceStyle) => save({ surfaceStyle })}
-      />
-      <Options
-        title="Spacing"
-        options={densities}
-        value={p.density}
-        set={(density) => save({ density })}
-      />
-      <Options
-        title="Optical effects"
-        options={
-          [
-            ['auto', 'Automatic'],
-            ['full', 'Full glass'],
-            ['light', 'Lighter glass'],
-          ] as const
-        }
-        value={p.glass ?? 'auto'}
-        set={(glass) => save({ glass })}
-      />
-      <Options
-        title="Living Dock"
-        options={
-          [
-            ['adaptive', 'Steps back while you work'],
-            ['expanded', 'Always open'],
-          ] as const
-        }
-        value={p.dock ?? 'adaptive'}
-        set={(dock) => save({ dock })}
-      />
-      <SwitchRow
-        label="Left-handed dial"
-        title="Left-handed dial"
-        note="Move the dial and mirror its arc."
-        checked={!!p.leftHand}
-        set={(leftHand) => save({ leftHand })}
-      />
-      {scene?.density && (
-        <p className="quiet">
-          {scene.name} uses {scene.density} spacing. Your choice applies when you leave this scene.
-        </p>
-      )}
+        <Options
+          title="Spacing"
+          options={densities}
+          value={p.density}
+          set={(density) => save({ density })}
+        >
+          {scene?.density && (
+            <p className="quiet">
+              {scene.name} uses {scene.density} spacing. Your choice applies when you leave this
+              scene.
+            </p>
+          )}
+        </Options>
+        {type}
+      </Group>
+      <Group
+        title="Moving about"
+        note="How the glass, the dock and the dial behave under your hand."
+      >
+        <Options
+          title="Optical effects"
+          options={
+            [
+              ['auto', 'Automatic'],
+              ['full', 'Full glass'],
+              ['light', 'Lighter glass'],
+            ] as const
+          }
+          value={p.glass ?? 'auto'}
+          set={(glass) => save({ glass })}
+        />
+        <Options
+          title="Living Dock"
+          options={
+            [
+              ['adaptive', 'Steps back while you work'],
+              ['expanded', 'Always open'],
+            ] as const
+          }
+          value={p.dock ?? 'adaptive'}
+          set={(dock) => save({ dock })}
+        />
+        <SwitchRow
+          label="Left-handed dial"
+          title="Left-handed dial"
+          note="Move the dial and mirror its arc."
+          checked={!!p.leftHand}
+          set={(leftHand) => save({ leftHand })}
+        />
+      </Group>
     </div>
   );
 }

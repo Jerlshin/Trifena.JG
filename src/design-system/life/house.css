@@ -13,7 +13,7 @@
       var(--card-stock)
     );
   border-inline-start: 4px solid var(--water);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   box-shadow: var(--binding);
 }
 .upkeep-next[data-calm="true"] {
@@ -62,7 +62,7 @@
 }
 .room-list .dated-body {
   padding: var(--breath) var(--inset);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   background: var(--grain), var(--card-stock);
   box-shadow: var(--rim);
 }
@@ -398,7 +398,7 @@
       color-mix(in srgb, var(--glint) 16%, var(--bg-surface)) 74%
     );
   border-inline-start: 4px solid var(--sun);
-  border-radius: var(--radius-sm) var(--deckle) var(--deckle) var(--radius-sm);
+  border-radius: var(--pane-round);
   box-shadow: var(--binding);
 }
 .hearth-tonight > .grow {

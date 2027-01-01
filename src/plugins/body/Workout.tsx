@@ -471,7 +471,7 @@ export function WorkoutTab({
           })}
         </ul>
       ) : (
-        <Empty motif="sprig">
+        <Empty motif="blossom">
           <h2>A workout you repeat?</h2>
           <p>Keep its exercises here. Next time shows what you did last time.</p>
         </Empty>
