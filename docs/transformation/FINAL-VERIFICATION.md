@@ -475,3 +475,5 @@ What the work brought up:
 112 reference images were recorded again. The headings moved for the lantern. The rest of the difference is the landscape of 1 January, which was too pale to fail the older images.
 
 Not verified: physical phones, a screen reader used by a person, and signed-in rooms in production.
+
+Commit `4ee4a85` is live on [Firebase Hosting](https://trifena-life.web.app). `node tests/live.mjs` exited 0 on 25 routes and 180 assets. 972 files of five earlier releases travel along. The page that is served names the same entry as the build that was checked, and all 17 files with tips answer. Signed out, four addresses were opened in Chromium and WebKit at 1440 and 390, without a console, page or network error.
