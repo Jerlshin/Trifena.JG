@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import type { Days } from '@core/river/gather';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { useState } from 'react';
@@ -133,6 +134,7 @@ export function Filter({
                 {name}
               </Action>
             ))}
+            <Tip about="rhythm.sources" name="days from other rooms" />
           </fieldset>
         </details>
       )}

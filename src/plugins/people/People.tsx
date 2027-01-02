@@ -1,5 +1,6 @@
 import { download } from '@core/backup/download';
 import { makeItem } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -300,7 +301,12 @@ export default function People() {
   const shown = view === 'Rings' && (!roomy || !on('warmth')) ? 'People' : view;
   return (
     <div className="page broad showcase">
-      <Heading room="people" title="People" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="people"
+        title="People"
+        kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="people.room" name="People" />}
+      >
         <ModuleMenu pluginId="people" />
         {model.canAdd && (
           <Action tone="primary" onClick={() => show('add')}>
@@ -360,7 +366,9 @@ export default function People() {
                   )}
                   {first.length > 0 && (
                     <section className="stack tight due-folio" aria-label="Due a hello">
-                      <h2 className="eyebrow">Due a hello</h2>
+                      <Tip about="people.hello" name="saying hello">
+                        <h2 className="eyebrow">Due a hello</h2>
+                      </Tip>
                       <div className="entries">{first.map((f) => row(f, true))}</div>
                       {waiting.length > firstFew && (
                         <Action onClick={() => showAll(!allDue)}>

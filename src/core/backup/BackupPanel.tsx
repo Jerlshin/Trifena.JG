@@ -1,5 +1,6 @@
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthUser, DataStore } from '@core/data/types';
+import { Tip } from '@core/guide/Tip';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { useShellStore } from '@core/state/shellStore';
 import { getTodayLocalDate } from '@shared/dates/localDate';
@@ -224,6 +225,7 @@ export function BackupPanel({
     <div className="settings-body">
       <Group
         title="Take everything with you"
+        tip={<Tip about="settings.backup" name="backups" />}
         note={
           preferences.lastBackupExportedAt
             ? `Last backup ${when(preferences.lastBackupExportedAt)}.`
@@ -292,6 +294,7 @@ export function BackupPanel({
       </Group>
       <Group
         title="Bring a backup in"
+        tip={<Tip about="settings.restore" name="bringing a backup in" />}
         note="Checked in full before anything is saved. Posted money entries are only ever added."
       >
         <Options

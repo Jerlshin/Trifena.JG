@@ -1,5 +1,6 @@
 import { backupDue, remindLater } from '@core/backup/reminder';
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import type { SpaceContext } from '@core/plugins/types';
 import { widgetView } from '@core/plugins/views';
@@ -383,10 +384,13 @@ export function BentoCanvas({
             )}
           </Action>
           {customizeCanvas && (
-            <Action onClick={() => setAddWidgetOpen(true)}>
-              <Plus size={16} />
-              Add widget
-            </Action>
+            <>
+              <Action onClick={() => setAddWidgetOpen(true)}>
+                <Plus size={16} />
+                Add widget
+              </Action>
+              <Tip about="shell.arrange" name="arranging Home" />
+            </>
           )}
         </div>
       </header>
@@ -397,6 +401,7 @@ export function BentoCanvas({
           <span className="grow">
             <strong>Low-Battery Mode is active.</strong> Today’s list is lighter.
           </span>
+          <Tip about="shell.lowbattery" name="Low-Battery Mode" />
           <button type="button" className="action" onClick={() => setLowBattery(false)}>
             Restore full day
           </button>
@@ -597,7 +602,9 @@ export function BentoCanvas({
               </Action>
             </section>
           )}
-          <p className="quiet">Choose what belongs on your dashboard right now.</p>
+          <Tip about="shell.scenes" name="Scenes">
+            <p className="quiet">Choose what belongs on your dashboard right now.</p>
+          </Tip>
           <div className="chips">
             {[{ id: 'default', name: 'All widgets' }, ...scenes].map((sc) => (
               <Action

@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import { PluginIcon } from '@core/ui/Icon';
@@ -140,6 +141,7 @@ export function PluginManagerPage({
       <Heading
         room="plugins"
         title="Assemble your Trifena"
+        tip={<Tip about="rooms.manage" name="modules" />}
         kicker={`${running.length} of ${all.length} modules on`}
       >
         {onOpenForge && (

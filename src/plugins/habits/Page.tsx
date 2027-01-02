@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { RecordFoot } from '@core/ui/Record';
 import {
   assertLocalDate,
@@ -308,6 +309,7 @@ export function HabitPage({
             {model.on('strength') && (
               <Stat
                 label="Strength"
+                tip={<Tip about="habits.strength" name="strength" />}
                 value={String(Math.round(values.at(-1) ?? 0))}
                 note="From 0 to 100"
               />
@@ -424,7 +426,9 @@ export function HabitPage({
       )}
       {(p.breaks?.length ?? 0) > 0 && (
         <section className="chapter" aria-label="Breaks">
-          <h3>Breaks</h3>
+          <Tip about="habits.rest" name="breaks">
+            <h3>Breaks</h3>
+          </Tip>
           <ul className="habit-notes">
             {[...(p.breaks ?? [])].reverse().map((b) => (
               <li key={b.from}>

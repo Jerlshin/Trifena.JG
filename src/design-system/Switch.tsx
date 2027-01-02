@@ -27,11 +27,14 @@ export function Switch({
 /** One ruled option: what it is, what it does, and whether it is on. */
 export function SwitchRow({
   title,
+  tip,
   note,
   children,
   ...control
 }: {
   title: string;
+  /** The lantern that explains it. */
+  tip?: ReactNode;
   note?: ReactNode;
   children?: ReactNode;
   label: string;
@@ -42,7 +45,10 @@ export function SwitchRow({
   return (
     <div className="option">
       <div className="grow">
-        <strong>{title}</strong>
+        <div className="lit">
+          <strong>{title}</strong>
+          {tip}
+        </div>
         {note && <p className="quiet">{note}</p>}
         {children}
       </div>

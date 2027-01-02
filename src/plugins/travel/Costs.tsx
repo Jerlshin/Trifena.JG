@@ -1,5 +1,6 @@
 import { useHandoff } from '@core/capture/handoff';
 import { useFacts } from '@core/facts/Facts';
+import { Tip } from '@core/guide/Tip';
 import type { Fact } from '@core/plugins/types';
 import { cash } from '@core/ui/cash';
 import { useEffect, useState } from 'react';
@@ -52,7 +53,9 @@ export function Costs({ model, row, edit }: { model: Travel; row: Row; edit: () 
         <Ask key={tag} tag={tag} tell={tell} />
       ))}
       <div className="chapter-line">
-        <h3 className="eyebrow">Money</h3>
+        <Tip about="travel.money" name="the money of this trip">
+          <h3 className="eyebrow">Money</h3>
+        </Tip>
         {model.canEdit(row) && (
           <Action onClick={edit}>{budget === undefined ? 'Set a budget' : 'Change budget'}</Action>
         )}

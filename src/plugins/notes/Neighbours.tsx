@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useId, useMemo, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { mentionsOf, type Note, neighbours, type Side } from './engine';
@@ -61,7 +62,9 @@ export function Neighbours({
   return (
     <details className="disclosure">
       <summary>Neighbours · {out + into}</summary>
-      <p className="quiet">{said}</p>
+      <Tip about="notes.links" name="links between notes">
+        <p className="quiet">{said}</p>
+      </Tip>
       <figure className="kinship">
         <div className="kin-grid" data-plain={plain}>
           {side('Mentioned in', mentions, 'left')}

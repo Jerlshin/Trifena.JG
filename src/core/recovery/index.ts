@@ -1,5 +1,5 @@
 import { forgetBoot } from '@core/data/boot';
-import { slot } from '../../worker/keep';
+import { ahead, slot } from '../../worker/keep';
 
 /**
  * Code is loaded in parts. After a release an open tab can ask for a part that no longer exists, and
@@ -96,6 +96,28 @@ export async function fetchCode<T>(load: () => Promise<T>): Promise<T> {
       if (await recover()) return new Promise<never>(() => {});
       throw error;
     }
+}
+/**
+ * Loads code nobody has asked for yet. If it is missing, nothing happens: a page in use is never
+ * reloaded for something its reader is not waiting for. Whoever opens it later gets `fetchCode`.
+ */
+export async function fetchAhead<T>(load: () => Promise<T>): Promise<T | undefined> {
+  // The worker answers for a missing part as well, and looks here before it reloads anything.
+  const page = globalThis as { [ahead]?: number };
+  const mark = (by: number) => {
+    page[ahead] = (page[ahead] ?? 0) + by;
+  };
+  mark(1);
+  try {
+    const code = await load();
+    mark(-1);
+    return code;
+  } catch (error) {
+    if (error instanceof Error) handled.add(error);
+    // One missing part ends the import. WebKit still runs the answers to the others after that.
+    setTimeout(mark, 1_000, -1);
+    return undefined;
+  }
 }
 /** Catches parts loaded without `fetchCode`, such as those a library asks for itself. */
 export function watchForMissingCode() {

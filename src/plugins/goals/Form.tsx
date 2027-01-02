@@ -1,5 +1,6 @@
 import { linksOf } from '@core/capture/handoff';
 import { makeItem } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import type { GoalMetricOption, HandoffDraft } from '@core/plugins/types';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
 import { TagInput } from '@core/ui/TagInput';
@@ -360,11 +361,13 @@ export function GoalForm({
       </label>
       <fieldset className="choices">
         <legend>Measured by</legend>
-        <Tabs
-          values={measures.filter((m) => m !== 'Milestones' || parts.milestones || m === measure)}
-          value={measure}
-          set={by}
-        />
+        <Tip about="goals.measure" name="how a goal is measured">
+          <Tabs
+            values={measures.filter((m) => m !== 'Milestones' || parts.milestones || m === measure)}
+            value={measure}
+            set={by}
+          />
+        </Tip>
       </fieldset>
       {byNumber && (
         <fieldset className="choices">

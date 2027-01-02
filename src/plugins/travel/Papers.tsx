@@ -1,4 +1,5 @@
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
@@ -100,7 +101,9 @@ export function Papers({ model, row }: { model: Travel; row: Row }) {
   return (
     <section aria-label="Papers" className="leaf plain">
       <div className="chapter-line">
-        <h3 className="eyebrow">Papers</h3>
+        <Tip about="travel.papers" name="papers">
+          <h3 className="eyebrow">Papers</h3>
+        </Tip>
         {editable && <Action onClick={() => set('new')}>Add paper</Action>}
       </div>
       {papers.length ? (

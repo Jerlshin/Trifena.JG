@@ -1,5 +1,6 @@
 import { useHandoff } from '@core/capture/handoff';
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { cash } from '@core/ui/cash';
 import {
@@ -275,7 +276,9 @@ export function Gifts({ model, friend }: { model: Friends; friend: Friend }) {
     );
   return (
     <section className="record-block" aria-label="Gifts">
-      <h3 className="eyebrow">Gifts</h3>
+      <Tip about="people.gifts" name="gifts">
+        <h3 className="eyebrow">Gifts</h3>
+      </Tip>
       {lately.length > 0 && <p className="gift-memory">Last year: {lately.join(', ')}.</p>}
       {open.length > 0 && <div className="entries">{open.map(row)}</div>}
       {(editable || elsewhere) && (

@@ -3,6 +3,7 @@ import { type ReactNode, useId } from 'react';
 /** One pane for what belongs together: its name, one line about it, and its controls below. */
 export function Group({
   title,
+  tip,
   note,
   aside,
   tone,
@@ -11,6 +12,8 @@ export function Group({
   children,
 }: {
   title: string;
+  /** The lantern that explains it. */
+  tip?: ReactNode;
   note?: ReactNode;
   /** What is done with the whole pane. It stands opposite the name where there is room. */
   aside?: ReactNode;
@@ -31,7 +34,10 @@ export function Group({
     >
       <header>
         <div>
-          <h2>{title}</h2>
+          <div className="lit">
+            <h2>{title}</h2>
+            {tip}
+          </div>
           {note && <p className="quiet">{note}</p>}
         </div>
         {aside}
@@ -46,12 +52,15 @@ export function Group({
  */
 export function Choice({
   title,
+  tip,
   says,
   note,
   wide,
   children,
 }: {
   title: string;
+  /** The lantern that explains it. */
+  tip?: ReactNode;
   /** The answer takes the whole line, below its name, also where there is room beside it. */
   wide?: boolean;
   /** The present answer in words, where the control does not spell it out. */
@@ -64,6 +73,7 @@ export function Choice({
     <fieldset className="choice" data-wide={wide} aria-labelledby={name}>
       <div className="choice-head">
         <span id={name}>{title}</span>
+        {tip}
         {says && <em aria-hidden="true">{says}</em>}
       </div>
       <div className="choice-answer">{children}</div>
@@ -74,6 +84,7 @@ export function Choice({
 /** A few answers side by side on one track. With a picture each, they stand as even tiles. */
 export function Options<T extends string | number>({
   title,
+  tip,
   options,
   value,
   set,
@@ -82,6 +93,7 @@ export function Options<T extends string | number>({
   children,
 }: {
   title: string;
+  tip?: ReactNode;
   options: readonly (readonly [T, string])[];
   value: T | undefined;
   set: (value: T) => void;
@@ -91,7 +103,7 @@ export function Options<T extends string | number>({
   children?: ReactNode;
 }) {
   return (
-    <Choice title={title} note={note}>
+    <Choice title={title} tip={tip} note={note}>
       <div className="segments" data-marked={!!mark}>
         {options.map(([id, label]) => (
           <button

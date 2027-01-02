@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import type { PluginIconName } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
@@ -148,7 +149,12 @@ export default function ForgeStudio({
   ]);
   return (
     <div className="page broad showcase">
-      <Heading room="forge" title="Craft your own modules" kicker="The Forge">
+      <Heading
+        room="forge"
+        title="Craft your own modules"
+        kicker="The Forge"
+        tip={<Tip about="forge.room" name="the Forge" />}
+      >
         <Action onClick={() => onNavigate('/plugins')}>Manage modules</Action>
       </Heading>
       <div className="page-stock">
@@ -294,7 +300,9 @@ export default function ForgeStudio({
                   </select>
                 </label>
               </div>
-              <h3 className="eyebrow">Fields, {fields.length} of 12</h3>
+              <Tip about="forge.build" name="fields">
+                <h3 className="eyebrow">Fields, {fields.length} of 12</h3>
+              </Tip>
               {fields.map((f, i) => (
                 <div key={f.key} className="field-row">
                   <label className="field">

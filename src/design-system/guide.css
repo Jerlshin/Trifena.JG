@@ -1,0 +1,159 @@
+/* A lantern stands beside what it can explain, and the pane it opens. */
+
+/* Its box is no taller than a line of text, so nothing moves apart because of it. */
+.lamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  margin-block: calc(-1 * var(--unit));
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+}
+.lamp svg {
+  width: var(--space-5);
+  height: var(--space-5);
+  overflow: visible;
+  fill: none;
+  stroke: none;
+}
+.lamp-ink {
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lamp-flame {
+  fill: currentColor;
+  opacity: 0.5;
+}
+.lamp-glow {
+  fill: var(--glint);
+  opacity: 0;
+}
+.lamp:is(:focus-visible, [aria-expanded="true"]) {
+  color: var(--text-primary);
+}
+.lamp:is(:focus-visible, [aria-expanded="true"]) .lamp-flame {
+  fill: var(--sun);
+  opacity: 1;
+}
+.lamp:is(:focus-visible, [aria-expanded="true"]) .lamp-glow {
+  opacity: 0.85;
+}
+@media (hover: hover) {
+  .lamp:hover {
+    color: var(--text-primary);
+  }
+  .lamp:hover .lamp-flame {
+    fill: var(--sun);
+    opacity: 1;
+  }
+  .lamp:hover .lamp-glow {
+    opacity: 0.85;
+  }
+}
+/* A finger finds it without hitting it exactly. */
+@media (pointer: coarse) {
+  .lamp::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--space-6) - var(--touch)) / 2);
+  }
+}
+/* A heading with its lantern. Without one the heading stands there alone. */
+.lit {
+  display: flex;
+  align-items: center;
+  gap: var(--tight);
+  min-width: 0;
+}
+.lit > :first-child {
+  min-width: 0;
+}
+.lit > :is(.field, form) {
+  flex: 1;
+}
+/* Over the sky it takes the ink of the words it stands beside. */
+.chapter-head .lamp {
+  color: inherit;
+}
+
+.beside {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  width: min(23.5rem, calc(100vw - var(--space-8)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: var(--rule);
+  border-radius: var(--pane-round);
+  background-image: var(--grain);
+  box-shadow: var(--lens-edge), var(--drop);
+}
+.beside:focus-visible {
+  outline: none;
+}
+.beside-head {
+  flex-wrap: nowrap;
+}
+.beside-head h2 {
+  font: 460 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.beside-head > .action {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+.told {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--small);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.told-what {
+  color: var(--text-primary);
+  font-size: var(--body);
+  line-height: 1.5;
+}
+.told ul {
+  display: grid;
+  gap: var(--space-2);
+}
+.told li {
+  position: relative;
+  padding-inline-start: var(--space-4);
+}
+.told li::before {
+  content: "";
+  position: absolute;
+  inset: 0.62em auto auto 0;
+  width: var(--tight);
+  height: var(--hairline);
+  background: var(--sun);
+}
+.told li strong {
+  color: var(--text-primary);
+  font-weight: 660;
+}
+.told-seen {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--scope-bg);
+  color: var(--scope);
+  font-weight: 560;
+}
+.told-seen svg {
+  flex: none;
+  margin-top: var(--tick);
+}

@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -231,6 +232,7 @@ export default function Tasks() {
   }
   const compose = (
     <Compose
+      explained
       model={model}
       within={filters.project ? { project: filters.project } : undefined}
       onAdded={added}
@@ -392,6 +394,7 @@ export default function Tasks() {
         room="tasks"
         title="Tasks"
         kicker={`${model.space.title} · ${formatLocalDate(today)}`}
+        tip={<Tip about="tasks.room" name="Tasks" />}
       >
         <ModuleMenu pluginId="tasks">
           <Totals plugin="tasks" />

@@ -223,6 +223,8 @@ export const UserPreferencesSchema = BaseDocumentSchema.extend({
   glass: z.enum(['auto', 'light', 'full']).optional(),
   leftHand: z.boolean().optional(),
   horizonPinned: z.boolean().optional(),
+  /** The small lanterns that explain things when asked. They are there unless this says otherwise. */
+  tips: z.boolean().optional(),
   /** Whether the Living Dock steps back while someone works. It does unless this says otherwise. */
   dock: z.enum(['adaptive', 'expanded']).optional(),
   richness: z.enum(['paper', 'wash', 'full']).optional(),

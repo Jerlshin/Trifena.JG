@@ -1,5 +1,6 @@
 import { useList } from '@core/connections/Spaces';
 import { base, change, type Documents } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -94,7 +95,9 @@ export function Together({ model }: { model: Model }) {
     : `No full day together in the last ${found.n} yet.`;
   return (
     <section className="chapter" aria-label="Together Days">
-      <h2>Together Days</h2>
+      <Tip about="habits.together" name="Together Days">
+        <h2>Together Days</h2>
+      </Tip>
       <p className="quiet">
         A day is full when everyone with something planned did it. Whoever rests is not waited for.
       </p>

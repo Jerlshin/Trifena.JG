@@ -11,7 +11,9 @@ export default defineConfig({
   timeout: 150_000,
   retries: 0,
   fullyParallel: true,
-  workers: Number(process.env.E2E_WORKERS ?? 2),
+  // Two, whatever the browser suite is given. With four beside the emulators a list does not arrive
+  // before the next page opens, is asked for again, and the reads that are counted here mean nothing.
+  workers: Number(process.env.EMULATED_WORKERS ?? 2),
   use: { actionTimeout: 20_000, baseURL: `http://127.0.0.1:${port}` },
   webServer: {
     // The server serves `dist/client` of the folder it starts in, so the release build stays as it is.

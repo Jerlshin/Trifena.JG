@@ -1,4 +1,5 @@
 import { useHandoff } from '@core/capture/handoff';
+import { Tip } from '@core/guide/Tip';
 import { Movable, Sort } from '@core/ui/Sort';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
@@ -439,8 +440,8 @@ function Shares({ model, work }: { model: Model; work: WorkLog }) {
     <details className="disclosure">
       <summary>How work is shared</summary>
       <p>
-        In the last 90 days, {many(all, 'job')} {all === 1 ? 'was' : 'were'} written down with a
-        name.
+        <Tip about="home.work" name="how work is shared" /> In the last 90 days, {many(all, 'job')}{' '}
+        {all === 1 ? 'was' : 'were'} written down with a name.
       </p>
       <ul className="entries">
         {people.map(({ uid, times, mins }) => (

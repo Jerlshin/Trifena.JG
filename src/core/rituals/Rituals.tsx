@@ -1,6 +1,7 @@
 import { permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import type { TimelineEvent } from '@core/plugins/types';
 import { Story } from '@core/river/Story';
@@ -211,7 +212,9 @@ function Jar({ root }: { root: string }) {
         )}
       </div>
       <form className="envelope" onSubmit={(e) => void drop(e)}>
-        <h2>Seal a note</h2>
+        <Tip about="rituals.jar" name="the Appreciation Jar">
+          <h2>Seal a note</h2>
+        </Tip>
         <label className="field">
           One thing you appreciated today
           <textarea
@@ -284,7 +287,9 @@ function StateOfUs({ root }: { root: string }) {
   if (answered)
     return (
       <div className="stack">
-        <h2 className="lead">{title}</h2>
+        <Tip about="rituals.state" name="the State of Us">
+          <h2 className="lead">{title}</h2>
+        </Tip>
         <div className="answers">
           {receipts.map((r) => (
             <article key={r.id} className="leaf plain letter-folio">
@@ -344,7 +349,9 @@ function StateOfUs({ root }: { root: string }) {
   }
   return (
     <form className="stack" onSubmit={(e) => void submit(e)}>
-      <h2 className="lead">{title}</h2>
+      <Tip about="rituals.state" name="the State of Us">
+        <h2 className="lead">{title}</h2>
+      </Tip>
       <p className="quiet">
         {others.length
           ? `${list(others.map((r) => nameOf(r.author)))} already answered. Write yours to read it.`
@@ -416,6 +423,7 @@ function Together() {
       <Action tone="tonal" onClick={() => window.print()}>
         <Printer size={15} aria-hidden="true" /> Print chapter
       </Action>
+      <Tip about="rituals.chapter" name="this chapter" />
     </Story>
   );
 }
@@ -440,6 +448,7 @@ export default function Rituals() {
           room="rituals"
           title="Shared Rituals"
           kicker="For the people you share a circle with"
+          tip={<Tip about="rituals.room" name="Shared Rituals" />}
         />
         <div className="page-stock">
           <p className="lead">
@@ -471,7 +480,12 @@ export default function Rituals() {
     );
   return (
     <div className="page broad showcase rituals-page">
-      <Heading room="rituals" title="Shared Rituals" kicker={space.title} />
+      <Heading
+        room="rituals"
+        title="Shared Rituals"
+        kicker={space.title}
+        tip={<Tip about="rituals.room" name="Shared Rituals" />}
+      />
       <div className="page-stock">
         <Tabs values={rituals} value={tab} set={view} />
         {tab === 'Appreciation Jar' ? (

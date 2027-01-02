@@ -99,6 +99,7 @@ export function rhythm(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Rhythm')).Capture }),
       label: 'New event',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );

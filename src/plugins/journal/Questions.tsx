@@ -3,6 +3,7 @@ import { permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change, collect } from '@core/data/documents';
 import { useRows } from '@core/data/useRows';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import {
   addDaysLocalDate as addDays,
@@ -264,6 +265,7 @@ export default function Questions() {
         room="journal"
         title="A question for us"
         kicker={`${space.title} · ${format(day)}`}
+        tip={<Tip about="journal.question" name="the question for us" />}
       />
       <div className="page-stock">
         <section className="leaf shared" aria-label="Question of the day">

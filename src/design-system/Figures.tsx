@@ -4,16 +4,26 @@ export function Stat({
   label,
   value,
   note,
+  tip,
   children,
 }: {
   label: string;
   value: string;
   note?: string;
+  /** The lantern that explains this number. */
+  tip?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="stat">
-      <span className="quiet">{label}</span>
+      {tip ? (
+        <div className="lit">
+          <span className="quiet">{label}</span>
+          {tip}
+        </div>
+      ) : (
+        <span className="quiet">{label}</span>
+      )}
       <strong>{value}</strong>
       {note && <span className="quiet">{note}</span>}
       {children}

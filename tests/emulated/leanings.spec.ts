@@ -61,7 +61,8 @@ test('two people say what they lean to, and a third may only read it', async ({ 
     await expect(part(page)).toContainText('You are even between The sea and The mountains.');
     await expect(part(page)).toContainText('It is cooler there');
   }
-  await expect(part(vera).getByRole('button')).toHaveCount(0);
+  // A lantern explains the part to everyone. Nothing else here can be pressed.
+  await expect(part(vera).getByRole('button', { name: /^(?!About )/ })).toHaveCount(0);
   for (const { line } of devices) expect((await line.look()).refused).toEqual([]);
   for (const page of [bea, cleo, vera]) await page.context().close();
 });

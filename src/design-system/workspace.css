@@ -300,13 +300,17 @@ body:has(> .veil) .notifications {
   padding-left: var(--space-3);
   font: 500 var(--subtitle) var(--font-display);
 }
-.sky-menu > .action {
+.sky-menu > .action,
+.sky-menu > .lit > .action {
   display: flex;
   justify-content: start;
   gap: var(--space-3);
   padding-inline: var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--small);
+}
+.sky-menu > .lit > .action {
+  flex: 1;
 }
 .guide {
   flex-wrap: nowrap;

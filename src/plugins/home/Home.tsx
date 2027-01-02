@@ -1,4 +1,5 @@
 import { useHandoff } from '@core/capture/handoff';
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
@@ -36,7 +37,18 @@ export default function Home() {
   if (!model.ready) return <Skeleton label="Walking through the rooms…" />;
   return (
     <div className="page broad showcase">
-      <Heading room="home" title="Upkeep" kicker={`${space.title} · ${format(today)}`}>
+      <Heading
+        room="home"
+        title="Upkeep"
+        kicker={`${space.title} · ${format(today)}`}
+        tip={
+          tab === 'Assets' ? (
+            <Tip about="home.assets" name="assets" />
+          ) : (
+            <Tip about="home.room" name="Upkeep" />
+          )
+        }
+      >
         <ModuleMenu pluginId="home">
           {space.circle && model.on('chores') && <ShareSwitch model={model} />}
         </ModuleMenu>
@@ -75,6 +87,7 @@ function ShareSwitch({ model }: { model: Model }) {
   return (
     <SwitchRow
       title="Show how work is shared"
+      tip={<Tip about="home.work" name="sharing the work" />}
       note="Everyone here can then see how many jobs each person did in the last 90 days."
       label="Show how work is shared"
       checked={work.shared}

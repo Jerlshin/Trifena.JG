@@ -106,7 +106,11 @@ test('scripture, goals and journal work together without a connection', async ({
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /mood good/ })).toBeVisible();
   await page.goto('/p/goals');
-  await page.getByRole('main').getByRole('button', { name: /goal/i }).first().click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^(Set your first|New) goal$/ })
+    .first()
+    .click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('textbox', { name: 'Goal' }).fill('Plant a garden');
   await sheet.getByRole('button', { name: 'Milestones' }).click();

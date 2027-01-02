@@ -1,5 +1,6 @@
 import { useLog } from '@core/data/logs';
 import { useAims } from '@core/facts/Facts';
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -51,7 +52,9 @@ function PaceFigure({ model }: { model: Library }) {
   return (
     <section className="stack" aria-label="Reading pace">
       <div className="line">
-        <h2 className="grow">Your pace</h2>
+        <Tip about="library.pace" name="your pace" grow>
+          <h2>Your pace</h2>
+        </Tip>
         {units.length > 1 && (
           <label className="field">
             <span className="sr-only">Counted in</span>

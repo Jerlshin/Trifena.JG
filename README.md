@@ -81,6 +81,7 @@ Turn on only what you need. A disabled module renders **0 UI elements**, attache
 
 | Document | Focus |
 |---|---|
+| [The guide](docs/12-guide.md) | Tips behind the lanterns: where the words live, how they follow the space, what they may promise |
 | [Personal OS](docs/personal-os/RELEASE-REPORT.md) | Shell, privacy boundaries, glass fallbacks, Spark and release measurements |
 | [Design migration verification](docs/transformation/FINAL-VERIFICATION.md) | Migrated surfaces, retired files, enforcement, test counts, bundle sizes, Spark numbers and live checks |
 | [v2.0 Verification & Measurements](docs/v2/06-v2-release-verification.md) | Automated gates, exact bundle sizes, Spark read/write budgets, shipped features & known limits |

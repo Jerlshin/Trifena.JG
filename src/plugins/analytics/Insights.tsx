@@ -1,5 +1,6 @@
 import type { Item } from '@core/data/items';
 import { useItems } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -70,7 +71,12 @@ export default function Insights() {
   ]);
   return (
     <div className="page broad showcase insights">
-      <Heading room="analytics" title="Insights" kicker={`${space.title} · ${format(today)}`}>
+      <Heading
+        room="analytics"
+        title="Insights"
+        kicker={`${space.title} · ${format(today)}`}
+        tip={<Tip about="analytics.room" name="Insights" />}
+      >
         <ModuleMenu pluginId="analytics" />
       </Heading>
       <div className="page-stock">

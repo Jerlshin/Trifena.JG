@@ -1,6 +1,7 @@
 import { download } from '@core/backup/download';
 import { useHandoff } from '@core/capture/handoff';
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import {
@@ -218,7 +219,9 @@ export function WorkQuotes({ model, shelved }: { model: Shelves; shelved: Shelve
   const seen = quotes.filter((q) => !isAhead(q, p, now, model.uid));
   return (
     <section className="record-block" aria-label="Quotes">
-      <h3 className="eyebrow">Quotes</h3>
+      <Tip about="library.quotes" name="quotes">
+        <h3 className="eyebrow">Quotes</h3>
+      </Tip>
       {quotes.map((q) => (
         <Line key={q.id} model={model} shelved={shelved} quote={q} />
       ))}

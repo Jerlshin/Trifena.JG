@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import type { TimelineEvent } from '@core/plugins/types';
 import {
   addDaysLocalDate as add,
@@ -203,9 +204,11 @@ export function Planner({ rows, model, back }: { rows: Row[]; model: Model; back
       onPointerDown={() => (wanted.current = undefined)}
     >
       <div className="line">
-        <h2 className="grow" tabIndex={-1} ref={heading}>
-          Plan today
-        </h2>
+        <Tip about="tasks.plan" name="planning today" grow>
+          <h2 tabIndex={-1} ref={heading}>
+            Plan today
+          </h2>
+        </Tip>
         <Action onClick={back}>
           <ArrowLeft size={16} aria-hidden="true" />
           Done planning

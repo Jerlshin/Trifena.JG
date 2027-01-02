@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { addressOf } from '@core/links/address';
 import { cash } from '@core/ui/cash';
 import { type LocalDateString as Day, formatLocalDate as format } from '@shared/dates/localDate';
@@ -559,7 +560,9 @@ function Label({ model, item, print }: { model: Model; item: Row; print: () => v
   const { title, room, serial } = item.payload;
   return (
     <section className="record-block" aria-label="Label">
-      <h3 className="eyebrow">Label</h3>
+      <Tip about="home.labels" name="labels">
+        <h3 className="eyebrow">Label</h3>
+      </Tip>
       <div className="label-card">
         <Code model={model} item={item} />
         <div className="label-card-copy">

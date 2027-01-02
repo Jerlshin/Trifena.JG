@@ -1,4 +1,6 @@
-import { ScopeBanner, Switcher, useSpace } from '@core/connections/Spaces';
+import { ScopeBanner, Switcher } from '@core/connections/Scope';
+import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { defaultPluginRegistry } from '@core/plugins/catalog';
 import { SafeView } from '@core/recovery/Recovery';
 import { useShellStore } from '@core/state/shellStore';
@@ -340,7 +342,9 @@ export function AppShell({
   useEffect(() => {
     if (tray !== 'horizon') return;
     const outside = (e: Event) => {
-      if (!(e.target instanceof Element) || !e.target.closest('.horizon')) show(undefined);
+      // A tip opened from the menu belongs to it, and would be gone with it.
+      if (!(e.target instanceof Element) || !e.target.closest('.horizon,[role=dialog]'))
+        show(undefined);
     };
     window.addEventListener('pointerdown', outside, true);
     window.addEventListener('focusin', outside);
@@ -635,7 +639,9 @@ export function AppShell({
           {tray === 'horizon' && (
             <nav className="sky-menu" aria-label="World and system">
               <div className="line">
-                <strong className="grow">Horizon</strong>
+                <Tip about="shell.horizon" name="the Horizon Bar" grow>
+                  <strong>Horizon</strong>
+                </Tip>
                 <Action
                   tone="ghost"
                   aria-label="Pin Horizon Bar"
@@ -678,10 +684,12 @@ export function AppShell({
                 <ArrowDownToLine size={18} />
                 Keep the dock open
               </Action>
-              <Action tone="ghost" onClick={focus}>
-                <Leaf size={18} />
-                Sanctuary <kbd>Alt S</kbd>
-              </Action>
+              <Tip about="shell.sanctuary" name="Sanctuary">
+                <Action tone="ghost" onClick={focus}>
+                  <Leaf size={18} />
+                  Sanctuary <kbd>Alt S</kbd>
+                </Action>
+              </Tip>
               <Action tone="ghost" onClick={() => show('dial')}>
                 <Feather size={18} />
                 Room actions <kbd>Alt V</kbd>
@@ -858,7 +866,9 @@ export function AppShell({
               {session.mine && link('/forge', 'Trifena Forge', <Layers />)}
               {sceneButton}
             </div>
-            <p className="eyebrow">{session.space.title}</p>
+            <Tip about="shell.almanac" name="the Almanac">
+              <p className="eyebrow">{session.space.title}</p>
+            </Tip>
             {enabledManifests.length > 0 ? (
               <div className="directory rooms">{enabledManifests.map((m) => moduleLink(m.id))}</div>
             ) : (
@@ -867,12 +877,17 @@ export function AppShell({
             <div className="line">
               {manage()}
               {battery}
+              <Tip about="shell.lowbattery" name="Low-Battery Mode" />
             </div>
           </Sheet>
         )}
         {tray === 'shelf' && (
           <Sheet title="Draft Shelf" close={() => show(undefined)}>
-            <p className="quiet">Kept in this space until you close the tab or change audience.</p>
+            <Tip about="shell.shelf" name="the Draft Shelf">
+              <p className="quiet">
+                Kept in this space until you close the tab or change audience.
+              </p>
+            </Tip>
             {drafts.map((d) => (
               <Action key={d.path} onClick={() => resume(d.path)}>
                 <Feather size={18} />

@@ -1,9 +1,11 @@
-import { fetchCode } from '@core/recovery';
+import { fetchAhead, fetchCode } from '@core/recovery';
 import { type ComponentType, type ReactNode, useEffect, useReducer } from 'react';
 
 type Loader<P> = () => Promise<{ default: ComponentType<P> }>;
 export type Loadable<P> = ComponentType<P & { waiting?: ReactNode }> & {
   preload: () => Promise<void>;
+  /** Fetched before anyone asks. Says whether the code is here, and leaves the page alone if not. */
+  ahead: () => Promise<boolean>;
 };
 /**
  * A view whose code loads on demand. It draws at once when the code is already here, and a failed
@@ -47,5 +49,9 @@ export function loadable<P extends object>(load: Loader<P>): Loadable<P> {
     return waiting;
   }
   Loaded.preload = preload;
+  Loaded.ahead = async () => {
+    View ??= (await fetchAhead(load))?.default;
+    return !!View;
+  };
   return Loaded;
 }

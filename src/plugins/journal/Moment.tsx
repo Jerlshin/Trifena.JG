@@ -1,6 +1,7 @@
 import { emitCoreEvent } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { featureEnabled } from '@core/plugins/live';
 import { useShellStore } from '@core/state/shellStore';
 import { Cloud, CloudLightning, CloudRain, CloudSun, Sun } from 'lucide-react';
@@ -232,15 +233,17 @@ export function Feelings({ writer: { moment, set } }: { writer: Writer }) {
         ) : (
           <Words words={[...named, ...own]} chosen={chosen} toggle={toggle} />
         )}
-        <QuickAdd
-          label="Your own word"
-          placeholder="Another word…"
-          maxLength={28}
-          add={(word) => {
-            const clean = word.toLowerCase();
-            if (!chosen.includes(clean)) toggle(clean);
-          }}
-        />
+        <Tip about="journal.feeling" name="naming a feeling">
+          <QuickAdd
+            label="Your own word"
+            placeholder="Another word…"
+            maxLength={28}
+            add={(word) => {
+              const clean = word.toLowerCase();
+              if (!chosen.includes(clean)) toggle(clean);
+            }}
+          />
+        </Tip>
       </div>
     </details>
   );

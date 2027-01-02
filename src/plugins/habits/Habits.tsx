@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -355,7 +356,12 @@ export default function Habits() {
   const h = own && (model.items.find((x) => x.id === own.h.id) ?? own.h);
   return (
     <div className="page habits showcase">
-      <Heading room="habits" title="Habits" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="habits"
+        title="Habits"
+        kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="habits.room" name="Habits" />}
+      >
         <ModuleMenu pluginId="habits" />
         {canAdd && (
           <Action tone="primary" onClick={() => ask({ what: 'new' })}>

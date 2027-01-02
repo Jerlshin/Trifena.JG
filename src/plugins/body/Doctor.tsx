@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -128,9 +129,9 @@ export function DoctorPage({
     <>
       <section className="stack no-print" aria-labelledby="doctor-title">
         <div className="line">
-          <h2 id="doctor-title" className="grow">
-            A page for the doctor
-          </h2>
+          <Tip about="body.doctor" name="a page for the doctor" grow>
+            <h2 id="doctor-title">A page for the doctor</h2>
+          </Tip>
           <Action tone="ghost" onClick={close}>
             Back
           </Action>

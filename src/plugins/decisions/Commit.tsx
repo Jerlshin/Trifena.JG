@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { addMonthsLocalDate as addMonths, isValidLocalDate } from '@shared/dates/localDate';
 import { type FormEvent, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
@@ -51,7 +52,9 @@ export function Commit({ item, model }: { item: Row; model: Model }) {
   }
   return (
     <form className="record-block" aria-label="Decide" onSubmit={submit}>
-      <h3 className="eyebrow">{model.circle ? 'What you agreed on' : 'When you are ready'}</h3>
+      <Tip about="decisions.commit" name="deciding">
+        <h3 className="eyebrow">{model.circle ? 'What you agreed on' : 'When you are ready'}</h3>
+      </Tip>
       {cases.length > 0 && (
         <fieldset className="filters">
           <legend className="quiet">The way to go</legend>

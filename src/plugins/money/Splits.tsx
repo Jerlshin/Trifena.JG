@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import type { HandoffDraft } from '@core/plugins/types';
 import { useShellStore } from '@core/state/shellStore';
 import { applyFx, sameCurrency, snapshotRate } from '@shared/money/fx';
@@ -121,7 +122,9 @@ export function Splits({ model }: { model: Money }) {
       )}
       {open.length ? (
         <section className="panel">
-          <h2>To settle up</h2>
+          <Tip about="money.splits" name="settling up">
+            <h2>To settle up</h2>
+          </Tip>
           <p className="quiet">
             The fewest payments that bring everyone back to even, over the full history.
           </p>

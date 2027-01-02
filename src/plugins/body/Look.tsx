@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -206,7 +207,9 @@ function Compare({ days, range, prefs, allowed }: View & { prefs: Prefs; allowed
   const count = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   return (
     <section className="chapter" aria-labelledby="with-without">
-      <h2 id="with-without">With and without</h2>
+      <Tip about="body.compare" name="with and without">
+        <h2 id="with-without">With and without</h2>
+      </Tip>
       {!factor ? (
         <p className="quiet">
           Tick a factor such as {title(prefs.factors[0] ?? 'outdoors').toLowerCase()} on some days.
@@ -279,7 +282,9 @@ function PastCycles({ days, year, since }: View & { since: Day }) {
   const sizes = past.map((c) => c.length ?? 0);
   return (
     <section className="chapter" aria-labelledby="past-cycles">
-      <h2 id="past-cycles">Past cycles</h2>
+      <Tip about="body.cycle" name="past cycles">
+        <h2 id="past-cycles">Past cycles</h2>
+      </Tip>
       {past.length ? (
         <>
           <p>

@@ -1,9 +1,11 @@
 import { linksOf } from '@core/capture/handoff';
 import { makeItem } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import type { HandoffDraft } from '@core/plugins/types';
 import { isValidLocalDate } from '@shared/dates/localDate';
 import { useRef, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
+import { useMedia } from '../../design-system/useMedia';
 import { nameKey, startOf, type Task } from './engine';
 import { chips, dayName } from './parse';
 import { type Model, useTasks } from './useTasks';
@@ -32,6 +34,7 @@ export function Compose({
   within,
   done,
   onAdded,
+  explained = false,
 }: {
   model: Model;
   draft?: HandoffDraft;
@@ -40,10 +43,14 @@ export function Compose({
   done?: () => void;
   /** Says in addition where the new task went, when that is not the list below. */
   onAdded?: (task: Task) => string | undefined;
+  /** On its own page. A widget and a quick capture stay without a lantern. */
+  explained?: boolean;
 }) {
   const [text, set] = useState(draft?.title ?? '');
   const [said, say] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  // In the hand every letter of the line counts. There the tip of the page says the same.
+  const roomy = useMedia('(min-width: 768px)');
   if (!model.canAdd) return null;
   const read = handed(draft, model.parse(text));
   const task: Task =
@@ -98,6 +105,7 @@ export function Compose({
         <Action tone="primary" type="submit" disabled={!task.title}>
           Add task
         </Action>
+        {explained && roomy && <Tip about="tasks.line" name="writing a task in one line" />}
       </div>
       {offers.length > 0 && (
         <div className="chips">

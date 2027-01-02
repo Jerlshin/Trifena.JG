@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -330,6 +331,7 @@ export default function Decisions() {
         room="decisions"
         title="Decisions"
         kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="decisions.room" name="Decisions" />}
       >
         <ModuleMenu pluginId="decisions" />
         {model.canAdd && (

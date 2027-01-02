@@ -24,11 +24,13 @@ export async function device(
     settings = {},
     currency = 'EUR',
     route = '/p/money',
+    likes = {},
   }: {
     uid?: string;
     settings?: Record<string, Record<string, unknown>>;
     currency?: string;
     route?: string;
+    likes?: Partial<UserPreferences>;
   } = {},
 ) {
   const repo = new LocalDocuments(uid, Promise.resolve(server), quiet);
@@ -39,7 +41,11 @@ export async function device(
     timezone: 'Europe/Berlin',
     displayCurrency: currency,
   } as unknown as UserProfile;
-  const preferences: UserPreferences = UserPreferencesSchema.parse({ ...base(uid), uid });
+  const preferences: UserPreferences = UserPreferencesSchema.parse({
+    ...base(uid),
+    uid,
+    ...likes,
+  });
   const registry = createDefaultPluginRegistry();
   const configs = registry.getAll().map(({ id }, navOrder) => ({
     ...base(id),

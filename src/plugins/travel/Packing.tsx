@@ -1,5 +1,6 @@
 import { useHandoff } from '@core/capture/handoff';
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { addDaysLocalDate as add } from '@shared/dates/localDate';
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -254,7 +255,9 @@ export function Packing({ model, row }: { model: Travel; row: Row }) {
   return (
     <section aria-label="Packing" className="leaf plain packing-folio">
       <div className="chapter-line">
-        <h3 className="eyebrow">Packing</h3>
+        <Tip about="travel.packing" name="packing">
+          <h3 className="eyebrow">Packing</h3>
+        </Tip>
         {editable && all.length > 0 && (
           <Action aria-pressed={sorting} onClick={() => sort(!sorting)}>
             {sorting ? 'Done sorting' : 'Sort'}

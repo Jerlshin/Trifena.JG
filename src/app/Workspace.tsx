@@ -14,6 +14,8 @@ import { adoptDrafts, syncDrafts } from '@core/data/drafts';
 import { account, announce, recordsOf, storeFor } from '@core/data/runtime';
 import type { AuthUser } from '@core/data/types';
 import { useWorkspace } from '@core/data/useWorkspace';
+import { guideAhead } from '@core/guide/load';
+import { Pane } from '@core/guide/open';
 import { localIndex } from '@core/index/localIndex';
 import { AppShell, pageOf } from '@core/layout/AppShell';
 import { addressOf } from '@core/links/address';
@@ -97,15 +99,29 @@ export async function prepare(uid: string) {
         : [];
   await Promise.all([claimDrafts(uid).job, ...first]);
 }
-/** Modules open without a pause once their code is here. Switched-off modules are never fetched. */
-function preloadRest(ids: string[]) {
+/**
+ * Modules open without a pause once their code is here, and so do their tips where somebody wants
+ * them. Switched-off modules are never fetched.
+ */
+function preloadRest(ids: string[], tips: boolean) {
   const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   if (saving || !navigator.onLine) return;
-  const queue = ids.flatMap((id) => [pageView(id), captureView(id)]).filter((v) => !!v);
+  const views = ids.flatMap((id) => [pageView(id), captureView(id)]).filter((v) => !!v);
+  const queue = views.map((view) => view.ahead);
+  // The words come last. They are small, and with them a tip also opens without a connection.
+  if (tips)
+    queue.push(
+      Pane.ahead,
+      ...ids.flatMap((id) => {
+        const manifest = defaultPluginRegistry.getById(id);
+        return manifest ? [() => guideAhead(manifest)] : [];
+      }),
+    );
   let stop = () => {};
   const next = () => {
-    const view = queue.shift();
-    if (view) stop = whenIdle(() => void view.preload().then(next), 5_000);
+    const load = queue.shift();
+    // A part that is missing is the first of many: the line is down, or a release has come.
+    if (load) stop = whenIdle(() => void load().then((here) => here && next()), 5_000);
   };
   const timer = setTimeout(next, 1_500);
   return () => {
@@ -180,7 +196,11 @@ export default function AuthenticatedWorkspace({ user }: { user: AuthUser }) {
     .filter((c) => c.enabled)
     .map((c) => c.pluginId)
     .join();
-  useEffect(() => (enabledIds ? preloadRest(enabledIds.split(',')) : undefined), [enabledIds]);
+  const tips = workspace.data?.preferences.tips !== false;
+  useEffect(
+    () => (enabledIds ? preloadRest(enabledIds.split(','), tips) : undefined),
+    [enabledIds, tips],
+  );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   // Sync direct NFC/bookmark `/scene/$sceneId` URL into activeSceneId cleanly.

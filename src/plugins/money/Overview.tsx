@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as addDays,
   daysInMonth,
@@ -179,7 +180,9 @@ function Statement({
   return (
     <section className="panel month-statement">
       <div className="line">
-        <h2 className="grow">The month</h2>
+        <Tip about="money.month" name="the month" grow>
+          <h2>The month</h2>
+        </Tip>
         <label className="line">
           <span className="sr-only">Statement month</span>
           <select className="input" value={at} onChange={(e) => pick(e.target.value)}>
@@ -532,7 +535,9 @@ function Trips({ model, find }: { model: Money; find: (text: string) => void }) 
   );
   return (
     <section className="panel">
-      <h2>Trips and projects</h2>
+      <Tip about="money.trips" name="trips and projects">
+        <h2>Trips and projects</h2>
+      </Tip>
       <p className="quiet">What carries the same tag, over all years.</p>
       <Bars
         rows={rows.slice(0, 8).map(([tag, info]) => {
@@ -605,7 +610,9 @@ function Longer({ model }: { model: Money }) {
   return (
     <section className="panel" aria-label="The longer view">
       <div className="longer-head">
-        <h2>The longer view</h2>
+        <Tip about="money.ahead" name="the longer view">
+          <h2>The longer view</h2>
+        </Tip>
         <Tabs values={offered} value={lens} set={look} />
       </div>
       {lens === 'The next 90 days' && <Ahead model={model} height={240} />}
@@ -689,7 +696,9 @@ export function Overview({
           </section>
           {plans.length > 0 && (
             <section className="panel budget-list">
-              <h2>Budgets</h2>
+              <Tip about="money.budgets" name="budgets">
+                <h2>Budgets</h2>
+              </Tip>
               {plans.slice(0, 5).map((b: Item<(typeof budgets)[number]['payload']>) => (
                 <button type="button" className="plan-row" key={b.id} onClick={() => open(b.id)}>
                   <BudgetRow model={model} item={b} />

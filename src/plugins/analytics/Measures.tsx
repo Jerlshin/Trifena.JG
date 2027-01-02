@@ -1,5 +1,6 @@
 import { useSpace } from '@core/connections/Spaces';
 import { useAims } from '@core/facts/Facts';
+import { Tip } from '@core/guide/Tip';
 import type { Aim, NormalizedTimeSeries as Series } from '@core/plugins/types';
 import {
   addDaysLocalDate as addDays,
@@ -106,7 +107,9 @@ function Pattern({ series, days }: { series: Series; days: ReturnType<typeof day
   const least = Math.min(...rows.map((r) => r.n));
   return (
     <section className="chapter" aria-label="By weekday">
-      <h2>By weekday</h2>
+      <Tip about="analytics.weekday" name="weekdays">
+        <h2>By weekday</h2>
+      </Tip>
       <Columns
         label={`${series.label} by weekday`}
         by="Weekday"

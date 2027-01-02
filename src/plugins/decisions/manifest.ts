@@ -116,6 +116,7 @@ export function decisions(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Question')).Capture }),
       label: 'New question',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );

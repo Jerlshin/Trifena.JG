@@ -156,6 +156,7 @@ export function money(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Compose')).Capture }),
       label: 'New expense',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );

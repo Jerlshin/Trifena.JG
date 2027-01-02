@@ -85,6 +85,7 @@ export function notes(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
       // The first note opens with the page, so both halves are fetched together.
       route: async () => {

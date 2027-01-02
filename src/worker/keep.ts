@@ -24,6 +24,8 @@ export function isGone({ status, ok, headers }: Pick<Response, 'status' | 'ok' |
 
 /** Where a page notes its one automatic reload. */
 export const slot = 'trifena.recovered';
+/** Counts, on the page, the parts that are fetched before anyone has asked for them. */
+export const ahead = 'trifenaAhead';
 
 /** The first script of a page. Its hashed name says which release the page is from. */
 export const entryOf = (html: string) =>
@@ -37,8 +39,13 @@ export const entryOf = (html: string) =>
  * be dropped, and it happens once for each release, whatever went wrong before. Any other page lets go
  * of the code on the device and asks the host, once in ten minutes. After that it fails like any other
  * script, and the page says so in plain words.
+ *
+ * While a page fetches parts ahead of time it is left alone. Nobody is waiting for those.
  */
-export const mend = (current: string) => `const slot = ${JSON.stringify(slot)};
+export const mend = (
+  current: string,
+) => `if (globalThis.${ahead}) throw new TypeError('Importing a module script failed.');
+const slot = ${JSON.stringify(slot)};
 const current = ${JSON.stringify(current)};
 const build = document.querySelector('script[type="module"][src]')?.src ?? '';
 const older = !!current && !build.endsWith(current);

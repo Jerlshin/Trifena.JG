@@ -1,4 +1,5 @@
 import { useHandoff } from '@core/capture/handoff';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
@@ -62,7 +63,9 @@ function Bookings({ model, row, open }: { model: Model; row: Row; open: (what: O
   return (
     <section aria-label="Bookings" className="stack">
       <div className="bookings-head">
-        <h3 className="eyebrow">Bookings</h3>
+        <Tip about="travel.bookings" name="bookings">
+          <h3 className="eyebrow">Bookings</h3>
+        </Tip>
         {editable && (
           <div className="bookings-actions">
             <Action onClick={() => open('book')}>Add booking</Action>
@@ -468,7 +471,12 @@ export default function Travel() {
   ]);
   return (
     <div className="page broad showcase">
-      <Heading room="travel" title="Travel" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="travel"
+        title="Travel"
+        kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="travel.room" name="Travel" />}
+      >
         <ModuleMenu pluginId="travel" />
         {model.canAdd && trips.length > 0 && (
           <Action tone="primary" onClick={() => add(true)}>

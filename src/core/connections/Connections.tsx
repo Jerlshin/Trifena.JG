@@ -1,5 +1,6 @@
 import { type AuditRecord, audited } from '@core/data/audit';
 import { base, change, revise } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
 import { QRCodeSVG } from 'qrcode.react';
@@ -261,7 +262,12 @@ export default function Connections() {
   const [live, closed] = [invites.filter((i) => usable(i)), invites.filter((i) => !usable(i))];
   return (
     <div className="page broad showcase">
-      <Heading room="connections" title="Connections" kicker="People you choose" />
+      <Heading
+        room="connections"
+        title="Connections"
+        kicker="People you choose"
+        tip={<Tip about="sharing.circles" name="Connections" />}
+      />
       <div className="page-stock">
         {error && !review && !preview && <Problem>{error}</Problem>}
         {requests.map((join) => (
@@ -317,7 +323,9 @@ export default function Connections() {
         )}
         {invites.length > 0 && (
           <section className="chapter">
-            <h2>Invitations</h2>
+            <Tip about="sharing.invites" name="invitations">
+              <h2>Invitations</h2>
+            </Tip>
             {live.length > 0 && (
               <div className="entries">
                 {live.map((i) => (
@@ -401,7 +409,9 @@ export default function Connections() {
                 });
               }}
             >
-              <h2>Join by invitation</h2>
+              <Tip about="sharing.invites" name="joining a circle">
+                <h2>Join by invitation</h2>
+              </Tip>
               <p className="quiet">You see what it offers before you ask to join.</p>
               <label className="field">
                 Invite code
@@ -486,15 +496,17 @@ export default function Connections() {
           }
           close={() => set(undefined)}
         >
-          <p className="quiet">
-            {review.kind === 'grant'
-              ? 'This is about your own space. Only items you mark for sharing are included, and saving replaces what this person had before.'
-              : review.kind === 'join'
-                ? `What ${review.join.label} can do in ${review.join.name}.`
-                : review.kind === 'member'
-                  ? `What ${review.member.label} can do in ${review.member.name}.`
-                  : `What whoever uses this code can do in ${review.member.name}. You approve each person first.`}
-          </p>
+          <Tip about={personal ? 'sharing.personal' : 'sharing.levels'} name="levels of access">
+            <p className="quiet">
+              {review.kind === 'grant'
+                ? 'This is about your own space. Only items you mark for sharing are included, and saving replaces what this person had before.'
+                : review.kind === 'join'
+                  ? `What ${review.join.label} can do in ${review.join.name}.`
+                  : review.kind === 'member'
+                    ? `What ${review.member.label} can do in ${review.member.name}.`
+                    : `What whoever uses this code can do in ${review.member.name}. You approve each person first.`}
+            </p>
+          </Tip>
           {!personal && (
             <label className="field">
               Role
@@ -720,7 +732,9 @@ function CircleSection({
           ))}
         </div>
         <aside className="leaf shared">
-          <h3 className="eyebrow">What you can do here</h3>
+          <Tip about="sharing.ways" name="belonging to a circle">
+            <h3 className="eyebrow">What you can do here</h3>
+          </Tip>
           {me.role === 'owner' ? (
             <p>
               You started this circle, so you can edit everything in it and decide what others see.

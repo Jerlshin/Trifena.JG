@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { parseEntityUri } from '@core/links/types';
 import type { TimelineEvent } from '@core/plugins/types';
@@ -96,7 +97,12 @@ export default function River() {
       : '';
   return (
     <div className="page broad showcase river">
-      <Heading room="river" title="The River" kicker={`${space.title} · ${format(today)}`}>
+      <Heading
+        room="river"
+        title="The River"
+        kicker={`${space.title} · ${format(today)}`}
+        tip={<Tip about="river.room" name="The River" />}
+      >
         {view === 'Story Mode' && past.length > 0 && (
           <Action tone="tonal" onClick={() => window.print()}>
             <Printer size={16} aria-hidden="true" />

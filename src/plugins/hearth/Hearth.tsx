@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { RecordFoot, useOpenRecord } from '@core/ui/Record';
@@ -57,6 +58,15 @@ export default function Hearth() {
         room="hearth"
         title="Hearth"
         kicker={`${model.space.title} · ${format(model.today)}`}
+        tip={
+          tab === 'Wishlists' ? (
+            <Tip about="hearth.wishes" name="wishes" />
+          ) : tab === 'Meals' ? (
+            <Tip about="hearth.meals" name="meals" />
+          ) : (
+            <Tip about="hearth.room" name="Hearth" />
+          )
+        }
       >
         <ModuleMenu pluginId="hearth" />
         {model.canAdd && tab && (

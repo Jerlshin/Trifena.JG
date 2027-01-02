@@ -2,6 +2,7 @@ import { effective, permits } from '@core/connections/model';
 import { useList, useSpace } from '@core/connections/Spaces';
 import { base, change, collect, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import type { BaseDocument } from '@shared/schemas/base';
 import { useState } from 'react';
@@ -12,7 +13,9 @@ export function Sharing<T>({ item, edit }: { item: Item<T>; edit: (v: Item<T>) =
   if (space.role !== 'owner') return <p className="scope">{space.title}</p>;
   return (
     <section className="record-block" aria-label="Sharing">
-      <h3 className="eyebrow">Sharing</h3>
+      <Tip about="sharing.item" name="sharing this">
+        <h3 className="eyebrow">Sharing</h3>
+      </Tip>
       <p className="quiet">
         {!mine
           ? `Everyone in ${space.title.replace(' · Circle', '')} with access to this module sees this record.`
@@ -134,7 +137,9 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
   if (only)
     return (
       <section className="leaf">
-        <h2>{name} · Shared totals</h2>
+        <Tip about="sharing.totals" name="shared totals">
+          <h2>{name} · Shared totals</h2>
+        </Tip>
         <p>
           {snapshot
             ? `${snapshot.done} of ${snapshot.total} ${label} today`
@@ -180,6 +185,7 @@ export function Totals({ plugin }: { plugin: keyof typeof counted }) {
       </p>
       <div className="line">
         <Action onClick={() => void publish()}>Refresh counts now</Action>
+        <Tip about="sharing.totals" name="daily totals" />
         <span role="status">{status}</span>
       </div>
     </details>

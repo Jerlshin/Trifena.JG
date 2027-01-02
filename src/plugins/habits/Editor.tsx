@@ -1,6 +1,7 @@
 import { linksOf } from '@core/capture/handoff';
 import { change, entryId } from '@core/data/documents';
 import { makeItem } from '@core/data/item';
+import { Tip } from '@core/guide/Tip';
 import type { HandoffDraft } from '@core/plugins/types';
 import { Sharing } from '@core/ui/Sharing';
 import { Movable, Sort } from '@core/ui/Sort';
@@ -153,7 +154,9 @@ export function Form({
         if (canSave) save();
       }}
     >
-      <span className="eyebrow">{model.space.title}</span>
+      <Tip about="habits.kinds" name="kinds of habits">
+        <span className="eyebrow">{model.space.title}</span>
+      </Tip>
       <label className="field">
         Habit name
         <input

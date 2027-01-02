@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import type { HandoffDraft } from '@core/plugins/types';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -258,7 +259,12 @@ export default function Goals() {
 
   const horizons = [...new Set(inTab.map((r) => r.payload.horizon))].filter((h) => h !== undefined);
   const head = (
-    <Heading room="goals" title="Goals" kicker={`${space.title} · ${format(today)}`}>
+    <Heading
+      room="goals"
+      title="Goals"
+      kicker={`${space.title} · ${format(today)}`}
+      tip={<Tip about="goals.room" name="Goals" />}
+    >
       {!asking && (
         <>
           <ModuleMenu pluginId="goals">

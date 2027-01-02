@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import * as Tabs from '@radix-ui/react-tabs';
 import type { ArtLayer, LightHours, UserPreferences } from '@shared/schemas/base';
 import {
@@ -97,12 +98,14 @@ const frames: Record<ArtStyle, string> = {
 function Panel({
   id,
   title,
+  tip,
   note,
   reset,
   children,
 }: {
   id: string;
   title: string;
+  tip?: ReactNode;
   note: string;
   /** Left out when there is nothing to take back. */
   reset?: { label: string; run?: () => void };
@@ -112,7 +115,10 @@ function Panel({
     <Tabs.Content value={id} className="studio-panel">
       <header>
         <div>
-          <h2>{title}</h2>
+          <div className="lit">
+            <h2>{title}</h2>
+            {tip}
+          </div>
           <p className="quiet">{note}</p>
         </div>
         {reset && (
@@ -196,6 +202,7 @@ export default function Studio({
           <Panel
             id="art"
             title="Art"
+            tip={<Tip about="studio.art" name="art" />}
             note="One hand paints everything: the sky, the closing scene, the drawings and the sheets."
             reset={{
               label: 'Reset art',
@@ -269,6 +276,7 @@ export default function Studio({
           <Panel
             id="light"
             title="Light"
+            tip={<Tip about="studio.light" name="light" />}
             note="Keep one light, or let it move through the day."
             reset={{
               label: 'Reset light',
@@ -344,6 +352,7 @@ export default function Studio({
           <Panel
             id="feel"
             title="Feel"
+            tip={<Tip about="studio.feel" name="feel" />}
             note={`Everything goes with ${hand} until you mix your own.`}
             reset={{
               label: 'Match art',
@@ -440,6 +449,7 @@ export default function Studio({
           <Panel
             id="scenery"
             title="Scenery"
+            tip={<Tip about="studio.scenery" name="scenery" />}
             note="Keep what you enjoy and leave out the rest."
             reset={{
               label: 'Restore scenery',
@@ -477,7 +487,19 @@ export default function Studio({
               />
             ))}
           </Panel>
-          <Panel id="controls" title="Controls" note="How the glass, the dock and the dial behave.">
+          <Panel
+            id="controls"
+            title="Controls"
+            tip={<Tip about="studio.controls" name="controls" />}
+            note="The tips, the glass, the dock and the dial."
+          >
+            <SwitchRow
+              label="Tips"
+              title="Tips"
+              note="A small lantern stands beside what can be explained. Nothing opens until you ask."
+              checked={p.tips !== false}
+              set={(tips) => save({ tips })}
+            />
             <Options
               title="Optical effects"
               options={glasses}
@@ -506,6 +528,7 @@ export default function Studio({
             <SwitchRow
               label="Left-handed dial"
               title="Left-handed dial"
+              tip={<Tip about="shell.dial" name="the dial" />}
               note="Move the dial and mirror its arc."
               checked={!!p.leftHand}
               set={(leftHand) => save({ leftHand })}

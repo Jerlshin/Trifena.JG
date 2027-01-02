@@ -103,6 +103,7 @@ export function people(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Forms')).Capture }),
       label: 'Add a person',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );

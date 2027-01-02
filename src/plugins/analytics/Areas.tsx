@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
 import { getTodayLocalDate } from '@shared/dates/localDate';
 import { useState } from 'react';
@@ -61,7 +62,9 @@ export function Areas() {
     );
   return (
     <section className="chapter" aria-label="Life areas">
-      <h2>Where your days went</h2>
+      <Tip about="analytics.areas" name="where your days went">
+        <h2>Where your days went</h2>
+      </Tip>
       <div className="area-spread">
         <Radar
           label="Life areas"

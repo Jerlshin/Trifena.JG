@@ -1,4 +1,5 @@
 import { logKey, useLog } from '@core/data/logs';
+import { Tip } from '@core/guide/Tip';
 import { type FormEvent, useState } from 'react';
 import { Action } from '../../design-system/Primitives';
 import { casesOf, type Leaning, leaningsOf, leaningWords, phaseOf, type Row } from './engine';
@@ -74,7 +75,9 @@ export function Leanings({ item, model }: { item: Row; model: Model }) {
   if (!all.length && !may) return null;
   return (
     <section className="record-block" aria-label="What each of us leans to">
-      <h3 className="eyebrow">What each of us leans to</h3>
+      <Tip about="decisions.leaning" name="leaning one way">
+        <h3 className="eyebrow">What each of us leans to</h3>
+      </Tip>
       {all.length > 0 && (
         <>
           <p>{leaningWords(all, cases)}</p>

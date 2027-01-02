@@ -1,4 +1,5 @@
 import { entryId } from '@core/data/documents';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { type LocalDateString as Day, isValidLocalDate } from '@shared/dates/localDate';
 import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
@@ -148,7 +149,9 @@ export function Milestones({ model, row }: { model: Model; row: Row }) {
       : m.due && `${m.due < today ? 'Planned for' : 'By'} ${short(m.due)}`;
   return (
     <section aria-label={`Milestones for ${goal.title}`} className="record-block">
-      <h3 className="eyebrow">Milestones</h3>
+      <Tip about="goals.milestones" name="milestones">
+        <h3 className="eyebrow">Milestones</h3>
+      </Tip>
       {all.map((m) => (
         <div className="removable" key={m.id}>
           <TickRow

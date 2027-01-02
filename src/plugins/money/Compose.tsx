@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import type { HandoffDraft } from '@core/plugins/types';
 import { cash } from '@core/ui/cash';
 import { TagInput } from '@core/ui/TagInput';
@@ -598,29 +599,31 @@ export function Compose({
         </label>
       )}
       {other !== currency && (
-        <label className="field">
-          {moving ? `Arrives in ${other}` : `Charged in ${native}`}
-          <input
-            inputMode="decimal"
-            value={charged}
-            placeholder={
-              moving
-                ? arriving
-                  ? cash(arriving.minorUnits, other)
-                  : ''
-                : amount
-                  ? cash(amount.minorUnits, native)
-                  : ''
-            }
-            onChange={(e) => override(e.target.value)}
-          />
-          <span className="quiet">
-            {abroadRate
-              ? `${describeRate(abroadRate, currency, native)} on ${abroadRate.fxDate}. `
-              : ''}
-            Enter the amount on your statement if it differs.
-          </span>
-        </label>
+        <Tip about="money.rates" name="the rate of the day">
+          <label className="field">
+            {moving ? `Arrives in ${other}` : `Charged in ${native}`}
+            <input
+              inputMode="decimal"
+              value={charged}
+              placeholder={
+                moving
+                  ? arriving
+                    ? cash(arriving.minorUnits, other)
+                    : ''
+                  : amount
+                    ? cash(amount.minorUnits, native)
+                    : ''
+              }
+              onChange={(e) => override(e.target.value)}
+            />
+            <span className="quiet">
+              {abroadRate
+                ? `${describeRate(abroadRate, currency, native)} on ${abroadRate.fxDate}. `
+                : ''}
+              Enter the amount on your statement if it differs.
+            </span>
+          </label>
+        </Tip>
       )}
       {missing && model.asked && (
         <label className="field">

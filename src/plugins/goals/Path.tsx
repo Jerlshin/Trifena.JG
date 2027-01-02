@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { cashShort } from '@core/ui/cash';
 import {
   addDaysLocalDate as add,
@@ -257,7 +258,9 @@ export function Ahead({ model, way }: { model: Model; way: Way }) {
   if ('none' in f)
     return (
       <section aria-label="Forecast" className="record-block">
-        <h3 className="eyebrow">Forecast</h3>
+        <Tip about="goals.forecast" name="the forecast">
+          <h3 className="eyebrow">Forecast</h3>
+        </Tip>
         <p className="quiet">{words}</p>
       </section>
     );
@@ -273,7 +276,9 @@ export function Ahead({ model, way }: { model: Model; way: Way }) {
   ];
   return (
     <section aria-label="Forecast" className="record-block">
-      <h3 className="eyebrow">Forecast</h3>
+      <Tip about="goals.forecast" name="the forecast">
+        <h3 className="eyebrow">Forecast</h3>
+      </Tip>
       <Runway
         label={`Forecast for ${goal.title}`}
         finding={words}

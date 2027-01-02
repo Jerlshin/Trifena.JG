@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import {
   assertLocalDate,
   formatLocalDate as format,
@@ -36,7 +37,9 @@ export function Pause({ model, h, close }: { model: Model; h?: Entry; close: () 
           if (model.pause(picked, rest)) close();
         }}
       >
-        <p className="quiet">These days count neither for nor against. Nothing is lost.</p>
+        <Tip about="habits.rest" name="breaks">
+          <p className="quiet">These days count neither for nor against. Nothing is lost.</p>
+        </Tip>
         {!h && (
           <section aria-label="Habits">
             {rows.map((r) => (

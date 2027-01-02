@@ -1,5 +1,6 @@
 import { getAutomationLog, rulesFor } from '@core/automations/engine';
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { resolveLifeAreas } from '@core/taxonomy/areas';
 import type { AutomationRule, LifeArea, UserPreferences } from '@shared/schemas/base';
@@ -130,6 +131,7 @@ export function AutomationsPanel({
     <div className="settings-body">
       <Group
         title="Gentle suggestions"
+        tip={<Tip about="settings.suggestions" name="gentle suggestions" />}
         note="Each one only offers something. It runs in this browser and nothing about it is sent anywhere."
       >
         <div className="suggestions">
@@ -253,6 +255,7 @@ export function AutomationsPanel({
       </Group>
       <Group
         title="Life Areas"
+        tip={<Tip about="settings.areas" name="Life Areas" />}
         note="The parts of life your modules, goals and The River can be grouped by. Keep at least two."
       >
         <div className="filters">

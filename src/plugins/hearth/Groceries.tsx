@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { Movable, Sort } from '@core/ui/Sort';
 import { arrayMove } from '@dnd-kit/sortable';
@@ -408,7 +409,9 @@ export function Usuals({ model }: { model: Model }) {
   const lasting = ({ title, every: gap, last }: Usual) => ({ title, every: gap, last });
   return (
     <section className="leaf plain usuals-sheet" aria-label="Usuals">
-      <h2 className="eyebrow">About time again</h2>
+      <Tip about="hearth.usuals" name="what you buy regularly">
+        <h2 className="eyebrow">About time again</h2>
+      </Tip>
       {due.length ? (
         <ul className="entries">
           {due.slice(0, 6).map((u) => (

@@ -475,3 +475,45 @@ test('answers in Settings and the studio stand side by side, each on one line', 
     await expect(sheet(page)).toHaveCount(0);
   }
 });
+
+test('a tip opens under a thumb, gives way to the page again, and stays away when it is unwanted', async ({
+  page,
+}) => {
+  await visit(page, '/p/habits');
+  const lamp = button(page, 'About Habits');
+  // The lantern is small, and the place that answers a finger is not.
+  const reach = await lamp.evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    return [-19, 19].every((d) =>
+      [document.elementFromPoint(x + d, y), document.elementFromPoint(x, y + d)].every(
+        (hit) => hit && e.contains(hit),
+      ),
+    );
+  });
+  expect(reach).toBe(true);
+  await lamp.tap();
+  const tip = page.getByRole('dialog', { name: 'Habits', exact: true });
+  await expect(tip).toContainText('Only you');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  expect(await scan(page)).toEqual([]);
+  await tip.getByRole('button', { name: /^Close/ }).tap();
+  await expect(tip).toHaveCount(0);
+  await expect(lamp).toBeFocused();
+
+  // On a tablet it stands beside the lantern, and a tap on the page puts it away.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await lamp.tap();
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  expect((await tip.boundingBox())?.width).toBeLessThan(440);
+  await page.getByRole('heading', { level: 1 }).tap();
+  await expect(tip).toHaveCount(0);
+
+  await page.setViewportSize(phone);
+  await visit(page, '/settings');
+  await page.getByRole('tab', { name: 'Controls', exact: true }).tap();
+  await page.getByRole('main').getByRole('switch', { name: 'Tips', exact: true }).tap();
+  await expect(page.locator('.lamp')).toHaveCount(0);
+  await visit(page, '/p/habits');
+  await expect(page.locator('.lamp')).toHaveCount(0);
+});

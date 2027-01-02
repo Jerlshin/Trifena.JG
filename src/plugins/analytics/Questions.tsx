@@ -1,4 +1,5 @@
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import type { NormalizedTimeSeries as Series } from '@core/plugins/types';
 import { RecordFoot } from '@core/ui/Record';
 import { type LocalDateString as Day, diffDaysLocalDate as diff } from '@shared/dates/localDate';
@@ -185,7 +186,9 @@ export function Questions({
   }
   return (
     <section className="chapter" aria-label="Questions">
-      <h2>Your questions</h2>
+      <Tip about="analytics.questions" name="your questions">
+        <h2>Your questions</h2>
+      </Tip>
       {mine.length > 0 && (
         <ul className="entries">
           {mine.map((q) => {

@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -260,6 +261,7 @@ export default function Notes() {
         room="notes"
         title="Notes"
         kicker={`${space.title} · ${space.circle ? 'Shared notebooks' : 'Notebooks'}`}
+        tip={<Tip about="notes.room" name="Notes" />}
       >
         <ModuleMenu pluginId="notes">
           <DailyTemplate model={model} />

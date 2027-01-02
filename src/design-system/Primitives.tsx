@@ -13,11 +13,14 @@ export function Action({
 export function Heading({
   title,
   kicker,
+  tip,
   room,
   children,
 }: {
   title: string;
   kicker: string;
+  /** The lantern that explains this page. */
+  tip?: ReactNode;
   /** Whose drawing stands on the edge of the page. */
   room?: string;
   children?: ReactNode;
@@ -25,7 +28,10 @@ export function Heading({
   return (
     <header className="chapter-head line">
       <div className="grow">
-        <p className="eyebrow">{kicker}</p>
+        <div className="lit">
+          <p className="eyebrow">{kicker}</p>
+          {tip}
+        </div>
         <h1>{title}</h1>
       </div>
       {children}

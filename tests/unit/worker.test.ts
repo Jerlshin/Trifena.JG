@@ -1,6 +1,6 @@
 import { mayRenew } from '@core/recovery/renewal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { entryOf, isGone, isRoom, mend, slot, successors } from '../../src/worker/keep';
+import { ahead, entryOf, isGone, isRoom, mend, slot, successors } from '../../src/worker/keep';
 
 describe('what a new release brings along', () => {
   const release = [
@@ -59,6 +59,15 @@ describe('the note sent in its place', () => {
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(dropped).toHaveBeenCalledTimes(2);
     expect(sessionStorage.getItem(slot)).toContain('"at"');
+  });
+  it('leaves the page alone while it only fetches ahead', async () => {
+    vi.stubGlobal(ahead, 1);
+    await expect(run('/assets/index-bbbbbbbb.js')).rejects.toThrow('module script failed');
+    vi.unstubAllGlobals();
+    expect(reload).not.toHaveBeenCalled();
+    expect(dropped).not.toHaveBeenCalled();
+    // The one reload is still there for a part that someone is waiting for.
+    expect(sessionStorage.getItem(slot)).toBeNull();
   });
   it('fails like any missing script the second time', async () => {
     sessionStorage.setItem(slot, JSON.stringify({ build: '', at: Date.now() - 60_000 }));

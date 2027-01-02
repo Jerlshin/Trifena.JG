@@ -114,6 +114,7 @@ export function analytics(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     {
       route: () => import('./Insights'),
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       widget: async () => ({ default: (await import('./Glance')).Glance }),
       widgets: [
         {

@@ -1,5 +1,6 @@
 import { revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { formatLocalDate as format } from '@shared/dates/localDate';
 import { createMoney } from '@shared/money/minorUnits';
@@ -498,7 +499,9 @@ function Books({ model }: { model: Money }) {
     model.wallets.find((w) => w.id === id)?.payload ?? { title: id, currency: model.home };
   return (
     <section className="panel">
-      <h2>Check the books</h2>
+      <Tip about="money.books" name="checking the books">
+        <h2>Check the books</h2>
+      </Tip>
       <p className="quiet">
         Adds up every entry ever posted and compares the result with each balance.
       </p>

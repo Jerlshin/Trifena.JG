@@ -105,6 +105,7 @@ export function tasks(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
       route: () => import('./Tasks'),
       widget: () => import('./Widget'),

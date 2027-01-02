@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -380,7 +381,12 @@ export default function Library() {
   const aside = beside ? desk.filter((s) => s.item.id !== beside.id) : desk;
   return (
     <div className="page broad showcase" ref={page}>
-      <Heading room="library" title="Library" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="library"
+        title="Library"
+        kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="library.room" name="Library" />}
+      >
         <ModuleMenu pluginId="library" />
         {model.canAdd && (
           <Action tone="primary" onClick={() => show('add')}>

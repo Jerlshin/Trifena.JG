@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { featureEnabled } from '@core/plugins/live';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -171,7 +172,12 @@ export default function Journal() {
   }[tab];
   return (
     <div className="page broad showcase">
-      <Heading room="journal" title={title} kicker={`Private to you · ${format(today)}`}>
+      <Heading
+        room="journal"
+        title={title}
+        kicker={`Private to you · ${format(today)}`}
+        tip={<Tip about="journal.room" name="the Journal" />}
+      >
         <ModuleMenu pluginId="journal">
           <Settings />
         </ModuleMenu>

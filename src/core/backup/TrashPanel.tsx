@@ -2,6 +2,7 @@ import { permits } from '@core/connections/model';
 import { useSpace } from '@core/connections/Spaces';
 import { change, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, Problem, Skeleton } from '../../design-system/Primitives';
@@ -122,6 +123,7 @@ export function TrashPanel() {
     <div className="settings-body">
       <Group
         title="Trash"
+        tip={<Tip about="settings.trash" name="the Trash" />}
         note={`What you remove from ${space.title} waits here for at least 30 days. Nothing is erased unless you do it yourself.`}
       >
         {(rows?.length ?? 0) > 2 && (

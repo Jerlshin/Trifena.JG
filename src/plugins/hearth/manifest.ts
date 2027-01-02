@@ -124,6 +124,7 @@ export function hearth(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Form')).Capture }),
       label: 'Add grocery, meal or wish',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );

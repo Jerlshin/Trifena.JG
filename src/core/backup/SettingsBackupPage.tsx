@@ -3,6 +3,7 @@ import { AutomationsPanel } from '@core/automations/AutomationsPanel';
 import { useSpace } from '@core/connections/Spaces';
 import { syncDrafts } from '@core/data/drafts';
 import type { AuthAdapter, AuthUser, DataStore } from '@core/data/types';
+import { Tip } from '@core/guide/Tip';
 import { localIndex } from '@core/index/localIndex';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { useShellStore } from '@core/state/shellStore';
@@ -117,6 +118,7 @@ function PersonalDashboard({
       <SwitchRow
         label="Low-Battery Mode"
         title="Low-Battery Mode"
+        tip={<Tip about="shell.lowbattery" name="Low-Battery Mode" />}
         note="Pause the scenery and simplify today’s list for this session."
         checked={low}
         set={setLow}
@@ -282,6 +284,7 @@ function Account({
       <Group
         tone="caution"
         title="This device"
+        tip={<Tip about="settings.device" name="this device" />}
         note="Signing out flushes pending changes, clears cached local records on this browser, and wipes any local AI key."
         aside={
           <Action tone="danger" onClick={() => void leave()}>

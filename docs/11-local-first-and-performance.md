@@ -70,6 +70,8 @@ Added on 2 January 2027. “Importing a module script failed” came back after 
 
 **One reload.** The page and the worker share one note in `sessionStorage`. The same release gets one automatic reload in ten minutes, so a broken release cannot loop. A page older than the release its worker keeps may always move to that one, once, because this is certain to change something. Nothing on the device is dropped for it.
 
+**Fetched ahead.** Rooms and tips nobody has opened yet are fetched while the page is idle, with `fetchAhead`. If a part is missing, the page stops asking and stays as it is. It marks such requests, and the worker’s small script looks for that mark before it reloads anything. Until 2 January 2027 a missing part could reload a page somebody was using.
+
 **If nothing starts.** `index.html` shows a note after twelve seconds, with CSS alone, and a link to `/?fresh`. The worker answers that address by dropping its caches and itself. Drafts, the outbox and the records are not in those caches.
 
 | Line with 300 ms and 1.6 Mbit/s, phone, sandbox data, median | Before | After |

@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -193,7 +194,22 @@ export default function Scripture() {
   );
   return (
     <div className="page broad codex showcase">
-      <Heading room="scripture" title="Scripture" kicker={kicker}>
+      <Heading
+        room="scripture"
+        title="Scripture"
+        kicker={kicker}
+        tip={
+          tab === 'Memory' ? (
+            <Tip about="scripture.memory" name="learning by heart" />
+          ) : tab === 'Prayers' ? (
+            <Tip about="scripture.prayers" name="prayers" />
+          ) : tab === 'Reading' ? (
+            <Tip about="scripture.plans" name="reading at your own pace" />
+          ) : (
+            <Tip about="scripture.room" name="Scripture" />
+          )
+        }
+      >
         <ModuleMenu pluginId="scripture">
           {model.mine ? <Options model={model} /> : undefined}
         </ModuleMenu>

@@ -1,4 +1,5 @@
 import { useHandoff } from '@core/capture/handoff';
+import { Tip } from '@core/guide/Tip';
 import { addressOf } from '@core/links/graph';
 import { Prose } from '@core/ui/Prose';
 import { RecordFoot } from '@core/ui/Record';
@@ -340,7 +341,9 @@ function Together({ model, item, past }: { model: Library; item: Row; past: Told
   if (!rows.some((r) => r.uid !== model.uid)) return null;
   return (
     <section className="record-block" aria-label="Reading together">
-      <h3 className="eyebrow">Reading together</h3>
+      <Tip about="library.together" name="reading together">
+        <h3 className="eyebrow">Reading together</h3>
+      </Tip>
       {rows.map(({ uid, now }) => (
         <div className="stack tight" key={uid}>
           <p className="line">

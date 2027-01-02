@@ -95,6 +95,7 @@ export function habits(spec: TrifenaPluginManifest): TrifenaPluginManifest {
     },
     {
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
       route: () => import('./Habits'),
       widget: () => import('./Widget'),

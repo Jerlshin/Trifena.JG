@@ -152,6 +152,9 @@ test('plan today by keys alone, with the edge of the day beside it', async ({ pa
   await button(page, 'Plan today').first().click();
   await expect(page.getByRole('heading', { name: 'Plan today' })).toBeFocused();
   await expect(page.locator('.finding')).toContainText('45 min planned');
+  // Past the lantern beside the heading, and the way back.
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'About planning today')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(button(page, /^Buy bulbs/)).toBeFocused();

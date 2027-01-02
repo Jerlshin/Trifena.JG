@@ -449,3 +449,29 @@ Commit `d5819e5` is live on [Firebase Hosting](https://trifena-life.web.app). `n
 | WebKit, desktop and phone | 587 and 676 ms | 72–148 and 80–96 ms |
 
 Not verified: physical phones, real Google sign-in, and signed-in rooms in production.
+
+## Tips that open when asked · 2 January 2027
+
+A lantern stands beside what can be explained, in all sixteen modules and the parts around them. [The guide](../12-guide.md) describes how it works and what it may promise.
+
+| Check | Observed |
+| --- | --- |
+| Types, Biome, design contract, dependency boundaries, build, bundle | Passed. 279 tokens, 1,048 classes, 155,293 gzip bytes of eager JavaScript against 160,000 |
+| Vitest, Firestore rules, emulators | 2,426, 60 and 12 of 12 passed. The rules were not changed |
+| Browser tests, desktop, phone and WebKit | 633 of 634 in the last full run. The one that failed is described below |
+| Speed, run alone on the same build | 9 of 9. Everyday actions answered in 8 to 29 ms |
+| Tips in every art, world and light, desktop and phone | No word below AA on the painted pixels, nothing found by axe |
+| Reads | The same as before. A room costs 8.1 on a second visit and Home 28, in circles of 2, 10 and 50 |
+
+`verify:release` did not end with 0 in one run. Its last run stopped at *Places: folders with levels*, the test named twice above: Undo leaves after six seconds, and the test first waited for 133 saves. It now undoes at once, renames again and then waits for the saves. It passed 8 of 8 with four browsers at work. No file of the app changed after that run.
+
+What the work brought up:
+
+- **Privacy lines.** Each was read against `firestore.rules`. Four in the first draft promised too much, among them that the person a wish is for never learns who took care of it. They can, from the day the giver chose. Tests hold the corrected lines.
+- **A reload nobody asked for.** If a release came while a page was fetching rooms ahead of time, a missing part could reload a page in use. The tips would have made that likelier. `fetchAhead` now leaves the page alone, and a test forces the case in both engines. It fails without the repair.
+- **Read budget of Home.** In the first week of a month Home also reads the month before. The sample account then costs 71 reads on its first visit of a day, one more than the budget in `quota.spec.ts`. The released version costs the same. That test now runs on a fixed day like the two beside it, and its limit is unchanged.
+- **Emulator suite.** With four browsers beside the emulators, lists were asked for twice, in the released version as often as in this one. The suite now has its own setting, two at a time.
+
+112 reference images were recorded again. The headings moved for the lantern. The rest of the difference is the landscape of 1 January, which was too pale to fail the older images.
+
+Not verified: physical phones, a screen reader used by a person, and signed-in rooms in production.

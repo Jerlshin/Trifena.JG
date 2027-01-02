@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import type { LocalDateString as Day } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Dated } from '../../design-system/Dated';
@@ -100,7 +101,9 @@ export function Back({ model, open }: { model: Model; open: (id: string) => void
     <div className="looking-back">
       {reviews && model.on('confidence') && (
         <section className="stack" aria-label="How sure, how often right">
-          <h2>How sure, how often it happened</h2>
+          <Tip about="decisions.sure" name="how sure you were">
+            <h2>How sure, how often it happened</h2>
+          </Tip>
           {needed ? (
             <p className="quiet">{needed}</p>
           ) : (

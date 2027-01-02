@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as addDays,
   type LocalDateString as Day,
@@ -65,7 +66,9 @@ function Matrix({ start }: { start: Day }) {
     format(day, undefined, { weekday: long ? 'long' : 'narrow' });
   return (
     <section className="chapter" aria-label="The week by day">
-      <h2>Day by day</h2>
+      <Tip about="analytics.digest" name="the week on one page">
+        <h2>Day by day</h2>
+      </Tip>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the buttons inside */}
       <div className="week-matrix" ref={rove.box} onKeyDown={rove.onKeyDown}>
         <div className="week-row" aria-hidden="true">

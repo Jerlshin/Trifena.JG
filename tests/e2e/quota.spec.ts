@@ -26,8 +26,13 @@ async function meter(page: Page) {
   };
 }
 test('a full account stays far inside the free daily quota', async ({ page }) => {
-  await offlineRates(page);
-  await settle(page, [...life(), ...company()]);
+  // One fixed day, like the tests below. In the first week of a month Home also reads the month
+  // before, and this life then costs up to four reads more.
+  const instant = new Date('2026-06-18T09:30:00Z');
+  const day = getTodayLocalDate(zone, instant);
+  await offlineRates(page, day);
+  await page.clock.install({ time: instant });
+  await settle(page, [...life(day), ...company(day)]);
   const cost = await meter(page);
   const reads: Record<string, number> = { 'first dashboard today': await cost('/') };
   for (const path of [

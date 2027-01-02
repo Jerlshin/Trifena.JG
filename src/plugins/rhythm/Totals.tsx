@@ -1,4 +1,5 @@
 import { useRows } from '@core/data/useRows';
+import { Tip } from '@core/guide/Tip';
 import {
   addDaysLocalDate as add,
   type LocalDateString as Day,
@@ -39,7 +40,12 @@ export function TotalsPage({ model }: { model: Model }) {
   const latest = [...mine].sort((a, b) => a.day.localeCompare(b.day)).at(-1);
   return (
     <div className="page broad showcase">
-      <Heading room="rhythm" title="Time" kicker={`${space.title} · Shared totals`} />
+      <Heading
+        room="rhythm"
+        title="Time"
+        kicker={`${space.title} · Shared totals`}
+        tip={<Tip about="rhythm.totals" name="these totals" />}
+      />
       <div className="page-stock">
         {latest ? (
           <section className="leaf" aria-label="Entries by week">

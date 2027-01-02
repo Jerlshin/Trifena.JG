@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { ArrowLeft, Pause, Play } from 'lucide-react';
 import { useEffect, useReducer, useRef } from 'react';
 import { Action } from '../../design-system/Primitives';
@@ -83,10 +84,12 @@ export function Focus({ model, item, back }: { model: Model; item: Row; back: ()
   return (
     <div className="page showcase">
       <div className="page-stock task-focus">
-        <Action tone="ghost" className="start" onClick={back}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          {here ? 'Back, and keep the time running' : 'Back to tasks'}
-        </Action>
+        <Tip about="tasks.focus" name="focus">
+          <Action tone="ghost" className="start" onClick={back}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {here ? 'Back, and keep the time running' : 'Back to tasks'}
+          </Action>
+        </Tip>
         <h1 tabIndex={-1} ref={heading}>
           {t.title}
         </h1>

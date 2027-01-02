@@ -1,3 +1,4 @@
+import { Tip } from '@core/guide/Tip';
 import { turns, useRoomVerbs } from '@core/layout/instruments';
 import type { HandoffDraft } from '@core/plugins/types';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -44,7 +45,9 @@ function Files({
 }) {
   return (
     <section className="record-block" aria-label="Calendar files">
-      <h2 className="eyebrow">Calendar files</h2>
+      <Tip about="rhythm.files" name="calendar files">
+        <h2 className="eyebrow">Calendar files</h2>
+      </Tip>
       <p className="quiet">
         Bring events in or take them out as an .ics file. Trifena has no live connection to other
         calendars: their servers do not let a browser read them.
@@ -248,7 +251,12 @@ export default function Rhythm() {
   );
   return (
     <div className="page broad showcase">
-      <Heading room="rhythm" title="Time" kicker={`${model.space.title} · ${format(today)}`}>
+      <Heading
+        room="rhythm"
+        title="Time"
+        kicker={`${model.space.title} · ${format(today)}`}
+        tip={<Tip about="rhythm.room" name="Time" />}
+      >
         <ModuleMenu pluginId="rhythm" />
         {create && (
           <Action tone="primary" onClick={() => create()}>

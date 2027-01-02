@@ -1,4 +1,5 @@
 import { type Item, makeItem, useItems } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { references } from '@core/links/graph';
 import { Prose } from '@core/ui/Prose';
@@ -402,6 +403,7 @@ export function createCustomRoute(def: CustomModuleDefinition) {
           room="forge"
           title={def.displayName}
           kicker={`${model.space.title} · Made in the Forge`}
+          tip={<Tip about="forge.module" name="your own module" of={def.id} />}
         >
           {model.mine && (
             <Action tone="ghost" onClick={() => model.navigate('/forge')}>

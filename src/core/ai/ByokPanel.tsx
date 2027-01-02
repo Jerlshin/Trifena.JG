@@ -1,4 +1,5 @@
 import { useSpace } from '@core/connections/Spaces';
+import { Tip } from '@core/guide/Tip';
 import { addDaysLocalDate, getTodayLocalDate } from '@shared/dates/localDate';
 import { useState } from 'react';
 import { Action, Problem } from '../../design-system/Primitives';
@@ -64,6 +65,7 @@ export default function ByokPanel() {
   return (
     <Group
       title="Reflection with your own AI key"
+      tip={<Tip about="settings.ai" name="reflection with your own key" />}
       note="Optional. Your key stays in this browser, is never synced, and is wiped when you sign out."
     >
       <SwitchRow

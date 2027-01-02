@@ -1,4 +1,4 @@
-import { fetchCode, isCodeError, recover } from '@core/recovery';
+import { fetchAhead, fetchCode, isCodeError, recover } from '@core/recovery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const chrome = new TypeError('Failed to fetch dynamically imported module: /assets/a.js');
@@ -28,6 +28,24 @@ describe('missing code after a release', () => {
       expect(isCodeError(error)).toBe(true);
     expect(isCodeError(new TypeError('x is not a function'))).toBe(false);
     expect(isCodeError('Failed to fetch dynamically imported module')).toBe(false);
+  });
+  it('never reloads for something that was only fetched ahead', async () => {
+    vi.useFakeTimers();
+    const page = globalThis as { trifenaAhead?: number };
+    const seen: unknown[] = [];
+    const gone = () => {
+      seen.push(page.trifenaAhead);
+      return Promise.reject(chrome);
+    };
+    expect(await fetchAhead(gone)).toBeUndefined();
+    expect(await fetchAhead(async () => 'here')).toBe('here');
+    // Asked for once, marked for the worker until a moment later, and nothing left behind.
+    expect(seen).toEqual([1]);
+    expect(page.trifenaAhead).toBe(1);
+    vi.advanceTimersByTime(1_000);
+    expect(page.trifenaAhead).toBe(0);
+    expect(reload).not.toHaveBeenCalled();
+    expect(host).not.toHaveBeenCalled();
   });
   it('reloads once and then stops, so a broken release can never loop', async () => {
     expect(await recover()).toBe(true);

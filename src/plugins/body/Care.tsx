@@ -1,4 +1,5 @@
 import { type Item, makeItem, type useItems } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { RecordFoot } from '@core/ui/Record';
 import {
   addDaysLocalDate as add,
@@ -99,9 +100,11 @@ export function CareToday({ model, diary, today, open }: Part & { open: (id: str
   if (!items.length) return null;
   return (
     <section className="vital" aria-labelledby="care-today">
-      <h2 className="eyebrow" id="care-today">
-        Care
-      </h2>
+      <Tip about="body.care" name="care and medicine">
+        <h2 className="eyebrow" id="care-today">
+          Care
+        </h2>
+      </Tip>
       {items.map((item) => (
         <div className="care-item" key={item.id}>
           <button type="button" className="entry-name" onClick={() => open(item.id)}>

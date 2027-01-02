@@ -1,6 +1,7 @@
 import { useSpace } from '@core/connections/Spaces';
 import { base, change, revise } from '@core/data/documents';
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useShellStore } from '@core/state/shellStore';
 import { Prose } from '@core/ui/Prose';
 import { dropVersions } from '@core/writing/versions';
@@ -90,11 +91,13 @@ export function SealForm({ prepare }: { prepare: () => Promise<Item<Note> | null
       </summary>
       <div className="letter-desk">
         <Envelope state="open" />
-        <p className="letter-date" role="status">
-          {ready && isValidLocalDate(date)
-            ? `To be opened on ${format(date, undefined, longDate)}`
-            : 'Choose a day after today.'}
-        </p>
+        <Tip about="notes.capsule" name="time capsules">
+          <p className="letter-date" role="status">
+            {ready && isValidLocalDate(date)
+              ? `To be opened on ${format(date, undefined, longDate)}`
+              : 'Choose a day after today.'}
+          </p>
+        </Tip>
         <p className="quiet">
           {space.circle
             ? 'The words are put away until midnight at the start of the day you choose. Until then the server opens them for nobody else.'

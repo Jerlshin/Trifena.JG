@@ -1,4 +1,5 @@
 import type { Item } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
 import { useOpenRecord } from '@core/ui/Record';
@@ -130,7 +131,20 @@ export default function Money() {
   };
   return (
     <div className="page money showcase">
-      <Heading room="money" title="Money" kicker={`${space.title} · ${model.home}`}>
+      <Heading
+        room="money"
+        title="Money"
+        kicker={`${space.title} · ${model.home}`}
+        tip={
+          !start && tab === 'Budgets' ? (
+            <Tip about="money.budgets" name="budgets" />
+          ) : !start && tab === 'Bills' ? (
+            <Tip about="money.repeats" name="what repeats" />
+          ) : (
+            <Tip about="money.room" name="Money" />
+          )
+        }
+      >
         <Action
           tone="ghost"
           aria-label="Hide amounts"

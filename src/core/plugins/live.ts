@@ -311,6 +311,7 @@ export interface Views {
   capture?: NonNullable<TrifenaPluginManifest['quickCaptureAction']>['lazySheetComponent'];
   label?: string;
   omnibox?: TrifenaPluginManifest['omnibox'];
+  guide?: TrifenaPluginManifest['guide'];
   insights?: Loader<Insights>;
 }
 export function sum(series: NormalizedTimeSeries | undefined) {
@@ -359,6 +360,7 @@ export function live(spec: TrifenaPluginManifest, views: Views): TrifenaPluginMa
       lazySheetComponent: views.capture,
     },
     omnibox: views.omnibox,
+    guide: views.guide,
     goalMetricProvider,
     factsProvider: insights && {
       async facts(c, query) {

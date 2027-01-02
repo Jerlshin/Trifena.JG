@@ -121,6 +121,9 @@ test('an open tab whose files are gone carries on in the new release', async ({ 
   const alarms = await listen(page);
   await onboard(page);
   await kept(page);
+  // A part of the dashboard that is still on its way would rightly bring the page along.
+  await expect(page.locator('.tiles .widget').first()).toBeVisible();
+  await expect(page.locator('.skeleton')).toHaveCount(0);
   host.release(2);
   await update(page);
   // Someone is using this page, so it is not taken away from them.
@@ -131,6 +134,31 @@ test('an open tab whose files are gone carries on in the new release', async ({ 
   await expect(second(page)).toHaveCount(1);
   await expect(page).toHaveURL(/\/river$/);
   await expect(page.getByRole('heading', { level: 1, name: /River/ })).toBeVisible();
+  expect(alarms).toEqual([]);
+});
+test('what is fetched ahead of time never takes a page away from someone', async ({
+  page,
+  host,
+}) => {
+  const alarms = await listen(page);
+  await onboard(page);
+  await kept(page);
+  // Everything on the screen is here. A reload for one of those would be right.
+  await expect(page.locator('.tiles .widget').first()).toBeVisible();
+  await expect(page.locator('.skeleton')).toHaveCount(0);
+  // The release comes while this page is still fetching the rooms and tips nobody has opened yet.
+  host.release(2);
+  await update(page);
+  const old = new Set((await readdir(`${dist}/assets`)).map((name) => `/assets/${name}`));
+  const gone = () => host.asked.filter((path) => old.has(path));
+  await expect.poll(() => gone().length, { timeout: 15_000 }).toBeGreaterThan(0);
+  // Long enough for every attempt at the missing part, and for a reload after the last of them.
+  await page.waitForTimeout(4_000);
+  await expect(second(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
+  // The first module that is missing ends it. There is no use in asking for the other fifteen.
+  const modules = gone().map((path) => /plugin-([a-z]+)/.exec(path)?.[1] ?? 'shared');
+  expect(new Set(modules.filter((name) => name !== 'shared')).size).toBeLessThanOrEqual(1);
   expect(alarms).toEqual([]);
 });
 test('a page nobody has touched moves to the new release by itself, without waiting for code', async ({

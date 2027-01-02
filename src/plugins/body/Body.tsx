@@ -1,5 +1,6 @@
 import { useSpace } from '@core/connections/Spaces';
 import { type Item, useItems } from '@core/data/items';
+import { Tip } from '@core/guide/Tip';
 import { useRoomVerbs } from '@core/layout/instruments';
 import { loadable } from '@core/ui/loadable';
 import { ModuleMenu } from '@core/ui/ModuleMenu';
@@ -186,7 +187,12 @@ export default function Body() {
   const record = active && (active.payload.kind === 'care' ? care : workouts) ? active : undefined;
   return (
     <div className="page broad showcase body-page" ref={page}>
-      <Heading room="body" title="Body" kicker={`Private to you · ${format(day)}`}>
+      <Heading
+        room="body"
+        title="Body"
+        kicker={`Private to you · ${format(day)}`}
+        tip={<Tip about="body.room" name="Body" />}
+      >
         <span className="only-you">
           <Lock size={14} aria-hidden="true" />
           Only you can see this

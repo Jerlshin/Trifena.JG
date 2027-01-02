@@ -396,6 +396,34 @@ export interface FeedQuery {
   rest?: number;
 }
 
+/** What a tip may know about whoever asks. */
+export interface GuideView {
+  /** Their own space, a circle, or what somebody else opened to them. */
+  where: 'mine' | 'circle' | 'shared';
+  /** The name of the circle, or of the person whose space it is. */
+  name: string;
+  role: 'viewer' | 'editor' | 'admin' | 'owner';
+  /** What they may do in this room. */
+  scope: PermissionScope;
+  /** A finger, so there is no key to press. */
+  touch: boolean;
+  /** Whether a part of the module is switched on. */
+  on: (feature: string) => boolean;
+}
+export type GuideWords = string | ((view: GuideView) => string);
+/** One tip. It opens only when somebody asks, so it can say things plainly and then stop. */
+export interface GuideTopic {
+  /** What this is, in a sentence or two. */
+  what: GuideWords;
+  /** Why it is here. */
+  why?: GuideWords;
+  /** How to use it well. A line may start with the name of what it is about. No words, no line. */
+  well?: readonly (GuideWords | readonly [name: string, words: GuideWords])[];
+  /** Who can see it. Left out, the pane says it for the room. */
+  seen?: GuideWords;
+}
+export type Guide = Readonly<Record<string, GuideTopic>>;
+
 export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
   id: string;
   version: string;
@@ -456,6 +484,8 @@ export interface TrifenaPluginManifest<TSettings = Record<string, unknown>> {
     range: DateRange,
   ) => Promise<Record<string, unknown>>;
   commands?: () => Promise<{ default: ComponentType<{ close: () => void; query: string }> }>;
+  /** The words of its tips, by name. They load once somebody asks, and never for a module that is off. */
+  guide?: () => Promise<{ default: Guide }>;
   quickCaptureAction?: QuickCaptureAction;
   analyticsProvider?: PluginAnalyticsProvider;
   goalMetricProvider?: PluginGoalMetricProvider;

@@ -184,24 +184,31 @@ test('places: folders with levels, tags like a book index, months, and a new fol
   await places.getByRole('button', { name: 'Clients 133' }).click();
   await expect(count).toHaveText('133 notes');
 
-  await button(page, 'Rename folder').click();
-  await page
-    .getByLabel(/^Folder/)
-    .last()
-    .fill('Work/People');
-  await expect(page.getByText('133 notes move to Work/People.')).toBeVisible();
-  await button(page, 'Rename').click();
-  await expect(places.getByRole('button', { name: 'People 133' })).toBeVisible();
-  await expect
-    .poll(
-      async () => (await stored(page)).filter((n) => n.payload.folder === 'Work/People').length,
-      { timeout: 20_000 },
-    )
-    .toBe(133);
+  const rename = async () => {
+    await button(page, 'Rename folder').click();
+    await page
+      .getByLabel(/^Folder/)
+      .last()
+      .fill('Work/People');
+    await expect(page.getByText('133 notes move to Work/People.')).toBeVisible();
+    await button(page, 'Rename').click();
+    await expect(places.getByRole('button', { name: 'People 133' })).toBeVisible();
+  };
+  // The notice with Undo stays for six seconds. Saving 133 notes can take longer on a busy computer.
+  await rename();
   await button(page, 'Undo').click();
   await expect(places.getByRole('button', { name: 'Clients 133' })).toBeVisible();
   // The list follows the name back, instead of staying on a folder that is gone.
   await expect(count).toHaveText('133 notes');
+  const saved = (folder: string) =>
+    expect
+      .poll(async () => (await stored(page)).filter((n) => n.payload.folder === folder).length, {
+        timeout: 20_000,
+      })
+      .toBe(133);
+  await saved('Work/Clients');
+  await rename();
+  await saved('Work/People');
 
   await places.getByRole('button', { name: 'Tags' }).click();
   await sound(page);

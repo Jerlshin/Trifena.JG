@@ -136,6 +136,7 @@ export function scripture(spec: TrifenaPluginManifest): TrifenaPluginManifest {
       capture: async () => ({ default: (await import('./Keep')).Capture }),
       label: 'Keep a verse',
       omnibox: () => import('./capture'),
+      guide: () => import('./guide'),
       insights: () => import('./insights'),
     },
   );
